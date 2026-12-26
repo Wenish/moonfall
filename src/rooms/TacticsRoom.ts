@@ -9,10 +9,10 @@ import { TACTICS } from "../shared/tactics.js";
 export class TacticsRoom extends LessonRoom {
   private lesson = 0;
 
-  onJoin(client: Client, options: any) {
+  async onJoin(client: Client, options: any) {
     const player = typeof options?.player === "string" ? options.player : "";
-    this.lesson = player ? loadProfile(player).tactics % TACTICS.length : 0;
-    super.onJoin(client, options);
+    this.lesson = player ? (await loadProfile(player)).tactics % TACTICS.length : 0;
+    await super.onJoin(client, options);
   }
 
   /** The next one if this one is won, else the same again. */
@@ -29,9 +29,10 @@ export class TacticsRoom extends LessonRoom {
   protected pay() {
     const [player] = this.players;
     if (!player || this.match.winner !== 0) { return; }
-    updateProfile(player, (profile) => {
-      profile.tactics = (this.lesson + 1) % TACTICS.length;
-      if (profile.tactics === 0) { finishStep(profile, "tactics"); }
-    });
+    const next = (this.lesson + 1) % TACTICS.length;
+    this.save(updateProfile(player, (profile) => {
+      profile.tactics = next;
+      if (next === 0) { finishStep(profile, "tactics"); }
+    }));
   }
 }

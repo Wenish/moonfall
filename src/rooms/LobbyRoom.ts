@@ -5,7 +5,8 @@ import { GuestState, LitterState, createLobbyState, type LobbyState } from "./sc
 import { AccountError, loadProfile, login, logout, playerOf, register, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, addCopy, boosterPrice, buyPrice, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
-import { loadStock, restock, stock } from "../shop.js";
+import { loadStock, opened, restock, stock } from "../shop.js";
+import { settled, whatFailed, type Saving } from "../storage.js";
 import { Trades } from "../trades.js";
 import { CARDS } from "../shared/cards.js";
 import { PLANET_PILE } from "../shared/constants.js";
@@ -25,6 +26,9 @@ const OLD_PAGE = "Cards have grades now! Reload the page to trade";
 
 const isNumber = (value: unknown): value is number => Number.isFinite(value);
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
+
+/** Changes a profile, or returns why not. */
+type Change = (profile: Profile, saving: Saving) => string | void | Promise<string | void>;
 
 /** The café floor. Guests walk around, and each table is where one CafeRoom is played. */
 export class LobbyRoom extends Room<{ state: LobbyState }> {
@@ -62,10 +66,12 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     free: (guest) => { const g = this.state.guests.get(guest); return !!g && g.table === -1 && !g.away && !g.pack && !this.atDoor.has(guest); },
     send: (guest, type, data) => this.clients.getById(guest)?.send(type, data),
     show: (guest, trading) => { const g = this.state.guests.get(guest); if (g) { g.trading = trading; } },
-    refresh: (guest) => { const client = this.clients.getById(guest); if (client) { this.sendProfile(client); } },
+    refresh: async (guest) => { const client = this.clients.getById(guest); if (client) { await this.sendProfile(client); } },
   });
   /** Sitting down waits for the matchmaker, so guests are served one at a time. */
   private queue: Promise<void> = Promise.resolve();
+  /** The database takes a moment, so what a guest does with their cards happens one after the other, in the order they asked. */
+  private turns = new Map<string, Promise<void>>();
 
   messages = {
     /** A direction to walk in, or a spot to walk to. */
@@ -82,7 +88,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     sit: (client: Client, data: any) => {
       const { ticket } = data ?? {};
       const table = Number.isInteger(data?.table) && data.table in TABLES ? data.table as number : null;
-      this.enqueue(async () => {
+      this.enqueue(client, async () => {
         const guest = this.state.guests.get(client.sessionId);
         if (!guest || guest.table !== -1 || guest.away) { return; }
         if (isBrewing(guest.coffee)) { client.send("refused", { ticket, reason: "Your coffee is almost ready" }); return; }
@@ -97,7 +103,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     },
     /** Take the lesson at the tutorial table, or with `advanced` those at the table next to it. Everyone gets a round of their own. Answers like "sit". */
     learn: (client: Client, data: any) => {
-      this.enqueue(async () => {
+      this.enqueue(client, async () => {
         const guest = this.state.guests.get(client.sessionId);
         if (!guest || guest.table !== -1 || guest.away) { return; }
         const { ticket, advanced } = data ?? {};
@@ -114,7 +120,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     },
     /** Watch the match at a table, without sitting down. Answers like "sit". */
     watch: (client: Client, data: any) => {
-      this.enqueue(async () => {
+      this.enqueue(client, async () => {
         const guest = this.state.guests.get(client.sessionId);
         if (!guest || guest.table !== -1 || guest.away) { return; }
         const { ticket, table } = data ?? {};
@@ -142,7 +148,8 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       Object.assign(guest, { coffee: spout + 1, drink, sips: SIPS[drink] });
       const cup = { sipAt: 0 };
       this.cups.set(client.sessionId, cup);
-      if (!loadProfile(this.players.get(client.sessionId)).guide.done.includes("coffee")) { this.change(client, (profile) => finishStep(profile, "coffee")); }
+      const player = this.players.get(client.sessionId);
+      this.inTurn(client, async () => { if (!(await loadProfile(player)).guide.done.includes("coffee")) { await this.save(client, player, (profile) => { finishStep(profile, "coffee"); }); } });
       const after = (seconds: number, act: () => void) =>
         this.clock.setTimeout(() => { if (this.cups.get(client.sessionId) === cup) { act(); } }, seconds * 1000);
       after(COFFEE_TIMES.taken, () => { guest.coffee = CUP_IN_HAND; });
@@ -192,10 +199,10 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       const guest = this.state.guests.get(client.sessionId);
       if (guest) { guest.typing = on === true; }
     },
-    stand: (client: Client) => this.enqueue(() => this.stand(client.sessionId)),
+    stand: (client: Client) => this.enqueue(client, () => this.stand(client.sessionId)),
 
     /** Asked for once the client listens to messages. */
-    profile: (client: Client) => this.sendProfile(client),
+    profile: (client: Client) => this.inTurn(client, () => this.sendProfile(client)),
     /** Puts the list of first steps away, or takes it out again. */
     guide: (client: Client, data: any) => this.change(client, (profile) => { profile.guide.hidden = data?.hidden === true; }),
     /** The free cards for two planets, once. */
@@ -232,21 +239,21 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       });
     },
     /** Has their booster in their hands: from here on it's for the others to watch, and changes nothing about the cards. */
-    holdPack: (client: Client, data: any) => {
+    holdPack: (client: Client, data: any) => this.inTurn(client, async () => {
       const guest = this.state.guests.get(client.sessionId);
-      const { unopened } = guest ? loadProfile(this.players.get(client.sessionId)) : {};
-      if (!unopened || unopened.id !== data?.id || guest.table !== -1 || guest.away) { return; }
+      const { unopened } = guest ? await loadProfile(this.players.get(client.sessionId)) : {};
+      if (!unopened || unopened.id !== data?.id || guest.table !== -1 || guest.away || !this.players.has(client.sessionId)) { return; }
       this.trades.leave(client.sessionId);
       this.finishPack(client.sessionId, guest);
       this.opening.set(client.sessionId, { pulls: unopened.pulls, turned: new Set() });
       guest.pack = unopened.planet;
-    },
-    ripPack: (client: Client) => {
+    }),
+    ripPack: (client: Client) => this.inTurn(client, () => {
       const guest = this.state.guests.get(client.sessionId);
       if (guest && this.opening.has(client.sessionId)) { guest.ripped = true; }
-    },
+    }),
     /** One of its cards is turned over, by its place in the booster. */
-    turnCard: (client: Client, data: any) => {
+    turnCard: (client: Client, data: any) => this.inTurn(client, () => {
       const guest = this.state.guests.get(client.sessionId);
       const booster = this.opening.get(client.sessionId);
       const index = data?.index, pull = booster && Number.isInteger(index) ? booster.pulls[index] : null;
@@ -254,11 +261,11 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       booster.turned.add(index);
       guest.pulled.push(showPull(pull));
       if (CARDS[pull.card].rarity === "super") { guest.prize = showPull(pull); this.prizes.delete(client.sessionId); }
-    },
-    putPackAway: (client: Client) => {
+    }),
+    putPackAway: (client: Client) => this.inTurn(client, () => {
       const guest = this.state.guests.get(client.sessionId);
       if (guest) { this.finishPack(client.sessionId, guest); }
-    },
+    }),
     /** All cards of a booster are turned over. */
     opened: (client: Client, data: any) => {
       this.change(client, (profile) => {
@@ -266,50 +273,55 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       });
     },
     /** Asks the guest of that session to trade cards. They answer with "tradeAnswer", or by asking back. */
-    tradeAsk: (client: Client, data: any) => this.trades.ask(client.sessionId, data?.guest, Date.now()),
-    tradeAnswer: (client: Client, data: any) => this.trades.answer(client.sessionId, data?.guest, data?.yes === true, Date.now()),
+    tradeAsk: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.ask(id, data?.guest, now)),
+    tradeAnswer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.answer(id, data?.guest, data?.yes === true, now)),
     /** All cards this side puts in. */
-    tradeOffer: (client: Client, data: any) => this.trades.offer(client.sessionId, data?.cards, Date.now()),
-    tradeReady: (client: Client, data: any) => this.trades.ready(client.sessionId, data, Date.now()),
-    tradeLeave: (client: Client) => this.trades.leave(client.sessionId),
+    tradeOffer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.offer(id, data?.cards, now)),
+    tradeReady: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.ready(id, data, now)),
+    tradeLeave: (client: Client) => this.trade(client, (id) => this.trades.leave(id)),
     /** Buys one of the cards that players sold, by its `wareKey`. */
-    buy: (client: Client, data: any) => {
+    buy: async (client: Client, data: any) => {
       const key = data?.ware;
       const ware = typeof key === "string" ? readWare(key) : null;
-      this.change(client, (profile) => {
+      await this.change(client, async (profile, saving) => {
         if (!ware || !isCard(ware.card)) { return OLD_PAGE; }
         if (!profile.starter) { return "Take your free starter deck first"; }
-        if (!stock.get(key)) { return "The cashier has none of it. Someone has to sell one first"; }
+        const soldOut = "The cashier has none of it. Someone has to sell one first";
+        if (!stock.get(key)) { return soldOut; }
         const price = buyPrice(ware.card, ware.copy);
         if (profile.coins < price) { return "Not enough coins"; }
+        if (!await restock(saving, key, -1)) { return soldOut; } // someone was faster
         profile.coins -= price;
         addCopy(profile, ware.card, { ...ware.copy, id: newId(Math.random) });
-        restock(key, -1);
       });
       this.showStock();
     },
     /** Sells copies of a card to the cashier, who sells them on. Enough for all decks have to stay. */
-    sell: (client: Client, data: any) => {
+    sell: async (client: Client, data: any) => {
       const card = data?.card;
       const ids: unknown[] = Array.isArray(data?.ids) ? [...new Set(data.ids)] : [];
-      this.change(client, (profile) => {
+      await this.change(client, async (profile, saving) => {
         if (!isCard(card) || !ids.length) { return OLD_PAGE; }
         if (ids.length > sellable(profile, card)) { return "You can only sell cards that aren't in your decks"; }
         const sold = ids.map((id) => takeCopy(profile, card, id as number));
         if (!sold.every((copy) => copy)) { return "You don't have that card anymore"; }
+        const wares = new Map<string, number>();
         for (const copy of sold) {
+          const key = wareKey(card, copy);
           profile.coins += sellPrice(card, copy);
-          restock(wareKey(card, copy), 1);
+          wares.set(key, (wares.get(key) ?? 0) + 1);
         }
+        // always in the same order, so two who sell at once never wait for each other
+        for (const key of [...wares.keys()].sort()) { await restock(saving, key, wares.get(key)); }
       });
       this.showStock();
     },
     /** Has a copy graded, for good. Answers "graded" with what it was and what it became. */
-    grade: (client: Client, data: any) => {
+    grade: async (client: Client, data: any) => {
       const { card, id } = data ?? {};
       if (!isCard(card)) { return; }
       let result: { card: string; id: number; from: number; grade: number };
-      this.change(client, (profile) => {
+      await this.change(client, (profile, { afterwards }) => {
         const copy = profile.copies[card]?.find((other) => other.id === id);
         if (!copy) { return "You don't have that card anymore"; }
         if (copy.graded) { return "It has its grade already, and keeps it"; }
@@ -320,7 +332,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
         copy.grade = gradeAt(from, Math.random);
         copy.graded = true;
         finishStep(profile, "grade");
-        result = { card, id, from, grade: copy.grade };
+        afterwards(() => { result = { card, id, from, grade: copy.grade }; });
       });
       if (result) { client.send("graded", result); }
     },
@@ -347,21 +359,28 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     login: (client: Client, data: any) => this.account(client, () => login(data ?? {})),
     /** `key` is the login to end, `guest` who to be from now on. */
     logout: (client: Client, data: any) => this.account(client, async () => {
-      logout(data?.key);
-      return { player: playerOf(data?.guest), key: null };
+      await logout(data?.key);
+      return { player: await playerOf(data?.guest), key: null };
     }),
   };
 
-  onCreate() {
+  async onCreate() {
+    await opened;
     this.setTimestep((ms) => { this.walk(ms / 1000); this.clean(ms / 1000); }, 50);
     this.showStock();
     this.clock.setInterval(() => { this.watchTables(); this.showStock(); }, 250);
     this.clock.setInterval(() => this.drawPreviews(), PREVIEW_MS);
   }
 
-  onJoin(client: Client, options: any) {
+  /** What guests asked for just before still gets saved. */
+  async onDispose() {
+    await Promise.all(this.turns.values());
+    await settled();
+  }
+
+  async onJoin(client: Client, options: any) {
+    const player = await playerOf(options?.key);
     const taken = new Set([...this.state.guests.values()].map((g) => g.name));
-    const player = playerOf(options?.key);
     const free = GUEST_NAMES.filter((name) => !taken.has(name));
     const guest = new GuestState({
       name: free.includes(options?.name) ? options.name : pick(free), x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4,
@@ -382,7 +401,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
   }
 
   /** Tells them what they have: something can have changed while they were gone. */
-  onReconnect(client: Client) { this.sendProfile(client); }
+  onReconnect(client: Client) { this.inTurn(client, () => this.sendProfile(client)); }
 
   onLeave(client: Client) {
     this.trades.forget(client.sessionId, `${this.state.guests.get(client.sessionId)?.name ?? "The other guest"} left`);
@@ -423,25 +442,52 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     for (const [id, count] of stock) { if (this.state.stock.get(id) !== count) { this.state.stock.set(id, count); } }
   }
 
-  private sendProfile(client: Client) {
-    client.send("profile", loadProfile(this.players.get(client.sessionId)));
+  private async sendProfile(client: Client) {
+    const player = this.players.get(client.sessionId);
+    if (!player) { return; }
+    const profile = await loadProfile(player);
+    // they can have logged in as someone else meanwhile
+    if (this.players.get(client.sessionId) === player) { client.send("profile", profile); }
+  }
+
+  /** Does this once everything the guest asked for before is done. */
+  private inTurn(client: Client, job: () => void | Promise<void>): Promise<void> {
+    const id = client.sessionId;
+    const turn = (this.turns.get(id) ?? Promise.resolve()).then(job)
+      .catch((e) => console.error("guest:", whatFailed(e)))
+      .finally(() => { if (this.turns.get(id) === turn) { this.turns.delete(id); } });
+    this.turns.set(id, turn);
+    return turn;
+  }
+
+  /** For messages about trades. They count from when they came in. */
+  private trade(client: Client, job: (guest: string, now: number) => Promise<void>) {
+    const now = Date.now();
+    return this.inTurn(client, () => job(client.sessionId, now));
   }
 
   /** Changes a guest's profile, unless `change` returns why not. Either way they're told what they have now. */
-  private change(client: Client, change: (profile: Profile) => string | void) {
-    const player = this.players.get(client.sessionId);
-    if (!player) { return; }
+  private change(client: Client, change: Change): Promise<void> {
+    const player = this.players.get(client.sessionId); // it's theirs, even when they leave or log in before it's their turn
+    return player ? this.inTurn(client, () => this.save(client, player, change)) : Promise.resolve();
+  }
+
+  private async save(client: Client, player: string, change: Change) {
     let reason: string | void;
     try {
-      updateProfile(player, (profile) => {
-        reason = change(profile);
+      await updateProfile(player, async (profile, saving) => {
+        reason = await change(profile, saving);
         if (reason) { throw reason; } // nothing gets saved
       });
     } catch (e) {
-      if (e !== reason || !reason) { loadStock(); throw e; } // it wasn't saved, so the shelf is as it was
+      if (e !== reason || !reason) {
+        client.send("denied", "The café couldn't write that down. Try again");
+        await loadStock(); // the connection can have broken just after it was saved
+        throw e;
+      }
     }
     if (reason) { client.send("denied", reason); }
-    this.sendProfile(client);
+    await this.sendProfile(client);
   }
 
   /** Changes who a guest is. Answers "account" with their new key, or with what went wrong. */
@@ -449,21 +495,26 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     const id = client.sessionId;
     if (!this.players.has(id) || this.atDoor.has(id)) { return; }
     this.atDoor.add(id);
-    this.trades.leave(id);
+    await this.inTurn(client, () => this.enter(client, enter));
+  }
+
+  private async enter(client: Client, enter: () => Promise<{ player: string; key: string | null }>) {
+    const id = client.sessionId;
+    await this.trades.leave(id);
     try {
       const { player, key } = await enter();
       if (this.players.has(id)) { this.players.set(id, player); }
-      client.send("account", { key, profile: loadProfile(player) });
+      client.send("account", { key, profile: await loadProfile(player) });
     } catch (e) {
-      if (!(e instanceof AccountError)) { console.error("account:", (e as Error).message); }
+      if (!(e instanceof AccountError)) { console.error("account:", whatFailed(e)); }
       client.send("account", { error: e instanceof AccountError ? e.message : "That didn't work. Try again" });
     } finally {
       this.atDoor.delete(id);
     }
   }
 
-  private enqueue(job: () => void | Promise<void>) {
-    this.queue = this.queue.then(job).catch((e) => console.error(e));
+  private enqueue(client: Client, job: () => void | Promise<void>) {
+    this.inTurn(client, () => this.queue = this.queue.then(job).catch((e) => console.error(whatFailed(e))));
   }
 
   private walk(dt: number) {

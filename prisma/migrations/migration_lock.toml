@@ -1,0 +1,2 @@
+# Prisma applies these to this kind of database
+provider = "postgresql"

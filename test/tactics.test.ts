@@ -128,8 +128,8 @@ describe("TacticsRoom", () => {
     assert.strictEqual(room.match.winner, 0);
     joined.send("rematch");
     await until("the next one starts", () => joined.state.phase === "playing" && joined.state.tactic === 2);
-    assert.strictEqual(loadProfile(playerOf(key)).tactics, 1);
-    assert.deepStrictEqual(loadProfile(playerOf(key)).guide.done, []);
+    assert.strictEqual((await loadProfile(await playerOf(key))).tactics, 1);
+    assert.deepStrictEqual((await loadProfile(await playerOf(key))).guide.done, []);
     await joined.leave();
     const again = await learn(key);
     assert.strictEqual(again.joined.state.tactic, 2, "it goes on where they stopped");
@@ -139,7 +139,7 @@ describe("TacticsRoom", () => {
       assert.strictEqual(again.room.match.winner, 0, TACTICS[lesson - 1].name);
       if (lesson < TACTICS.length) { again.joined.send("rematch"); }
     }
-    const profile = loadProfile(playerOf(key));
+    const profile = await loadProfile(await playerOf(key));
     assert.deepStrictEqual([profile.tactics, profile.guide.done, profile.coins], [0, ["tactics"], 200], "all done, and it pays nothing");
   }).timeout(40_000);
 });

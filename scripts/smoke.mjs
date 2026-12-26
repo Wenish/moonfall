@@ -37,7 +37,7 @@ await Promise.all([
 
 const server = spawn("node", ["dist/server/server.mjs"], {
   stdio: "inherit",
-  env: { ...process.env, NODE_ENV: "production" },
+  env: { ...process.env, NODE_ENV: "production", DATABASE_URL: "", STATE_DIRECTORY: "" }, // in memory, never the real database
 });
 
 const files = createServer((req, res) => {

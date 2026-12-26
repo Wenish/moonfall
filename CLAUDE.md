@@ -27,13 +27,15 @@ Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/mo
 - Asset URLs must be relative (`assets/x.glb`, not `/assets/x.glb`), or they 404 on hosts that serve the game from a subfolder.
 - Call `markConnected()` once the first state has arrived. The smoke test waits for it.
 - The server is one process: the café floor reads matches directly. Restarting it ends the matches being played.
-- Save what has to last (scores, coins, unlocks) with `src/storage.ts`, a SQLite file in `STATE_DIRECTORY`.
-  Save when it changes, not on shutdown.
+- Save what has to last (scores, coins, unlocks) with Prisma, through `src/storage.ts`: Postgres on Neon when `DATABASE_URL` is set,
+  else in memory (`src/localDatabase.ts`), as in development, tests and CI. Save when it changes, not on shutdown.
+  - Tables are in `prisma/schema.prisma`. After changing it: `npm run db:migration <name>`, read the SQL, `npx prisma generate`, and commit both. Never edit a migration that's on `main`. `npm run db:deploy` puts them on Neon: only when asked to.
+  - Everything that reads or saves is `async`. What a guest does goes through `inTurn()` or `change()` in `LobbyRoom.ts`, so it happens in the order they asked. After an `await`, check again what can have changed: they can have left.
   - Real players' data is in there: new code has to read what older versions saved. Never drop or reset it.
   - Everyone has a profile (coins, cards, decks), read and changed only through `src/profiles.ts`. The client's key in
     `localStorage` works like a password and so does the player id made from it: never put either in the room state,
     a message to others or a log. Accounts are a name and a password, hashed. Never ask for an email or other personal data.
-  - What touches two profiles, or a profile and the cashier's stock, happens in one `atomically()` (`src/storage.ts`), as `updateProfile()` does. Cards go from one player to another only with `swapCards()` in `src/profiles.ts`: never with two saves, or a crash in between doubles or loses cards. `src/trades.ts` is the server's side of a trade, `src/shared/trading.ts` its rules.
+  - What touches two profiles, or a profile and the cashier's stock, happens in one `atomically()` (`src/storage.ts`), as `updateProfile()` does. Inside it use only the `saving.db` it gives you. Cards go from one player to another only with `swapCards()` in `src/profiles.ts`: never with two saves, or a crash in between doubles or loses cards. `src/trades.ts` is the server's side of a trade, `src/shared/trading.ts` its rules.
   - Each copy of a card has a condition (`profile.copies`, rules in `src/shared/grading.ts`). `profile.cards` is how many there are: change both with `addCopy()` and `takeCopy()`.
   - Decks are `profile.decks`, up to 6. A copy of a card can be in one of them only: `freeFor()` is what a deck can have, `sellable()` what no deck has. Change them with `putDeck()`, and read the one to play with `deckToPlay()`.
   - The cashier's stock of single cards is in `src/shop.ts`, counted by card and condition (`wareKey`). `src/client/lobby.ts` puts it on the shelf.

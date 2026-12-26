@@ -10,7 +10,7 @@ import {
 import { PLANET_PILE } from "../src/shared/constants.js";
 import { AGAIN_CHANCE, GRADE_WORTH, GRADING_FEE, NEW_GRADES, gradeAt, improveChance, newCopy, readLook, readWare, wareKey, type Copy } from "../src/shared/grading.js";
 import { loadStock, restock, stock } from "../src/shop.js";
-import { db, loadPlayer, savePlayer } from "../src/storage.js";
+import { atomically, db, loadPlayer, savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
 
 const count = (deck: string[]) => deck.reduce<Record<string, number>>((all, id) => ({ ...all, [id]: (all[id] ?? 0) + 1 }), {});
@@ -180,31 +180,33 @@ describe("collecting", () => {
     assert.strictEqual(readLook(""), null);
   });
 
-  it("gives cards from before there were grades a condition, and keeps it", () => {
-    const player = playerOf("another old key of 24 letters");
-    savePlayer(player, { cards: { "cindra-m1": 3 } });
-    const { copies } = loadProfile(player);
+  it("gives cards from before there were grades a condition, and keeps it", async () => {
+    const player = await playerOf("another old key of 24 letters");
+    await savePlayer(player, { cards: { "cindra-m1": 3 } });
+    const { copies } = await loadProfile(player);
     assert.strictEqual(copies["cindra-m1"].length, 3);
-    assert.deepStrictEqual(loadProfile(player).copies, copies);
-    updateProfile(player, (profile) => { profile.coins++; });
-    assert.deepStrictEqual(loadProfile(player).copies, copies);
+    assert.deepStrictEqual((await loadProfile(player)).copies, copies);
+    await updateProfile(player, (profile) => { profile.coins++; });
+    assert.deepStrictEqual((await loadProfile(player)).copies, copies);
 
-    db.prepare("INSERT INTO stock VALUES (?, ?)").run("cindra-m2", 4);
-    loadStock();
+    await db.stock.create({ data: { card: "cindra-m2", count: 4 } });
+    await loadStock();
     const total = () => [...stock].reduce((sum, [key, count]) => sum + (readWare(key).card === "cindra-m2" ? count : 0), 0);
     assert.strictEqual(total(), 4);
-    loadStock();
+    await loadStock();
     assert.strictEqual(total(), 4, "only once");
-    for (const key of [...stock.keys()]) { restock(key, -stock.get(key)); }
+    await atomically([], async (saving) => { for (const [key, count] of [...stock]) { assert.ok(await restock(saving, key, -count)); } });
+    assert.strictEqual(stock.size, 0);
+    assert.strictEqual(await atomically([], (saving) => restock(saving, "cindra-m2/5", -1)), false, "there are none left");
   });
 
-  it("reads profiles saved by older versions", () => {
-    const player = playerOf("an old key of 24 letters");
-    savePlayer(player, { coins: 5, deck: ["gone", "cindra-m1"] });
-    assert.deepStrictEqual(loadProfile(player), { ...freshProfile(), coins: 5, decks: [{ id: 1, name: "My deck", cards: ["cindra-m1"], energy: Array(PLANET_PILE).fill("cindra-e1") }], current: 1, account: null });
-    updateProfile(player, (profile) => { profile.coins++; });
-    assert.ok(!("deck" in loadPlayer<object>(player)), "it's only saved the new way");
-    assert.strictEqual(loadProfile(player).decks.length, 1);
+  it("reads profiles saved by older versions", async () => {
+    const player = await playerOf("an old key of 24 letters");
+    await savePlayer(player, { coins: 5, deck: ["gone", "cindra-m1"] });
+    assert.deepStrictEqual(await loadProfile(player), { ...freshProfile(), coins: 5, decks: [{ id: 1, name: "My deck", cards: ["cindra-m1"], energy: Array(PLANET_PILE).fill("cindra-e1") }], current: 1, account: null });
+    await updateProfile(player, (profile) => { profile.coins++; });
+    assert.ok(!("deck" in await loadPlayer<object>(player)), "it's only saved the new way");
+    assert.strictEqual((await loadProfile(player)).decks.length, 1);
   });
 
   it("lets each copy of a card be in one deck only", () => {
@@ -291,11 +293,11 @@ describe("collecting in the café", () => {
     again.lobby.send("opened", { id: "another" });
     again.lobby.send("starter", { planets: ["cindra", "nocthra"] });
     await until("all of it is handled", () => again.got.denied.length === 1);
-    assert.deepStrictEqual(loadProfile(playerOf(key)).unopened, unopened);
-    assert.deepStrictEqual(loadProfile(playerOf(key)).cards, cards);
-    assert.strictEqual(loadProfile(playerOf(key)).coins, coins);
+    assert.deepStrictEqual((await loadProfile(await playerOf(key))).unopened, unopened);
+    assert.deepStrictEqual((await loadProfile(await playerOf(key))).cards, cards);
+    assert.strictEqual((await loadProfile(await playerOf(key))).coins, coins);
     again.lobby.send("opened", { id: unopened.id });
-    await until("it's opened", () => !loadProfile(playerOf(key)).unopened);
+    await until("it's opened", async () => !(await loadProfile(await playerOf(key))).unopened);
   });
 
   it("buys spare cards from players, and sells only those", async () => {
@@ -310,7 +312,7 @@ describe("collecting in the café", () => {
     await until("nobody sold one yet", () => buyer.got.denied.length === 1);
     buyer.lobby.send("buy", { card });
     await until("old pages are told", () => buyer.got.denied.some((reason) => /Reload/.test(reason)));
-    updateProfile(playerOf(seller.key), (profile) => { for (let id = 1; id <= 5; id++) { addCopy(profile, card, id === 5 ? { id, grade: 9, graded: true } : { id, grade: 3, graded: false }); } });
+    await updateProfile(await playerOf(seller.key), (profile) => { for (let id = 1; id <= 5; id++) { addCopy(profile, card, id === 5 ? { id, grade: 9, graded: true } : { id, grade: 3, graded: false }); } });
     seller.lobby.send("sell", { card, ids: [1, 1, 77] });
     await until("one they don't have is refused", () => seller.got.denied.length === 1);
     const [own] = seller.got.profile.decks[0].cards;
@@ -323,8 +325,8 @@ describe("collecting in the café", () => {
     buyer.lobby.send("buy", { ware });
     await until("one is bought", () => buyer.got.profile.cards[card] === 1 && buyer.lobby.state.stock.get(ware) === 2);
     assert.strictEqual(buyer.got.profile.coins, START_COINS - CARD_PRICE.rare);
-    assert.strictEqual(db.prepare("SELECT count FROM stock WHERE card = ?").get(ware).count, 2, "it's saved");
-    updateProfile(playerOf(buyer.key), (profile) => { profile.coins = 1000; });
+    assert.strictEqual((await db.stock.findUnique({ where: { card: ware } })).count, 2, "it's saved");
+    await updateProfile(await playerOf(buyer.key), (profile) => { profile.coins = 1000; });
     buyer.lobby.send("buy", { ware: prized });
     await until("the graded one is bought", () => buyer.got.profile.copies[card].some((copy) => copy.graded && copy.grade === 9));
     assert.strictEqual(buyer.got.profile.coins, 1000 - CARD_PRICE.rare * GRADE_WORTH[8]);
@@ -340,7 +342,7 @@ describe("collecting in the café", () => {
     const results: any[] = [];
     lobby.onMessage("graded", (result: any) => { results.push(result); });
     const card = "cindra-m6";
-    updateProfile(playerOf(key), (profile) => {
+    await updateProfile(await playerOf(key), (profile) => {
       profile.starter = true;
       profile.coins = GRADING_FEE.rare;
       addCopy(profile, card, { id: 1, grade: 4, graded: false });
@@ -348,7 +350,7 @@ describe("collecting in the café", () => {
     });
     lobby.send("grade", { card, id: 1 });
     await until("it's graded", () => results.length === 1);
-    const saved = loadProfile(playerOf(key));
+    const saved = await loadProfile(await playerOf(key));
     assert.strictEqual(saved.coins, 0);
     assert.deepStrictEqual(saved.copies[card], [{ id: 1, grade: results[0].grade, graded: true }, { id: 2, grade: 4, graded: false }]);
     assert.ok(results[0].from === 4 && results[0].grade >= 4);
@@ -356,7 +358,7 @@ describe("collecting in the café", () => {
     lobby.send("grade", { card, id: 2 });
     lobby.send("grade", { card, id: 3 });
     await until("a second time, without coins, or one that's not there is refused", () => got.denied.length === 3);
-    assert.deepStrictEqual(loadProfile(playerOf(key)), saved);
+    assert.deepStrictEqual(await loadProfile(await playerOf(key)), saved);
   });
 
   it("sells energy boosters for coins only, and grades what's in them", async () => {
@@ -365,7 +367,7 @@ describe("collecting in the café", () => {
     lobby.onMessage("graded", (result: any) => { results.push(result); });
     lobby.send("starter", { planets: ["cindra", "nocthra"] });
     await until("the deck is there", () => got.profile.starter);
-    updateProfile(playerOf(key), (profile) => { profile.packs = 1; });
+    await updateProfile(await playerOf(key), (profile) => { profile.packs = 1; });
     lobby.send("booster", { planet: "energy", known });
     await until("the booster is there", () => got.profile.unopened);
     assert.deepStrictEqual([got.profile.coins, got.profile.packs], [START_COINS - ENERGY_BOOSTER_PRICE, 1], "the free one is for planet boosters");
@@ -376,7 +378,7 @@ describe("collecting in the café", () => {
     lobby.send("grade", { card, id: copy.id });
     await until("a common energy card is graded", () => results.length === 1 && got.profile.copies[card].some((own) => own.id === copy.id && own.graded));
     assert.strictEqual(got.profile.coins, START_COINS - ENERGY_BOOSTER_PRICE - GRADING_FEE.common);
-    updateProfile(playerOf(key), (profile) => { profile.coins = ENERGY_BOOSTER_PRICE - 1; });
+    await updateProfile(await playerOf(key), (profile) => { profile.coins = ENERGY_BOOSTER_PRICE - 1; });
     lobby.send("booster", { planet: "energy", known });
     await until("it isn't given away", () => got.denied.length === 1);
   });
@@ -386,12 +388,12 @@ describe("collecting in the café", () => {
     lobby.send("starter", { planets: ["cindra", "nocthra"] });
     await until("the energy deck comes with the deck", () => got.profile.decks[0]?.energy.length === PLANET_PILE);
     const [deck] = got.profile.decks;
-    updateProfile(playerOf(key), (profile) => { addCopy(profile, "cindra-e4", { id: 7, grade: 5, graded: false }); });
+    await updateProfile(await playerOf(key), (profile) => { addCopy(profile, "cindra-e4", { id: 7, grade: 5, graded: false }); });
     lobby.send("deck", { ...deck, energy: ["cindra-e4", "cindra-e4", ...deck.energy.slice(0, 10)] });
     await until("it's saved, with the one they own", () => copiesIn(got.profile.decks[0].energy, "cindra-e4") === 1 && got.profile.decks[0].energy.length === PLANET_PILE);
     lobby.send("sell", { card: "cindra-e4", ids: [7] });
     await until("it stays", () => got.denied.length === 1);
-    assert.strictEqual(loadProfile(playerOf(key)).cards["cindra-e4"], 1);
+    assert.strictEqual((await loadProfile(await playerOf(key))).cards["cindra-e4"], 1);
   });
 
   it("sells single cards, and saves only decks of owned cards", async () => {
@@ -402,7 +404,7 @@ describe("collecting in the café", () => {
     const better = [...cards.slice(0, DECK_MIN - 1), "cindra-m6"];
     lobby.send("deck", { id: 1, name: "Better", cards: better, energy });
     await until("a card they don't own is refused", () => got.denied.length === 1);
-    restock("cindra-m6/5", 1);
+    await atomically([], (saving) => restock(saving, "cindra-m6/5", 1));
     lobby.send("buy", { ware: "constructor/5" });
     lobby.send("buy", { ware: "cindra-m6/5" });
     await until("the card is bought", () => got.profile.cards["cindra-m6"] === 1);
@@ -483,7 +485,7 @@ describe("collecting in the café", () => {
     cafe.state.seconds = 1;
     await until("the deck is dealt", () => deck);
     assert.deepStrictEqual(deck, [...got.profile.decks[0].cards].sort());
-    assert.ok(!JSON.stringify(match.state.toJSON()).includes(playerOf(key)));
+    assert.ok(!JSON.stringify(match.state.toJSON()).includes(await playerOf(key)));
     (cafe as any).actions[0] = 3; // took part
     await until("the match ends", () => {
       if (cafe.state.phase === "playing" && cafe.match.turn === 0) { match.send("endTurn"); }
@@ -491,14 +493,14 @@ describe("collecting in the café", () => {
     });
     assert.strictEqual(reward.reward.coins, COINS.botLoss);
     assert.strictEqual(reward.profile.coins, START_COINS + COINS.botLoss);
-    assert.strictEqual(loadProfile(playerOf(key)).stamps, 1);
+    assert.strictEqual((await loadProfile(await playerOf(key))).stamps, 1);
   });
 
   it("saves nothing when a change is refused", async () => {
     const { lobby, got, key } = await enter();
-    updateProfile(playerOf(key), (profile) => { profile.starter = true; profile.coins = 10; });
+    await updateProfile(await playerOf(key), (profile) => { profile.starter = true; profile.coins = 10; });
     lobby.send("booster", { planet: "cindra", known });
     await until("it's refused", () => got.denied.length === 1);
-    assert.strictEqual(loadProfile(playerOf(key)).coins, 10);
+    assert.strictEqual((await loadProfile(await playerOf(key))).coins, 10);
   });
 });

@@ -7,3 +7,5 @@ dist
 *.pem
 .DS_Store
 __pycache__
+.neon
+src/generated

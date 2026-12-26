@@ -7,12 +7,14 @@ around the café with everyone else, open boosters, trade cards and build decks.
 
 ## Start
 
-Needs Node 22+ (npm comes with it) and Chrome (for the smoke test).
+Needs Node 22.12+ (npm comes with it) and Chrome (for the smoke test).
 
 ```sh
 npm install
 npm start        # http://localhost:5173, open two tabs to play against yourself
 ```
+
+There's no database to set up: a Postgres in memory comes with it, and starts empty every time.
 
 ## Develop
 
@@ -23,6 +25,7 @@ npm start        # http://localhost:5173, open two tabs to play against yourself
 | Folder | What's in it |
 |---|---|
 | `src/shared/` | the rules and cards, used by server and browser |
+| `prisma/` | the database: its schema and migrations, with [Prisma](https://prisma.io) |
 | `src/rooms/` | the server, with [Colyseus](https://colyseus.io) |
 | `src/client/` | the browser, drawn with [PixiJS](https://pixijs.com) and `@pixi/3d` |
 | `test/` | the tests |
@@ -31,12 +34,26 @@ npm start        # http://localhost:5173, open two tabs to play against yourself
 
 ## Host
 
-The server and the client are hosted separately.
+The server and the client are hosted separately. Players' data is in Postgres on [Neon](https://neon.com).
+
+| Variable of the server | What it is |
+|---|---|
+| `DATABASE_URL` | Neon's pooled address, for the game. **Without it nothing is saved** |
+| `DATABASE_URL_UNPOOLED` | Neon's direct address, for migrations |
+
+`neon env pull` writes both into `.env.local`. The game doesn't read that file by itself, so it can't happen by accident.
 
 ```sh
-# Server, on port 2567. STATE_DIRECTORY is an existing folder for the database: without it, nothing is saved.
+# Server, on port 2567, with the variables set. Migrations come first, on every deploy.
 npm run build
-STATE_DIRECTORY=/path/to/data NODE_ENV=production node dist/server/server.mjs
+npm run db:deploy
+NODE_ENV=production node dist/server/server.mjs
+
+# The same on your computer, with the real database
+NODE_ENV=production node --env-file=.env.local dist/server/server.mjs
+
+# Once, when there's a game.db from before Neon: copies it over, and replaces nothing
+npm run db:import path/to/game.db
 
 # Client: static files in dist/client, for any web host
 VITE_ENDPOINT=https://your-server npm run build:client

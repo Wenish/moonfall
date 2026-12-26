@@ -1,11 +1,9 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
 // Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]
-// Two browsers play on a server of their own, whose database lies in a temporary folder, with coins and cards to look at.
+// Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { matchMaker } from "colyseus";
@@ -13,8 +11,7 @@ import { matchMaker } from "colyseus";
 const [out = ".smoke/states", ...only] = process.argv.slice(2);
 const wants = (part) => only.length === 0 || only.includes(part);
 mkdirSync(out, { recursive: true });
-const state = mkdtempSync(join(tmpdir(), "moonhold-"));
-process.env.STATE_DIRECTORY = state;
+Object.assign(process.env, { DATABASE_URL: "", STATE_DIRECTORY: "" }); // never the real one
 
 const BROWSER = { channel: "chrome" };
 const WIDTH = 1280, HEIGHT = 720;
@@ -24,9 +21,10 @@ await server.listen();
 const { port } = server.httpServer.address();
 const { CARDS } = await server.ssrLoadModule("/src/shared/cards.ts");
 const { freshProfile, starterDeck, addCopy, putDeck } = await server.ssrLoadModule("/src/shared/collection.ts");
+const { savePlayer } = await server.ssrLoadModule("/src/storage.ts");
 
 /** A guest with a starter deck, coins, and one or two of most cards, some of them worn and some graded. */
-function guest(key, planets, change = () => {}) {
+async function guest(key, planets, change = () => {}) {
   const profile = { ...freshProfile(), starter: true, coins: 5000, packs: 2, stamps: 3 };
   Object.keys(CARDS).forEach((id, i) => {
     if (i % 5 === 4) { return; }
@@ -36,18 +34,14 @@ function guest(key, planets, change = () => {}) {
   putDeck(profile, { id: 1, name: "Starter deck", cards, energy: [] });
   for (const id of cards) { while ((profile.cards[id] ?? 0) < 2) { addCopy(profile, id, { id: 9000 + Math.floor(Math.random() * 1000), grade: 8, graded: false }); } }
   change(profile);
-  const db = new DatabaseSync(join(state, "game.db"));
-  db.exec("PRAGMA busy_timeout = 4000");
-  db.prepare("INSERT OR REPLACE INTO players VALUES (?, ?)").run(createHash("sha256").update(key).digest("hex"), JSON.stringify(profile));
-  db.close();
+  await savePlayer(createHash("sha256").update(key).digest("hex"), profile);
 }
-await server.ssrLoadModule("/src/storage.ts").catch(() => {});
 
 const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", "--use-angle=metal", "--mute-audio"] });
 const problems = [];
 async function open(n, planets, change, phone) {
   const key = String(n).repeat(48);
-  guest(key, planets, change);
+  await guest(key, planets, change);
   const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: WIDTH, height: HEIGHT } });
   await context.addInitScript((guest) => localStorage.setItem("moonhold-key", JSON.stringify({ guest })), key);
   const page = await context.newPage();
@@ -264,7 +258,6 @@ try {
 } catch (err) { problems.push(err.message); } finally {
   await browser.close();
   await server.close();
-  rmSync(state, { recursive: true, force: true });
 }
 if (problems.length) { console.error([...new Set(problems)].join("\n")); }
 process.exit(problems.length ? 1 : 0);

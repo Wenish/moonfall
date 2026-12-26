@@ -63,7 +63,7 @@ describe("CafeRoom", () => {
   it("shows everyone the condition of a card once it's played, and the owner before", async () => {
     const room = await colyseus.createRoom("cafe", {}) as unknown as CafeRoom;
     const player = "tester-with-worn-cards";
-    updateProfile(player, (profile) => {
+    await updateProfile(player, (profile) => {
       const cards = starterDeck(["cindra", "vitrix"]);
       putDeck(profile, { id: 1, name: "Worn", cards, energy: [] });
       cards.forEach((card, id) => addCopy(profile, card, { id, grade: 1 + (id % 10), graded: id % 2 === 1 }));
@@ -221,8 +221,8 @@ describe("CafeRoom", () => {
   });
 
   /** A player with a deck of each pair of planets, the second one used last. */
-  function withDecks(player: string) {
-    updateProfile(player, (profile) => {
+  async function withDecks(player: string) {
+    await updateProfile(player, (profile) => {
       profile.starter = true;
       ([["cindra", "vitrix"], ["mosshara", "nocthra"]] as const).forEach((planets, i) => {
         // the café's own monsters are in both, so there are two pairs of them
@@ -235,7 +235,7 @@ describe("CafeRoom", () => {
   }
 
   it("counts down once two players sit there, and plays with the decks they switched to until then", async () => {
-    const [one, two] = [withDecks("switches-decks"), withDecks("keeps-the-last-deck")];
+    const [one, two] = [await withDecks("switches-decks"), await withDecks("keeps-the-last-deck")];
     const room = await colyseus.createRoom("cafe", {}) as unknown as CafeRoom;
     const a = await colyseus.connectTo(room as any, { player: one }), b = await colyseus.connectTo(room as any, { player: two });
     for (const client of [a, b]) { client.onMessage("*", () => {}); }
@@ -247,8 +247,8 @@ describe("CafeRoom", () => {
     b.send("pickDeck", { id: "1" });
     await until("the match starts", () => b.state.phase === "playing");
     assert.deepStrictEqual(room.match.sides.map(({ planets }) => planets), [["cindra", "vitrix"], ["mosshara", "nocthra"]]);
-    await until("it's the deck they used last now", () => loadProfile(one).current === 1);
-    assert.deepStrictEqual(planetsOf(loadProfile(one).decks[0].cards), ["cindra", "vitrix"]);
+    await until("it's the deck they used last now", async () => (await loadProfile(one)).current === 1);
+    assert.deepStrictEqual(planetsOf((await loadProfile(one)).decks[0].cards), ["cindra", "vitrix"]);
     assert.ok(!JSON.stringify(b.state.toJSON()).includes("Number"), "nobody else learns the names of their decks");
   });
 

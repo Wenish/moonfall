@@ -25,6 +25,17 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - A paid booster stays in `profile.unopened` until all its cards are turned, so a lost connection loses nothing.
 - Trades aren't limited against second accounts yet.
 
+## Database
+- Prisma stays on version 7: Neon's adapter and the one for PGlite (Postgres in memory) are made for it. `prisma@latest` is 8, which works differently.
+- Migrations need `DATABASE_URL_UNPOOLED`. `prisma.config.ts` gives the address only to `migrate deploy`, `status` and `resolve`, so `migrate dev` and `reset` can't empty the real database.
+- `db:migration` compares the schema with the last commit: commit a schema and its migration together.
+- `atomically()` locks players with `pg_advisory_xact_lock`, always in the same order. In memory there's one connection, so tests can't show a missing lock.
+- In memory, using the global `db` inside `atomically()` waits for itself until it times out.
+- No top-level `await` in what the tests load: mocha then loads Colyseus in a way that breaks it.
+- Prisma's client sets a global `__dirname`, which keeps Colyseus from starting. `storage.ts` removes it.
+- `STATE_DIRECTORY` keeps the local database in a folder. `trading.test.ts` uses it to kill a server during a trade.
+- Colyseus reads `.env` and `.env.<NODE_ENV>` by itself. Keep Neon's address in `.env.local`, which it doesn't read.
+
 ## Client
 - Events arrive before the state that goes with them: in `showEvent`, `match` is still the one from before.
 - The dash in `reach()` is timed to `resolveClash` in `CafeRoom`: change both together.

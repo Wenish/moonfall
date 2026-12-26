@@ -2,8 +2,9 @@ import { Room, type Client, type Delayed } from "colyseus";
 import { CafeState, ChainState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
 import { nextAction } from "../shared/bot.js";
 import { loadProfile, updateProfile } from "../profiles.js";
+import { settled, whatFailed } from "../storage.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../shared/cards.js";
-import { MIN_ACTIONS, autoEnergy, buildDeck, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck } from "../shared/collection.js";
+import { MIN_ACTIONS, autoEnergy, buildDeck, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
 import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
 import { BOT_NAME, GUEST_NAMES } from "../shared/lobby.js";
 import {
@@ -90,6 +91,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** What was left of the turn when a showdown stopped its clock. */
   private turnSeconds = 0;
   private first = Math.random() < 0.5 ? 0 : 1;
+  /** Who the match that's about to start is for, while their decks are read. "" when none is. */
+  private starting = "";
 
   messages = {
     /** Sent once the client listens to messages, so it can't miss its first hand. */
@@ -191,6 +194,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     if (this.clients.length > 0 && !this.seats.some(Boolean)) { this.disconnect(); }
   }
 
+  /** What was just earned still gets saved. */
+  async onDispose() { await settled(); }
+
   /** Where a player sits in this match, or -1. */
   seatOf(player: string) { return this.players.indexOf(player); }
 
@@ -228,15 +234,27 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     }
   }
 
-  protected startMatch() {
+  /** Who sits where, which can change while decks are read. */
+  private sitting() { return this.seats.map((id, seat) => `${id} ${this.state.sides[seat].bot}`).join(); }
+
+  /** Reads the players' decks, then starts the match, unless someone came or left meanwhile. */
+  protected async startMatch() {
+    const who = this.sitting();
+    if (this.starting === who) { return; }
+    this.starting = who;
     this.countdown?.clear();
+    const profiles = await this.readProfiles();
+    if (this.starting !== who) { return; }
+    this.starting = "";
+    if (this.sitting() !== who) { return; }
+    if (this.match) { this.first = 1 - this.first; } // a rematch
     this.lock();
     this.maxClients = 2 + SPECTATORS;
     for (const side of this.state.sides) { side.rematch = false; }
     this.againstBot = this.state.sides.some((side) => side.bot);
     this.actions = [0, 0];
     this.state.plays.clear();
-    this.match = this.deal();
+    this.match = this.deal(profiles);
     this.match.sides.forEach(({ planets, energies }, seat) => {
       const side = this.state.sides[seat];
       side.planets.clear();
@@ -248,9 +266,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.beginTurn();
   }
 
+  /** Both players' profiles, null for bots. When one can't be read they play with a borrowed deck. */
+  protected readProfiles(): Promise<(Profile | null)[]> {
+    return Promise.all(this.players.map((player) => player ? loadProfile(player).catch((e): null => { console.error("deck:", whatFailed(e)); return null; }) : null));
+  }
+
   /** A new match with both players' decks. */
-  protected deal(): Match {
-    this.seats.forEach((_, seat) => { [this.decks[seat], this.energies[seat], this.looks[seat]] = this.personalDecks(seat); });
+  protected deal(profiles: (Profile | null)[]): Match {
+    this.seats.forEach((_, seat) => { [this.decks[seat], this.energies[seat], this.looks[seat]] = this.personalDecks(seat, profiles[seat]); });
     this.state.sides.forEach((side, seat) => {
       if (side.bot) {
         // a new player's starter deck meets another one, a real collection meets the best cards
@@ -272,17 +295,20 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   protected think(seat: number): Action | null { return nextAction(this.match, seat); }
 
   /** The deck a player picked or played last, its energy deck and how its cards look, or borrowed ones when they have none. */
-  private personalDecks(seat: number): [deck: string[], energy: string[], looks: Record<string, string[]>] {
-    if (this.players[seat]) {
-      const profile = loadProfile(this.players[seat]), deck = deckToPlay(profile, this.picked[seat]);
+  private personalDecks(seat: number, profile: Profile | null): [deck: string[], energy: string[], looks: Record<string, string[]>] {
+    if (profile) {
+      const deck = deckToPlay(profile, this.picked[seat]);
       if (deck) {
-        if (profile.current !== deck.id) { updateProfile(this.players[seat], (saved) => { saved.current = deck.id; }); }
+        if (profile.current !== deck.id) { this.save(updateProfile(this.players[seat], (saved) => { saved.current = deck.id; })); }
         return [deck.cards, deck.energy, deckLooks(profile, deck.cards)];
       }
     }
     const deck = starterDeck(choosePlanets([...this.state.sides[seat].planets]));
     return [deck, autoEnergy(deck, {}), {}];
   }
+
+  /** The match goes on while this is saved. */
+  protected save(saving: Promise<unknown>) { saving.catch((e) => console.error("match:", whatFailed(e))); }
 
   /** Coins and a stamp for who stayed until the end and took part. */
   protected pay() {
@@ -291,15 +317,19 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.players.forEach((player, seat) => {
       if (!player || this.actions[seat] < MIN_ACTIONS) { return; }
       const today = new Date().toISOString().slice(0, 10);
-      const reward = updateProfile(player, (profile) => { finishStep(profile, "match"); return payMatch(profile, this.match.winner === seat, this.againstBot, today); });
-      this.clients.getById(this.seats[seat])?.send("reward", { reward, profile: loadProfile(player) });
+      // a rematch can change these before it's saved
+      const won = this.match.winner === seat, { againstBot } = this, id = this.seats[seat];
+      this.save((async () => {
+        const reward = await updateProfile(player, (profile) => { finishStep(profile, "match"); return payMatch(profile, won, againstBot, today); });
+        const profile = await loadProfile(player);
+        this.clients.getById(id)?.send("reward", { reward, profile });
+      })());
     });
   }
 
   private tryRematch() {
     const { sides } = this.state;
     if (sides.every((side) => side.bot || side.rematch) && sides.some((side) => side.rematch)) {
-      this.first = 1 - this.first;
       this.startMatch();
     }
   }

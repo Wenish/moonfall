@@ -15,11 +15,14 @@ export class LessonRoom extends CafeRoom {
     this.state.lesson = true;
   }
 
-  onJoin(client: Client, options: any) {
+  async onJoin(client: Client, options: any) {
     super.onJoin(client, options);
     this.seatBot(1);
-    this.startMatch();
+    await this.startMatch();
   }
+
+  /** Nobody plays with their own cards here. */
+  protected readProfiles() { return Promise.resolve([null, null]); }
 
   protected deal(): Match { return this.dealt(createLesson(this.match?.nextId)); }
 
@@ -34,6 +37,6 @@ export class LessonRoom extends CafeRoom {
   /** It pays nothing, but it's one of the first steps. */
   protected pay() {
     const [player] = this.players;
-    if (player) { updateProfile(player, (profile) => finishStep(profile, "lesson")); }
+    if (player) { this.save(updateProfile(player, (profile) => finishStep(profile, "lesson"))); }
   }
 }

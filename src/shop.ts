@@ -1,8 +1,6 @@
 import { isCard } from "./shared/collection.js";
 import { newCopy, readWare, wareKey } from "./shared/grading.js";
-import { atomically, db } from "./storage.js";
-
-const save = db.prepare("INSERT INTO stock VALUES (?, ?) ON CONFLICT (card) DO UPDATE SET count = excluded.count");
+import { atomically, type Saving } from "./storage.js";
 
 /**
  * The single cards the cashier has: what players sold, less what others bought. Every café floor shares it.
@@ -10,23 +8,35 @@ const save = db.prepare("INSERT INTO stock VALUES (?, ?) ON CONFLICT (card) DO U
  */
 export const stock = new Map<string, number>();
 
-/** Puts copies of a kind on the shelf, or takes them off. */
-export function restock(key: string, by: number) {
-  const count = (stock.get(key) ?? 0) + by;
-  save.run(key, count);
-  if (count > 0) { stock.set(key, count); } else { stock.delete(key); }
+/** Puts copies of a kind on the shelf, or takes them off. Returns false, with nothing changed, when there aren't enough. */
+export async function restock({ db, afterwards }: Saving, key: string, by: number): Promise<boolean> {
+  if (by < 0) {
+    const { count } = await db.stock.updateMany({ where: { card: key, count: { gte: -by } }, data: { count: { increment: by } } });
+    if (!count) { return false; }
+  } else {
+    await db.stock.upsert({ where: { card: key }, create: { card: key, count: by }, update: { count: { increment: by } } });
+  }
+  afterwards(() => {
+    const count = (stock.get(key) ?? 0) + by;
+    if (count > 0) { stock.set(key, count); } else { stock.delete(key); }
+  });
+  return true;
 }
 
 /** Reads what was saved. Cards sold before there were grades get their condition now. */
-export function loadStock() {
-  stock.clear();
-  const rows = db.prepare("SELECT card, count FROM stock WHERE count > 0").all() as { card: string; count: number }[];
-  for (const { card, count } of rows) { if (isCard(readWare(card)?.card)) { stock.set(card, count); } }
-  atomically(() => {
-    for (const { card, count } of rows.filter((row) => isCard(row.card))) {
-      for (let i = 0; i < count; i++) { restock(wareKey(card, newCopy(Math.random)), 1); }
-      save.run(card, 0);
+export async function loadStock() {
+  const rows = await atomically(["stock"], async (saving) => {
+    const { stock: table } = saving.db;
+    const old = (await table.findMany({ where: { count: { gt: 0 } } })).filter((row) => isCard(row.card));
+    for (const { card, count } of old) {
+      for (let i = 0; i < count; i++) { await restock(saving, wareKey(card, newCopy(Math.random)), 1); }
+      await table.update({ where: { card }, data: { count: 0 } });
     }
+    return table.findMany({ where: { count: { gt: 0 } } });
   });
+  stock.clear();
+  for (const { card, count } of rows) { if (isCard(readWare(card)?.card)) { stock.set(card, count); } }
 }
-loadStock();
+
+/** The shelf is filled once this is through. When the database can't be read, the server stops right at its start. */
+export const opened = loadStock();

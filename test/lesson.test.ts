@@ -129,9 +129,9 @@ describe("LessonRoom", () => {
 });
 
 describe("first steps", () => {
-  it("are put away for regulars who played before there was a list", () => {
-    savePlayer("regular", { coins: 40, starter: true });
-    assert.deepStrictEqual(loadProfile("regular").guide, { done: ["starter"], hidden: true });
-    assert.deepStrictEqual(loadProfile("nobody-yet").guide, { done: [], hidden: false });
+  it("are put away for regulars who played before there was a list", async () => {
+    await savePlayer("regular", { coins: 40, starter: true });
+    assert.deepStrictEqual((await loadProfile("regular")).guide, { done: ["starter"], hidden: true });
+    assert.deepStrictEqual((await loadProfile("nobody-yet")).guide, { done: [], hidden: false });
   });
 });

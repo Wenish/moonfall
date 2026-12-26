@@ -1,6 +1,7 @@
 import { loadProfile, swapCards } from "./profiles.js";
 import { TRADE_ASK_SECONDS, TRADE_NO_SECONDS, TRADE_PAUSE_MS, givable, readOffer, type Offered, type TradeCard, type TradeEnd, type TradeView } from "./shared/trading.js";
 import { WEAR_LOOKS } from "./shared/grading.js";
+import { whatFailed } from "./storage.js";
 
 /** What trades need from the café floor they're on. Guests are named by their session. */
 export interface Floor {
@@ -13,7 +14,7 @@ export interface Floor {
   /** Shows everyone on the floor who trades. */
   show: (guest: string, trading: boolean) => void;
   /** Tells a guest what they have now. */
-  refresh: (guest: string) => void;
+  refresh: (guest: string) => Promise<void>;
 }
 
 interface Side { guest: string; player: string; offer: Offered[]; ready: boolean; }
@@ -22,6 +23,7 @@ interface Trade { sides: [Side, Side]; rev: number; changedAt: number; }
 /**
  * The trades of one floor. Nothing here owns a card: it only holds what each side says it offers. The cards stay in
  * their owner's profile until `swapCards` moves them all at once, so a trade that ends in any other way changes nothing.
+ * Reading profiles takes a moment, so everything here happens one after the other, in the order it was asked for.
  */
 export class Trades {
   /** Who each guest asked last, and until when they can answer. */
@@ -29,11 +31,19 @@ export class Trades {
   /** Until when someone who said no can't be asked again, by who asked and who that was. */
   private refused = new Map<string, number>();
   private trades = new Map<string, Trade>();
+  private queue: Promise<void> = Promise.resolve();
 
   constructor(private floor: Floor) {}
 
+  private inTurn(job: () => void | Promise<void>): Promise<void> {
+    this.queue = this.queue.then(job).catch((e) => console.error("trade:", whatFailed(e)));
+    return this.queue;
+  }
+
   /** Asks another guest to trade. When they asked first, this is a yes. */
-  ask(from: string, to: unknown, now: number) {
+  ask(from: string, to: unknown, now: number) { return this.inTurn(() => this.asked(from, to, now)); }
+
+  private async asked(from: string, to: unknown, now: number) {
     const { floor } = this;
     if (typeof to !== "string" || from === to || !floor.free(from) || this.trades.has(from)) { return; }
     const no = (reason: string) => floor.send(from, "tradeRefused", { guest: to, reason });
@@ -41,11 +51,14 @@ export class Trades {
     if (!floor.free(to) || this.trades.has(to)) { return no(`${floor.name(to)} is busy right now`); }
     if (floor.player(from) === floor.player(to)) { return no("That's you, in another window"); }
     for (const guest of [from, to]) {
-      const why = this.whyNot(floor.player(guest));
+      const why = await this.whyNot(floor.player(guest));
       if (why) { return no(guest === from ? `${why} first` : `${floor.name(to)} can't trade yet`); }
     }
+    // either can have left or sat down while that was looked up
+    if (!floor.free(from)) { return; }
+    if (!floor.free(to)) { return no(`${floor.name(to)} is busy right now`); }
     const theirs = this.asks.get(to);
-    if (theirs?.to === from && theirs.until > now) { this.start(from, to, now); return; }
+    if (theirs?.to === from && theirs.until > now) { return this.start(from, to, now); }
     if ((this.refused.get(`${from} ${to}`) ?? 0) > now) { return no(`${floor.name(to)} doesn't want to trade now`); }
     const mine = this.asks.get(from);
     if (mine && mine.until > now) {
@@ -57,31 +70,37 @@ export class Trades {
   }
 
   /** The answer to someone who asked. */
-  answer(guest: string, to: unknown, yes: boolean, now: number) {
+  answer(guest: string, to: unknown, yes: boolean, now: number) { return this.inTurn(() => this.answered(guest, to, yes, now)); }
+
+  private async answered(guest: string, to: unknown, yes: boolean, now: number) {
     if (typeof to !== "string") { return; }
     const ask = this.asks.get(to);
     if (ask?.to !== guest || ask.until <= now) {
       if (yes) { this.floor.send(guest, "tradeRefused", { guest: to, reason: "That was too long ago. Ask them yourself" }); }
       return;
     }
-    if (yes) { this.ask(guest, to, now); return; }
+    if (yes) { return this.asked(guest, to, now); }
     this.asks.delete(to);
     this.refused.set(`${to} ${guest}`, now + TRADE_NO_SECONDS * 1000);
     this.floor.send(to, "tradeRefused", { guest, reason: `${this.floor.name(guest)} doesn't want to trade now` });
   }
 
   /** Puts these cards in, in place of the ones before. Then both have to agree again. */
-  offer(guest: string, data: unknown, now: number) {
+  offer(guest: string, data: unknown, now: number) { return this.inTurn(() => this.offered(guest, data, now)); }
+
+  private async offered(guest: string, data: unknown, now: number) {
     const trade = this.trades.get(guest), offer = readOffer(data);
     if (!trade || !offer) { return; }
     const [mine] = this.sidesFor(trade, guest);
-    mine.offer = this.real(mine, offer);
+    mine.offer = await this.real(mine, offer);
     this.changed(trade, now);
-    this.tell(trade, mine.offer.length < offer.length ? { [guest]: "Cards in your deck stay with you" } : {});
+    await this.tell(trade, mine.offer.length < offer.length ? { [guest]: "Cards in your deck stay with you" } : {});
   }
 
   /** Agrees to what's there at `rev`, or takes that back. With both agreed the cards change hands. */
-  ready(guest: string, data: any, now: number) {
+  ready(guest: string, data: any, now: number) { return this.inTurn(() => this.agreed(guest, data, now)); }
+
+  private async agreed(guest: string, data: any, now: number) {
     const trade = this.trades.get(guest);
     if (!trade) { return; }
     const [mine, theirs] = this.sidesFor(trade, guest);
@@ -89,15 +108,20 @@ export class Trades {
     // agreeing to something that changed in the meantime doesn't count
     const counts = !yes || (data.rev === trade.rev && now - trade.changedAt >= TRADE_PAUSE_MS && mine.offer.length + theirs.offer.length > 0);
     if (counts) { mine.ready = yes; }
-    if (mine.ready && theirs.ready) { this.swap(trade, now); } else { this.tell(trade); }
+    if (mine.ready && theirs.ready) { await this.swap(trade, now); } else { await this.tell(trade); }
   }
 
   /** Ends a guest's trade, and forgets who they asked and who asked them. */
   leave(guest: string, reason = "The trade was called off") {
+    const name = this.floor.name(guest); // they can be gone when it's their turn
+    return this.inTurn(() => this.left(guest, name, reason));
+  }
+
+  private left(guest: string, name: string, reason: string) {
     for (const [from, { to }] of this.asks) {
       if (from !== guest && to !== guest) { continue; }
       this.asks.delete(from);
-      if (from === guest) { this.floor.send(to, "tradeAskOver", { guest }); } else { this.floor.send(from, "tradeRefused", { guest, reason: `${this.floor.name(guest)} is busy right now` }); }
+      if (from === guest) { this.floor.send(to, "tradeAskOver", { guest }); } else { this.floor.send(from, "tradeRefused", { guest, reason: `${name} is busy right now` }); }
     }
     const trade = this.trades.get(guest);
     if (trade) { this.end(trade, () => ({ reason })); }
@@ -106,24 +130,23 @@ export class Trades {
   /** Someone is gone for good. */
   forget(guest: string, reason: string) {
     this.leave(guest, reason);
-    for (const pair of this.refused.keys()) { if (pair.split(" ").includes(guest)) { this.refused.delete(pair); } }
+    return this.inTurn(() => { for (const pair of this.refused.keys()) { if (pair.split(" ").includes(guest)) { this.refused.delete(pair); } } });
   }
 
-  private whyNot(player: string): string | null {
-    const { starter, unopened } = loadProfile(player);
+  private async whyNot(player: string): Promise<string | null> {
+    const { starter, unopened } = await loadProfile(player);
     return !starter ? "Take your free starter deck" : unopened ? "Open your booster" : null;
   }
 
-  private start(a: string, b: string, now: number) {
+  private async start(a: string, b: string, now: number) {
     const side = (guest: string): Side => ({ guest, player: this.floor.player(guest), offer: [], ready: false });
     // whoever else waits for one of them hears that they're busy
     this.asks.delete(a);
     this.asks.delete(b);
-    this.leave(a);
-    this.leave(b);
+    for (const guest of [a, b]) { this.left(guest, this.floor.name(guest), "The trade was called off"); }
     const trade: Trade = { sides: [side(a), side(b)], rev: 1, changedAt: now };
     for (const guest of [a, b]) { this.trades.set(guest, trade); this.floor.show(guest, true); }
-    this.tell(trade);
+    await this.tell(trade);
   }
 
   private sidesFor({ sides }: Trade, guest: string): [Side, Side] {
@@ -131,8 +154,8 @@ export class Trades {
   }
 
   /** What of an offer they really have to give. */
-  private real({ player }: Side, offer: Offered[]): Offered[] {
-    return givable(loadProfile(player), offer).map(({ card, copy }) => ({ card, id: copy.id }));
+  private async real({ player }: Side, offer: Offered[]): Promise<Offered[]> {
+    return givable(await loadProfile(player), offer).map(({ card, copy }) => ({ card, id: copy.id }));
   }
 
   private changed(trade: Trade, now: number) {
@@ -141,19 +164,26 @@ export class Trades {
     for (const side of trade.sides) { side.ready = false; }
   }
 
-  private swap(trade: Trade, now: number) {
+  private async swap(trade: Trade, now: number) {
     const [a, b] = trade.sides;
     // who someone is can only change by ending the trade, but cards are at stake
     const same = trade.sides.every(({ guest, player }) => this.floor.player(guest) === player);
-    const got = same && swapCards([{ player: a.player, gives: a.offer }, { player: b.player, gives: b.offer }]);
+    let got: [TradeCard[], TradeCard[]] | null;
+    try {
+      got = same ? await swapCards([{ player: a.player, gives: a.offer }, { player: b.player, gives: b.offer }]) : null;
+    } catch (e) {
+      this.end(trade, () => ({ reason: "The café couldn't write that down. Try again" }));
+      throw e;
+    }
     if (!got) {
       // sold or put in a deck meanwhile, in another window
-      for (const side of trade.sides) { side.offer = this.real(side, side.offer); }
+      for (const side of trade.sides) { side.offer = await this.real(side, side.offer); }
       this.changed(trade, now);
-      this.tell(trade, Object.fromEntries(trade.sides.map(({ guest }) => [guest, "A card isn't there anymore. Look again"])));
+      await this.tell(trade, Object.fromEntries(trade.sides.map(({ guest }) => [guest, "A card isn't there anymore. Look again"])));
       return;
     }
-    for (const { guest } of trade.sides) { this.floor.refresh(guest); }
+    // told first what they have now. The cards are swapped, whether that works or not
+    await Promise.allSettled(trade.sides.map(({ guest }) => this.floor.refresh(guest)));
     this.end(trade, ({ guest }) => (guest === a.guest ? { got: got[0], gave: got[1] } : { got: got[1], gave: got[0] }));
   }
 
@@ -166,8 +196,8 @@ export class Trades {
   }
 
   /** Shows both what's on the table now. */
-  private tell(trade: Trade, notes: Record<string, string> = {}) {
-    const [a, b] = trade.sides.map(({ player, offer }) => givable(loadProfile(player), offer));
+  private async tell(trade: Trade, notes: Record<string, string> = {}) {
+    const [a, b] = await Promise.all(trade.sides.map(async ({ player, offer }) => givable(await loadProfile(player), offer)));
     const hide = (cards: TradeCard[]) => cards.map(({ card, copy }) => ({ card, copy: { ...copy, id: copy.id % WEAR_LOOKS } }));
     trade.sides.forEach(({ guest }, i) => {
       const other = trade.sides[1 - i];

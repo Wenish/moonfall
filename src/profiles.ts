@@ -2,28 +2,22 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
 import { newCopy, type Copy } from "./shared/grading.js";
 import { givable, handOver, type Offered, type TradeCard } from "./shared/trading.js";
-import { atomically, db, loadPlayer, savePlayer } from "./storage.js";
+import { atomically, db, loadPlayer, savePlayer, type Db, type Saving } from "./storage.js";
 
 /*
  * Everyone has a profile, saved under a player id that never leaves the server. The client holds a secret key:
  * a guest's is made by the browser, and an account's is handed out on login. Only hashes of keys are stored.
  * Creating an account gives the guest's own profile a name and a password, so nothing collected gets lost.
  */
-const accountByName = db.prepare("SELECT * FROM accounts WHERE key = ?");
-const accountByPlayer = db.prepare("SELECT name FROM accounts WHERE player = ?");
-const addAccount = db.prepare("INSERT INTO accounts (key, name, player, salt, hash) VALUES (?, ?, ?, ?, ?)");
-const sessionPlayer = db.prepare("SELECT player FROM sessions WHERE key = ?");
-const addSession = db.prepare("INSERT INTO sessions (key, player) VALUES (?, ?)");
-const dropSession = db.prepare("DELETE FROM sessions WHERE key = ?");
-/** An account stays logged in on its latest 10 browsers. */
-const trimSessions = db.prepare("DELETE FROM sessions WHERE player = ?1 AND rowid NOT IN (SELECT rowid FROM sessions WHERE player = ?1 ORDER BY rowid DESC LIMIT 10)");
+/** An account stays logged in on this many browsers, its latest. */
+const MAX_SESSIONS = 10;
 
 const digest = (key: string) => createHash("sha256").update(key).digest("hex");
 
 /** Whose key this is. One that isn't a login is a guest's. Without a key it's a guest nobody can come back as. */
-export function playerOf(key: unknown): string {
+export async function playerOf(key: unknown): Promise<string> {
   const hash = digest(typeof key === "string" && key.length >= 20 && key.length <= 100 ? key : randomBytes(24).toString("hex"));
-  return (sessionPlayer.get(hash)?.player as string | undefined) ?? hash;
+  return (await db.session.findUnique({ where: { key: hash } }))?.player ?? hash;
 }
 
 /** A copy from before there were grades. Its condition comes from whose it is, so it's the same until it's saved. */
@@ -33,9 +27,9 @@ function oldCopy(player: string, card: string, i: number): Copy {
   return newCopy(() => hash.readUInt32LE(4 * at++) / 2 ** 32);
 }
 
-export function loadProfile(player: string): OwnProfile {
+async function readProfile(player: string, from?: Db): Promise<Profile> {
   // everyone had one deck before there were several
-  const { deck: only, energy, ...saved } = loadPlayer<Partial<Profile> & { deck?: string[]; energy?: string[] }>(player) ?? {};
+  const { deck: only, energy, ...saved } = await loadPlayer<Partial<Profile> & { deck?: string[]; energy?: string[] }>(player, from) ?? {};
   const profile: Profile = { ...freshProfile(), ...saved };
   if (!saved.decks && only?.length) { Object.assign(profile, { decks: [{ id: 1, name: "My deck", cards: only, energy: energy ?? [] }], current: 1 }); }
   // regulars from before there was a list of first steps know their way around
@@ -48,18 +42,23 @@ export function loadProfile(player: string): OwnProfile {
   for (const deck of profile.decks) { deck.cards = deck.cards.filter(isCard); deck.energy = deck.energy.filter(isCard); }
   for (const deck of profile.decks) { deck.energy = fitEnergy(deck.energy, deck.cards, freeFor(profile, deck.id)); }
   if (!profile.unopened?.pulls.every(({ card }) => isCard(card))) { profile.unopened = null; }
-  return { ...profile, account: (accountByPlayer.get(player)?.name as string | undefined) ?? null };
+  return profile;
+}
+
+export async function loadProfile(player: string): Promise<OwnProfile> {
+  const [profile, account] = await Promise.all([readProfile(player), db.account.findUnique({ where: { player } })]);
+  return { ...profile, account: account?.name ?? null };
 }
 
 /**
  * Changes a profile and saves it, all at once. Returns what `change` does. When that throws nothing is saved, and
- * neither is what it did to the cashier's stock.
+ * neither is what it did to the cashier's stock with `saving`.
  */
-export function updateProfile<T>(player: string, change: (profile: Profile) => T): T {
-  return atomically(() => {
-    const { account, ...profile } = loadProfile(player);
-    const result = change(profile);
-    savePlayer(player, profile);
+export function updateProfile<T>(player: string, change: (profile: Profile, saving: Saving) => T | Promise<T>): Promise<T> {
+  return atomically([player], async (saving) => {
+    const profile = await readProfile(player, saving.db);
+    const result = await change(profile, saving);
+    await savePlayer(player, profile, saving.db);
     return result;
   });
 }
@@ -72,14 +71,11 @@ export interface Trader { player: string; gives: Offered[]; }
  * one transaction, so every card has exactly one owner whenever the server stops. Returns null, with nothing changed,
  * when one of them can't give all of it anymore.
  */
-export function swapCards(traders: [Trader, Trader]): [TradeCard[], TradeCard[]] | null {
+export async function swapCards(traders: [Trader, Trader]): Promise<[TradeCard[], TradeCard[]] | null> {
   const [a, b] = traders;
   if (a.player === b.player) { return null; } // one profile saved twice would lose a side
-  return atomically(() => {
-    const profiles = traders.map(({ player }) => {
-      const { account, ...profile } = loadProfile(player);
-      return profile;
-    });
+  return atomically([a.player, b.player], async (saving) => {
+    const profiles = [await readProfile(a.player, saving.db), await readProfile(b.player, saving.db)];
     if (traders.some(({ gives }, i) => givable(profiles[i], gives).length !== gives.length)) { return null; }
     const taken = traders.map(({ gives }, i) => gives.map(({ card, id }) => ({ card, copy: takeCopy(profiles[i], card, id) })));
     const got = profiles.map((profile, i) => taken[1 - i].map(({ card, copy }) => {
@@ -87,7 +83,7 @@ export function swapCards(traders: [Trader, Trader]): [TradeCard[], TradeCard[]]
       addCopy(profile, card, own);
       return { card, copy: own };
     }));
-    traders.forEach(({ player }, i) => savePlayer(player, profiles[i]));
+    for (const [i, { player }] of traders.entries()) { await savePlayer(player, profiles[i], saving.db); }
     return [got[0], got[1]];
   });
 }
@@ -127,23 +123,30 @@ function read(name: unknown, password: unknown): { name: string; password: strin
 }
 
 /** Logs in this browser: the key it has to keep. */
-function startSession(player: string): string {
+async function startSession(player: string): Promise<string> {
   const key = randomBytes(32).toString("hex");
-  addSession.run(digest(key), player);
-  trimSessions.run(player);
+  await atomically([player], async ({ db: { session } }) => {
+    await session.create({ data: { key: digest(key), player } });
+    const old = await session.findMany({ where: { player }, orderBy: { number: "desc" }, skip: MAX_SESSIONS, select: { key: true } });
+    if (old.length) { await session.deleteMany({ where: { key: { in: old.map((one) => one.key) } } }); }
+  });
   return key;
 }
+
+/** What Prisma says when something that has to be unique is there already. */
+const TAKEN = "P2002";
 
 /** Turns a guest into an account, with everything they have. Returns their new key. */
 export async function register(player: string, data: { name?: unknown; password?: unknown }): Promise<string> {
   const { name, password } = read(data.name, data.password);
-  if (accountByPlayer.get(player)) { throw new AccountError("You're logged in already"); }
-  if (accountByName.get(nameKey(name))) { throw new AccountError("That name is taken"); }
+  if (await db.account.findUnique({ where: { player } })) { throw new AccountError("You're logged in already"); }
+  if (await db.account.findUnique({ where: { key: nameKey(name) } })) { throw new AccountError("That name is taken"); }
   const salt = randomBytes(16);
   const hash = await hashPassword(password, salt);
   try {
-    addAccount.run(nameKey(name), name, player, salt.toString("hex"), hash.toString("hex"));
-  } catch {
+    await db.account.create({ data: { key: nameKey(name), name, player, salt: salt.toString("hex"), hash: hash.toString("hex") } });
+  } catch (e) {
+    if ((e as { code?: string }).code !== TAKEN) { throw e; }
     throw new AccountError("That name was just taken"); // someone was faster
   }
   return startSession(player);
@@ -160,16 +163,16 @@ export async function login(data: { name?: unknown; password?: unknown }): Promi
   // counted before the slow part, so many at once don't get around it
   if (failures.size > 5000) { failures.clear(); }
   failures.set(id, { count: (failures.get(id)?.count ?? 0) + 1, until: Date.now() + LOCK_MS });
-  const account = accountByName.get(id);
+  const account = await db.account.findUnique({ where: { key: id } });
   // a name that doesn't exist takes just as long
-  const hash = await hashPassword(password, Buffer.from((account?.salt as string) ?? "00", "hex"));
-  if (!account || !timingSafeEqual(hash, Buffer.from(account.hash as string, "hex"))) {
+  const hash = await hashPassword(password, Buffer.from(account?.salt ?? "00", "hex"));
+  if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))) {
     throw new AccountError("That name and password don't match");
   }
   failures.delete(id);
-  return { player: account.player as string, key: startSession(account.player as string) };
+  return { player: account.player, key: await startSession(account.player) };
 }
 
-export function logout(key: unknown) {
-  if (typeof key === "string") { dropSession.run(digest(key)); }
+export async function logout(key: unknown) {
+  if (typeof key === "string") { await db.session.deleteMany({ where: { key: digest(key) } }); }
 }

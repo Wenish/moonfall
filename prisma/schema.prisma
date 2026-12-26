@@ -1,0 +1,51 @@
+// The game's own database, for what has to outlive a room or a deploy: Postgres on neon.com, or in memory for
+// development and tests. After a change: npm run db:migration <name>
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Everyone's profile, by a player id that never leaves the server.
+model Player {
+  id   String @id
+  /// A `Profile` as some version of the game saved it. Plain JSON keeps the order of its keys.
+  data Json   @db.Json
+
+  @@map("players")
+}
+
+/// The name and password of players who made an account.
+model Account {
+  /// The name as it's compared: lower case.
+  key    String @id
+  name   String
+  player String @unique
+  salt   String
+  hash   String
+
+  @@map("accounts")
+}
+
+/// The browsers an account is logged in on, by the hash of their key.
+model Session {
+  key    String @id
+  player String
+  /// Goes up with every login.
+  number Int    @default(autoincrement())
+
+  @@index([player, number])
+  @@map("sessions")
+}
+
+/// The cashier's single cards, by `wareKey`.
+model Stock {
+  card  String @id
+  count Int
+
+  @@map("stock")
+}
