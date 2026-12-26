@@ -44,8 +44,8 @@ export type Step = typeof STEPS[number];
 export function finishStep(profile: Pick<Profile, "guide">, step: Step) {
   if (!profile.guide.done.includes(step)) { profile.guide.done.push(step); }
 }
-/** What the owner is told: `account` is the name they log in with. A guest has none. */
-export type OwnProfile = Profile & { account: string | null };
+/** What the owner is told: `account` is the name they log in with, `discord` their name there. A guest has neither. */
+export type OwnProfile = Profile & { account: string | null; discord: string | null };
 
 /** The most copies of a card in a deck. More can be owned, and sold to the cashier. */
 export const COPIES = 2;

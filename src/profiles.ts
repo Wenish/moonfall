@@ -1,6 +1,8 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
 import { newCopy, type Copy } from "./shared/grading.js";
+import { whoIs } from "./discord.js";
+import { cleanName } from "./shared/lobby.js";
 import { givable, handOver, type Offered, type TradeCard } from "./shared/trading.js";
 import { atomically, db, loadPlayer, savePlayer, type Db, type Saving } from "./storage.js";
 
@@ -8,6 +10,7 @@ import { atomically, db, loadPlayer, savePlayer, type Db, type Saving } from "./
  * Everyone has a profile, saved under a player id that never leaves the server. The client holds a secret key:
  * a guest's is made by the browser, and an account's is handed out on login. Only hashes of keys are stored.
  * Creating an account gives the guest's own profile a name and a password, so nothing collected gets lost.
+ * Signing in with Discord does the same without a password, and can be added to an account that has one.
  */
 /** An account stays logged in on this many browsers, its latest. */
 const MAX_SESSIONS = 10;
@@ -46,8 +49,13 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
 }
 
 export async function loadProfile(player: string): Promise<OwnProfile> {
-  const [profile, account] = await Promise.all([readProfile(player), db.account.findUnique({ where: { player } })]);
-  return { ...profile, account: account?.name ?? null };
+  const [profile, account, discord] = await Promise.all([readProfile(player), db.account.findUnique({ where: { player } }), discordName(player)]);
+  return { ...profile, account: account?.name ?? null, discord };
+}
+
+/** The Discord name of who signed in with it, which everyone in the café sees. */
+export async function discordName(player: string): Promise<string | null> {
+  return (await db.discord.findUnique({ where: { player } }))?.name ?? null;
 }
 
 /**
@@ -171,6 +179,34 @@ export async function login(data: { name?: unknown; password?: unknown }): Promi
   }
   failures.delete(id);
   return { player: account.player, key: await startSession(account.player) };
+}
+
+/**
+ * Signs in whoever Discord gave the code to. The first time, what `player` has becomes theirs. `key` is the login this
+ * browser has, kept when it's theirs. `claimed` says that a guest became this account.
+ */
+export async function signInWithDiscord(player: string, data: { code?: unknown; web?: unknown; key?: unknown }): Promise<{ player: string; key: string; claimed: boolean }> {
+  const who = await whoIs(data.code, data.web === true);
+  if (!who) { throw new AccountError("Discord sign-in didn't work. Try again"); }
+  const name = cleanName(who.name);
+  // two browsers can sign in for the first time at once, so their Discord account waits in line like a player
+  const { owner, claimed } = await atomically([player, `discord ${who.id}`], async (saving) => {
+    const known = await saving.db.discord.findUnique({ where: { id: who.id } });
+    const linked = await saving.db.discord.findUnique({ where: { player } });
+    const account = await saving.db.account.findUnique({ where: { player } });
+    if (known) {
+      if (known.player !== player && account && !linked) { throw new AccountError("That Discord account has its own collection here. Log out first to use it"); }
+      await saving.db.discord.update({ where: { id: who.id }, data: { name } });
+      return { owner: known.player, claimed: false };
+    }
+    // someone else's Discord account on this browser starts from nothing
+    const fresh = linked ? randomBytes(32).toString("hex") : player;
+    await saving.db.discord.create({ data: { id: who.id, player: fresh, name } });
+    return { owner: fresh, claimed: !linked && !account };
+  });
+  const { key } = data;
+  const kept = typeof key === "string" && (await db.session.findUnique({ where: { key: digest(key) } }))?.player === owner;
+  return { player: owner, key: kept ? key as string : await startSession(owner), claimed };
 }
 
 export async function logout(key: unknown) {

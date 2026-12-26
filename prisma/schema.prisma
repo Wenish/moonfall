@@ -31,6 +31,17 @@ model Account {
   @@map("accounts")
 }
 
+/// Who signed in with Discord. Nobody but the server gets to know the id.
+model Discord {
+  /// Their id at Discord.
+  id     String @id
+  player String @unique
+  /// Their name there, as the café shows it. Read again every time they sign in.
+  name   String
+
+  @@map("discord")
+}
+
 /// The browsers an account is logged in on, by the hash of their key.
 model Session {
   key    String @id

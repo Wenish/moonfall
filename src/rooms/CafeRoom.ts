@@ -1,12 +1,12 @@
 import { Room, type Client, type Delayed } from "colyseus";
 import { CafeState, ChainState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
 import { nextAction } from "../shared/bot.js";
-import { loadProfile, updateProfile } from "../profiles.js";
+import { discordName, loadProfile, updateProfile } from "../profiles.js";
 import { settled, whatFailed } from "../storage.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../shared/cards.js";
 import { MIN_ACTIONS, autoEnergy, buildDeck, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
 import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
-import { BOT_NAME, GUEST_NAMES } from "../shared/lobby.js";
+import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
 import {
   act, activeSeat, clash, createMatch, finishTurn, mayRespond, startTurn, whyNot,
   type Action, type ChainItem, type GameEvent, type Match,
@@ -136,15 +136,19 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.clock.setInterval(() => this.everySecond(), 1000);
   }
 
-  onJoin(client: Client, options: any) {
+  async onJoin(client: Client, options: any) {
     if (options?.spectate && this.match) { return; }
+    const player = typeof options?.player === "string" ? options.player : "";
+    const own = player ? await discordName(player) : null;
     const seat = this.seats.indexOf("");
     this.seats[seat] = client.sessionId;
-    this.players[seat] = typeof options?.player === "string" ? options.player : "";
+    this.players[seat] = player;
     const side = this.state.sides[seat];
     const taken = this.state.sides[1 - seat].name;
     const names = GUEST_NAMES.filter((name) => name !== taken);
-    side.name = names.includes(options?.name) ? options.name : shuffle(names)[0];
+    // anyone can ask for a dessert, but a Discord name only for its owner
+    const allowed = names.includes(options?.name) || (own && typeof options?.name === "string" && options.name !== taken && isNameOf(own, options.name));
+    side.name = allowed ? options.name : own ? uniqueName(own, [taken]) : shuffle(names)[0];
     side.bot = false;
     side.connected = true;
     side.planets.clear();

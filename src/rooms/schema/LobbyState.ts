@@ -68,6 +68,8 @@ export const LobbyState = schema({
   stock: t.map("uint32"),
   litter: t.map(LitterState),
   robot: t.ref(RobotState),
+  /** This server can sign people in with Discord. */
+  discord: t.boolean().default(false),
 }, "LobbyState");
 export type LobbyState = SchemaType<typeof LobbyState>;
 

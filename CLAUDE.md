@@ -35,7 +35,10 @@ Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/mo
   - Real players' data is in there: new code has to read what older versions saved. Never drop or reset it.
   - Everyone has a profile (coins, cards, decks), read and changed only through `src/profiles.ts`. The client's key in
     `localStorage` works like a password and so does the player id made from it: never put either in the room state,
-    a message to others or a log. Accounts are a name and a password, hashed. Never ask for an email or other personal data.
+    a message to others or a log. Accounts are a name and a password, hashed, or Discord.
+    Never ask for an email or other personal data: from Discord only the scope `identify`, and its id never leaves the server.
+  - Signing in with Discord is `src/discord.ts` and `src/client/discord.ts`: the client only passes on a code, and the server asks Discord whose it is.
+    After changing it, or the start of the client, run `npm run discord`: it needs no real Discord.
   - What touches two profiles, or a profile and the cashier's stock, happens in one `atomically()` (`src/storage.ts`), as `updateProfile()` does. Inside it use only the `saving.db` it gives you. Cards go from one player to another only with `swapCards()` in `src/profiles.ts`: never with two saves, or a crash in between doubles or loses cards. `src/trades.ts` is the server's side of a trade, `src/shared/trading.ts` its rules.
   - Each copy of a card has a condition (`profile.copies`, rules in `src/shared/grading.ts`). `profile.cards` is how many there are: change both with `addCopy()` and `takeCopy()`.
   - Decks are `profile.decks`, up to 6. A copy of a card can be in one of them only: `freeFor()` is what a deck can have, `sellable()` what no deck has. Change them with `putDeck()`, and read the one to play with `deckToPlay()`.
@@ -64,7 +67,7 @@ Where things are in `src/client/`:
 | Boosters | `booster.ts`, `packShow.ts` (what others see), `cut.ts` (the rip), `leaf.ts`, `sparks.ts`, `walkout.ts` (super rares) |
 | Grading | `grading.ts`, `gradingMachine.ts` |
 | Buttons, panels, colors | `widgets.ts`, `theme.ts` |
-| Account, chat, phones | `account.ts`, `chat.ts`, `screen.ts` (tells phones from larger screens) |
+| Account, chat, phones | `account.ts`, `discord.ts` (sign-in, and the game inside Discord), `chat.ts`, `screen.ts` (tells phones from larger screens) |
 | Sound | `sound.ts`, `soundConfig.ts` (all sounds and volumes), `ambience.ts`, `soundPanel.ts` |
 | Tutorials | `coach.ts`. Lessons: `src/shared/lesson.ts` and `tactics.ts`. Rooms: `LessonRoom.ts` and `TacticsRoom.ts` |
 

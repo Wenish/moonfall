@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Room, matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { GuestState, LitterState, createLobbyState, type LobbyState } from "./schema/LobbyState.js";
-import { AccountError, loadProfile, login, logout, playerOf, register, updateProfile } from "../profiles.js";
+import { AccountError, discordName, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
+import { canUseDiscord } from "../discord.js";
 import { DECK_MAX, MAX_DECKS, addCopy, boosterPrice, buyPrice, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { loadStock, opened, restock, stock } from "../shop.js";
@@ -11,7 +12,7 @@ import { Trades } from "../trades.js";
 import { CARDS } from "../shared/cards.js";
 import { PLANET_PILE } from "../shared/constants.js";
 import { activeSeat } from "../shared/rules.js";
-import { COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, PRIZE_SECONDS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, cleanChat, clearSpot, distance, isBrewing, showPull, step, writePreview, type Drink, type Walker } from "../shared/lobby.js";
+import { COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, PRIZE_SECONDS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, cleanChat, clearSpot, distance, isBrewing, isNameOf, showPull, step, uniqueName, writePreview, type Drink, type Walker } from "../shared/lobby.js";
 
 /** The browser closed or reloaded the page: that guest isn't coming back under the same session. */
 const PAGE_GONE = 1001;
@@ -40,6 +41,8 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
   private walkers = new Map<string, Walker>();
   /** Whose profile each guest has, by session. Never in the state: it works like a password. */
   private players = new Map<string, string>();
+  /** The dessert each guest goes by without Discord. */
+  private desserts = new Map<string, string>();
   /** Guests waiting for an answer about their account. */
   private atDoor = new Set<string>();
   /** Until when each guest has used up what they may say. */
@@ -199,7 +202,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       const guest = this.state.guests.get(client.sessionId);
       if (guest) { guest.typing = on === true; }
     },
-    stand: (client: Client) => this.enqueue(client, () => this.stand(client.sessionId)),
+    stand: (client: Client) => this.enqueue(client, () => { this.stand(client.sessionId); return this.rename(client.sessionId); }),
 
     /** Asked for once the client listens to messages. */
     profile: (client: Client) => this.inTurn(client, () => this.sendProfile(client)),
@@ -357,6 +360,8 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
       return { player, key: await register(player, data ?? {}) };
     }),
     login: (client: Client, data: any) => this.account(client, () => login(data ?? {})),
+    /** `code` is from Discord, `web` says from its window, `key` is the login this browser has. */
+    discord: (client: Client, data: any) => this.account(client, () => signInWithDiscord(this.players.get(client.sessionId), data ?? {})),
     /** `key` is the login to end, `guest` who to be from now on. */
     logout: (client: Client, data: any) => this.account(client, async () => {
       await logout(data?.key);
@@ -368,6 +373,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     await opened;
     this.setTimestep((ms) => { this.walk(ms / 1000); this.clean(ms / 1000); }, 50);
     this.showStock();
+    this.state.discord = canUseDiscord();
     this.clock.setInterval(() => { this.watchTables(); this.showStock(); }, 250);
     this.clock.setInterval(() => this.drawPreviews(), PREVIEW_MS);
   }
@@ -380,15 +386,38 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
 
   async onJoin(client: Client, options: any) {
     const player = await playerOf(options?.key);
-    const taken = new Set([...this.state.guests.values()].map((g) => g.name));
-    const free = GUEST_NAMES.filter((name) => !taken.has(name));
+    const own = await discordName(player);
+    const taken = this.names();
+    if (GUEST_NAMES.includes(options?.name)) { this.desserts.set(client.sessionId, options.name); }
     const guest = new GuestState({
-      name: free.includes(options?.name) ? options.name : pick(free), x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4,
+      name: this.nameFor(client.sessionId, own, taken), x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4,
     });
     this.walkers.set(client.sessionId, { x: guest.x, z: guest.z, dx: 0, dz: 0, goal: null });
     if (typeof options?.match === "string") { this.returnToTable(guest, options.match, taken, player); }
     this.state.guests.set(client.sessionId, guest);
     this.players.set(client.sessionId, player);
+  }
+
+  private names() { return new Set([...this.state.guests.values()].map((g) => g.name)); }
+
+  /** What to call a guest: `own`, their Discord name, if they signed in with it, else a dessert. */
+  private nameFor(sessionId: string, own: string | null, taken: Set<string>): string {
+    if (own) { return uniqueName(own, taken); }
+    const free = GUEST_NAMES.filter((name) => !taken.has(name));
+    const dessert = this.desserts.get(sessionId);
+    return free.includes(dessert) ? dessert : pick(free);
+  }
+
+  /** Gives a guest the right name after signing in or out. At a table they keep the one they play with. */
+  private async rename(sessionId: string) {
+    const player = this.players.get(sessionId);
+    if (!player) { return; }
+    const own = await discordName(player);
+    const guest = this.state.guests.get(sessionId);
+    // they can have left, sat down or signed in as someone else while the database answered
+    if (!guest || guest.table !== -1 || guest.away || this.players.get(sessionId) !== player) { return; }
+    if (own ? isNameOf(own, guest.name) : GUEST_NAMES.includes(guest.name)) { return; }
+    guest.name = this.nameFor(sessionId, own, this.names());
   }
 
   onDrop(client: Client, code?: number) {
@@ -411,6 +440,7 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
     this.cups.delete(client.sessionId);
     this.chatted.delete(client.sessionId);
     this.players.delete(client.sessionId);
+    this.desserts.delete(client.sessionId);
     this.state.guests.delete(client.sessionId);
   }
 
@@ -491,20 +521,21 @@ export class LobbyRoom extends Room<{ state: LobbyState }> {
   }
 
   /** Changes who a guest is. Answers "account" with their new key, or with what went wrong. */
-  private async account(client: Client, enter: () => Promise<{ player: string; key: string | null }>) {
+  private async account(client: Client, enter: () => Promise<{ player: string; key: string | null; claimed?: boolean }>) {
     const id = client.sessionId;
     if (!this.players.has(id) || this.atDoor.has(id)) { return; }
     this.atDoor.add(id);
     await this.inTurn(client, () => this.enter(client, enter));
   }
 
-  private async enter(client: Client, enter: () => Promise<{ player: string; key: string | null }>) {
+  private async enter(client: Client, enter: () => Promise<{ player: string; key: string | null; claimed?: boolean }>) {
     const id = client.sessionId;
     await this.trades.leave(id);
     try {
-      const { player, key } = await enter();
+      const { player, key, claimed } = await enter();
       if (this.players.has(id)) { this.players.set(id, player); }
-      client.send("account", { key, profile: await loadProfile(player) });
+      await this.rename(id);
+      client.send("account", { key, claimed, profile: await loadProfile(player) });
     } catch (e) {
       if (!(e instanceof AccountError)) { console.error("account:", whatFailed(e)); }
       client.send("account", { error: e instanceof AccountError ? e.message : "That didn't work. Try again" });

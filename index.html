@@ -37,6 +37,9 @@
       #account button:focus-visible { outline: 3px solid #40e5d0; outline-offset: 2px; }
       #account .primary { width: 100%; padding: 13px; border: 0; border-bottom: 3px solid #9c5a2a; background: linear-gradient(#ffcb8f, #ffb45e 45%); box-shadow: 0 0 18px #ffb45e40; color: #1f111d; font-size: 21px; }
       #account .primary:disabled { opacity: 0.6; cursor: default; }
+      #account .discord { width: 100%; margin-top: 12px; }
+      #account .discord:disabled { opacity: 0.6; cursor: default; }
+      #account p.note { margin: 6px 0 0; font-size: 14px; text-align: center; }
       #account .row { display: flex; justify-content: space-between; margin-top: 14px; }
       #account .close { margin-left: auto; }
       #sound { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; background: #11111f99; font: 700 17px/1.4 "Alegreya Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
@@ -117,19 +120,9 @@
       <div class="bar"><i></i></div>
       <p class="status" role="status">Opening the café…</p>
       <p class="slow">This takes longer than usual. Hang on</p>
-      <button type="button" hidden onclick="location.reload()">Try again</button>
+      <button type="button" hidden>Try again</button>
     </div>
-    <script>
-      // Here and not in the game's code, so it also works while that downloads, or if it can't
-      const loading = document.getElementById("loading");
-      function loadingFailed() {
-        loading.classList.add("failed");
-        loading.querySelector(".status").textContent = "The café couldn't open";
-        loading.querySelector("button").hidden = false;
-      }
-      addEventListener("error", (e) => { if (e.target.tagName === "SCRIPT") { loadingFailed(); } }, true);
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (!loading.style.length) { loading.style.setProperty("--progress", 0.35); } }));
-    </script>
+    <script src="/loading.js"></script>
     <script type="module" src="/src/client/index.ts"></script>
   </body>
 </html>

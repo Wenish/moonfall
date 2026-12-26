@@ -203,7 +203,7 @@ describe("collecting", () => {
   it("reads profiles saved by older versions", async () => {
     const player = await playerOf("an old key of 24 letters");
     await savePlayer(player, { coins: 5, deck: ["gone", "cindra-m1"] });
-    assert.deepStrictEqual(await loadProfile(player), { ...freshProfile(), coins: 5, decks: [{ id: 1, name: "My deck", cards: ["cindra-m1"], energy: Array(PLANET_PILE).fill("cindra-e1") }], current: 1, account: null });
+    assert.deepStrictEqual(await loadProfile(player), { ...freshProfile(), coins: 5, decks: [{ id: 1, name: "My deck", cards: ["cindra-m1"], energy: Array(PLANET_PILE).fill("cindra-e1") }], current: 1, account: null, discord: null });
     await updateProfile(player, (profile) => { profile.coins++; });
     assert.ok(!("deck" in await loadPlayer<object>(player)), "it's only saved the new way");
     assert.strictEqual((await loadProfile(player)).decks.length, 1);

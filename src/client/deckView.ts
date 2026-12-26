@@ -8,7 +8,8 @@ import { createDeckList, type Line } from "./deckList.js";
 import { createDeckTiles } from "./deckTiles.js";
 import { createDialog } from "./dialog.js";
 import { drawPlanet } from "./menu.js";
-import { shapeOf, touchZoom, type Shape } from "./screen.js";
+import { inDiscord } from "./endpoint.js";
+import { coveredTop, shapeOf, touchZoom, type Shape } from "./screen.js";
 import { createNameField, createSearchField } from "./searchField.js";
 import { drawSetSymbol } from "./setSymbol.js";
 import { audio } from "./sound.js";
@@ -138,6 +139,12 @@ function groupIcon(id: Group) {
 
 /** How wide the list of the deck being built is, and how many cards go beside it. */
 const LIST = 300, PER_PAGE_EDITING = 15;
+
+/** On phones Discord lays its own bar over the top of the game, where nothing can be touched. In CSS pixels. */
+function discordBar(): number {
+  if (!inDiscord || !matchMedia("(pointer: coarse)").matches) { return 0; }
+  return coveredTop(getComputedStyle(document.documentElement).getPropertyValue("--discord-safe-area-inset-top"));
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -332,7 +339,7 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
   let only = false;
   let typed = "";
   let century: Century | null = null;
-  let profile: OwnProfile = { ...freshProfile(), account: null };
+  let profile: OwnProfile = { ...freshProfile(), account: null, discord: null };
   /** The deck that's open in "Your Decks", or null for all of them. */
   let opened: number | null = null;
   /** The deck in the editor, with what isn't saved yet. */
@@ -833,9 +840,9 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
    * for a finger. Held upright the card you're reading is at the bottom, sideways it's on the right.
    */
   function phonePlan() {
-    const flat = shape() === "flat", tall = size.height * pixels;
-    const unit = flat ? Math.max(0.62, Math.min(1, tall / 521)) : Math.max(0.64, Math.min(1, (size.width * pixels) / 500));
-    const width = (size.width * pixels) / unit - 8, height = tall / unit - 8;
+    const flat = shape() === "flat", covered = discordBar(), uncovered = size.height * pixels - covered;
+    const unit = flat ? Math.max(0.62, Math.min(1, uncovered / 521)) : Math.max(0.64, Math.min(1, (size.width * pixels) / 500));
+    const width = (size.width * pixels) / unit - 8, height = uncovered / unit - 8;
     const bar = 50, detail = flat ? { width: 290, height: height - 86 } : { width: width - 28, height: 270 };
     const whole = view === "words" || overview();
     const across = flat && !whole ? width - 42 - detail.width : width - 28;
@@ -853,7 +860,7 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
       foot -= free;
       detail.height += free;
     }
-    return { flat, unit, width, height, bar, detail, across, top, foot, columns, rows, gap };
+    return { flat, unit, covered, width, height, bar, detail, across, top, foot, columns, rows, gap };
   }
   const perPage = () => {
     if (!isPhone()) { return editing ? PER_PAGE_EDITING : PER_PAGE; }
@@ -1152,9 +1159,9 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
   }
 
   function layoutPhone(here: typeof views) {
-    const { flat, unit, width, height, bar, detail, across, top, foot, columns, rows, gap } = phonePlan();
+    const { flat, unit, covered, width, height, bar, detail, across, top, foot, columns, rows, gap } = phonePlan();
     page.scale.set(unit / pixels);
-    page.position.set((4 / pixels) * unit);
+    page.position.set((4 / pixels) * unit, (covered + 4 * unit) / pixels);
     frame(back.clear(), 0, 0, width, height, 18, { alpha: 0.99 });
     edge = 14;
     area = across;
@@ -1252,7 +1259,7 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
     root,
     isOpen: () => root.visible,
     setProfile(next: OwnProfile) {
-      const other = next.account !== profile.account;
+      const other = next.account !== profile.account || next.discord !== profile.discord;
       if (other) { parked = opened = null; }
       profile = next;
       if (other && editing) { editing = false; return open("mine"); }

@@ -12,6 +12,19 @@ export const GUEST_NAMES = [
 export const BOT_NAME = "Barista Bot";
 export const LOBBY_CLIENTS = 24;
 
+const DISCORD_NAME_LENGTH = 20;
+/** A Discord name as it fits over a head and in the score. */
+export const cleanName = (name: unknown) => [...cleanChat(name)].slice(0, DISCORD_NAME_LENGTH).join("").trim() || "Discord guest";
+/** `own`, with a number after it when someone here has that name already: tables tell people apart by name. */
+export function uniqueName(own: string, taken: Iterable<string>): string {
+  const names = new Set([BOT_NAME, ...GUEST_NAMES, ...taken]);
+  let name = own;
+  for (let i = 2; names.has(name); i++) { name = `${own} ${i}`; }
+  return name;
+}
+/** Whether `name` is one `uniqueName` makes from `own`. */
+export const isNameOf = (own: string, name: string) => name === own || (name.startsWith(`${own} `) && /^\d{1,2}$/.test(name.slice(own.length + 1)));
+
 /** The longest thing a guest can say at once. */
 export const CHAT_LENGTH = 80;
 /** What a guest said as one tidy line, or "" when there's nothing to show. */

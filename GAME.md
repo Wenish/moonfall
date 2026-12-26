@@ -36,7 +36,7 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
   - Bubbles pop up, follow whoever spoke and have their hoodie's color (yours is teal). A guest's last 3 stack (2 on phones), and bubbles make room for each other instead of overlapping. They go after 5 to 10 seconds, longer for longer texts.
   - Three dots show who is writing. One to three emoji alone are drawn large. You can walk by clicking while you write.
   - Nothing said is kept on the server, so the log starts empty after a reload. A guest can say 4 things at once, then one every 1.5 seconds.
-- Guests get a random dessert or coffee name, remembered in the browser. Every name has its own look (hoodie, skin and hat).
+- Guests get a random dessert or coffee name, remembered in the browser. Whoever signed in with Discord goes by their name there, up to 20 letters, with a number after it if it's taken. Every name has its own look (hoodie, skin and hat).
 
 **Sound**: cozy and soft, always in the background. The speaker button at the top, in the café and in matches, opens the volumes: everything, music, café, sounds and buttons, and a mute. The browser remembers them. Every sound with its files and volume is in `src/client/soundConfig.ts`.
 - **Music**: three lo-fi tracks take turns, from a random one on. Each fades out before the next fades in. In a match the music and the café get quieter, the café more, and they fade over when you sit down or get up. The music steps back a little for rare cards, blows and the end of a match. Nothing plays while the page is in the background.
@@ -91,6 +91,13 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 ![Two guests trade](Documentation/ArtDirection/images/trading.webp)
 
 **Accounts**: everyone starts as a guest, whose collection is kept in this browser. "Log in" at the top creates an account from it, with a name and a password, which works on any device. Only you see that name: in the café you keep your dessert name. No email is asked for, so a lost password can't be reset. Logging in to another account leaves the guest's collection in the browser until you log out.
+
+**Discord sign-in** is another way into an account, without a password, and always optional.
+- Opened as an activity inside Discord, the game signs you in while it loads. It doesn't if you logged out there before, or use an account with a password.
+- Everywhere else, like on itch.io, "Log in" has a "Continue with Discord" button that opens Discord's window.
+- The first time, what you have as a guest becomes your account's. After that it's the same collection wherever you sign in with Discord.
+- Logged in with a password, "Connect Discord" adds it to that account. Two collections are never merged.
+- Everyone in the café and in matches sees your Discord name, and the button says so first.
 
 **Deck browser**: "My Collection" in the café, and the Deck button in a match. The cashier's single cards use the same screen.
 - **Your Decks**: up to 6, each a tile with its name, planets and number of cards, and a + for another one. A click opens a deck, with Back, Edit deck, Rename and Delete.

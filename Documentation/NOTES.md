@@ -47,6 +47,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Put cards on screen with `art.view(id)`.
 - After rendering into a texture with mipmaps, call `source.updateMipmaps()`, or it's blank.
 
+- Inside Discord the page can only reach Discord, which passes `/server` on to the game server and everything else to GitHub Pages. Scripts
+  written in the page don't run there, so `index.html` has none: `public/loading.js`.
+
 ## Sound
 - `bake.py` makes all sounds equally loud. Set volumes only in `soundConfig.ts`.
 - Chimes are in C major, like most of the music.

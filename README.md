@@ -40,6 +40,7 @@ The server and the client are hosted separately. Players' data is in Postgres on
 |---|---|
 | `DATABASE_URL` | Neon's pooled address, for the game. **Without it nothing is saved** |
 | `DATABASE_URL_UNPOOLED` | Neon's direct address, for migrations |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | the application at Discord. Without them nobody can sign in with Discord |
 
 `.env.example` lists them. `neon env pull` writes both into `.env.local`. The game doesn't read that file by itself, so it can't happen by accident.
 
@@ -65,7 +66,8 @@ The settings are in [.railway/railway.ts](.railway/railway.ts): build, start, he
 Every push to `main` that passes the checks puts them on Railway (job `railway` in `.github/workflows/ci.yml`), so change them there: the
 job undoes what was changed in the dashboard. It fails instead of deleting something. Once, by hand in the dashboard:
 
-- **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORT=2567`, `RAILPACK_NODE_VERSION=22`. The file never touches them
+- **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `PORT=2567`,
+  `RAILPACK_NODE_VERSION=22`. The file never touches them
 - **Networking:** generate a domain with target port 2567, and put it in `.env.client`
 - **Token:** in the project's Settings → Tokens, one for `production`. On GitHub, under Settings → Secrets and variables → Actions, it's
   the secret `RAILWAY_TOKEN`. Without it the job only warns
@@ -89,6 +91,21 @@ Every push to `main` that passes the checks puts the client on [voxelcorelab.itc
    channel `html5`.
 
 The page's text is in `ITCH.md` and its cover is `cover.png`. Both are put there by hand.
+
+### On Discord
+
+People can sign in with Discord everywhere, and play inside Discord as an activity. Discord gets the activity's page from
+[wenish.github.io/moonfall](https://wenish.github.io/moonfall/), where every push to `main` that passes the checks puts it (job `pages`).
+Once, by hand:
+
+1. **On GitHub**, under Settings → Pages: the source is "GitHub Actions". Without it the job only warns.
+2. **In the [Discord Developer Portal](https://discord.com/developers/applications)**, a new application:
+   - **OAuth2:** the redirect `https://moonfall-production.up.railway.app/discord/callback`. The client id and secret go to Railway's variables,
+     and nowhere else.
+   - **Activities → URL Mappings:** the prefix `/` goes to `wenish.github.io/moonfall`, and `/server` to `moonfall-production.up.railway.app`.
+   - **Activities → Settings:** turn activities on, also for iOS and Android.
+
+`npm run discord` plays the built client in a made-up Discord, with the same rules for what a page may do, and signs in both ways.
 
 ## Read more
 

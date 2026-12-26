@@ -12,3 +12,12 @@ export function shapeOf(width: number, height: number, scale: number): Shape {
 export function touchZoom(width: number, height: number, scale: number): number {
   return shapeOf(width, height, scale) === "wide" ? 1 : Math.max(1, Math.min(1.45, 0.72 / scale));
 }
+
+/** How many CSS pixels Discord's bar covered in a player's screenshot, with a little room. For when Discord doesn't say. */
+const DISCORD_BAR = 48;
+
+/** How much of the top of the page Discord's phone app covers, from the inset it reports. */
+export function coveredTop(reported: string): number {
+  const inset = parseFloat(reported);
+  return Math.max(0, Number.isFinite(inset) ? inset : DISCORD_BAR);
+}
