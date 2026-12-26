@@ -11,7 +11,7 @@ Needs Node 22.12+ (npm comes with it) and Chrome (for the smoke test).
 
 ```sh
 npm install
-npm start        # http://localhost:5173, open two tabs to play against yourself
+npm run dev      # http://localhost:5173, open two tabs to play against yourself
 ```
 
 There's no database to set up: a Postgres in memory comes with it, and starts empty every time.
@@ -44,10 +44,10 @@ The server and the client are hosted separately. Players' data is in Postgres on
 `neon env pull` writes both into `.env.local`. The game doesn't read that file by itself, so it can't happen by accident.
 
 ```sh
-# Server, on port 2567, with the variables set. Migrations come first, on every deploy.
+# Server, on port 2567 or PORT, with the variables set. Migrations come first, on every deploy.
 npm run build
 npm run db:deploy
-NODE_ENV=production node dist/server/server.mjs
+NODE_ENV=production npm start
 
 # The same on your computer, with the real database
 NODE_ENV=production node --env-file=.env.local dist/server/server.mjs
@@ -58,6 +58,17 @@ npm run db:import path/to/game.db
 # Client: static files in dist/client, for any web host
 VITE_ENDPOINT=https://your-server npm run build:client
 ```
+
+### On Railway
+
+Deploy the GitHub repo. It builds and starts by itself (`npm run build`, `npm start`), and needs these settings:
+
+- **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORT=2567`, `RAILPACK_NODE_VERSION=22`
+- **Pre-Deploy Command:** `npm run db:deploy` · **Healthcheck Path:** `/`
+- **Replicas:** 1, because the café and all matches are in one process. Serverless off
+- **Networking:** generate a domain with target port 2567. It's the `VITE_ENDPOINT` of the client
+
+A push to `main` deploys, and ends the matches being played.
 
 ## Read more
 

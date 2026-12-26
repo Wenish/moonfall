@@ -9,7 +9,8 @@
   },
   "scripts": {
     "postinstall": "prisma generate",
-    "start": "vite",
+    "dev": "vite",
+    "start": "node dist/server/server.mjs",
     "typecheck": "tsc --noEmit",
     "test": "mocha -r tsx \"test/**/*.test.ts\" --exit --timeout 15000",
     "smoke": "node scripts/smoke.mjs",

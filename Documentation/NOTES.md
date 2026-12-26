@@ -58,3 +58,4 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Without a graphics card a frame takes a second or more: give browser scripts long waits.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - `public/assets/` is close to its limit of 20 MB, which a test checks. Make room before adding something large.
+- "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.
