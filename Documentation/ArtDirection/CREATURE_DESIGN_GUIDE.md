@@ -17,7 +17,7 @@ has what every planet's creatures share, and the older way of building that the 
 ## Things on the table and in the café
 
 Mugs, moons, ships, furniture and Deathskull's swarm are lists of simple parts in `src/client/parts.ts` (`PROPS`) and
-`src/client/cafeParts.ts` (`ROOM_PROPS`). `pnpm art:models` melts each into one model in `public/assets/models.bin`.
+`src/client/cafeParts.ts` (`ROOM_PROPS`). `npm run art:models` melts each into one model in `public/assets/models.bin`.
 
 ### The parts
 

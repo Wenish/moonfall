@@ -47,7 +47,7 @@ cp <work>/arena.glb public/assets/
 
 ## Props
 
-The moon and the mugs are made like creatures: `scripts/creatures/roster/prop-*.py`, then `pnpm creatures prop-moon`. Decks and energy planets are drawn by
+The moon and the mugs are made like creatures: `scripts/creatures/roster/prop-*.py`, then `npm run creatures prop-moon`. Decks and energy planets are drawn by
 `scene.ts`; planets have flat faces with one tone each (`planetSkin`). Guests' names, prices and other text are always interface, never part of a model.
 
 ## Checklist for a new place or thing

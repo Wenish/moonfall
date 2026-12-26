@@ -1,4 +1,4 @@
-// Paints card pictures from start to end: pnpm art:cards <id...>, or without ids the whole deck (about 35 minutes).
+// Paints card pictures from start to end: npm run art:cards <id...>, or without ids the whole deck (about 35 minutes).
 //   scripts/creatures  figures: monsters are in roster/, things on Gear, Trick and energy cards in objects/, with every point painted
 //   creatures/sets.py  the world behind the figure, for each planet and rarity
 //   paint.py          stages, lights and renders it in Blender, two at a time

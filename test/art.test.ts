@@ -18,7 +18,7 @@ describe("art", () => {
   const data = gunzipSync(readFileSync(join(ASSETS, "models.bin")));
   const models = unpackModels(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer);
 
-  it("has a sculpture for every monster and everything on the table and in the café (pnpm art:models, pnpm creatures)", () => {
+  it("has a sculpture for every monster and everything on the table and in the café (npm run art:models, npm run creatures)", () => {
     const wanted = [...Object.keys(PROPS), ...Object.keys(ROOM_PROPS)], monsters = Object.values(CARDS).filter(({ type }) => type === "monster").map(({ id }) => id);
     assert.deepStrictEqual([wanted.filter((id) => !models.has(id)), monsters.filter((id) => !CREATURES.has(id))], [[], []]);
     for (const [id, { positions, indices }] of models) {
@@ -27,7 +27,7 @@ describe("art", () => {
     }
   });
 
-  it("has a complete, light file for every creature made by pnpm creatures (Documentation/CreatureArt)", () => {
+  it("has a complete, light file for every creature made by npm run creatures (Documentation/CreatureArt)", () => {
     const folder = join(ASSETS, "creatures"), files = readdirSync(folder).map((file) => file.replace(".glb", ""));
     assert.deepStrictEqual(files.sort(), [...CREATURES].sort());
     assert.deepStrictEqual(readdirSync("scripts/creatures/roster").filter((file) => file.endsWith(".py")).map((file) => file.replace(".py", "")).sort(), files);

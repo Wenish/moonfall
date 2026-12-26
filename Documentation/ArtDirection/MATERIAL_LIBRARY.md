@@ -78,7 +78,7 @@ There are no texture files for creatures. The arena, sky, ring and floor do have
 
 1. Add its name to `MaterialKind` and its numbers to `FINISHES`.
 2. Decide in `melts()` in `scripts/art/sculpt.ts` whether it flows into its neighbours.
-3. Run `pnpm art:models`, then look at it under the showcase light next to the golden assets.
+3. Run `npm run art:models`, then look at it under the showcase light next to the golden assets.
 4. If the shader has to do something new, tell it with the four finish values. Don't add a second sculpture material: one material is what lets a full table be drawn quickly.
 
 | Correct | Incorrect |

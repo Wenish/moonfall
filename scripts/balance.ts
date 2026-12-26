@@ -1,7 +1,7 @@
-// Bot against bot, every planet pair against every other: pnpm exec tsx scripts/balance.ts [games per pairing]
-// One card against a Kettle Hound in its place: pnpm exec tsx scripts/balance.ts <games> <card id> [cost to try]
-// Every card at once, by how much more often a random deck wins with it in: pnpm exec tsx scripts/balance.ts <games> cards
-// The same again and again, making strong cards dearer and weak ones cheaper by 1 energy: pnpm exec tsx scripts/balance.ts <games> tune [rounds]
+// Bot against bot, every planet pair against every other: npx tsx scripts/balance.ts [games per pairing]
+// One card against a Kettle Hound in its place: npx tsx scripts/balance.ts <games> <card id> [cost to try]
+// Every card at once, by how much more often a random deck wins with it in: npx tsx scripts/balance.ts <games> cards
+// The same again and again, making strong cards dearer and weak ones cheaper by 1 energy: npx tsx scripts/balance.ts <games> tune [rounds]
 import { CARDS, PLANET_IDS, totalCost, type Card, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MAX, autoEnergy, buildDeck as randomDeck } from "../src/shared/collection.js";
 import { playTurn } from "../src/shared/bot.js";

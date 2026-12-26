@@ -4,7 +4,7 @@
  * hard and glowing parts are added on top as shapes of their own, so eyes and lamps stay crisp. The same comes out every time.
  * Creatures aren't made here but in scripts/creatures.
  *
- *   pnpm art:models      -> public/assets/models.bin
+ *   npm run art:models      -> public/assets/models.bin
  */
 import { writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";

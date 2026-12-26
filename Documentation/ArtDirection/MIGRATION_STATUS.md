@@ -32,7 +32,7 @@ by the shared tools and looked at, but not redesigned one by one; *kept* didn't 
 
 - All 177 cards looked at on contact sheets, and a selection at hand size and at full size.
 - Every screen in the checklist of [QUALITY_VALIDATION.md](QUALITY_VALIDATION.md), in the real game, with no errors on the pages.
-- `pnpm typecheck`, `pnpm test` and `pnpm smoke`.
+- `npm run typecheck`, `npm test` and `npm run smoke`.
 
 ![All cards' pictures](images/all-cards.webp)
 

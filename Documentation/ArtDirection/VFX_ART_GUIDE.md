@@ -44,7 +44,7 @@ The timing was tuned in play and didn't change with the new look. Keep to it:
 1. Write down what it tells the player. If something already tells it, stop here.
 2. Build it from the blocks above. One burst and one wave are nearly always enough.
 3. Start white-hot, then the color, then gone, within 1 second.
-4. Look at it in the middle: `pnpm art:look out.png "view=table&fx=defeat&after=0.9"`. `fx` can be `hit`, `block`, `capture`, `defeat`, `starlight`, `swarm`, `deny` or `finisher`; add yours to `effects` in `scripts/art/gallery/gallery.ts`. Opening a booster is `"view=booster&kind=cindra&ids=cindra-m1,cindra-skull&press=0.2,2,2.6&after=9"`.
+4. Look at it in the middle: `npm run art:look out.png "view=table&fx=defeat&after=0.9"`. `fx` can be `hit`, `block`, `capture`, `defeat`, `starlight`, `swarm`, `deny` or `finisher`; add yours to `effects` in `scripts/art/gallery/gallery.ts`. Opening a booster is `"view=booster&kind=cindra&ids=cindra-m1,cindra-skull&press=0.2,2,2.6&after=9"`.
 5. Destroy every `halo()` you made. They aren't cached.
 
 | Correct | Incorrect |

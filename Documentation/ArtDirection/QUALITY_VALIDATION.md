@@ -4,18 +4,18 @@ Three layers: numbers a script can check, pictures you have to look at, and the 
 
 ## 1. Numbers
 
-`pnpm creatures:check` measures every creature: size on disk, points, height, how much of its box it fills, and how
+`npm run creatures:check` measures every creature: size on disk, points, height, how much of its box it fills, and how
 much of it gives light. The limits and what to do about them are in
 [CreatureArt/QUALITY_ASSURANCE.md](../CreatureArt/QUALITY_ASSURANCE.md).
 
-`pnpm test` also fails if a monster has no model, a card has no painting, a model is broken, or `public/assets/` reaches
+`npm test` also fails if a monster has no model, a card has no painting, a model is broken, or `public/assets/` reaches
 20 MB. So a new card can't be forgotten.
 
 ## 2. Pictures
 
 The review room (`scripts/art/gallery/`) uses the game's own scene, lights and cards, without a server.
 
-| Scene | Command after `pnpm art:look out.png` | Look for |
+| Scene | Command after `npm run art:look out.png` | Look for |
 |---|---|---|
 | Creature | `"view=showcase&ids=<id>&across=1"` | form, seams, material, face |
 | Back | `"view=showcase&ids=<id>&across=1&turn=205"` | nothing forgotten |
@@ -31,13 +31,13 @@ Several at once are quicker: give four arguments for each, `<file> "<query>" <wi
 ## 3. The game
 
 ```sh
-pnpm art:states .smoke/states            # both parts, about 2 minutes
-pnpm art:states .smoke/states cafe       # loading, café, collection, a card, account, cashier, boosters, sound
-pnpm art:states .smoke/states match      # two players, four rounds, from both sides
+npm run art:states .smoke/states            # both parts, about 2 minutes
+npm run art:states .smoke/states cafe       # loading, café, collection, a card, account, cashier, boosters, sound
+npm run art:states .smoke/states match      # two players, four rounds, from both sides
 ```
 
 It plays with two browsers against a server of its own, with a temporary database, and lists errors on the pages.
-Then `pnpm typecheck`, `pnpm test`, `pnpm smoke`, and look at `.smoke/screenshot.png`.
+Then `npm run typecheck`, `npm test`, `npm run smoke`, and look at `.smoke/screenshot.png`.
 
 What the screens should look like:
 

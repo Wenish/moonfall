@@ -46,12 +46,12 @@ into broad flat planes, and neon that is always a light source and never a decor
 ## Commands
 
 ```sh
-pnpm creatures vitrix-m4        # builds one creature, or with no id all -> public/assets/creatures
-pnpm creatures:check            # measures them against the limits
-pnpm art:models                 # sculpts what stands on the table and in the café -> public/assets/models.bin
-pnpm art:cards vitrix-m4        # paints one card, or with no id the whole deck -> public/assets/cards
-pnpm art:look out.png "view=showcase&ids=vitrix-m4"     # a picture from the review room
-pnpm art:states .smoke/states   # plays the real game in two browsers and takes a picture of each screen
+npm run creatures vitrix-m4        # builds one creature, or with no id all -> public/assets/creatures
+npm run creatures:check            # measures them against the limits
+npm run art:models                 # sculpts what stands on the table and in the café -> public/assets/models.bin
+npm run art:cards vitrix-m4        # paints one card, or with no id the whole deck -> public/assets/cards
+npm run art:look out.png "view=showcase&ids=vitrix-m4"     # a picture from the review room
+npm run art:states .smoke/states   # plays the real game in two browsers and takes a picture of each screen
 ```
 
 `art:cards` needs Blender 4.2 or later (`BLENDER=/path/to/blender`) and a Python with numpy, scipy and pillow

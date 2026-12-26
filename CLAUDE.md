@@ -5,7 +5,7 @@ Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/mo
 ## Workflow
 1. Look up what you're changing in `GAME.md` (rules and design) and `Documentation/NOTES.md` (pitfalls).
 2. Make the change. Two people must be able to play at every commit.
-3. Run `pnpm typecheck`, `pnpm test` and `pnpm smoke`. When rules change, change their tests too. In tests, wait until the state
+3. Run `npm run typecheck`, `npm test` and `npm run smoke`. When rules change, change their tests too. In tests, wait until the state
    shows the change, not for one patch or tick.
 4. Look at `.smoke/screenshot.png`: does it look right, and does it fit the art direction?
 5. Update `GAME.md` if the design changed, and `Documentation/NOTES.md` if you learned something the next developer needs.
@@ -65,16 +65,16 @@ Where things are in `src/client/`:
 | Sound | `sound.ts`, `soundConfig.ts` (all sounds and volumes), `ambience.ts`, `soundPanel.ts` |
 | Tutorials | `coach.ts`. Lessons: `src/shared/lesson.ts` and `tactics.ts`. Rooms: `LessonRoom.ts` and `TacticsRoom.ts` |
 
-- A new common or uncommon Trick or Gear has an effect by itself: give it its own thing in `OBJECTS` in `spellLooks.ts`. A new rare or super rare needs a scene in `spellScenes.ts` and its id in `SCENES`, or `pnpm test` fails. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids>`.
+- A new common or uncommon Trick or Gear has an effect by itself: give it its own thing in `OBJECTS` in `spellLooks.ts`. A new rare or super rare needs a scene in `spellScenes.ts` and its id in `SCENES`, or `npm test` fails. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids>`.
 
 ## Art
 The art direction is in `GAME.md` under "Art direction", and it wins over your own taste: new things should look like they belong.
 
 - `Documentation/ArtDirection/README.md` says how each kind of art is made and checked. Read it and the guide for your job first.
 - Every creature is a file in `scripts/creatures/roster/`, every object on a Trick, Gear or energy card one in `scripts/creatures/objects/`: read `Documentation/CreatureArt/README.md`.
-  Then `pnpm creatures <id>` (Blender, and the Python and npm packages from `3D_ASSET_PIPELINE.md` there, which stay out of `package.json`) and `pnpm creatures:check`. Models are in `public/assets/creatures/`, loaded by `src/client/creatures.ts`. Every new card needs a painting:
-  `pnpm art:cards <id>` (Blender, and Python with numpy, scipy and pillow). `pnpm test` fails while one is missing. `pnpm art:look` takes
-  pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]` pictures of the real game with several players. `pnpm art:models` rebuilds what stands on the table and in the café.
+  Then `npm run creatures <id>` (Blender, and the Python and npm packages from `3D_ASSET_PIPELINE.md` there, which stay out of `package.json`) and `npm run creatures:check`. Models are in `public/assets/creatures/`, loaded by `src/client/creatures.ts`. Every new card needs a painting:
+  `npm run art:cards <id>` (Blender, and Python with numpy, scipy and pillow). `npm test` fails while one is missing. `npm run art:look` takes
+  pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]` pictures of the real game with several players. `npm run art:models` rebuilds what stands on the table and in the café.
 - Any source is fine: existing models and textures, procedural ones made in code, or your own made and
   baked in Blender. Pick what fits the direction.
 - **Existing art** needs a license that allows redistribution (CC0 is simplest). Add each source to

@@ -1,7 +1,7 @@
 # How far along we are
 
 **Everything is made.** All 141 creatures on cards, every object on a Trick, Gear or energy card, and all worlds behind them come from `scripts/creatures/`.
-Every creature was looked at in the review room and passes `pnpm creatures:check`, and every card was repainted and looked at.
+Every creature was looked at in the review room and passes `npm run creatures:check`, and every card was repainted and looked at.
 
 The ideas are written at the top of each creature's own file. Card ids never change, because players' collections are saved by them; names may.
 

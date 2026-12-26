@@ -46,7 +46,7 @@ Usual cuts: rules (`src/shared/`, `test/`), server (`src/rooms/`), client (`src/
 Independent packages start in **one message with several Agent calls**. They share one working tree, so:
 - Packages that touch the same file run one after another. `cards.ts`, `rules.ts`, `index.ts` and `GAME.md` are the usual ones.
 - Give each worker its own `TEST_PORT` in the brief (2570, 2580, 2590, …).
-- Only you run `pnpm smoke`: it uses a fixed port, `dist/` and `.smoke/`.
+- Only you run `npm run smoke`: it uses a fixed port, `dist/` and `.smoke/`.
 
 ## 3. Brief through the handoff
 

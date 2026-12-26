@@ -8,6 +8,7 @@ import { chromium } from "playwright-core";
 
 const SERVER_PORT = 2567; // the production build always listens here
 const OUT = ".smoke";
+const VITE = "node_modules/vite/bin/vite.js"; // npm itself can't be spawned on Windows without a shell
 const BROWSER = { channel: "chrome" };
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
@@ -28,8 +29,8 @@ if (await fetch(`http://localhost:${SERVER_PORT}/`).catch(() => null)) {
   process.exit(1);
 }
 await Promise.all([
-  run("pnpm", ["build"]),
-  run("pnpm", ["exec", "vite", "build", "--mode", "client", "--outDir", `${OUT}/html/game`], {
+  run(process.execPath, [VITE, "build"]),
+  run(process.execPath, [VITE, "build", "--mode", "client", "--outDir", `${OUT}/html/game`], {
     VITE_ENDPOINT: `http://localhost:${SERVER_PORT}`,
   }),
 ]);

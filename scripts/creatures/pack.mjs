@@ -29,7 +29,7 @@ for (const id of ids) {
     .setAttribute("POSITION", add(VEC3, sorted(position, 3, Int16Array, (x, k) => Math.round(((x - middle[k]) / half) * STEPS)))).setAttribute("NORMAL", add(VEC3, sorted(normal, 3, Int8Array, (x) => Math.round(x * 127)), true))
     .setAttribute("TEXCOORD_0", add(VEC2, sorted(uv, 2, Uint16Array, (x) => Math.round(Math.max(0, Math.min(1, x)) * 2048))))
     .setAttribute("COLOR_0", add(VEC4, sorted(motion, 4, Uint8Array, byte), true)).setAttribute("COLOR_1", add(VEC4, sorted(finish, 4, Uint8Array, byte), true));
-  // what `pnpm creatures:check` can't see from outside
+  // what `npm run creatures:check` can't see from outside
   doc.createScene().addChild(doc.createNode(id).setExtras({ islands, covered, light, value, dark }).setMesh(doc.createMesh(id).addPrimitive(prim)).setTranslation(middle).setScale([half / STEPS, half / STEPS, half / STEPS]));
   doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTTextureWebP).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });

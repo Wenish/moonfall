@@ -1,5 +1,5 @@
 /**
- * The creatures of the game, one file each in `assets/creatures/`, made by `pnpm creatures` (scripts/creatures). A file is loaded
+ * The creatures of the game, one file each in `assets/creatures/`, made by `npm run creatures` (scripts/creatures). A file is loaded
  * when its creature is first needed, or before, with `preload()`. How they're made: Documentation/CreatureArt/3D_ASSET_PIPELINE.md.
  */
 import { Geometry3D, Mesh3D, getAttributeData, type Container3D, type Material3D, type Scene3DSource } from "@pixi/3d";

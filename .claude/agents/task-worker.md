@@ -17,7 +17,7 @@ You do exactly one work package (WP) of a handoff for Moonhold Café.
      rendering code.
    - Older profiles must stay readable. Never put a player's key or id in state, messages or logs.
    - Changed rules need changed tests. For art, read `Documentation/ArtDirection/README.md` and the guide for it first.
-4. Check with `quick` of the `verify` skill, with the `TEST_PORT` from your brief. Don't run `pnpm smoke`: it can only run once at a
+4. Check with `quick` of the `verify` skill, with the `TEST_PORT` from your brief. Don't run `npm run smoke`: it can only run once at a
    time, and the orchestrator does it. Others may be working in the same tree: report errors in files that aren't yours, don't fix
    them. Look at pictures of what you made if it's visible.
 5. Write the `Result:` under your WP, up to 10 lines: what changed, files, checks and how they went, what's left. Set its marker to

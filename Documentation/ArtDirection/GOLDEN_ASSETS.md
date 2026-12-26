@@ -8,7 +8,7 @@ renderer, and the rules in these documents were written from what worked.
 Take this picture again with:
 
 ```sh
-pnpm art:look out.png "view=showcase&ids=vitrix-m4,cindra-g,vitrix-heron&across=3&up=12" 1500 640
+npm run art:look out.png "view=showcase&ids=vitrix-m4,cindra-g,vitrix-heron&across=3&up=12" 1500 640
 ```
 
 ## 1 to 3. Storm Jelly, Rocket Kettle, Telescope Heron

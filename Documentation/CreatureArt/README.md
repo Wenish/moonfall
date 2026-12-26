@@ -24,9 +24,9 @@ How the game's creatures get their look, from the concept sheet to the match tab
 
 ```sh
 export PYTHON=~/moonhold-art/bin/python ART_NODE=~/moonhold-art    # set up once: 3D_ASSET_PIPELINE.md, "You need"
-pnpm creatures vitrix-heron                    # sculpt, paint and pack: about 14 seconds for three at once
-pnpm creatures:check                           # measure all of them
+npm run creatures vitrix-heron                    # sculpt, paint and pack: about 14 seconds for three at once
+npm run creatures:check                           # measure all of them
 sh scripts/creatures/look.sh out.png 30 vitrix-heron
 node scripts/art/gallery/shoot.mjs out.png "view=sheet&ids=vitrix-heron" 1500 860
-pnpm art:cards vitrix-heron                    # repaint the card
+npm run art:cards vitrix-heron                    # repaint the card
 ```

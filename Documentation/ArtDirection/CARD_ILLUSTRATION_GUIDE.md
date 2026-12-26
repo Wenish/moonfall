@@ -40,8 +40,8 @@ Under the name is only the type. Which planet a card is from has to show in its 
 ## Make one
 
 ```sh
-pnpm art:cards vitrix-m4 cindra-t2          # about 11 seconds each. All of them: 35 minutes
-pnpm art:look out.png "view=cards&ids=vitrix-m4,cindra-t2&scale=1.5"
+npm run art:cards vitrix-m4 cindra-t2          # about 11 seconds each. All of them: 35 minutes
+npm run art:look out.png "view=cards&ids=vitrix-m4,cindra-t2&scale=1.5"
 ```
 
 What happens:
@@ -88,7 +88,7 @@ of the paint with the same three lights as every other card. The pictures themse
 - **What's fixed:** the shapes, their proportions and the painting's own colors. This is the one place where the palette gives way.
 - **What's ours:** the light, the space behind, and the depth between layers.
 - **Light that moves stays in the shader.** Deny's spells, hexagons and moons are drawn by its `scene()` in `foil.ts`, and `ALIVE` says how strongly such light shows over the painting: 0.34, and 0.9 for Deny. `FOIL` does the same for the foil pattern.
-- `pnpm art:cards` knows these three and never overwrites them with the ordinary way.
+- `npm run art:cards` knows these three and never overwrites them with the ordinary way.
 - For another one: put the photo in a graphics program, read the coordinates of the main outlines, and write them as `shape`, `stroke` and `oval`. Start with the five things people would name if asked what's in the picture.
 
 ## Correct and incorrect

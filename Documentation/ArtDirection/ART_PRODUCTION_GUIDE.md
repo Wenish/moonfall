@@ -7,7 +7,7 @@ this guide says how, not what.
 
 | Needed for | Tool |
 |---|---|
-| playing, building, testing | Node and pnpm only. All art is committed |
+| playing, building, testing | Node and npm only. All art is committed |
 | props, café furniture | the same: the sculptor is TypeScript |
 | pictures of the review room | Chrome |
 | creatures, card paintings, the arena | Blender 4.2 or later (made with 4.5.3), Cycles on the CPU |
@@ -24,7 +24,7 @@ Without Blender as a program, its Python package works too: `uv run --python 3.1
 ## The flow
 
 ```
-creatures/roster/<id>.py ──┬─ pnpm creatures ─► assets/creatures/<id>.glb ─► the table, the café
+creatures/roster/<id>.py ──┬─ npm run creatures ─► assets/creatures/<id>.glb ─► the table, the café
 creatures/objects/<id>.py ─┤
 creatures/roster/set-*.py ─┴─ a finer version ─► paint.py ─► cards.py ─► assets/cards/*.webp
 pictures ────────────────────► originals.py ──────────► the three cards made after one
@@ -40,10 +40,10 @@ Every arrow is repeatable: all randomness is seeded by the asset's id.
 
 1. Add the card to `src/shared/` as the game's rules need it.
 2. Write `scripts/creatures/roster/<id>.py` ([CREATURE_PROMPT.md](../CreatureArt/CREATURE_PROMPT.md) is the short version of all rules).
-3. `pnpm creatures <id>`, then `scripts/creatures/look.sh` for its front, back, clay and size on the table.
-4. `pnpm creatures:check`
-5. `pnpm art:cards <id>`, then `pnpm art:look out.png "view=cards&ids=<id>&scale=0.42"`
-6. `pnpm typecheck && pnpm test && pnpm smoke`
+3. `npm run creatures <id>`, then `scripts/creatures/look.sh` for its front, back, clay and size on the table.
+4. `npm run creatures:check`
+5. `npm run art:cards <id>`, then `npm run art:look out.png "view=cards&ids=<id>&scale=0.42"`
+6. `npm run typecheck && npm test && npm run smoke`
 
 ## A new Trick, Gear or energy card
 
@@ -60,7 +60,7 @@ in front of its world. Update the table in `GAME.md`.
 1. Parts in `src/client/cafeParts.ts`, listed in `ROOM_PROPS` as `room-<name>`.
 2. Place it in `src/client/lobby.ts` with `buildModel("room-<name>")`.
 3. If guests can bump into it, its place belongs in `src/shared/lobby.ts`.
-4. `pnpm art:models`, then `pnpm art:look out.png "view=lobby"`.
+4. `npm run art:models`, then `npm run art:look out.png "view=lobby"`.
 
 ## Changing the whole game's look
 

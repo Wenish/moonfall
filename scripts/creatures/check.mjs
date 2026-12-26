@@ -1,4 +1,4 @@
-// Measures the finished creatures: pnpm creatures:check [id…]. Says what is over a limit, and what isn't wrong but worth a look.
+// Measures the finished creatures: npm run creatures:check [id…]. Says what is over a limit, and what isn't wrong but worth a look.
 // What only an eye can judge is in Documentation/CreatureArt/QUALITY_ASSURANCE.md.
 import { readdirSync, readFileSync } from "node:fs";
 

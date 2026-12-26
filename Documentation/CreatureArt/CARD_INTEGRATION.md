@@ -3,7 +3,7 @@
 A card shows the same sculpture as the table, finer and in a world of its planet. Nothing is drawn twice.
 
 ```sh
-pnpm art:cards vitrix-heron cindra-t2     # any ids, about 12 seconds each
+npm run art:cards vitrix-heron cindra-t2     # any ids, about 12 seconds each
 ```
 
 1. `make.mjs --only card` sculpts the figure again and paints it with every point. Tricks, Gear and energy come from `scripts/creatures/objects/`.
@@ -41,7 +41,7 @@ All text is left-aligned. Under the name stands only the type, in the planet's c
 
 1. Its rules in `src/shared/cards.ts` and `rules.ts`, with a test.
 2. Its file in `roster/` (monsters) or `objects/` (the rest).
-3. `pnpm creatures <id>` (only monsters), then `pnpm art:cards <id>`.
+3. `npm run creatures <id>` (only monsters), then `npm run art:cards <id>`.
 4. A rare one needs a world in `foil.ts`: its own, or one of the others in the list at the end of `WORLDS`.
 
 [Prompts for both kinds](CREATURE_PROMPT.md) can be given to an agent as they are. A card's name may change later, its id never: players' collections are saved by it.

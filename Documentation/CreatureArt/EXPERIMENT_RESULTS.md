@@ -42,7 +42,7 @@ Plates, turned metal and crystals are made the same way in A and B. The differen
 
 ## Decision
 
-**A, with painted light, for every kind of creature.** The painted light is what brings it closest to the sheet: without it the kettle and the claws look flat. B stays available (`pnpm creatures --way cage`) but isn't needed.
+**A, with painted light, for every kind of creature.** The painted light is what brings it closest to the sheet: without it the kettle and the claws look flat. B stays available (`npm run creatures -- --way cage`) but isn't needed.
 
 One thing we took from the version without paint: its feathers had cleaner colors. Plates now get only 40% of the painted light.
 

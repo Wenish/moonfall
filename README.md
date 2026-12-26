@@ -7,17 +7,17 @@ around the café with everyone else, open boosters, trade cards and build decks.
 
 ## Start
 
-Needs Node 22+, pnpm and Chrome (for the smoke test).
+Needs Node 22+ (npm comes with it) and Chrome (for the smoke test).
 
 ```sh
-pnpm install
-pnpm start        # http://localhost:5173, open two tabs to play against yourself
+npm install
+npm start        # http://localhost:5173, open two tabs to play against yourself
 ```
 
 ## Develop
 
 1. Change something. The page reloads by itself.
-2. Check it: `pnpm typecheck`, `pnpm test` and `pnpm smoke` (two real browsers play the production build).
+2. Check it: `npm run typecheck`, `npm test` and `npm run smoke` (two real browsers play the production build).
 3. Commit and push to `main`. GitHub runs the same checks again.
 
 | Folder | What's in it |
@@ -35,11 +35,11 @@ The server and the client are hosted separately.
 
 ```sh
 # Server, on port 2567. STATE_DIRECTORY is an existing folder for the database: without it, nothing is saved.
-pnpm build
+npm run build
 STATE_DIRECTORY=/path/to/data NODE_ENV=production node dist/server/server.mjs
 
 # Client: static files in dist/client, for any web host
-VITE_ENDPOINT=https://your-server pnpm build:client
+VITE_ENDPOINT=https://your-server npm run build:client
 ```
 
 ## Read more

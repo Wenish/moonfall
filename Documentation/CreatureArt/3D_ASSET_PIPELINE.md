@@ -29,7 +29,7 @@ npm install --prefix ~/moonhold-art @gltf-transform/core@4.5.1 @gltf-transform/e
 export PYTHON=~/moonhold-art/bin/python ART_NODE=~/moonhold-art
 ```
 
-Building several creatures at once is fine (`pnpm creatures <id> <id>`, three run side by side), but don't name the same one twice, and don't run two `pnpm art:cards` at the same time: they share a folder.
+Building several creatures at once is fine (`npm run creatures <id> <id>`, three run side by side), but don't name the same one twice, and don't run two `npm run art:cards` at the same time: they share a folder.
 
 ## The base model: a hard-edged low-poly block-in
 
@@ -105,7 +105,7 @@ Places on the texture are stored in steps of 1/2048, and points in steps of 1/40
 | Points | 6,000 | 1,500 to 3,000 |
 | Height | 1.46 | 1.0 to 1.4 |
 
-`pnpm creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 20 MB. They were at 15 MB with 111 models on 2026-12-24.
+`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 20 MB. They were at 15 MB with 111 models on 2026-12-24.
 
 ## If something looks wrong
 

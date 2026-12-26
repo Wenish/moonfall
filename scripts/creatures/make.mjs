@@ -1,5 +1,5 @@
-// Makes creatures from start to end: pnpm creatures [--only sculpt|paint|card] <id…>, or without ids all of the roster.
-// "card" makes the fine version `pnpm art:cards` paints pictures of, instead of the game's model. Worlds (sets.py) and things (objects/) only have that one.
+// Makes creatures from start to end: npm run creatures -- [--only sculpt|paint|card] <id…>, or without ids all of the roster.
+// "card" makes the fine version `npm run art:cards` paints pictures of, instead of the game's model. Worlds (sets.py) and things (objects/) only have that one.
 //   sculpt_all.py  the blocks, and a copy with many points for the paint, in Blender
 //   texture.py     paints both
 //   pack.mjs       public/assets/creatures/<id>.glb
@@ -34,5 +34,5 @@ await Promise.all(Array.from({ length: Math.min(jobs, ids.length) }, async () =>
 // the game asks this list who is there
 if (out === "public/assets/creatures" && !only) {
   const made = readdirSync(out).filter((f) => f.endsWith(".glb")).map((f) => f.slice(0, -4)).sort();
-  writeFileSync("src/client/creatureList.ts", `/** Written by \`pnpm creatures\`: whose model is in public/assets/creatures. */\nexport const CREATURES: ReadonlySet<string> = new Set([\n${made.map((id) => `  "${id}",`).join("\n")}\n]);\n`);
+  writeFileSync("src/client/creatureList.ts", `/** Written by \`npm run creatures\`: whose model is in public/assets/creatures. */\nexport const CREATURES: ReadonlySet<string> = new Set([\n${made.map((id) => `  "${id}",`).join("\n")}\n]);\n`);
 }
