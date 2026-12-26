@@ -92,6 +92,9 @@ Every push to `main` that passes the checks puts the client on [voxelcorelab.itc
 
 The page's text is in `ITCH.md` and its cover is `cover.png`. Both are put there by hand.
 
+Its theme (Edit theme) is set by hand too: BG `#11111f`, BG 2 `#211b35`, Text `#f6efff`, Link `#ffb45e`. The pictures for it are in `itch/`:
+`banner.png` for Banner, `background.jpg` for Background and `embed.jpg` for Embed BG. `sh scripts/itch/make.sh` makes them in about a minute.
+
 ### On Discord
 
 People can sign in with Discord everywhere, and play inside Discord as an activity. Discord gets the activity's page from
