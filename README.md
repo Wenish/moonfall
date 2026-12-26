@@ -1,6 +1,6 @@
 # Moonhold Café
 
-![Moonhold Café](cover.png)
+![Moonfall: two dragons face each other before a breaking moon](cover.png)
 
 A cozy neon card game for two. Send monsters to the moons on a café table, and be the first to 8 points. Between matches you walk
 around the café with everyone else, open boosters, trade cards and build decks.

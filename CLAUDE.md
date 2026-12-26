@@ -95,10 +95,10 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
 - **Sounds** are in `public/assets/sound/`, made by `scripts/audio/bake.py` from CC0 recordings and synthesis, all equally loud. Add a line
   there and one in `src/client/soundConfig.ts`, and keep them soft: nothing harsh, nothing louder than the cards.
 - **The cover** is `cover.png`: 630×500 rendered at 2x, for itch.io and link previews. Stage it, don't screenshot the game:
-  two or three of its characters or objects, large, in a scene that says what the game is, with its name in big
-  letters and no HUD. Build it in `scripts/cover/index.html` from the game's own models, set
-  `document.documentElement.dataset.ready = "true"` once it's drawn, and run `node scripts/cover/shoot.mjs`. Look at
-  it: nothing covered, cut off or floating, and still readable at 315×250. Only remake it when asked to.
+  one moment with tension, two or three of its characters, large, in a scene that says what the game is, with the name Moonfall in
+  big plain letters and no HUD. `sh scripts/cover/make.sh` makes it and needs only `uv`: `scene.py` builds and lights the scene in Blender from the
+  fine models of the card pictures, `title.py` adds sky, haze, color and the name. Light comes from the moon behind them, most of the
+  picture stays dark. Look at it: nothing covered, cut off or floating, and still readable at 315×250. Only remake it when asked to.
 - **The itch.io page's text** is `ITCH.md`: `## ` headings for Title, Short description (one sentence), Description,
   Genre and Tags (up to 10). In the description: what you do and how you win, 3 to 5 bullets on what makes it fun, then the
   controls. Write for players and only about what's in the game now. Only change it when asked to.

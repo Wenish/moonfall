@@ -28,7 +28,7 @@ All 101 creatures as they were on 24 December 2026, before the new pipeline. See
 | Cards | `scripts/art/illustrate.mjs` → `public/assets/cards` | The full sculpture as `.ply` |
 | Café shelf | `src/client/cafeParts.ts` | Rocket Kettle, still the old parts |
 | Trick scenes on cards | `scripts/art/scenes.ts` | Thornlings, still the old parts |
-| Cover picture | `scripts/cover/cover.ts` | Canopy Titan, Night Owl, Kiln Drake. Only remade when asked |
+| Cover picture | `scripts/cover/scene.py` | `cindra-wyvern`, `vitrix-m6`. Only remade when asked |
 
 Rocket Kettle is Gear: in a match it is a ring around a monster, never a model.
 

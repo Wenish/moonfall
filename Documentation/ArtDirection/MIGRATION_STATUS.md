@@ -26,7 +26,7 @@ by the shared tools and looked at, but not redesigned one by one; *kept* didn't 
 | Effects: hit, block, capture, defeat, starlight, swarm, deny, finisher, shield, markers | all | done | new sparks, waves and film; same timing |
 | Interface: match, menus, café, collection, boosters, grading, account, chat, sound, loading | all | done | colors, font, frames. Positions and behavior unchanged |
 | Sounds | all | kept | not part of this |
-| `cover.png` | 1 | done | staged from the new models: Kiln Drake, Espresso Cat and Night Owl on a moon |
+| `cover.png` | 1 | done | rendered in Blender from the new models: Nova Wyvern against Vitrix's sea dragon, before a breaking moon |
 
 ## Checked
 
