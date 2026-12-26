@@ -41,7 +41,7 @@ The server and the client are hosted separately. Players' data is in Postgres on
 | `DATABASE_URL` | Neon's pooled address, for the game. **Without it nothing is saved** |
 | `DATABASE_URL_UNPOOLED` | Neon's direct address, for migrations |
 
-`neon env pull` writes both into `.env.local`. The game doesn't read that file by itself, so it can't happen by accident.
+`.env.example` lists them. `neon env pull` writes both into `.env.local`. The game doesn't read that file by itself, so it can't happen by accident.
 
 ```sh
 # Server, on port 2567 or PORT, with the variables set. Migrations come first, on every deploy.
@@ -55,8 +55,8 @@ NODE_ENV=production node --env-file=.env.local dist/server/server.mjs
 # Once, when there's a game.db from before Neon: copies it over, and replaces nothing
 npm run db:import path/to/game.db
 
-# Client: static files in dist/client, for any web host
-VITE_ENDPOINT=https://your-server npm run build:client
+# Client: static files in dist/client, for any web host. Which server it talks to is in .env.client
+npm run build:client
 ```
 
 ### On Railway
@@ -66,7 +66,7 @@ Deploy the GitHub repo. It builds and starts by itself (`npm run build`, `npm st
 - **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORT=2567`, `RAILPACK_NODE_VERSION=22`
 - **Pre-Deploy Command:** `npm run db:deploy` · **Healthcheck Path:** `/health/live`
 - **Replicas:** 1, because the café and all matches are in one process. Serverless off
-- **Networking:** generate a domain with target port 2567. It's the `VITE_ENDPOINT` of the client
+- **Networking:** generate a domain with target port 2567, and put it in `.env.client`
 
 `/health` shows whether the database answers (503 when not), and `saves: false` when `DATABASE_URL` is missing. Don't give that one
 to Railway: it asks all the time, so an outage at Neon would restart the server, and Neon could never sleep.

@@ -4,6 +4,8 @@ dist
 .colyseus-cloud.json
 .devmode.json
 .env*
+!.env.example
+!.env.client
 *.pem
 .DS_Store
 __pycache__
