@@ -1,4 +1,5 @@
 import { defineServer, defineRoom, monitor, playground } from "colyseus";
+import { addHealth } from "./health.js";
 import { CafeRoom } from "./rooms/CafeRoom.js";
 import { LessonRoom } from "./rooms/LessonRoom.js";
 import { LobbyRoom } from "./rooms/LobbyRoom.js";
@@ -20,6 +21,7 @@ const server = defineServer({
   },
 
   express: (app) => {
+    addHealth(app);
     if (process.env.NODE_ENV !== "production") {
       app.use("/monitor", monitor());
       app.use("/playground", playground());

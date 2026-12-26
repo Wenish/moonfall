@@ -1,6 +1,6 @@
 import { isCard } from "./shared/collection.js";
 import { newCopy, readWare, wareKey } from "./shared/grading.js";
-import { atomically, type Saving } from "./storage.js";
+import { atomically, whatFailed, type Saving } from "./storage.js";
 
 /**
  * The single cards the cashier has: what players sold, less what others bought. Every café floor shares it.
@@ -38,5 +38,13 @@ export async function loadStock() {
   for (const { card, count } of rows) { if (isCard(readWare(card)?.card)) { stock.set(card, count); } }
 }
 
-/** The shelf is filled once this is through. When the database can't be read, the server stops right at its start. */
-export const opened = loadStock();
+/** Tries again until it works, `pause` ms apart. */
+export async function keepTrying(job: () => Promise<void>, pause = 3000) {
+  for (;;) {
+    try { return await job(); } catch (e) { console.error("start:", whatFailed(e)); }
+    await new Promise((resolve) => setTimeout(resolve, pause));
+  }
+}
+
+/** The shelf is filled once this is through, and so the database was there. Until then nobody gets into the café. */
+export const opened = keepTrying(loadStock);

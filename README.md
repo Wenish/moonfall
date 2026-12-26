@@ -64,9 +64,12 @@ VITE_ENDPOINT=https://your-server npm run build:client
 Deploy the GitHub repo. It builds and starts by itself (`npm run build`, `npm start`), and needs these settings:
 
 - **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORT=2567`, `RAILPACK_NODE_VERSION=22`
-- **Pre-Deploy Command:** `npm run db:deploy` · **Healthcheck Path:** `/`
+- **Pre-Deploy Command:** `npm run db:deploy` · **Healthcheck Path:** `/health/live`
 - **Replicas:** 1, because the café and all matches are in one process. Serverless off
 - **Networking:** generate a domain with target port 2567. It's the `VITE_ENDPOINT` of the client
+
+`/health` shows whether the database answers (503 when not), and `saves: false` when `DATABASE_URL` is missing. Don't give that one
+to Railway: it asks all the time, so an outage at Neon would restart the server, and Neon could never sleep.
 
 A push to `main` deploys, and ends the matches being played.
 

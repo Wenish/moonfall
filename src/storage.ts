@@ -10,6 +10,9 @@ delete (globalThis as { __dirname?: string }).__dirname;
 const url = process.env.DATABASE_URL;
 if (!url && process.env.NODE_ENV === "production") { console.warn("DATABASE_URL isn't set: nothing gets saved to the real database"); }
 
+/** Whether what's saved is still there after a restart. */
+export const saves = !!(url || process.env.STATE_DIRECTORY);
+
 /** Opened by the first query. The live server needs neither this nor its packages. */
 const local: SqlDriverAdapterFactory = {
   provider: "postgres",
@@ -74,7 +77,8 @@ export async function settled() { await Promise.allSettled(underWay); }
 
 /** What went wrong, for the log. Prisma's own messages can quote the data, and with it player ids. */
 export function whatFailed(e: unknown): string {
-  if (!(e instanceof Error)) { return String(e); }
+  // the connection to Neon fails with an event
+  if (!(e instanceof Error)) { return typeof e === "string" ? e : "no connection"; }
   const { code } = e as { code?: string };
   return e.name.startsWith("Prisma") ? `${e.name} ${code ?? ""}`.trim() : e.message;
 }
