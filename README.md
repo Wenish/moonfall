@@ -61,17 +61,23 @@ npm run build:client
 
 ### On Railway
 
-Deploy the GitHub repo. It builds and starts by itself (`npm run build`, `npm start`), and needs these settings:
+The settings are in [.railway/railway.ts](.railway/railway.ts): build, start, healthcheck, migrations, replicas and which files deploy.
+Every push to `main` that passes the checks puts them on Railway (job `railway` in `.github/workflows/ci.yml`), so change them there: the
+job undoes what was changed in the dashboard. It fails instead of deleting something. Once, by hand in the dashboard:
 
-- **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORT=2567`, `RAILPACK_NODE_VERSION=22`
-- **Pre-Deploy Command:** `npm run db:deploy` · **Healthcheck Path:** `/health/live`
-- **Replicas:** 1, because the café and all matches are in one process. Serverless off
+- **Variables:** `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `PORT=2567`, `RAILPACK_NODE_VERSION=22`. The file never touches them
 - **Networking:** generate a domain with target port 2567, and put it in `.env.client`
+- **Token:** in the project's Settings → Tokens, one for `production`. On GitHub, under Settings → Secrets and variables → Actions, it's
+  the secret `RAILWAY_TOKEN`. Without it the job only warns
+
+To see what would change: `npm install -g @railway/cli@latest`, `railway login`, `railway link`, `railway config plan`. On Windows use
+PowerShell: in Git Bash the plan says that the CLI is too old.
 
 `/health` shows whether the database answers (503 when not), and `saves: false` when `DATABASE_URL` is missing. Don't give that one
 to Railway: it asks all the time, so an outage at Neon would restart the server, and Neon could never sleep.
 
-A push to `main` deploys, and ends the matches being played.
+A push to `main` that changes the server deploys, and ends the matches being played. Which files those are is `watchPatterns` in
+`.railway/railway.ts`: `npm test` fails when the server needs one that's missing there.
 
 ### On itch.io
 

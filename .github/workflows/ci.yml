@@ -70,3 +70,27 @@ jobs:
         run: |
           if [ -z "$BUTLER_API_KEY" ]; then echo "::warning::Not on itch.io: the secret BUTLER_API_KEY is missing"; exit 0; fi
           "$RUNNER_TEMP/butler/butler" push dist/client "$ITCH_GAME:html5" --if-changed --userversion "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
+
+  # Puts .railway/railway.ts on Railway once the checks passed. Needs a token, see README.md.
+  railway:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'Wenish/moonfall'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm install --global @railway/cli@5.91.2
+      # Fails instead of deleting something: that would need --confirm-destructive
+      - name: Apply the settings
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then echo "::warning::Settings not on Railway: the secret RAILWAY_TOKEN is missing"; exit 0; fi
+          railway config apply --yes
