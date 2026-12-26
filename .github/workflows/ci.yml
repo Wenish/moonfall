@@ -36,3 +36,37 @@ jobs:
           path: .smoke/screenshot.png
           include-hidden-files: true
           if-no-files-found: ignore
+
+  # Puts the client on itch.io once the checks passed. Skipped until the variable ITCH_GAME is set, see README.md.
+  itch:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ITCH_GAME != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:client
+      # itch.io's own tool. A fixed version, checked, because it gets the key
+      - name: Install butler
+        env:
+          VERSION: 15.32.0
+          SHA256: 2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/butler.zip" "https://broth.itch.zone/butler/linux-amd64/$VERSION/archive/default"
+          echo "$SHA256  $RUNNER_TEMP/butler.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/butler.zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+      - name: Publish on itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "::error::The secret BUTLER_API_KEY is missing"; exit 1; fi
+          "$RUNNER_TEMP/butler/butler" push dist/client "$ITCH_GAME:html5" --if-changed --userversion "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"

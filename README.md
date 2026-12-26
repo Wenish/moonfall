@@ -73,6 +73,17 @@ to Railway: it asks all the time, so an outage at Neon would restart the server,
 
 A push to `main` deploys, and ends the matches being played.
 
+### On itch.io
+
+Every push to `main` that passes the checks puts the client on itch.io (job `itch` in `.github/workflows/ci.yml`). It needs, once:
+
+1. **On GitHub**, under Settings → Secrets and variables → Actions: the *secret* `BUTLER_API_KEY`, a key from
+   [itch.io](https://itch.io/user/settings/api-keys), and the *variable* `ITCH_GAME`, as `user/game` from the address `user.itch.io/game`.
+2. **On itch.io**, in Edit game: "Kind of project" is HTML, and after the first upload "This file will be played in the browser" on the
+   channel `html5`.
+
+The page's text is in `ITCH.md` and its cover is `cover.png`. Both are put there by hand.
+
 ## Read more
 
 - [GAME.md](GAME.md): all rules, cards and the design
