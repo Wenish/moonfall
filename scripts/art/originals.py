@@ -1,5 +1,5 @@
 """
-Three cards were asked for with a picture: Deathskull in Space Wood (by wenish), Dose of Insanity (by endel) and Deny (by M4rkusch).
+Three cards are drawn after a picture: Deathskull in Space Wood, Dose of Insanity and Deny (see CREDITS.md).
 People know them by those pictures, so they aren't built from parts and rendered like the others. Their shapes are
 redrawn here stroke by stroke, in the pixels of the painting's photo (1659 x 2212, none is in the repo). Every stroke
 has a height, and the light of all cards falls on it: a key from the top left, pink from the left, cyan from the right.
@@ -168,7 +168,7 @@ def barrier(size, rng):
     return (img * (1 - 0.5 * ramp(0.62, 1.0, v))[..., None]).astype(np.float32)
 
 def deny(out):
-    """An astronaut with a smirk behind the visor, one large palm held up. After a picture M4rkusch shared, in the coordinates of the first version of the card."""
+    """An astronaut with a smirk behind the visor, one large palm held up. After a picture, in the coordinates of the first version of the card."""
     c = Canvas((56, 397, 1500, 1500), (1100, 1100), 11); ink, suit, shade, trim, glove, deep, glow, face = 0x0C1626, 0xC8C6D4, 0x77779A, 0xD85A2C, 0x8C93A6, 0x454A66, 0x5FFFA8, 0x9DFF6A
     def inked(points, tone, wide=7, **o): o = {"thick": 60, "lift": 0.8, "near": 0.45, "second": shade, **o}; c.stroke(points + [points[0]], wide, ink, near=o["near"], shade=0.2); c.shape(points, tone, **o)
     pairs = lambda flat: list(zip(flat[::2], flat[1::2])); arc = lambda x, y, rx, ry, a, b: [(x + np.cos(t) * rx, y + np.sin(t) * ry) for t in np.linspace(a, b, 14)]

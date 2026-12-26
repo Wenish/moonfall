@@ -75,7 +75,7 @@ What happens:
 
 ## Cards that follow someone's picture
 
-Three cards were made after pictures players shared, the first two after paintings, and have to be recognized as them:
+Three cards were made after existing pictures, the first two after paintings, and have to be recognized as them:
 
 | Deathskull in Space Wood | Dose of Insanity | Deny |
 |---|---|---|

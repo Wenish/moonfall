@@ -1,17 +1,15 @@
 # Working on this game
 
-Moonhold Café is a multiplayer card game in the browser, in the repo `Wenish/moonfall`.
+Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/moonfall`.
 
-## Every change
-1. Read what `GAME.md` (what the game is) and `LOG.md` (what was done, and what was learned) say about it.
-2. Make the change. Keep the game playable by two or more people at every commit.
-3. Run `pnpm typecheck`, `pnpm test` and `pnpm smoke`. Add or update a test when the rules of the game change.
-   In tests, wait until the state shows the change, not for one patch or tick: flaky tests block everyone.
+## Workflow
+1. Look up what you're changing in `GAME.md` (rules and design) and `Documentation/NOTES.md` (pitfalls).
+2. Make the change. Two people must be able to play at every commit.
+3. Run `pnpm typecheck`, `pnpm test` and `pnpm smoke`. When rules change, change their tests too. In tests, wait until the state
+   shows the change, not for one patch or tick.
 4. Look at `.smoke/screenshot.png`: does it look right, and does it fit the art direction?
-5. Update `GAME.md` if the design changed. After a larger change, add a line to `LOG.md` with what the next developer should know.
-6. Work directly on `main`: commit and push there once the checks of step 3 pass, without a co-author line for Claude.
-   `.github/workflows/ci.yml` runs the same checks again after the push.
-   Nothing is deployed automatically yet: `README.md` says how to host the game.
+5. Update `GAME.md` if the design changed, and `Documentation/NOTES.md` if you learned something the next developer needs.
+6. Commit and push directly to `main`, without a co-author line for Claude. `ci.yml` runs the checks again.
 
 ## Rules
 - The server decides. Clients send inputs, never results.
@@ -19,7 +17,7 @@ Moonhold Café is a multiplayer card game in the browser, in the repo `Wenish/mo
 - What a card costs right now is `costOf()` in `rules.ts`, not `card.cost`: some cards make Tricks cheaper.
 - `src/shared/` runs on both sides. Keep it pure: no clocks, no randomness, no DOM.
 - Read `.claude/skills/colyseus` before writing room, schema or SDK code: the APIs changed in 0.18.
-- Asset URLs must be relative (`assets/x.glb`, not `/assets/x.glb`), or they 404 on itch.io.
+- Asset URLs must be relative (`assets/x.glb`, not `/assets/x.glb`), or they 404 on hosts that serve the game from a subfolder.
 - Call `markConnected()` once the first state has arrived. The smoke test waits for it.
 - The server is one process: the café floor reads matches directly. Restarting it ends the matches being played.
 - Save what has to last (scores, coins, unlocks) with `src/storage.ts`, a SQLite file in `STATE_DIRECTORY`.
@@ -37,19 +35,33 @@ Moonhold Café is a multiplayer card game in the browser, in the repo `Wenish/mo
 - Don't commit secrets, and never run what players send.
 
 ## Rendering
-The client draws with **PixiJS 3D** (`@pixi/3d`), and `pixi.js` for the HUD and menus on the same canvas.
-- Read `node_modules/@pixi/3d/skills/pixijs-3d/SKILL.md` and the reference for your job before writing any
-  of it (run `pnpm install` first). The library is new, and unlike both Three.js and the old `pixi3d` package.
-- `src/client/lobby.ts` is the walkable café (its room is `LobbyRoom`, its layout and walking `src/shared/lobby.ts`),
-  `scene.ts` the 3D match table and the camera, `swarm.ts` Deathskull in Space Wood's entrance, `denial.ts` what Deny looks like as it resolves, `severing.ts` how Horizon's Edge strikes, `thunder.ts` how Thunder Bolt does, `spells.ts` the effects of all other Tricks and Gear (`spellLooks.ts` works out from the card what it looks like and whom it's about, `spellBlocks.ts` has the gestures of commons and uncommons, `spellScenes.ts` a scene for each rare, `spellShapes.ts` and `spellStage.ts` what they're made of and how they're timed), `parts.ts` what things on the table are made of (`cafeParts.ts` for the café), `models.ts` shows them and the creatures, which `creatures.ts` loads, `style.ts` the palette and finishes, `artDirection.ts` the shaders of surfaces and light, `lights.ts` the light presets, `cardArt.ts` puts cards together, `setSymbol.ts` the symbol of each century (a new one needs its own), `foil.ts` the shaders of rare cards (the 7th century's in `foilSeventh.ts`), `hud.ts`,
-  `menu.ts` (with the cashier's boosters), `played.ts` (the enemy's cards behind what just happened), `enemyHand.ts` (the backs of their cards), `playLog.ts` (what was played, from `plays` in the state), `choice.ts` (pick a card), `trade.ts` (trading with another guest), `deckView.ts` (decks and collection, the cashier's single cards, and picking one to grade), with `deckTiles.ts` (all decks), `deckList.ts` (the list in the deck editor) and `dialog.ts` (a question with buttons), `searchField.ts` its text fields (page elements over the canvas), `screen.ts` tells phones from larger screens (`layoutPhone()` and `layoutWide()` in `deckView.ts`), `grading.ts` (the machine, the envelope and the moment it gets its grade, drawn in `gradingMachine.ts`) and `booster.ts` (opening one: `packShow.ts` what others in the café see of it, `cut.ts` is the geometry of the rip, `leaf.ts` a flat picture that turns in space, `sparks.ts` sparks and light for the interface, `walkout.ts` the show for a super rare) the screens, `wear.ts` what a card's condition looks like, `account.ts` the login form, `chat.ts` the chat's log and text field (page elements over the canvas), `sound.ts` plays the sounds (`audio.play("click")`), `soundConfig.ts` lists them all with their files and volumes, `ambience.ts` decides when the background sounds play, `ships.ts` the spaceships outside the window, `soundPanel.ts` the volumes players set, `loading.ts` the loading screen (drawn in `index.html`; it goes once `arrived()` in `index.ts` is true), and `index.ts` connects them to the room and handles dragging.
+The client draws with **PixiJS 3D** (`@pixi/3d`), and `pixi.js` for the HUD and menus on the same canvas. Read
+`node_modules/@pixi/3d/skills/pixijs-3d/SKILL.md` and the reference for your job before writing any of it: the library is new, and
+unlike both Three.js and the old `pixi3d` package.
+
+Where things are in `src/client/`:
+
+| What | Files |
+|---|---|
+| Start, room connection, dragging | `index.ts`, `endpoint.ts` (server address), `loading.ts` (loading screen, drawn in `index.html`) |
+| Café | `lobby.ts`, `cafeParts.ts`, `ships.ts` (outside the window), `guide.ts` (first steps). Layout and walking: `src/shared/lobby.ts` |
+| Match table | `scene.ts` (table and camera), `parts.ts`, `hud.ts`, `showdown.ts`, `actions.ts`, `played.ts` (the enemy's cards), `enemyHand.ts`, `playLog.ts`, `choice.ts` (pick a card) |
+| Creatures and look | `creatures.ts` (loads them), `creatureList.ts`, `modelFile.ts`, `models.ts` (shows them), `style.ts` (palette), `artDirection.ts` (shaders), `lights.ts` |
+| Cards | `cardArt.ts`, `foil.ts` and `foilSeventh.ts` (rares), `setSymbol.ts` (one per century), `wear.ts` (condition) |
+| Effects of Tricks and Gear | `spells.ts`, `spellLooks.ts`, `spellBlocks.ts` (commons, uncommons), `spellScenes.ts` (rares), `spellShapes.ts`, `spellStage.ts` |
+| Effects of single cards | `swarm.ts` (Deathskull in Space Wood), `denial.ts` (Deny), `severing.ts` (Horizon's Edge), `thunder.ts` (Thunder Bolt) |
+| Cashier, decks and trading | `menu.ts`, `deckView.ts`, `deckTiles.ts`, `deckList.ts`, `trade.ts`, `dialog.ts`, `searchField.ts` |
+| Boosters | `booster.ts`, `packShow.ts` (what others see), `cut.ts` (the rip), `leaf.ts`, `sparks.ts`, `walkout.ts` (super rares) |
+| Grading | `grading.ts`, `gradingMachine.ts` |
+| Buttons, panels, colors | `widgets.ts`, `theme.ts` |
+| Account, chat, phones | `account.ts`, `chat.ts`, `screen.ts` (tells phones from larger screens) |
+| Sound | `sound.ts`, `soundConfig.ts` (all sounds and volumes), `ambience.ts`, `soundPanel.ts` |
+| Tutorials | `coach.ts`. Lessons: `src/shared/lesson.ts` and `tactics.ts`. Rooms: `LessonRoom.ts` and `TacticsRoom.ts` |
+
 - A new common or uncommon Trick or Gear has an effect by itself: give it its own thing in `OBJECTS` in `spellLooks.ts`. A new rare or super rare needs a scene in `spellScenes.ts` and its id in `SCENES`, or `pnpm test` fails. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids>`.
-- Use another renderer only if the design in `GAME.md` says so. A 2D game can use `pixi.js` alone.
-- The tutorial table: `src/shared/lesson.ts` has its cards, its bot and what it says, `src/rooms/LessonRoom.ts` its room, `src/client/coach.ts` the panel. The advanced table next to it has the lessons in `src/shared/tactics.ts` and the room `src/rooms/TacticsRoom.ts`. `src/client/guide.ts` is the list of first steps in the café.
 
 ## Art
-The art direction is in `GAME.md` under "Art direction", and it wins over
-your own taste: new things should look like they belong with what's there.
+The art direction is in `GAME.md` under "Art direction", and it wins over your own taste: new things should look like they belong.
 
 - `Documentation/ArtDirection/README.md` says how each kind of art is made and checked. Read it and the guide for your job first.
 - Every creature is a file in `scripts/creatures/roster/`, every object on a Trick, Gear or energy card one in `scripts/creatures/objects/`: read `Documentation/CreatureArt/README.md`.
@@ -62,7 +74,7 @@ your own taste: new things should look like they belong with what's there.
   `CREDITS.md` with its author, link and license. No art, characters or logos from other games or brands.
 - **Blender** runs without a window through its Python package, `bpy`, which needs Python 3.13:
   `uv run --python 3.13 --with bpy scripts/art/<name>.py`. Commit the script next to the file it exports,
-  so a later task can change the model instead of starting over. Render with Cycles on the CPU.
+  so the model can be changed later instead of starting over. Render with Cycles on the CPU.
 - Look at what you made: render or screenshot it, and compare it with the art direction.
 - Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 20 MB
   so the game loads quickly.
@@ -75,6 +87,4 @@ your own taste: new things should look like they belong with what's there.
   it: nothing covered, cut off or floating, and still readable at 315×250. Only remake it when asked to.
 - **The itch.io page's text** is `ITCH.md`: `## ` headings for Title, Short description (one sentence), Description,
   Genre and Tags (up to 10). In the description: what you do and how you win, 3 to 5 bullets on what makes it fun, then the
-  controls. Write for players and only
-  about what's in the game now. Only change it when asked to.
-- Kenney's CC0 packs, measured and with working code, are in https://github.com/colyseus/one-prompt-assets.
+  controls. Write for players and only about what's in the game now. Only change it when asked to.

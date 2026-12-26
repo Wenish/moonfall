@@ -1,4 +1,4 @@
-"""Deathskull: a black head with everything on it drawn in strokes of bone, after the painting by wenish. Only the way it's cut and painted is ours."""
+"""Deathskull: a black head with everything on it drawn in strokes of bone, after a painting (see CREDITS.md). Only the way it's cut and painted is ours."""
 from kit.anatomy import *
 
 def build(c):

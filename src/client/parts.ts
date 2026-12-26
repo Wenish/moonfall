@@ -38,7 +38,7 @@ export const along = (steps: number, at: (t: number) => [number, number, number]
 export const around = (count: number, make: (angle: number, i: number) => Part): Part[] => Array.from({ length: count }, (_, i) => make((i / count) * Math.PI * 2, i));
 
 /**
- * The deathskull, after a painting by wenish: a black head with everything on it drawn in strokes of bone.
+ * The deathskull, after a painting (see CREDITS.md): a black head with everything on it drawn in strokes of bone.
  * Points are the painting's pixels; `mouth` is how far it opens, 0 to 1. Its chin is near 0 and it's 1.15 tall.
  */
 export function deathskull(mouth = 0): { head: Part[]; jaw: Part[] } {

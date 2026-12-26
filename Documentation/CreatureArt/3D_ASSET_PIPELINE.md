@@ -21,7 +21,7 @@ Things that only appear on cards (Tricks, Gear, energy) are made the same way fr
 - A Python with `numpy`, `scipy`, `pillow` and `xatlas` (`PYTHON`)
 - The npm packages `@gltf-transform/core`, `@gltf-transform/extensions` and `meshoptimizer`, which pack the model (`ART_NODE`, `~/moonhold-art` if it isn't set)
 
-Both go in a folder outside the repository. **Don't add them to `package.json`:** the game doesn't need them, and a pull request that changes `pnpm-lock.yaml` isn't accepted.
+Both go in a folder outside the repository. **Don't add them to `package.json`:** the game doesn't need them.
 
 ```sh
 python3 -m venv ~/moonhold-art && ~/moonhold-art/bin/pip install numpy scipy pillow xatlas
