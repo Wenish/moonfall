@@ -1,12 +1,19 @@
 import assert from "assert";
-import { ColyseusTestServer, boot } from "@colyseus/testing";
+import { ColyseusTestServer } from "@colyseus/testing";
 
 import appConfig from "../src/app.config.js";
 
-/** One server for every test file: a second one in the same process answers each request twice. */
+/**
+ * One server for every test file: a second one in the same process answers each request twice.
+ * Test runs at the same time, in processes of their own, each need their own TEST_PORT.
+ */
 export let colyseus: ColyseusTestServer<typeof appConfig>;
 
-before(async () => { colyseus = await boot(appConfig); });
+before(async () => {
+  // what boot() does, which always takes port 2568
+  await appConfig.listen(Number(process.env.TEST_PORT) || 2568);
+  colyseus = new ColyseusTestServer(appConfig);
+});
 after(async () => colyseus.shutdown());
 
 export async function until(what: string, check: () => unknown) {

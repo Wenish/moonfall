@@ -11,6 +11,13 @@ Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/mo
 5. Update `GAME.md` if the design changed, and `Documentation/NOTES.md` if you learned something the next developer needs.
 6. Commit and push directly to `main`, without a co-author line for Claude. `ci.yml` runs the checks again.
 
+## Larger tasks
+- With several steps, more than 2 files or exploring first: use the `orchestrator` skill. It writes a handoff to `.claude/handoffs/` before the
+  work and gives self-contained packages to subagents (`task-worker`, `Explore`, `Plan`). Small tasks need none of this.
+- At the start of a session, look in `.claude/handoffs/INDEX.md`. If an `[active]` handoff fits the request, go on with the `resume` skill.
+- The `verify` skill runs the checks of step 3 at the same time, with short output.
+- Subagents don't commit. The main session checks their work, then commits it.
+
 ## Rules
 - The server decides. Clients send inputs, never results.
 - Monsters in Stealth can't be picked by the enemy in their dock: `hidden()` in `rules.ts`. A card that is only another picture has `altOf`: look its effects up with `baseOf()`.
