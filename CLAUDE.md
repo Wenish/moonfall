@@ -27,6 +27,7 @@ Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/mo
 - Asset URLs must be relative (`assets/x.glb`, not `/assets/x.glb`), or they 404 on hosts that serve the game from a subfolder.
 - Call `markConnected()` once the first state has arrived. The smoke test waits for it.
 - The server is one process: the café floor reads matches directly. Restarting it ends the matches being played.
+- Railway's settings are in `.railway/railway.ts`, not in its dashboard. Only what `watchPatterns` there matches deploys the server: a new folder it imports from goes in there.
 - Save what has to last (scores, coins, unlocks) with Prisma, through `src/storage.ts`: Postgres on Neon when `DATABASE_URL` is set,
   else in memory (`src/localDatabase.ts`), as in development, tests and CI. Save when it changes, not on shutdown.
   - Tables are in `prisma/schema.prisma`. After changing it: `npm run db:migration <name>`, read the SQL, `npx prisma generate`, and commit both. Never edit a migration that's on `main`. `npm run db:deploy` puts them on Neon: only when asked to.
