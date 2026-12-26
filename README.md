@@ -105,6 +105,9 @@ Once, by hand:
    - **Activities → URL Mappings:** the prefix `/` goes to `wenish.github.io/moonfall`, and `/server` to `moonfall-production.up.railway.app`.
    - **Activities → Settings:** turn activities on, also for iOS and Android.
 
+The terms and the privacy policy Discord asks for are [terms.html](https://wenish.github.io/moonfall/terms.html) and
+[privacy.html](https://wenish.github.io/moonfall/privacy.html), from `public/`.
+
 `npm run discord` plays the built client in a made-up Discord, with the same rules for what a page may do, and signs in both ways.
 
 ## Read more

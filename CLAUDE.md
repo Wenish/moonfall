@@ -44,6 +44,7 @@ Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/mo
   - Decks are `profile.decks`, up to 6. A copy of a card can be in one of them only: `freeFor()` is what a deck can have, `sellable()` what no deck has. Change them with `putDeck()`, and read the one to play with `deckToPlay()`.
   - The cashier's stock of single cards is in `src/shop.ts`, counted by card and condition (`wareKey`). `src/client/lobby.ts` puts it on the shelf.
   - What a new guest is shown in the café is `STEPS` in `src/shared/collection.ts`. A new feature there can be one more step: call `finishStep()` where it happens, and name it in `src/client/guide.ts`.
+  - `public/privacy.html` says what is saved, where and for how long, `public/terms.html` has the rules. When that changes, change them and their date too.
   - New fields go in `freshProfile()` in `src/shared/collection.ts`: older profiles get its default.
 - Don't commit secrets, and never run what players send.
 
