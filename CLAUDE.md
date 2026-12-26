@@ -99,6 +99,8 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
   big plain letters and no HUD. `sh scripts/cover/make.sh` makes it and needs only `uv`: `scene.py` builds and lights the scene in Blender from the
   fine models of the card pictures, `title.py` adds sky, haze, color and the name. Light comes from the moon behind them, most of the
   picture stays dark. Look at it: nothing covered, cut off or floating, and still readable at 315×250. Only remake it when asked to.
+- **The icon** is `icon.png`, 1024×1024 for Discord and stores: the crescent and star from the back of the cards (`cardBack` in `booster.ts`), made by
+  `scripts/icon/icon.py`. The browser tab has it at 128 pixels: `public/assets/icon.png`. Discord cuts it round, so nothing important goes in the corners.
 - **The itch.io page's text** is `ITCH.md`: `## ` headings for Title, Short description (one sentence), Description,
   Genre and Tags (up to 10). In the description: what you do and how you win, 3 to 5 bullets on what makes it fun, then the
   controls. Write for players and only about what's in the game now. Only change it when asked to.
