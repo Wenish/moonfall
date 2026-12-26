@@ -37,10 +37,10 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-  # Puts the client on itch.io once the checks passed. Skipped until the variable ITCH_GAME is set, see README.md.
+  # Puts the client on https://voxelcorelab.itch.io/moonfall once the checks passed. Needs a key, see README.md.
   itch:
     needs: check
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ITCH_GAME != ''
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'Wenish/moonfall'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -66,7 +66,7 @@ jobs:
       - name: Publish on itch.io
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
-          ITCH_GAME: ${{ vars.ITCH_GAME }}
+          ITCH_GAME: voxelcorelab/moonfall
         run: |
-          if [ -z "$BUTLER_API_KEY" ]; then echo "::error::The secret BUTLER_API_KEY is missing"; exit 1; fi
+          if [ -z "$BUTLER_API_KEY" ]; then echo "::warning::Not on itch.io: the secret BUTLER_API_KEY is missing"; exit 0; fi
           "$RUNNER_TEMP/butler/butler" push dist/client "$ITCH_GAME:html5" --if-changed --userversion "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
