@@ -2,7 +2,7 @@
   "private": true,
   "name": "moonfall",
   "version": "0.1.0",
-  "description": "Moonhold Café: a cozy neon 1v1 card game over two moons",
+  "description": "Moonfall: a cozy neon 1v1 card game over two moons",
   "type": "module",
   "engines": {
     "node": ">= 22.12.0"

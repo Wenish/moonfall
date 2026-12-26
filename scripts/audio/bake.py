@@ -2,7 +2,7 @@
 
     uv run --with numpy scripts/audio/bake.py [name ...]     (needs ffmpeg, curl and unzip)
 
-The recordings are downloaded to /tmp/moonhold-audio once. To change one sound, change its line in SOUNDS and give
+The recordings are downloaded to /tmp/moonfall-audio once. To change one sound, change its line in SOUNDS and give
 its name. How loud a sound is in the game isn't set here but in src/client/soundConfig.ts: all files are equally loud.
 """
 import subprocess
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 RATE = 44100
-WORK = Path("/tmp/moonhold-audio")
+WORK = Path("/tmp/moonfall-audio")
 OUT = Path(__file__).parents[2] / "public/assets/sound"
 OGA = "https://opengameart.org/sites/default/files/"
 # all CC0, see CREDITS.md
@@ -37,7 +37,7 @@ def source(pack: str, name: str = "") -> Path:
     file = WORK / url.split("/")[-1]
     WORK.mkdir(exist_ok=True)
     if not file.exists():
-        subprocess.run(["curl", "-sfL", "-A", "moonhold-cafe-game", "-o", file, url], check=True)
+        subprocess.run(["curl", "-sfL", "-A", "moonfall-game", "-o", file, url], check=True)
     if file.suffix != ".zip":
         return file
     folder = WORK / pack

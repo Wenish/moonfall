@@ -1,6 +1,6 @@
 # Art direction: Neon Cosmic Fantasy
 
-The look of Moonhold Café and how to make more of it. A painted fantasy world in deep space: dark carved stone, creatures cut
+The look of Moonfall and how to make more of it. A painted fantasy world in deep space: dark carved stone, creatures cut
 into broad flat planes, and neon that is always a light source and never a decoration.
 
 ![A match, from the gameplay camera](images/after-table.webp)

@@ -5,7 +5,7 @@
     <!-- without a minimum the page zooms out for good when a phone is turned, because the canvas is too wide for a moment -->
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Moonhold Café</title>
+    <title>Moonfall</title>
     <link rel="stylesheet" href="assets/font/font.css" />
     <style>
       body { margin: 0; overflow: hidden; background: #11111f; color: #f6efff; font: 600 22px/1.4 "Alegreya Sans", "Trebuchet MS", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -61,7 +61,6 @@
       #loading .stars { position: absolute; inset: 0; background: radial-gradient(circle, #f6efff 1px, transparent 2px) 20px 30px / 190px 230px, radial-gradient(circle, #bff5ff 1px, transparent 2px) 110px 140px / 270px 210px, radial-gradient(circle, #ffc8dc 1.5px, transparent 2.5px) 60px 90px / 330px 290px; animation: twinkle 4s ease-in-out infinite alternate; }
       #loading .stars + .stars { background-position: 130px 80px, 30px 190px, 240px 10px; animation-delay: -4s; }
       #loading h1 { position: relative; margin: 0; color: #f6efff; font-size: clamp(40px, min(13vw, 13vh), 84px); font-weight: 900; line-height: 0.95; letter-spacing: 0.02em; text-shadow: 0 0 10px #ff4fad, 0 0 34px #ff4fada0; }
-      #loading h1 span { display: block; color: #ffb45e; font-size: 0.6em; }
       #loading .cup { position: relative; width: 240px; height: 230px; margin: 34px 0 14px; }
       #loading .cup > * { position: absolute; left: 0; top: 0; }
       #loading .moon { left: 60px; top: 14px; width: 120px; height: 120px; transform: translateY(calc((1 - var(--progress)) * 104px)); transition: transform var(--pace) cubic-bezier(0.2, 0.7, 0.3, 1); will-change: transform; }
@@ -87,7 +86,7 @@
     <div id="game"></div>
     <div id="loading">
       <div class="stars"></div><div class="stars"></div>
-      <h1>MOONHOLD<span>CAFÉ</span></h1>
+      <h1>MOONFALL</h1>
       <div class="cup" aria-hidden="true">
         <svg width="240" height="230">
           <defs>

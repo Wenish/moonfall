@@ -4,7 +4,7 @@ Copy one, fill in the first lines and give it to an agent that has this repo, Bl
 
 ## A monster
 
-Make the model and card of one creature for Moonhold Café.
+Make the model and card of one creature for Moonfall.
 
 - **Card id:** `<planet>-<id>` (already in `src/shared/cards.ts`)
 - **Idea:** `<one sentence: an animal and a thing in one body, something cute, or plain cool sci-fi>`
@@ -28,7 +28,7 @@ Finished means: you have seen it from two sides, bare, on the table and on its c
 
 These only exist as a picture, so there's no model for the game and no limit on points.
 
-> Make the picture of one card for Moonhold Café.
+> Make the picture of one card for Moonfall.
 >
 > - **Card id:** `<planet>-<id>` (already in `src/shared/cards.ts`)
 > - **What it does:** `<effect>`

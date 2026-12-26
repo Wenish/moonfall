@@ -94,7 +94,7 @@ export function addDiscord(app: Application) {
     res.set({
       "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
       "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; frame-ancestors 'none'`,
-    }).type("html").send(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Moonhold Café</title>
+    }).type("html").send(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Moonfall</title>
 <style nonce="${nonce}">body { margin: 0; height: 100vh; display: grid; place-items: center; background: #1f111d; color: #fff0dc; font: 700 20px system-ui, sans-serif; }</style>
 <p>You can close this window and go back to the café.</p>
 <script nonce="${nonce}">opener?.postMessage(...${answer}); if (opener) { close(); }</script></html>`);

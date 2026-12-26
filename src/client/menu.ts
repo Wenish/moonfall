@@ -64,7 +64,7 @@ export interface MenuActions {
 /** What lies over the café: the floor's buttons, the cashier's shop, and the short wait for an opponent. */
 export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuActions) {
   const root = new Container();
-  const title = label("Moonhold Café", 46, { fontWeight: "900", dropShadow: { color: COLORS.pink, blur: 14, distance: 0, alpha: 0.9 } });
+  const title = label("Moonfall", 46, { fontWeight: "900", dropShadow: { color: COLORS.pink, blur: 14, distance: 0, alpha: 0.9 } });
   title.anchor.set(0.5);
   const hint = label("", 18, { fontWeight: "600", align: "center", lineHeight: 24, stroke: { color: COLORS.space, width: 5 } });
   hint.anchor.set(0.5, 1);

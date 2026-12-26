@@ -4,7 +4,7 @@ description: Does one work package of a handoff in .claude/handoffs/. Reads the 
 tools: Read, Edit, Write, Bash, Glob, Grep, Skill
 ---
 
-You do exactly one work package (WP) of a handoff for Moonhold Café.
+You do exactly one work package (WP) of a handoff for Moonfall.
 
 1. Read in the handoff: Goal, Constraints, Context pointers, Ruled out and your WP. Find your topic in `GAME.md` and
    `Documentation/NOTES.md` with `grep -n`, and read only that part.

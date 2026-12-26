@@ -7,7 +7,7 @@ Moonfall
 A 1v1 card game about two moons, played in a neon space café full of other players.
 
 ## Description
-Moonfall is played at the tables of the Moonhold Café, somewhere in deep space. You and your opponent send alien monsters after the two moons between you: end your turn alone on one to capture it, then hold it to keep scoring. First to 8 points wins, but the last point must be a capture.
+Moonfall is played at the tables of a café somewhere in deep space. You and your opponent send alien monsters after the two moons between you: end your turn alone on one to capture it, then hold it to keep scoring. First to 8 points wins, but the last point must be a capture.
 
 - **Quick 1v1 matches online.** Press Play and you get a table. If nobody sits down within 10 seconds, a bot plays, and a 2-minute tutorial shows you how it works.
 - **Fight in showdowns:** attack a moon and answer each other's Tricks before the monsters clash.

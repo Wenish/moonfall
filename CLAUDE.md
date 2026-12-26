@@ -1,6 +1,6 @@
 # Working on this game
 
-Moonhold Café is a multiplayer card game in the browser. The repo is `Wenish/moonfall`.
+Moonfall is a multiplayer card game in the browser. The repo is `Wenish/moonfall`.
 
 ## Workflow
 1. Look up what you're changing in `GAME.md` (rules and design) and `Documentation/NOTES.md` (pitfalls).
