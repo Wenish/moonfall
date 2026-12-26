@@ -109,7 +109,7 @@ def moon(at, radius, toward, rock, core):
     ball.free(); heart = bpy.data.meshes.new("heart"); b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=4, radius=0.60 * radius); b.to_mesh(heart); b.free(); heart.materials.append(core); put("heart", heart).location = at
 
 def card(at, turn, size, body, gold):
-    """One of the game's cards, its back to us: a crescent and a star in a thin frame."""
+    """One of the game's cards, its back to us: a crescent and a small moon in a thin frame."""
     def flat(name, points, up, material, holes=()):
         c = bpy.data.curves.new(name, "CURVE"); c.dimensions = "2D"; c.fill_mode = "BOTH"; c.extrude = up
         for ring in (points, *holes):
@@ -119,9 +119,9 @@ def card(at, turn, size, body, gold):
     def frame(w, h, r): return [(sx * (w - r) + r * math.cos(a), sy * (h - r) + r * math.sin(a)) for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))) for a in np.linspace(k * math.pi / 2, (k + 1) * math.pi / 2, 7)]
     root = put("card", None); root.location = at; root.rotation_euler = [math.radians(a) for a in turn]; root.scale = (size,) * 3
     flat("body", frame(0.36, 0.5, 0.05), 0.008, body); flat("frame", frame(0.325, 0.465, 0.035), 0.0095, gold, [frame(0.312, 0.452, 0.026)])
-    out = [(0.15 * math.cos(a), 0.15 * math.sin(a)) for a in np.linspace(0.75, 2 * math.pi - 0.15, 40)]; mid = (0.084, 0.026); a0, a1 = (math.atan2(p[1] - mid[1], p[0] - mid[0]) for p in (out[-1], out[0])); k = math.hypot(out[0][0] - mid[0], out[0][1] - mid[1])
+    tip = 0.864; out = [(0.15 * math.cos(a), 0.15 * math.sin(a)) for a in np.linspace(tip, 2 * math.pi - tip, 40)]; mid = (0.069, 0); a0, a1 = (math.atan2(p[1] - mid[1], p[0] - mid[0]) for p in (out[-1], out[0])); k = math.hypot(out[0][0] - mid[0], out[0][1] - mid[1])
     flat("crescent", out + [(mid[0] + k * math.cos(a), mid[1] + k * math.sin(a)) for a in np.linspace(a0 % (2 * math.pi), a1 % (2 * math.pi), 30)], 0.0095, gold)
-    flat("star", [((0.045 if i % 2 == 0 else 0.018) * math.sin(i * math.pi / 5) + 0.10, (0.045 if i % 2 == 0 else 0.018) * math.cos(i * math.pi / 5) + 0.055) for i in range(10)], 0.0095, gold)
+    flat("dot", [(0.075 + 0.0345 * math.cos(a), 0.0345 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)], 0.0095, gold)
 
 def ground(rock):
     """Two ledges with a drop between them."""

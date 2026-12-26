@@ -9,7 +9,7 @@ import { drawPlanet } from "./menu.js";
 import { audio } from "./sound.js";
 import { createSparks, lightSprite } from "./sparks.js";
 import { PALETTE, mixColor } from "./style.js";
-import { COLORS, label } from "./theme.js";
+import { COLORS, drawMoon, label } from "./theme.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { colorOfSuper, createWalkout } from "./walkout.js";
 import { Button } from "./widgets.js";
@@ -60,8 +60,6 @@ export function drawPack(g: Graphics, kind: BoosterKind, scale = 1) {
   g.poly([-w / 2 + 26 * scale, -h / 2 + crimp, -w / 2 + 66 * scale, -h / 2 + crimp, w / 2 - 80 * scale, h / 2 - crimp, w / 2 - 120 * scale, h / 2 - crimp]).fill({ color: 0xffffff, alpha: 0.09 });
 }
 
-/** Where the two circles of the crescent on a card back meet, and the angles they meet at. */
-const MOON = { x: 48.06, y: 56.27, out: 0.864, in: 1.326 };
 /** The back of every card, with an edge in one color. */
 export function cardBack(color: number) {
   const g = new Graphics();
@@ -69,8 +67,7 @@ export function cardBack(color: number) {
   for (const [x, y, r] of [[-92, -140, 4], [84, -118, 6], [104, 62, 4], [-100, 88, 6], [-42, 146, 4], [66, 132, 5]]) { g.star(x, y, 4, r * 2, r * 0.6).fill({ color: COLORS.text, alpha: 0.7 }); }
   g.roundRect(-CARD_WIDTH / 2 + 24, -CARD_HEIGHT / 2 + 24, CARD_WIDTH - 48, CARD_HEIGHT - 48, 14).stroke({ width: 3, color: COLORS.line });
   for (const [r, alpha] of [[116, 0.05], [98, 0.08], [84, 0.12]]) { g.circle(0, 0, r).fill({ color: COLORS.lamp, alpha }); }
-  g.moveTo(MOON.x, -MOON.y).arc(0, 0, 74, -MOON.out, MOON.out, true).arc(34, 0, 58, MOON.in, -MOON.in).fill(COLORS.lamp).star(40, 0, 5, 20, 9).fill(COLORS.lamp);
-  return g;
+  return drawMoon(g, 0, 0, 74, COLORS.lamp);
 }
 
 /** Turning a card over, in seconds, and how many whole turns it makes on top. The rarer, the longer it's in the air. */

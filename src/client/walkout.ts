@@ -8,7 +8,7 @@ import { touchZoom } from "./screen.js";
 import { audio } from "./sound.js";
 import { createSparks, lightSprite } from "./sparks.js";
 import { PALETTE, mixColor } from "./style.js";
-import { COLORS, label } from "./theme.js";
+import { COLORS, drawMoon, label } from "./theme.js";
 
 /**
  * A super rare walks out, like a star onto the pitch. In seconds: the spotlights come on, three hints fall in front of the
@@ -200,7 +200,7 @@ export function createWalkout(art: CardArt, over: () => void) {
     const home = new Container(), sign = new Graphics({ y: -34 }), kind = new Container(), price = new Container();
     if (planet) { drawPlanet(sign, planet, 0, 0, 92, 10); } else {
       for (const [r, alpha] of [[140, 0.05], [118, 0.09], [100, 0.14]]) { sign.circle(0, 0, r).fill({ color: COLORS.lamp, alpha }); }
-      sign.moveTo(55, -64).arc(0, 0, 84.4, -0.864, 0.864, true).arc(39, 0, 66, 1.326, -1.326).fill(COLORS.lamp).star(46, 0, 5, 23, 10).fill(COLORS.lamp);
+      drawMoon(sign, 0, 0, 84.4, COLORS.lamp);
     }
     const from = write(planet ? PLANETS[planet].name : "Café", false);
     from.y = 104;

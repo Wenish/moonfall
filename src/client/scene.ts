@@ -8,6 +8,8 @@ import { MOONS, PLANET_PILE } from "../shared/constants.js";
 import { DOCK, at, flippedOf, glowing, hidden, other, planetAt, type Match, type Monster } from "../shared/rules.js";
 import { createAmbience } from "./ambience.js";
 import { bubble, dissolving, halo, mote, planetSkin, starsBit, veiled } from "./artDirection.js";
+import { cardBack } from "./booster.js";
+import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
 import { createDenial } from "./denial.js";
 import { MATCH, light } from "./lights.js";
 import { createLobby } from "./lobby.js";
@@ -104,7 +106,7 @@ async function loadBaked(): Promise<Baked> {
 const BUBBLE = new SphereGeometry({ radius: 0.5, widthSegments: 32, heightSegments: 20 });
 /** Planets are cut from one stone, like everything else here: a small one for the table and one for the sky. */
 const PLANET = new IcosahedronGeometry({ radius: 0.5, detail: 1 }), WORLD = new IcosahedronGeometry({ radius: 0.5, detail: 3 });
-const SQUARE = new PlaneGeometry({ width: 1, height: 1 });
+const SQUARE = new PlaneGeometry({ width: 1, height: 1 }), PICTURE = new PlaneGeometry({ width: 1, height: 1, flipV: true });
 /** Soft light on the table, `wide` across. */
 function shine(material: FlatMaterial, wide: number, x = 0, y = 0.02, z = 0): Mesh3D {
   const mesh = new Mesh3D({ geometry: SQUARE, material, castShadow: false });
@@ -177,6 +179,16 @@ export async function createScene() {
     return { ball, halo, pool, lit: false, flipped: false, glow: 0, pop: 0, card: "", trim: null };
   }));
   let shownRound = 0;
+  /** Lays the back of a card on both decks, with its edge in the color of whose it is. */
+  function layBacks(art: CardArt) {
+    decks.forEach((deck, row) => {
+      const texture = art.photo(cardBack(sideColor(row === 0)), CARD_WIDTH, CARD_HEIGHT, 1);
+      const top = new Mesh3D({ geometry: PICTURE, material: new FlatMaterial({ baseColorTexture: texture, alphaMode: "mask" }), castShadow: false, parent: deck });
+      top.position.y = 1.03;
+      top.rotation.set(-Math.PI / 2, 0, row === 0 ? 0 : Math.PI);
+      top.scale.set(0.36, 0.5, 1);
+    });
+  }
   /** Energy beyond the planets, which has no color: sparks next to the pile. */
   const extras = [1, -1].map((near) => Array.from({ length: 8 }, (_, i) => {
     const gem = build([["ball", COLORS.lamp, [near * (-1.9 + i * 0.07), 0.07, near * 1.26], [0.045, 0.09, 0.045], undefined, 1.7]]).children[0] as Mesh3D;
@@ -184,12 +196,7 @@ export async function createScene() {
     return gem;
   }));
   const decks = [1, -1].map((near) => {
-    const trim = near > 0 ? COLORS.teal : COLORS.pink;
-    const deck = build([
-      ["box", 0x2a2148, [0, 0.5, 0], [0.36, 1, 0.5]],
-      ...[-1, 1].flatMap((s): Part[] => [["box", trim, [s * 0.145, 1.004, 0], [0.012, 0.02, 0.43], undefined, 1.3], ["box", trim, [0, 1.004, s * 0.215], [0.3, 0.02, 0.012], undefined, 1.3]]),
-      ["ring", trim, [0, 1.004, 0], [0.17, 0.18, 0.17], undefined, 0.9], ["ball", trim, [0, 1.004, 0], [0.07, 0.03, 0.07], undefined, 1.3],
-    ]);
+    const deck = build([["box", 0x2a2148, [0, 0.5, 0], [0.36, 1, 0.5]]]);
     deck.position.set(near * 1.74, 0, near * 1.0);
     deck.scale.y = 0.2;
     world.addChild(deck);
@@ -406,6 +413,7 @@ export async function createScene() {
     view,
     pieces,
     lobby,
+    layBacks,
 
     setMode(next: "lobby" | "match") {
       if (next === "match" && mode === "lobby") {

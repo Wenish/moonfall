@@ -1,7 +1,7 @@
 import { Container, FillGradient, Graphics } from "pixi.js";
 import { TOP_GRADE } from "../shared/grading.js";
 import { PALETTE, mixColor } from "./style.js";
-import { COLORS } from "./theme.js";
+import { COLORS, drawMoon } from "./theme.js";
 
 /** The machine around its middle: where the card falls in, the window in its belly, and the slot the envelope comes out of. */
 export const MACHINE = { width: 500, height: 690, slot: -292, window: { x: -134, y: -196, width: 268, height: 352 }, tray: 262 };
@@ -109,9 +109,6 @@ export function createMachine() {
   };
 }
 
-/** A crescent moon around its middle. */
-const moon = (g: Graphics, x: number, y: number, r: number) => g.moveTo(x + r * 0.65, y - r * 0.76).arc(x, y, r, -0.864, 0.864, true).arc(x + r * 0.46, y, r * 0.784, 1.326, -1.326);
-
 /** The sealed envelope a graded card comes in, in the parts that move as it opens. */
 export function createEnvelope() {
   const { width, height, tip } = ENVELOPE, x = -width / 2, y = -height / 2;
@@ -126,7 +123,7 @@ export function createEnvelope() {
   front.poly([x, -y - 4, 0, 34, -x, -y - 4]).fill({ color: 0xffffff, alpha: 0.05 }).moveTo(x + 2, -y - 4).lineTo(0, 34).lineTo(-x - 2, -y - 4).stroke({ width: 2, color: COLORS.lamp, alpha: 0.5 });
   front.poly(pocket).stroke({ width: 3, color: COLORS.lamp, alignment: 1 });
   for (const [dx, dy, r] of [[-126, 40, 5], [122, 74, 6], [-104, 152, 4], [96, 168, 5], [-134, 98, 3]]) { front.star(dx, dy, 4, r * 1.6, r * 0.5).fill({ color: 0xffe9c4, alpha: 0.5 }); }
-  moon(front, 0, 148, 40).fill({ color: COLORS.lamp, alpha: 0.9 }).star(22, 148, 5, 12, 5).fill({ color: COLORS.lamp, alpha: 0.9 });
+  drawMoon(front, 0, 148, 40, { color: COLORS.lamp, alpha: 0.9 });
 
   const triangle = [x + 2, 0, -x - 2, 0, 16, tip - y - 10, 0, tip - y, -16, tip - y - 10];
   outside.poly(triangle).fill(shade(mixColor(PALETTE.plum, PALETTE.violet, 0.62), mixColor(PALETTE.plum, PALETTE.violet, 0.36))).poly([x + 2, 0, -40, 0, -10, tip - y - 8, -16, tip - y - 10]).fill({ color: 0xffffff, alpha: 0.07 }).poly(triangle).stroke({ width: 3, color: COLORS.lamp, alignment: 1, join: "round" });
@@ -136,7 +133,7 @@ export function createEnvelope() {
   // wax, pressed with a moon
   const rim = Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2, r = 39 + 3.4 * Math.sin(i * 2.7) + 2 * Math.cos(i * 1.3); return [Math.cos(a) * r, Math.sin(a) * r]; }).flat();
   seal.poly(rim.map((v, i) => v + (i % 2 ? 4 : 0))).fill({ color: 0x000000, alpha: 0.35 }).poly(rim).fill(WAX).circle(0, 0, 29).fill(mixColor(WAX, 0x2a0a24, 0.28)).circle(0, 0, 29).stroke({ width: 2, color: mixColor(WAX, 0xffffff, 0.35), alpha: 0.7 });
-  moon(seal, 0, 0, 18).fill(mixColor(WAX, 0xffffff, 0.45)).star(9.5, 0, 5, 6, 2.6).fill(mixColor(WAX, 0xffffff, 0.45)).ellipse(-16, -22, 9, 4).fill({ color: 0xffffff, alpha: 0.4 });
+  drawMoon(seal, 0, 0, 18, mixColor(WAX, 0xffffff, 0.45)).ellipse(-16, -22, 9, 4).fill({ color: 0xffffff, alpha: 0.4 });
 
   return {
     back, front, flap, seal,

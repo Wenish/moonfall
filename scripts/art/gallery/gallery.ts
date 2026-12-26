@@ -52,6 +52,7 @@ const { app } = scene;
 let start: (() => void) | null = null;
 let started = -1;
 const art = createCardArt(app);
+scene.layBacks(art);
 await (art as any).ready?.(ids);
 
 if (view === "cards") {

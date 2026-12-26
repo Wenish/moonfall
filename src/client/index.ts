@@ -459,6 +459,7 @@ async function main() {
     deckView.setStatus(`${mine ? "Your move" : "Their move"}, ${room.state.seconds}s`, room.state.seconds < ALARM_SECONDS ? COLORS.danger : sideColor(mine));
   }
   scene.lobby.furnish(art);
+  scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
   ui.addChild(scene.lobby.labels, tradeButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, tradeAsk.root, over);

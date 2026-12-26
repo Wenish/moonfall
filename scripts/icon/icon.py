@@ -1,16 +1,17 @@
 """
-The game's icon: the crescent and star from the back of every card (`cardBack` in src/client/booster.ts), cut from amber and lit with Cycles.
+The game's icon: the crescent with a small moon in it from the back of every card (`drawMoon` in src/client/theme.ts), cut from amber and lit with Cycles.
 
-  uv run --python 3.13 --with bpy python scripts/icon/icon.py [out.png] [--size 1024] [--dot]     # --dot: a small moon instead of the star
+  uv run --python 3.13 --with bpy python scripts/icon/icon.py [out.png] [--size 1024]
 """
 import math
 import os
 import sys
 import bpy
+import bmesh
 import numpy as np
 from mathutils import Vector
 
-args = sys.argv[1:]; SIZE = int(args.pop(args.index("--size") + 1)) if "--size" in args else 1024; DOT = "--dot" in args
+args = sys.argv[1:]; SIZE = int(args.pop(args.index("--size") + 1)) if "--size" in args else 1024
 OUT = os.path.abspath(next((a for a in args if a.endswith(".png")), "icon.png"))
 def rgb(h): return tuple((x / 12.92) if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in (((h >> s) & 255) / 255 for s in (16, 8, 0)))
 
@@ -36,15 +37,10 @@ def crescent(steps=13, high=0.15, base=-0.10):
     for i in range(steps):
         for k in range(4): a = i * 5 + k; faces.append((a, a + 1, a + 6, a + 5))
     return solid("crescent", points, faces, amber)
-def star(x, y, out, into, high, base=-0.10):
-    ring = [((out if i % 2 == 0 else into) * math.sin(i * math.pi / 5) + x, (out if i % 2 == 0 else into) * math.cos(i * math.pi / 5) + y) for i in range(10)]
-    return solid("star", [(x, y, high)] + [(*p, 0) for p in ring] + [(*p, base) for p in ring], [(0, 1 + (i + 1) % 10, 1 + i) for i in range(10)] + [(1 + i, 1 + (i + 1) % 10, 11 + (i + 1) % 10, 11 + i) for i in range(10)], amber)
 def dot(x, y, r):
-    import bmesh
     b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=2, radius=r); me = bpy.data.meshes.new("dot"); b.to_mesh(me); b.free(); me.materials.append(amber); o = put("dot", me); o.location = (x, y, 0); o.scale = (1, 1, 0.7); o.rotation_euler = (0.3, 0.2, 0.4)
 crescent()
-if DOT: dot(0.36, 0, 0.17)
-else: star(0.365, 0, 0.255, 0.118, 0.085)
+dot(0.37, 0, 0.175)
 
 # the night of the card behind it, light around the moon
 m = bpy.data.materials.new("night"); m.use_nodes = True; t = m.node_tree; p = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED"); where = t.nodes.new("ShaderNodeNewGeometry").outputs["Position"]

@@ -1,4 +1,4 @@
-import { Text, type Graphics, type TextStyleOptions } from "pixi.js";
+import { Text, type FillInput, type Graphics, type TextStyleOptions } from "pixi.js";
 import { TRIGGERS, explain, keywordTerm, keywordsOn, type Card } from "../shared/cards.js";
 import { PALETTE } from "./style.js";
 
@@ -28,6 +28,13 @@ const TYPE = 1.1;
 export async function loadFont(): Promise<void> {
   const all = Promise.all([600, 700, 800, 900].map((weight) => document.fonts.load(`${weight} 20px "Alegreya Sans"`)));
   await Promise.race([all.catch(() => {}), new Promise((done) => setTimeout(done, 4000))]);
+}
+
+/** The game's sign, as on its icon and the back of every card: a crescent with a small moon in it. `r` is the crescent's radius. */
+export function drawMoon(g: Graphics, x: number, y: number, r: number, fill: FillInput): Graphics {
+  // the angles are where its two circles meet
+  g.moveTo(x + r * 0.649, y - r * 0.76).arc(x, y, r, -0.864, 0.864, true).arc(x + r * 0.46, y, r * 0.784, 1.326, -1.326).fill(fill);
+  return g.circle(x + r * 0.5, y, r * 0.23).fill(fill);
 }
 
 /** A dark surface with a thin violet edge, a lighter top as if lit from above, and a faint line inside. Every panel is one. */
