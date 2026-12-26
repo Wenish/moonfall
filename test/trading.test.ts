@@ -107,12 +107,15 @@ describe("swapping cards", () => {
         fresh.exec("CREATE TABLE players (id TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT");
         fresh.prepare("INSERT INTO players VALUES ('ana', ?), ('ben', ?)").run(save(["cindra-m1"], [1]), save(["vitrix-m1"], [1, 2]));
         fresh.close();
-        const { signal, stderr } = spawnSync(process.execPath, ["--import", "tsx", "test/crash.ts", when], { env: { ...process.env, STATE_DIRECTORY: dir }, encoding: "utf8" });
-        assert.strictEqual(signal, "SIGKILL", stderr);
+        const { signal, status, stdout, stderr } = spawnSync(process.execPath, ["--import", "tsx", "test/crash.ts", when], { env: { ...process.env, STATE_DIRECTORY: dir }, encoding: "utf8" });
+        assert.strictEqual(stdout, when, stderr);
+        // Windows has no signals: there it's status 1
+        assert.deepStrictEqual([signal, status], process.platform === "win32" ? [null, 1] : ["SIGKILL", null], stderr);
         const again = open();
         const has = (id: string) => JSON.parse(again.prepare("SELECT data FROM players WHERE id = ?").get(id).data as string).cards;
-        assert.deepStrictEqual([has("ana"), has("ben")], traded ? [{ "vitrix-m1": 2 }, { "cindra-m1": 1 }] : [{ "cindra-m1": 1 }, { "vitrix-m1": 2 }], when);
-        again.close();
+        const cards = [has("ana"), has("ben")];
+        again.close(); // Windows can't remove the folder while it's open
+        assert.deepStrictEqual(cards, traded ? [{ "vitrix-m1": 2 }, { "cindra-m1": 1 }] : [{ "cindra-m1": 1 }, { "vitrix-m1": 2 }], when);
       } finally { rmSync(dir, { recursive: true }); }
     }
   });

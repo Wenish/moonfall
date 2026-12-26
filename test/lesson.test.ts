@@ -90,9 +90,9 @@ describe("LessonRoom", () => {
     await new Promise((resolve) => setTimeout(resolve, 1200));
     assert.strictEqual(joined.state.seconds, seconds, "nobody is in a hurry");
 
-    // one step at a time, as the client does it
-    for (let steps = 0; joined.state.phase !== "finisher" && steps < 30; steps++) {
-      await until("it's the player's move", () => joined.state.phase === "finisher" || (room.state.phase === "playing" && activeSeat(room.match) === 0));
+    // one step at a time, as the client does it. At this pace the finisher can be over before anyone sees it, so wait for the win
+    for (let steps = 0; steps < 30; steps++) {
+      await until("it's the player's move, or won", () => room.match.winner !== -1 || (room.state.phase === "playing" && activeSeat(room.match) === 0));
       if (room.match.winner !== -1) { break; }
       const { action } = lessonHint(room.match, 0);
       const before = JSON.stringify(room.match);

@@ -42,8 +42,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 ## Testing
 - npm keeps flags for itself unless they come after `--`: `npm run creatures -- --jobs 3`. Ids and names work without.
 - Tests share one server from `test/server.ts`: a second one in the same process breaks requests. Runs in separate processes work at the same time if each has its own `TEST_PORT`.
-- On Windows "keeps every card in one place when the server is killed" in `trading.test.ts` always fails: there is no `SIGKILL` there to report.
-- "seats a guest from the floor right away" in `lesson.test.ts` often times out while waiting for the player's move, also when run alone.
+- With a small `pace`, a phase can be over before the client sees it. In tests, wait for what stays, like the winner.
 - If the dev server restores a broken room, stop it and delete `.devmode.json`.
 - Without a graphics card a frame takes a second or more: give browser scripts long waits.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.

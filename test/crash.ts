@@ -1,15 +1,17 @@
+import { writeSync } from "node:fs";
 import { swapCards } from "../src/profiles.js";
 import { db } from "../src/storage.js";
 
 /*
  * Run by trading.test.ts in a process of its own: swaps cards between "ana" and "ben", and gets killed where the
- * argument says. "between" is after Ana's cards are written and while Ben's are.
+ * argument says. "between" is after Ana's cards are written and while Ben's are. It prints where it is right before,
+ * because Windows doesn't tell a killed process from one that failed.
  */
 const when = process.argv[2];
-const die = () => { process.kill(process.pid, "SIGKILL"); for (;;) { /* until it's there */ } };
+const die = (where: string) => { writeSync(1, where); process.kill(process.pid, "SIGKILL"); for (;;) { /* until it's there */ } };
 if (when === "between") {
-  db.function("die", die);
+  db.function("die", () => die("between"));
   db.exec("CREATE TEMP TRIGGER t AFTER UPDATE ON players WHEN NEW.id = 'ben' BEGIN SELECT die(); END");
 }
 swapCards([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 1 }, { card: "vitrix-m1", id: 2 }] }]);
-die();
+die("after");
