@@ -77,7 +77,7 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
   root.addChild(dim, back, title, leave, shelf, ...chips.map(({ node }) => node), previous, next, pageText, empty, ...heads, ...signs, ...hints, status, accept, cards, sparks.root, big);
 
   let view: TradeView | null = null, ended: TradeEnd | null = null;
-  let profile: OwnProfile = { ...freshProfile(), account: null, discord: null };
+  let profile: OwnProfile = { ...freshProfile(), account: null };
   /** What you put in, before the server has answered. */
   let mine: Offered[] = [];
   /** Since the offers last changed, and since the cards changed hands. */

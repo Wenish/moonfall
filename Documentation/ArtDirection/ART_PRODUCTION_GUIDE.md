@@ -9,7 +9,7 @@ this guide says how, not what.
 |---|---|
 | playing, building, testing | Node and pnpm only. All art is committed |
 | props, café furniture | the same: the sculptor is TypeScript |
-| pictures of the review room | Chrome, or Chromium at `/opt/pw-browsers/chromium` |
+| pictures of the review room | Chrome |
 | creatures, card paintings, the arena | Blender 4.2 or later (made with 4.5.3), Cycles on the CPU |
 | creatures, card paintings, sky, floor, font | Python 3.11 or later with `numpy`, `scipy`, `pillow` (creatures: also `xatlas`; font: also `fonttools`, `brotli`) |
 | creatures | three npm packages that pack the model, installed outside the repository: ["You need"](../CreatureArt/3D_ASSET_PIPELINE.md#you-need) |

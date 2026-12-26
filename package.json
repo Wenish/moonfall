@@ -1,8 +1,8 @@
 {
   "private": true,
-  "name": "weekly-game",
+  "name": "moonfall",
   "version": "0.1.0",
-  "description": "A multiplayer game built in a week by the Colyseus community",
+  "description": "Moonhold Café: a cozy neon 1v1 card game over two moons",
   "type": "module",
   "engines": {
     "node": ">= 22.0.0"

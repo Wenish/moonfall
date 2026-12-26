@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-// Set on the live server, where it survives deploys. Development and tests start empty every time.
+// A folder that survives deploys, set it on the live server. Development and tests start empty every time.
 const dir = process.env.STATE_DIRECTORY;
 
 /** The game's own database, for what has to outlive a room or a deploy: scores, coins, unlocks. */
@@ -14,7 +14,6 @@ db.exec(`
     key TEXT PRIMARY KEY, name TEXT NOT NULL, player TEXT NOT NULL UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, player TEXT NOT NULL) STRICT;
-  CREATE TABLE IF NOT EXISTS discord (id TEXT PRIMARY KEY, player TEXT NOT NULL UNIQUE, name TEXT NOT NULL) STRICT;
   CREATE TABLE IF NOT EXISTS stock (card TEXT PRIMARY KEY, count INTEGER NOT NULL) STRICT;
   CREATE INDEX IF NOT EXISTS sessions_player ON sessions (player);
 `);

@@ -1,10 +1,8 @@
 // Takes pictures in the art review room: node scripts/art/gallery/shoot.mjs <out.png> "<query>" [width] [height]
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-const SANDBOX_CHROMIUM = "/opt/pw-browsers/chromium";
-const BROWSER = existsSync(SANDBOX_CHROMIUM) ? { executablePath: SANDBOX_CHROMIUM } : { channel: "chrome" };
+const BROWSER = { channel: "chrome" };
 const shots = [];
 for (let i = 2; i < process.argv.length; i += 4) { shots.push(process.argv.slice(i, i + 4)); }
 

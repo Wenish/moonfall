@@ -20,7 +20,6 @@ import { createBooster } from "./booster.js";
 import { CARD_HEIGHT, CARD_WIDTH, createCardArt, type CardView } from "./cardArt.js";
 import { CASE_EDGE } from "./wear.js";
 import { createChat } from "./chat.js";
-import { inDiscord } from "./discord.js";
 import { createChoice } from "./choice.js";
 import { createCoach } from "./coach.js";
 import { endpoint, markConnected } from "./endpoint.js";
@@ -407,23 +406,9 @@ async function main() {
     booster.show(next.planet, next.pulls, profile.cards, menu.canOpen(next.planet));
   }
   const account = createAccount((type, data) => {
-    // who plays can't change during a match
-    if (type === "discord" && (!floor || room || connecting)) { signInDue = inDiscord; return false; }
     floor?.send(type, data);
     return floor !== null;
   });
-  /** Inside Discord, sign in as soon as you're on the floor. The loading screen waits a while for it. */
-  let signInDue = inDiscord && account.signsInAlone();
-  let signingIn = signInDue;
-  async function signInAlone() {
-    signInDue = false;
-    if (!account.signsInAlone()) { signingIn = false; return; }
-    if (loading.isOpen()) { loading.step("Signing in with Discord…", 0.95); }
-    // the first time Discord asks a question, which may be left open
-    setTimeout(() => { signingIn = false; }, 10_000);
-    const problem = await account.signIn();
-    if (problem && !signInDue) { signingIn = false; say(`${problem}. You're a guest for now`, COLORS.danger); }
-  }
   /** The stock last shown, to notice when it changes. */
   let stockShown = "";
   function showStock(state: LobbyState) {
@@ -527,7 +512,6 @@ async function main() {
         joined.onDrop(() => { trade.close(); tradeAsk.clear(); asked = null; }); // the server ends it too
         joined.onMessage("account", (answer: { key?: string | null; profile?: OwnProfile; error?: string }) => {
           const text = account.answer(answer);
-          signingIn = false;
           if (!text) {
             if (!account.isOpen() && !room) { say(answer.error, COLORS.danger); }
             return;
@@ -568,7 +552,7 @@ async function main() {
           trade.close();
           tradeAsk.clear();
           asked = null;
-          if (account.giveUp()) { signInDue = inDiscord; }
+          account.giveUp();
           scene.lobby.sync(null, "");
           if (connecting) { turnedAway("Connection lost"); }
           joinFloor(watching ? undefined : room?.roomId);
@@ -1791,7 +1775,7 @@ async function main() {
 
   /** In a room with everything it shows: the match, or the café with your guest in it and what you own. */
   const arrived = () => match !== null
-    || (!connecting && !signingIn && scene.lobby.joined() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
+    || (!connecting && scene.lobby.joined() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
   /** The first frames are slow, so they pass behind the loading screen. */
   let framesLeft = 3;
   let lastHovered: HandSprite | undefined;
@@ -1809,7 +1793,6 @@ async function main() {
     for (const [id, until] of pendingCards) { if (time > until) { pendingCards.delete(id); dirty = true; } }
     for (const move of pendingMoves.values()) { if (time > move.until) { dirty = true; } }
     if (dirty && room) { dirty = false; refresh(); }
-    if (signInDue && floor && !room && !connecting) { signInAlone(); }
     showUnopened();
     updateFloor();
 

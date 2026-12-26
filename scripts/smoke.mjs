@@ -1,5 +1,5 @@
-// Plays the production build the way itch.io serves it: a static client in a subfolder, talking to
-// a server on another origin. Two browsers must join without errors. Needs Chrome or Chromium.
+// Plays the production build the way a static host like itch.io serves it: a static client in a subfolder, talking to
+// a server on another origin. Two browsers must join without errors. Needs Chrome.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -8,8 +8,7 @@ import { chromium } from "playwright-core";
 
 const SERVER_PORT = 2567; // the production build always listens here
 const OUT = ".smoke";
-const SANDBOX_CHROMIUM = "/opt/pw-browsers/chromium"; // preinstalled where Valeryia works
-const BROWSER = existsSync(SANDBOX_CHROMIUM) ? { executablePath: SANDBOX_CHROMIUM } : { channel: "chrome" };
+const BROWSER = { channel: "chrome" };
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
   ".svg": "image/svg+xml", ".png": "image/png", ".wasm": "application/wasm", ".mp3": "audio/mpeg",

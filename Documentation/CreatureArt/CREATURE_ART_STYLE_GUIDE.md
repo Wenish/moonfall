@@ -28,14 +28,14 @@ Read from the concept sheet and confirmed on the golden creatures. If a rule and
 
 ## Nothing around it
 
-**A creature ends where its body ends.** No rings, orbiting stones, gems, sparks, smoke or trails around it (wenish asked for that). In a match the space around a monster already means something: a ring is whose it is or its Gear, a bubble is Shield, sparks are a hit. Decoration there would lie to the player, and Gear would get stuck in it.
+**A creature ends where its body ends.** No rings, orbiting stones, gems, sparks, smoke or trails around it. In a match the space around a monster already means something: a ring is whose it is or its Gear, a bubble is Shield, sparks are a hit. Decoration there would lie to the player, and Gear would get stuck in it.
 
 - What the sheet shows floating beside a creature goes into its body (a crystal that grows from it) or is left out.
 - Only the game adds effects, in `scene.ts`, and only when something happens.
 
 ## Ideas
 
-The players want creatures that make them smile or stare (wenish asked for that on 2026-12-24). Three kinds are welcome, and a planet should have all of them:
+The players want creatures that make them smile or stare. Three kinds are welcome, and a planet should have all of them:
 
 | Kind | What it is | Examples |
 |---|---|---|
@@ -50,7 +50,7 @@ The players want creatures that make them smile or stare (wenish asked for that 
 
 ## Faces
 
-- **No added anger.** Never add brows, lids or hoods to make a creature look mean (wenish asked for that). What is fierce is fierce through horns, claws, weight and posture.
+- **No added anger.** Never add brows, lids or hoods to make a creature look mean. What is fierce is fierce through horns, claws, weight and posture.
 - Eyes are dark beads with one spark (`eyes()`), or lamps if you give it an `iris`. Bigger and further apart is cuter. At least 0.075 wide, or nobody sees them on the table.
 - One small mouth and a bit of cheek are fine on cute ones. No tongue, tears or teeth in rows.
 - The form behind an eye has to be flat, or the eye sinks in: give `stone` a `flats`.

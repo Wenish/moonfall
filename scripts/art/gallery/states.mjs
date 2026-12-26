@@ -2,7 +2,7 @@
 // Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]
 // Two browsers play on a server of their own, whose database lies in a temporary folder, with coins and cards to look at.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -16,8 +16,7 @@ mkdirSync(out, { recursive: true });
 const state = mkdtempSync(join(tmpdir(), "moonhold-"));
 process.env.STATE_DIRECTORY = state;
 
-const SANDBOX_CHROMIUM = "/opt/pw-browsers/chromium";
-const BROWSER = existsSync(SANDBOX_CHROMIUM) ? { executablePath: SANDBOX_CHROMIUM } : { channel: "chrome" };
+const BROWSER = { channel: "chrome" };
 const WIDTH = 1280, HEIGHT = 720;
 
 const server = await createServer({ server: { port: 0, hmr: false }, logLevel: "error" });
