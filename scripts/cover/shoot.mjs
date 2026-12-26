@@ -1,10 +1,8 @@
-// Renders scripts/cover/index.html into cover.png. Needs Chrome or Chromium.
-import { existsSync } from "node:fs";
+// Renders scripts/cover/index.html into cover.png. Needs Chrome.
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-const SANDBOX_CHROMIUM = "/opt/pw-browsers/chromium"; // preinstalled where Valeryia works
-const BROWSER = existsSync(SANDBOX_CHROMIUM) ? { executablePath: SANDBOX_CHROMIUM } : { channel: "chrome" };
+const BROWSER = { channel: "chrome" };
 
 const server = await createServer({ configFile: false, server: { port: 0 } });
 await server.listen();

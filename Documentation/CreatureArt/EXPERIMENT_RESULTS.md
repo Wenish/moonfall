@@ -63,7 +63,7 @@ The first golden creatures were turned down: too round, not painterly enough, an
 
 ## Third round: low-poly from the start
 
-Wenish found the base still too round and sent a picture of the bare model from the video: a few large, flat, irregular faces with straight edges, in separate chunks. Ours was melted first and cut afterwards, which is the wrong way round.
+The base was still too round next to the bare model in the video: a few large, flat, irregular faces with straight edges, in separate chunks. Ours was melted first and cut afterwards, which is the wrong way round.
 
 | Tried | Result |
 |---|---|
@@ -77,7 +77,7 @@ A and B above, the voxel remesh and `chisel` are gone from the kit. 12 new monst
 
 ## Fourth round: nothing around, and a world that fits
 
-Wenish asked for creatures without effects around them, for worlds on the cards and around the table in the same style, and for simple commons that get fancier by rarity.
+Next came creatures without effects around them, for worlds on the cards and around the table in the same style, and for simple commons that get fancier by rarity.
 
 | Tried | Result |
 |---|---|

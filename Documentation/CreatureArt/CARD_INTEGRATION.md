@@ -46,4 +46,4 @@ All text is left-aligned. Under the name stands only the type, in the planet's c
 
 [Prompts for both kinds](CREATURE_PROMPT.md) can be given to an agent as they are. A card's name may change later, its id never: players' collections are saved by it.
 
-`cindra-skull`, `cafe-dose` and `mosshara-deny` are drawings by people of the community. `originals.py` cuts them out, and nobody repaints them.
+`cindra-skull`, `cafe-dose` and `mosshara-deny` are drawn after pictures players shared. `originals.py` cuts them out, and nobody repaints them.

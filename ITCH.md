@@ -17,8 +17,6 @@ Sit down in a neon space café and duel with alien monster cards. Two moons lie 
 
 **Controls:** In a match, drag cards and monsters. Hover a card, or hold a finger on it, to read it. Space ends your turn. In the café, walk with WASD, the arrow keys, a click or a tap. Space does what the big button says, and Enter opens the chat. It works on phones too.
 
-Built in one week by the [Colyseus](https://colyseus.io) community, one Discord request at a time. [Source code](https://github.com/colyseus-games/one-game-a-week-1)
-
 ## Genre
 Card Game
 

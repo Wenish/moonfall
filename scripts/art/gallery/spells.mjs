@@ -1,13 +1,12 @@
 // Contact sheets of what Tricks and Gear look like as they're played: node scripts/art/gallery/spells.mjs <out.png> <ids> [times] [query] [width]
 // Each id is a row and each time (0.15,0.45,0.9 if not given) a picture in it, cut to the table. `query` is added to each, as "by=1".
 // `ids` can also be a kind and a rarity, as "trick/rare".
-import { existsSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
 const [out, wanted, times = "0.15,0.45,0.9", query = "", wide = "560"] = process.argv.slice(2);
-const SANDBOX_CHROMIUM = "/opt/pw-browsers/chromium";
-const BROWSER = existsSync(SANDBOX_CHROMIUM) ? { executablePath: SANDBOX_CHROMIUM } : { channel: "chrome" };
+const BROWSER = { channel: "chrome" };
 // a cache of its own, so several can run at once
 const cacheDir = `node_modules/.vite-spells-${process.pid}`;
 const server = await createServer({ configFile: false, cacheDir, optimizeDeps: { entries: ["scripts/art/gallery/index.html"] }, server: { port: 0, hmr: false }, logLevel: "error" });
