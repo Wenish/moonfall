@@ -9,7 +9,8 @@ Moonhold Café is a multiplayer card game in the browser, in the repo `Wenish/mo
    In tests, wait until the state shows the change, not for one patch or tick: flaky tests block everyone.
 4. Look at `.smoke/screenshot.png`: does it look right, and does it fit the art direction?
 5. Update `GAME.md` if the design changed. After a larger change, add a line to `LOG.md` with what the next developer should know.
-6. Work on a branch and merge it into `main` with a pull request. `.github/workflows/ci.yml` runs the checks of step 3.
+6. Work directly on `main`: commit and push there once the checks of step 3 pass, without a co-author line for Claude.
+   `.github/workflows/ci.yml` runs the same checks again after the push.
    Nothing is deployed automatically yet: `README.md` says how to host the game.
 
 ## Rules
