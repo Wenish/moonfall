@@ -22,7 +22,7 @@ class Piece:
     tris: int = 400
     weights: Callable = body_weights
     shade: Callable | None = None     # (x, y, z) -> 0 to 1: painted darker, for folds and seams
-    region: bool = False              # only the body: its parts can be hidden
+    region: str = ""                  # only the body: "body" or "arms", whose parts can be hidden
     voxel: float = 0.0042
     hidden: bool = True               # leave out what lies inside other pieces
     name: str = ""
@@ -123,11 +123,12 @@ def build(pieces: list[Piece], around: list[Field]):
     base = 0
     for i, piece in enumerate(pieces):
         p, n, t = mesh(piece)
-        if piece.hidden and len(fields) > 1:
-            others = [f for k, f in enumerate(fields) if k != i]
+        if piece.hidden and any(q is not piece and q.weights is piece.weights for q in pieces):
+            # only what moves along can hide something: a sleeve goes up, and then its trunk shows
+            others = [f for k, f in enumerate(fields) if k != i and pieces[k].weights is piece.weights]
             # large triangles can reach out of what covers their corners
-            deep = np.all([np.min([f(np.einsum("j,ijk->ik", np.array(w, F), p[t])) for f in others], 0) < -0.0025 for w in ((1/3, 1/3, 1/3), (.5, .5, 0), (.5, 0, .5), (0, .5, .5))], 0)
-            at = np.min([f(p) for f in others], 0) < -0.001
+            deep = np.all([np.min([f(np.einsum("j,ijk->ik", np.array(w, F), p[t])) for f in others], 0) < -0.007 for w in ((1/3, 1/3, 1/3), (.5, .5, 0), (.5, 0, .5), (0, .5, .5))], 0)
+            at = np.min([f(p) for f in others], 0) < -0.004
             t = t[~(deep & at[t].all(1))]
         used = np.unique(t)
         back = np.full(len(p), -1); back[used] = np.arange(len(used))
@@ -141,7 +142,7 @@ def build(pieces: list[Piece], around: list[Field]):
             light = light * (1 - 0.6 * np.clip(piece.shade(p[:, 0], p[:, 1], p[:, 2]), 0, 1))
         parts.append(dict(p=p, n=n, t=t + base, joints=order.astype(np.uint8), share=np.round(share * 255).astype(np.uint8), light=np.round(light * 255).astype(np.uint8),
                           paint=np.full(len(p), PAINTS.index(piece.paint), np.uint8), finish=np.full(len(p), FINISHES.index(piece.finish), np.uint8),
-                          region=region_of(p) if piece.region else np.full(len(p), 255, np.uint8)))
+                          region=region_of(p, piece.region == "arms") if piece.region else np.full(len(p), 255, np.uint8)))
         base += len(p)
     return {k: np.concatenate([q[k] for q in parts]) for k in parts[0]}
 

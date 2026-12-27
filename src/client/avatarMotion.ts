@@ -29,7 +29,7 @@ const at = Object.fromEntries(BONES.map(([name], i) => [name, i])) as Record<str
 const { hips, chest, head, armL, foreL, handL, armR, foreR, handR, thighL, shinL, footL, thighR, shinR, footR, eyeL, eyeR, tail, back } = at;
 export const BONE = at;
 /** How far arms hang down from where they're modeled. */
-const ARMS_DOWN = 0.33;
+const ARMS_DOWN = 0.03;
 /** How high the hips are over what someone sits on. */
 export const SEATED = 0.082;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -108,11 +108,11 @@ export function poseAt(m: Moment, pose: Pose): Pose {
     if (m.emote === "wave") {
       const on = during(t, 2.2, 0.3), w = Math.sin(t * 11);
       pose.stretch[1] = 1 + 0.3 * on;
-      set(armR, -0.45 * on, 0, -1.42 * on); set(foreR, 0, 0, (-0.62 + w * 0.36) * on); set(head, 0, -0.06 * on, -0.12 * on); set(chest, 0, 0, 0.05 * on);
+      set(armR, -0.45 * on, 0, -1.60 * on); set(foreR, 0, 0, (-0.62 + w * 0.36) * on); set(head, 0, -0.06 * on, -0.12 * on); set(chest, 0, 0, 0.05 * on);
     } else if (m.emote === "cheer") {
       const on = during(t, 2, 0.22), hop = Math.abs(Math.sin(t * 7));
       pose.stretch = [1 + 0.32 * on, 1 + 0.32 * on];
-      set(armL, -0.35 * on, 0, (1.42 + hop * 0.22) * on); set(armR, -0.35 * on, 0, -(1.42 + hop * 0.22) * on); set(foreL, 0, 0, 0.55 * on); set(foreR, 0, 0, -0.55 * on);
+      set(armL, -0.35 * on, 0, (1.60 + hop * 0.22) * on); set(armR, -0.35 * on, 0, -(1.60 + hop * 0.22) * on); set(foreL, 0, 0, 0.55 * on); set(foreR, 0, 0, -0.55 * on);
       set(head, -0.16 * on); set(thighL, -0.25 * (1 - hop) * on * stand); set(thighR, -0.25 * (1 - hop) * on * stand); set(shinL, 0.5 * (1 - hop) * on * stand); set(shinR, 0.5 * (1 - hop) * on * stand); set(footL, -0.25 * (1 - hop) * on * stand); set(footR, -0.25 * (1 - hop) * on * stand);
       pose.hips[1] += (hop * 0.13 - 0.018 * (1 - hop)) * on * quiet; set(tail, -0.4 * hop * on);
     } else if (m.emote === "laugh") {

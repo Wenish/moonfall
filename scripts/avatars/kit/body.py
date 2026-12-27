@@ -32,14 +32,14 @@ def on_head(turned, up, out=0.0):
 
 neck = rod((0, 0.50, -0.004), (0, 0.60, -0.004), 0.052)
 torso = fuse(pillow((0, 0.425, 0), (0.112, 0.135, 0.088), 2.5), pillow((0, 0.325, 0), (0.112, 0.075, 0.092), 2.6), k=0.05)
-arm = fuse(rod(SHOULDER - ARM * 0.012, on_arm(ELBOW), 0.043, 0.040), rod(on_arm(ELBOW), on_arm(WRIST), 0.040, 0.037), k=0.01)
-hand = fuse(move(pillow((0, 0, 0), (0.050, 0.058, 0.054), 2.3), on_arm(HAND + 0.002), frame(-ARM, (0, 0, 1))),
+arm = fuse(rod(SHOULDER - ARM * 0.012, on_arm(ELBOW), 0.040, 0.036), rod(on_arm(ELBOW), on_arm(WRIST), 0.036, 0.040), k=0.01)
+hand = fuse(move(pillow((0, 0, 0), (0.052, 0.060, 0.056), 2.25), on_arm(HAND + 0.002), frame(-ARM, (0, 0, 1))),
             rod(on_arm(HAND - 0.018) + v(-0.018, 0.006, 0.030), on_arm(HAND + 0.006) + v(-0.022, 0.004, 0.040), 0.018), k=0.034)
 leg = fuse(rod((LEG_X * 0.92, 0.30, 0), (LEG_X, 0.19, 0), 0.066, 0.054), rod((LEG_X, 0.19, 0), (LEG_X, 0.07, 0), 0.054, 0.046), k=0.01)
 foot = pillow((LEG_X + 0.004, 0.036, 0.022), (0.050, 0.038, 0.074), 2.5)
-arms = pair(fuse(arm, hand, k=0.012))
+arms = pair(fuse(arm, hand, k=0.03))
 legs = pair(fuse(leg, foot, k=0.03), k=0.012)
-trunk = fuse(torso, neck, k=0.05)
+trunk = fuse(torso, neck, pair(ball(SHOULDER - v(0.018, 0.004, 0), 0.040)), k=0.05)
 body = fuse(trunk, arms, legs, k=0.03)
 """What clothes shade against."""
 everything = fuse(body, head)

@@ -2,8 +2,8 @@ from kit.cloth import *
 
 
 def build():
-    leg = leg_tube([(0.118, 0.052, 0.054), (0.142, 0.068, 0.072), (0.190, 0.072, 0.078), (0.250, 0.069, 0.080), (0.300, 0.062, 0.078)])
-    main = rough(trousers(leg), lambda x, y, z: 0.0028 * np.sin(y * 150 + np.abs(x) * 30) * smooth(0.205, 0.165, y), 0.0028)
-    cuffs = pair(ribs(leg_tube([(0.098, 0.050, 0.052), (0.112, 0.053, 0.055), (0.126, 0.050, 0.052)], r=0.007), 22, 0.0014, (LEG_X, 0)))
-    cord = pair(rod((0.012, 0.310, 0.094), (0.018, 0.250, 0.096), 0.006))
-    return Item({"full": [Piece(main, "primary", "cloth", 820, name="main"), Piece(cuffs, "primary", "cloth", 320), Piece(cord, "secondary", "rubber", 90, voxel=0.003)]}, hides=PANTS_HIDE, around=[everything])
+    # wide, and blown up over the cuffs
+    leg = leg_tube([(0.112, 0.060, 0.064, 0, 0.006), (0.130, 0.080, 0.086, 0, 0.010), (0.165, 0.089, 0.098, 0, 0.011), (0.230, 0.084, 0.102, 0, 0.004), (0.296, 0.074, 0.100, 0, -0.005), (0.340, 0.064, 0.090, 0, -0.014)], 2.4, 0.014)
+    cuffs = leg_tube([(0.094, 0.060, 0.064, 0, 0.006), (0.110, 0.064, 0.068, 0, 0.006), (0.126, 0.060, 0.064, 0, 0.006)], 2.3, 0.010)
+    cord = pair(strand([(0.020, 0.300, 0.106), (0.022, 0.278, 0.110), (0.024, 0.250, 0.106)], 0.0085, 0.007))
+    return Item({"full": [*trousers(leg), *sides(cuffs, tris=170, weights=leg_weights), Piece(cord, "secondary", "rubber", 150, all_on("hips"), voxel=0.003)]}, hides=PANTS_HIDE, around=[everything])

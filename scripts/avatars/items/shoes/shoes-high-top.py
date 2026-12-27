@@ -1,12 +1,16 @@
+"""Golden reference A: the measure for shoes. A thick, straight sole, a cap over the toes, two fat laces."""
 from kit.cloth import *
 
 
 def build():
     x = float(SHOE[0])
-    upper = fuse(pillow((x, 0.040, 0.050), (0.056, 0.043, 0.064), 2.4), pillow((x, 0.052, -0.002), (0.049, 0.052, 0.056), 2.4), leg_tube([(0.050, 0.050, 0.056), (0.104, 0.047, 0.050), (0.120, 0.045, 0.047)], r=0.008), k=0.030)
-    toe = both(grow(upper, 0.0035), pillow((x, 0.030, 0.103), (0.060, 0.040, 0.043), 2.2), k=0.004)
-    rim = grow(sole(footprint(), 0.0, 0.026, 0.009), 0.0)
-    laces = [shoe_bar(upper, at, wide, 0.0066, 0.006) for at, wide in (((0.078, 0.076), 0.028), ((0.100, 0.050), 0.028))]
-    return Item({"full": [
-        Piece(pair(upper), "primary", "cloth", 760, name="upper"), Piece(pair(toe), "secondary", "rubber", 260), Piece(pair(rim), "secondary", "rubber", 420), Piece(pair(fuse(*laces)), "accent", "rubber", 260, voxel=0.0026),
-    ]}, hides=["foot"], around=[legs])
+    whole = shoe(0.116)
+    upper = cut(whole, shoe_hole(0.116), k=0.006)
+    toe = both(grow(whole, 0.0055), pillow((x, 0.036, 0.158), (0.080, 0.044, 0.050), 2.3), k=0.005)
+    on = all_on
+    return Item({"full": [p for side, field in (("L", lambda f: f), ("R", mirror)) for p in (
+        Piece(field(upper), "primary", "cloth", 330, on(f"foot{side}"), name="upper"), Piece(field(toe), "secondary", "rubber", 130, on(f"foot{side}")),
+        Piece(field(sole(footprint(), 0.0, 0.036, 0.010)), "secondary", "rubber", 220, on(f"foot{side}")),
+        Piece(field(fuse(shoe_bar(whole, 0.030), shoe_bar(whole, 0.058))), "accent", "rubber", 150, on(f"foot{side}"), voxel=0.0028),
+        Piece(field(both(grow(shoe_hole(0.112), 0.001), below(0.108))), "dark", "cloth", 40, on(f"foot{side}"), hidden=False),
+    )]}, hides=["foot"], around=[legs])

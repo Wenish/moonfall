@@ -7,8 +7,8 @@ from .field import F, smooth, v
 
 SCALE = 0.93
 
-ARM_LEAN = 42  # degrees the arms are modeled away from the body, so sleeves stay free of it. In the game they hang lower: ARMS_DOWN in avatarMotion.ts
-SHOULDER = v(0.116, 0.488, 0.0)
+ARM_LEAN = 29  # degrees the arms hang away from the body
+SHOULDER = v(0.112, 0.486, 0.0)
 _a = np.radians(ARM_LEAN)
 ARM = v(np.sin(_a), -np.cos(_a), 0.05)
 ARM = (ARM / np.linalg.norm(ARM)).astype(F)
@@ -41,40 +41,56 @@ INDEX = {name: i for i, (name, _, _) in enumerate(BONES)}
 REGIONS = ["head", "neck", "torso", "upperArm", "foreArm", "hand", "hip", "thigh", "shin", "foot"]
 
 
-def arm_side(x, y):
-    """How far past the line between trunk and arm a point is. It goes down from the shoulder, half way between the two, so legs and hems never hang on an arm."""
-    return (x - 0.104 - np.maximum(0.50 - y, 0) * 0.40) * 0.93
-
-
 def body_weights(p):
-    """For the body and clothes: how much each bone moves each point, (n, bones)."""
-    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    """For the trunk and legs, and everything on them: how much each bone moves each point, (n, bones). Arms never pull on it."""
+    x, y = p[:, 0], p[:, 1]
     w = np.zeros((len(p), len(BONES)), F)
-    side = np.where(x >= 0, 1, -1)
-    q = np.stack([np.abs(x), y, z], 1)
-    along = (q - SHOULDER) @ ARM
-    out = arm_side(q[:, 0], y)
-    arm = smooth(-0.020, 0.028, out) * smooth(-0.075, -0.02, along + 0.02)
-    arm = np.where((y > 0.6) | (y < 0.2), 0, arm)
-    fore = smooth(ELBOW - 0.035, ELBOW + 0.035, along)
-    hand = smooth(WRIST - 0.012, WRIST + 0.016, along)
-    head = smooth(NECK - 0.03, NECK + 0.02, y) * (1 - arm)
-    leg = smooth(HIP + 0.035, HIP - 0.045, y) * (1 - arm)
-    shin, foot = smooth(KNEE + 0.03, KNEE - 0.03, y), smooth(ANKLE + 0.018, ANKLE - 0.018, y)
+    head = smooth(NECK - 0.03, NECK + 0.02, y)
+    leg = smooth(HIP + 0.035, HIP - 0.045, y)
     chest = smooth(0.31, 0.43, y)
-    rest = np.clip(1 - arm - head - leg, 0, 1)
+    rest = np.clip(1 - head - leg, 0, 1)
     w[:, INDEX["hips"]], w[:, INDEX["chest"]], w[:, INDEX["head"]] = rest * (1 - chest), rest * chest, head
     left = smooth(-0.012, 0.012, x)
-    for name, amount, mine in (("L", arm, side > 0), ("R", arm, side < 0)):
-        a = amount * mine
-        w[:, INDEX[f"arm{name}"]] = a * (1 - fore)
-        w[:, INDEX[f"fore{name}"]] = a * fore * (1 - hand)
-        w[:, INDEX[f"hand{name}"]] = a * fore * hand
     for name, s in (("L", left), ("R", 1 - left)):
-        l = leg * s
-        w[:, INDEX[f"thigh{name}"]] = l * (1 - shin)
-        w[:, INDEX[f"shin{name}"]] = l * shin * (1 - foot)
-        w[:, INDEX[f"foot{name}"]] = l * shin * foot
+        _leg(w, name, leg * s, y)
+    return w
+
+
+def trunk_weights(p):
+    """For tops: they hang from the chest and never follow the legs."""
+    y = p[:, 1]
+    w = np.zeros((len(p), len(BONES)), F)
+    head, chest = smooth(NECK - 0.01, NECK + 0.04, y) * 0.5, smooth(0.28, 0.42, y)
+    w[:, INDEX["hips"]], w[:, INDEX["chest"]], w[:, INDEX["head"]] = (1 - chest), chest * (1 - head), chest * head
+    return w
+
+
+def _leg(w, name, amount, y):
+    shin, foot = smooth(KNEE + 0.03, KNEE - 0.03, y), smooth(ANKLE + 0.018, ANKLE - 0.018, y)
+    w[:, INDEX[f"thigh{name}"]], w[:, INDEX[f"shin{name}"]], w[:, INDEX[f"foot{name}"]] = amount * (1 - shin), amount * shin * (1 - foot), amount * shin * foot
+
+
+def leg_weights(p):
+    """For one leg of pants: all of it follows its leg, so the two can touch without sticking together."""
+    w = np.zeros((len(p), len(BONES)), F)
+    left = p[:, 0].mean() > 0
+    y = p[:, 1]
+    hips = smooth(HIP - 0.01, HIP + 0.04, y)
+    _leg(w, "L" if left else "R", 1 - hips, np.maximum(y, ANKLE + 0.03))
+    w[:, INDEX["hips"]] = hips
+    return w
+
+
+def along_arm(p):
+    return (np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], 1) - SHOULDER) @ ARM
+
+
+def arm_weights(p):
+    """For arms and sleeves: they turn in the shoulder like a doll's."""
+    w, along = np.zeros((len(p), len(BONES)), F), along_arm(p)
+    fore, hand = smooth(ELBOW - 0.035, ELBOW + 0.035, along), smooth(WRIST - 0.012, WRIST + 0.016, along)
+    for name, mine in (("L", p[:, 0] > 0), ("R", p[:, 0] <= 0)):
+        w[:, INDEX[f"arm{name}"]], w[:, INDEX[f"fore{name}"]], w[:, INDEX[f"hand{name}"]] = mine * (1 - fore), mine * fore * (1 - hand), mine * fore * hand
     return w
 
 
@@ -100,12 +116,11 @@ head_only = all_on("head")
 hair_weights = between("head", "tail", lambda x, y, z: smooth(0.62, 0.36, y) * 0.8)
 
 
-def region_of(p):
+def region_of(p, arms=False):
     """Which part of the body a point of it belongs to."""
+    if arms:
+        along = along_arm(p)
+        return np.select([along > WRIST - 0.008, along > ELBOW], [5, 4], 3).astype(np.uint8)
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-    along = (np.stack([x, y, z], 1) - SHOULDER) @ ARM
-    arm = (arm_side(x, y) > 0.0) & (y < 0.56) & (y > 0.2)
-    r = np.select([arm & (along > WRIST - 0.006), arm & (along > ELBOW), arm, y > NECK + 0.02, y > 0.545, y > 0.33, y > 0.255, y > KNEE, y > ANKLE - 0.01],
-                  [5, 4, 3, 0, 1, 2, 6, 7, 8], 9)
-    r = np.where((r == 1) & (np.hypot(x, z) > 0.074), 2, r)  # what slopes from the neck to the shoulder
-    return r.astype(np.uint8)
+    r = np.select([y > NECK + 0.02, y > 0.552, y > 0.33, y > 0.255, y > KNEE, y > ANKLE - 0.01], [0, 1, 2, 6, 7, 8], 9)
+    return np.where((r == 1) & (np.hypot(x, z) > 0.064), 2, r).astype(np.uint8)  # what slopes from the neck to the shoulder

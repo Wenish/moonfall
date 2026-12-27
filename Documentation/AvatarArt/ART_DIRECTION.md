@@ -12,10 +12,10 @@ One unit is the height of the bald head's top. `kit/rig.py` scales it by 0.93 fo
 | Head | A rounded cube, 0.45 wide, 0.43 high, 0.40 deep: 2.35 heads tall |
 | Eyes | Upright ovals, 0.045 × 0.094, 0.18 apart, below the middle of the head |
 | Mouth | A small thick line, 0.05 wide, close under the eyes |
-| Trunk | A soft trapezoid, 0.24 to 0.27 wide at the hem |
-| Hands | Mittens without fingers, as thick as the sleeves |
-| Legs | Short. Pants are nearly as wide as the trunk |
-| Shoes | Too large, 0.12 wide and 0.18 long each, with a thick sole |
+| Trunk, dressed | A trapezoid: 0.13 wide at the neck, 0.24 under the arms, 0.32 at the hem |
+| Hands | Large mittens without fingers. Arms get thicker towards them, like a drop |
+| Legs | Short. Pants are as wide as the hem of a top or wider, and the legs nearly touch |
+| Shoes | Far too large: 0.14 wide and 0.22 long each, on a sole 0.036 thick with straight sides |
 
 The feminine body has narrower shoulders and a waist. Everything fits both bodies, all skins and all faces.
 
@@ -24,6 +24,13 @@ The feminine body has narrower shoulders and a waist. Everything fits both bodie
 - **Big shapes first.** One idea for each thing, read as an outline: a hood, a brim, a cuff. Two or three details at most. What's
   smaller than 0.012 can't be seen in the café: leave it out or make it bigger.
 - **Everything is thick.** Cloth, brims, straps and frames have round edges and look like they could be held. Nothing is a flat sheet.
+- **Clothes are loose, never tight** (asked for by the owner). They hang on guests like a bell on a stick, and nothing of the body shows
+  through them: no chest, waist or thighs. What makes it so:
+  - Tops get wider down to the hem, which stands out over the pants with a thick, round edge.
+  - Sleeves are shapes of their own, with a crease where they meet the trunk. They get wider down to the wrist or the short sleeve's edge.
+    Long ones puff out over a thick cuff.
+  - Each leg of pants is a shape of its own too, widest at the bottom, or blown up over a cuff.
+  - Seams are pressed in (`groove`): one above each hem, one down a leg, one over the toes.
 - **Hair is a mass** with a few broad locks and creases, never strands. Tips are pointed on short hair and round on long hair.
 - **Folds only where cloth is pushed together:** over cuffs and hems. Never all over.
 - **Two things for the same slot have different outlines.** A new color or print alone isn't a new thing.
