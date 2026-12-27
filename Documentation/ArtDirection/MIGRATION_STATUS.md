@@ -15,7 +15,7 @@ by the shared tools and looked at, but not redesigned one by one; *kept* didn't 
 | Arena | 1 | done | modeled and baked in Blender |
 | Sky, planet, rings | 1 | done | painted |
 | Café: floor, counters, machine, robot, owl, tables, plants, sofa, signs | all | done | sculpted or rebuilt |
-| Guests | all looks | done | smooth bodies, new skin tones, same hats |
+| Guests | 2 bodies, 90 things to wear | done | toy characters with a wardrobe, see [AvatarArt](../AvatarArt/README.md) |
 | Spaceships | 4 | done | sculpted hulls, new flames |
 | Card pictures: monsters and Gear | 115 | done | painted from the finer sculptures. Deathskull is with the three below |
 | Card pictures: Tricks | 43 | done | a scene built and painted for each |

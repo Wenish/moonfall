@@ -56,6 +56,14 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Inside Discord the page can only reach Discord, which passes `/server` on to the game server and everything else to GitHub Pages. Scripts
   written in the page don't run there, so `index.html` has none: `public/loading.js`.
 
+### Guests and what they wear
+How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips people up:
+- A guest is one skinned mesh in `avatars.ts`. To put something in a hand, read the bone's place from the pose: there's no node for it.
+- `Guest.avatar.node` is empty until the models are there. The loading screen waits for `dressed()`.
+- `avatarRig.ts` is written by `npm run avatars`. A change to bones or paints in `scripts/avatars/kit/rig.py` changes every model: make them all again and commit both.
+- Only colors in `palettes.ts`, or the color a thing comes with, get past the server.
+- An id in `wardrobe.ts` is saved with players. Never rename one or take one away.
+
 ## Sound
 - `bake.py` makes all sounds equally loud. Set volumes only in `soundConfig.ts`.
 - Chimes are in C major, like most of the music.
@@ -69,6 +77,8 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Without a graphics card a frame takes a second or more: give browser scripts long waits.
 - `server.ssrLoadModule()` in a script loads a copy of the module, so `storage.ts` from there is another database than the server's. Change profiles through a room that runs, like `states.mjs`.
 - Direct3D, so Chrome on Windows, takes far longer for a shader twice as long: `wear.ts` in one piece froze the page for minutes, and in layers each takes about a second. `prepareWear()` starts them all while the game loads (`KHR_parallel_shader_compile`), and Pixi gets them from the browser's cache. SwiftShader, which the smoke test uses, doesn't show any of this: time a long new shader in a real Chrome on Windows.
+- `npm run smoke` empties its folder first. `SMOKE_DIR=.smoke/run` gives it another one, so other pictures in `.smoke/` stay.
+- `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
-- `public/assets/` is close to its limit of 20 MB, which a test checks. Make room before adding something large.
+- `public/assets/` is close to its limit of 23 MB, which a test checks. Make room before adding something large.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

@@ -105,7 +105,7 @@ Places on the texture are stored in steps of 1/2048, and points in steps of 1/40
 | Points | 6,000 | 1,500 to 3,000 |
 | Height | 1.46 | 1.0 to 1.4 |
 
-`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 20 MB. They were at 15 MB with 111 models on 2026-12-24.
+`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 23 MB. They were at 15 MB with 111 models on 2026-12-24.
 
 ## If something looks wrong
 

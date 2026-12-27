@@ -24,9 +24,9 @@ Shapes are distance fields: join them with `fuse(a, b, k=how soft)`, take away w
 | From | Shapes |
 |---|---|
 | `kit/field.py` | `ball pillow box rod ring strand lathe plate outline smooth_line star crescent`, `move turn frame mirror pair`, `grow shell cut both fuse`, `bent rough smooth free` |
-| `kit/body.py` | `head on_head(turned, up, out) trunk torso arm legs body`, `under_hat`, `over_hat_line`, `HAT_Y` |
+| `kit/body.py` | `head on_head(turned, up, out) trunk torso arm legs body`, `under_hat`, `pressed`, `over_hat_line`, `HAT_Y` |
 | `kit/hair.py` | `cap lock locks bell grooves hair_item` |
-| `kit/cloth.py` | `loft` (soft tube from levels), `tube_on_arm leg_tube`, tops: `trunk_of shirt open_sleeve puffy_sleeve cuff waistband collar hood pocket drawstrings`, pants: `trousers seat`, shoes: `shoe shoe_hole footprint sole shoe_bar SHOE`, details: `groove seam hem_line sleeve_line ribs band on_surface square`, `sides` (the same piece left and right) |
+| `kit/cloth.py` | `loft` (soft tube from levels), `tube_on_arm leg_tube`, tops: `trunk_of shirt open_sleeve puffy_sleeve cuff waistband collar hood pocket drawstrings`, pants: `trousers seat`, shoes: `shoe footprint sole shoe_bar SHOE`, details: `groove seam hem_line sleeve_line ribs band on_surface square`, `sides` (the same piece left and right) |
 | `kit/face.py` | `eye shut smile laugh small_o brow both_sides face_item` |
 
 - What several items of a slot share goes in `items/<slot>/_shared.py` (`from _shared import …`). Only change `kit/` for something many
@@ -37,13 +37,15 @@ Shapes are distance fields: join them with `fuse(a, b, k=how soft)`, take away w
 - `weights` says which bones move it: `trunk_weights` for tops, `arm_weights` for sleeves and cuffs, `leg_weights` for one leg of pants, `all_on("footL")`
   for a shoe. **Pieces that move differently are never fused:** a sleeve pushed into its trunk makes the seam by itself. Use `head_only` on heads, `hair_weights` for long hair, and
   `all_on("back")` for backpacks.
+- Tops need nothing for sitting and walking: `trunk_weights` puts their lower half on the bone `hem`, which moves over the thighs.
+- Details smaller than 0.012, like the teeth of a zip, look torn from far away. Make one thick, smooth shape of them.
 - `shade=seam(…)` paints creases darker.
 
 ## What each slot needs
 
 | Slot | It has to |
 |---|---|
-| hair | Reach down to the eyes' upper edge at most, leave the face free, and be closed behind. Its version for under hats is cut from it by `hair_item`: look at it with a beanie. Front hairline as in the golden ones. Hair ties and shaved sides are `secondary` |
+| hair | Reach down to the eyes' upper edge at most, leave the face free, and be closed behind. Its version for under hats is made by `hair_item`, which presses it flat and cuts it at the band: look at it with a beanie. Front hairline as in the golden ones. Hair ties and shaved sides are `secondary` |
 | headwear | Set `about={"fit": …}`: `closed` sits with its band at `HAT_Y` and hides the hair above, `top` stands on the hair (model it on the bald head's top, the game lifts it), `all` is a helmet around the whole head |
 | face | Only use the shapes from `kit/face.py`. Eyes on the bones `eyeL` and `eyeR` blink |
 | top | Start from `shirt()` or `trunk_of()` with sleeves by `sides(…)`. `hides=TOP_HIDES` or `LONG_HIDES` (long sleeves). Hem between 0.27 and 0.30, at least 0.150 wide, to go over any pants. Long sleeves end with a `cuff()` at 0.150. Hoods and thick collars: `about={"push": 0.045}` moves long hair back |
@@ -51,13 +53,14 @@ Shapes are distance fields: join them with `fuse(a, b, k=how soft)`, take away w
 | shoes | `hides=["foot"]`. Left and right are pieces of their own, on `all_on("footL")` and `all_on("footR")`. Nothing above 0.15, and the shaft no wider than 0.058. Laces lie in front of z 0.07, or pants cover them |
 | clip | Lie flat at `on_head(*CLIP, 0.006)`, up to 0.11 across |
 | eyes | Sit in front of the eyes without covering them, with arms that go straight back into the hair |
-| ears | Be modeled on the bare head at 90° to each side. With a band, `meshes` also needs `hat`: the same without the band |
-| neck | Lie on the bare neck and chest. The game moves it out over any collar |
+| ears | Be modeled on the bare head at 90° to each side. With a band, `about={"band": True}`, and `meshes` also needs `hat`: the same without the band |
+| neck | Lie on the bare neck and chest. The game moves it out over any collar. What has to stay flat, like a bow tie: `about={"flat": True}` |
 | back | Hang behind the trunk from 0.30 to 0.52, on `all_on("back")`. Straps in front use the default weights. `about={"push": 0.05}` |
 | hand | Go around the left arm at `on_arm(0.146)`, on the bare arm |
 
 The game measures how far hair, hats and tops stand off the body (`kit/fit.py`) and moves clips, headphones, scarves, backpacks and
 wristbands out by that. Nothing has to be made for special combinations.
+[How it works](HOW_IT_WORKS.md) has the rule for each pair of slots, and [Experiments](EXPERIMENTS.md) what was tried before.
 
 ## When it's finished
 

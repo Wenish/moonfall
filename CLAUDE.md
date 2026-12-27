@@ -44,6 +44,7 @@ Moonfall is a multiplayer card game in the browser. The repo is `Wenish/moonfall
   - Decks are `profile.decks`, up to 6. A copy of a card can be in one of them only: `freeFor()` is what a deck can have, `sellable()` what no deck has. Change them with `putDeck()`, and read the one to play with `deckToPlay()`.
   - A piece of furniture is in `profile.furniture` (how many are in the inventory) or stands in one room (`homes.pieces`). Move it only with the functions in `src/homes.ts`, inside `updateProfile()`: never with two saves. A new kind goes in `src/shared/furniture.ts` with a model in `homeParts.ts`, and the store has to show it (`STORE_PIECES`). A kind that players own can't be taken out again.
   - The cashier's stock of single cards is in `src/shop.ts`, counted by card and condition (`wareKey`). `src/client/lobby.ts` puts it on the shelf.
+  - What a guest looks like is `profile.look`, what they bought to wear `profile.wardrobe`. `src/closet.ts` checks and sells, and every look goes through `cleanLook()` in `src/shared/look.ts`. The catalog is `src/shared/wardrobe.ts`: its ids are saved, so never rename or remove one.
   - What a new guest is shown in the café is `STEPS` in `src/shared/collection.ts`. A new feature there can be one more step: call `finishStep()` where it happens, and name it in `src/client/guide.ts`.
   - `public/privacy.html` says what is saved, where and for how long, `public/terms.html` has the rules. When that changes, change them and their date too.
   - New fields go in `freshProfile()` in `src/shared/collection.ts`: older profiles get its default.
@@ -60,6 +61,7 @@ Where things are in `src/client/`:
 |---|---|
 | Start, room connection, dragging | `index.ts`, `endpoint.ts` (server address), `loading.ts` (loading screen, drawn in `index.html`) |
 | Café | `lobby.ts`, `guests.ts` (guests and tables on any floor), `cafeParts.ts`, `ships.ts` (outside the window), `guide.ts` (first steps). Layout and walking: `src/shared/lobby.ts` |
+| Guests' looks | `avatars.ts` (puts a look together), `avatarMotion.ts` (walking, sitting, emotes), `avatarFile.ts`, `avatarRig.ts` (written by the pipeline), `wardrobe.ts` (the screen) |
 | Players' rooms, furniture store | `home.ts` (draws both), `homeParts.ts` (furniture models), `furnish.ts` (setting it up, room settings), `liftPanel.ts` (where to, new room), `store.ts` (catalog), `inventory.ts` (what you have, apart from the cards), `furnitureTiles.ts`, `sheet.ts` (the panel they share). Furniture and prices: `src/shared/furniture.ts`. Floor plans, grid and walking: `src/shared/home.ts` |
 | Match table | `scene.ts` (table and camera), `parts.ts`, `hud.ts`, `showdown.ts`, `actions.ts`, `played.ts` (the enemy's cards), `enemyHand.ts`, `playLog.ts`, `choice.ts` (pick a card) |
 | Creatures and look | `creatures.ts` (loads them), `creatureList.ts`, `modelFile.ts`, `models.ts` (shows them), `style.ts` (palette), `artDirection.ts` (shaders), `lights.ts` |
@@ -83,7 +85,9 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
 - Every creature is a file in `scripts/creatures/roster/`, every object on a Trick, Gear or energy card one in `scripts/creatures/objects/`: read `Documentation/CreatureArt/README.md`.
   Then `npm run creatures <id>` (Blender, and the Python and npm packages from `3D_ASSET_PIPELINE.md` there, which stay out of `package.json`) and `npm run creatures:check`. Models are in `public/assets/creatures/`, loaded by `src/client/creatures.ts`. Every new card needs a painting:
   `npm run art:cards <id>` (Blender, and Python with numpy, scipy and pillow). `npm test` fails while one is missing. `npm run art:look` takes
-  pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match]` pictures of the real game with several players. `npm run art:models` rebuilds what stands on the table and in the café.
+  pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey]` pictures of the real game with several players. `npm run art:models` rebuilds what stands on the table and in the café.
+- **What guests wear:** each thing is a script in `scripts/avatars/items/<slot>/` and a line in `src/shared/wardrobe.ts`. Read `Documentation/AvatarArt/MAKING_AN_ITEM.md` first: it leads from an idea
+  to a finished item. Then `npm run avatars <id>`, `npm run avatars:check` and `npm run avatars:look -- <out.png> <what>`. Guests are smooth and round on purpose, unlike everything else here.
 - Any source is fine: existing models and textures, procedural ones made in code, or your own made and
   baked in Blender. Pick what fits the direction.
 - **Existing art** needs a license that allows redistribution (CC0 is simplest). Add each source to
@@ -92,7 +96,7 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
   `uv run --python 3.13 --with bpy scripts/art/<name>.py`. Commit the script next to the file it exports,
   so the model can be changed later instead of starting over. Render with Cycles on the CPU.
 - Look at what you made: render or screenshot it, and compare it with the art direction.
-- Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 20 MB
+- Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 23 MB
   so the game loads quickly.
 - **Sounds** are in `public/assets/sound/`, made by `scripts/audio/bake.py` from CC0 recordings and synthesis, all equally loud. Add a line
   there and one in `src/client/soundConfig.ts`, and keep them soft: nothing harsh, nothing louder than the cards.

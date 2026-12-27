@@ -12,6 +12,17 @@ everything else see [Documentation/ArtDirection](../ArtDirection/README.md).
 | Know how models get into the game, and how looks are saved and sent | [How it works](HOW_IT_WORKS.md) |
 | Know what was tried, and why it's done this way | [Experiments](EXPERIMENTS.md) |
 
+## Everything there is
+
+2 bodies, 12 skins, 22 hair colors, 16 hairstyles, 10 hats, 10 faces, 16 tops, 10 pants, 10 pairs of shoes and 18 accessories.
+
+![Both golden characters, the measure for everything else](images/golden.webp)
+![112 looks put together by chance, always the same for the same seed](images/random.webp)
+
+All of one kind, from three sides and as in the café: [hair](images/sheet-hair.webp), [headwear](images/sheet-headwear.webp), [faces](images/sheet-face.webp),
+[tops](images/sheet-top.webp), [pants](images/sheet-pants.webp), [shoes](images/sheet-shoes.webp), [accessories](images/sheet-extras.webp).
+In the game: [the café](images/game-cafe.webp), [the wardrobe](images/game-wardrobe.webp).
+
 ## In short
 
 ```sh

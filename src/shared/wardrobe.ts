@@ -65,8 +65,8 @@ const LIST: Wear[] = [
   pants("pants-jeans", "Classic jeans", 0, { primary: ["Denim", DENIM], secondary: ["Stitching", SAND] }), pants("pants-wide", "Wide-leg jeans", 0, { primary: ["Denim", NAVY], secondary: ["Hems", 0x4a568c] }),
   pants("pants-joggers", "Joggers", 0, { primary: ["Pants", CHARCOAL], secondary: ["Drawstring", CREAM] }), pants("pants-shorts", "Shorts", 0, { primary: ["Shorts", SAND], secondary: ["Hems", 0xe0b37c] }),
   pants("pants-cuffed", "Cuffed jeans", 40, { primary: ["Denim", 0x3c5a94], secondary: ["Cuffs", 0x8ea6d4] }), pants("pants-chinos", "Chinos", 40, { primary: ["Cotton", 0xc9a578], secondary: ["Belt", BROWN] }),
-  pants("pants-sweat", "Sweatpants", 40, { primary: ["Pants", GRAY], secondary: ["Stripes", WHITE] }), pants("pants-cargo-shorts", "Cargo shorts", 40, { primary: ["Shorts", OLIVE], secondary: ["Flaps", 0x565a33] }),
-  pants("pants-cargo", "Cargo pants", 80, { primary: ["Pants", OLIVE], secondary: ["Flaps", 0x565a33] }), pants("pants-space", "Space explorer pants", 150, { primary: ["Suit", WHITE], secondary: ["Knee pads", ORANGE], accent: ["Rings", GRAY] }),
+  pants("pants-sweat", "Sweatpants", 40, { primary: ["Pants", GRAY], secondary: ["Stripes", WHITE] }), pants("pants-cargo-shorts", "Cargo shorts", 40, { primary: ["Shorts", OLIVE], secondary: ["Flaps", SAND] }),
+  pants("pants-cargo", "Cargo pants", 80, { primary: ["Pants", OLIVE], secondary: ["Flaps", SAND] }), pants("pants-space", "Space explorer pants", 150, { primary: ["Suit", WHITE], secondary: ["Knee pads", ORANGE], accent: ["Rings", GRAY] }),
 
   shoes("shoes-sneakers", "Basic sneakers", 0, { primary: ["Shoe", LAVENDER], secondary: ["Sole", CREAM], accent: ["Laces", CREAM] }), shoes("shoes-high-top", "High-top sneakers", 0, { primary: ["Shoe", RED], secondary: ["Sole and toe", CREAM], accent: ["Laces", CREAM] }),
   shoes("shoes-slip-on", "Slip-on shoes", 0, { primary: ["Shoe", TEAL], secondary: ["Sole", WHITE] }), shoes("shoes-skate", "Skate shoes", 40, { primary: ["Shoe", BLACK], secondary: ["Sole", WHITE], accent: ["Stripe", WHITE] }),

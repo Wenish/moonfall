@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -51,7 +51,7 @@ async function open(n, planets, change, phone) {
   page.on("console", (msg) => { if (msg.type() === "error" && !msg.location().url.includes("favicon")) { problems.push(`${n}: ${msg.text()} ${msg.location().url}`); } });
   await page.goto(`http://localhost:${port}/`);
   await page.waitForSelector("html[data-ready=true]", { state: "attached", timeout: 120_000 });
-  await guest([...floor().room.clients].at(-1).sessionId, planets, change);
+  if (planets) { await guest([...floor().room.clients].at(-1).sessionId, planets, change); } // without any, it's someone who comes back
   await page.waitForTimeout(1500);
   return page;
 }
@@ -179,6 +179,82 @@ try {
     await page.mouse.click(left + 540, 655);
     await page.waitForTimeout(1200);
     await shot(page, "wardrobe-worn");
+  }
+  if (wants("journey")) {
+    // one guest changes everything about them, while others watch, come later, and see them leave and come back
+    const { readLook, packLook } = await server.ssrLoadModule("/src/shared/look.ts"), { wearFor, SLOTS } = await server.ssrLoadModule("/src/shared/wardrobe.ts");
+    const check = (what, right) => { console.log(right ? "  yes " : "  NO  ", what); if (!right) { problems.push(`journey: ${what}`); } };
+    const a = await open(17, ["vitrix", "cindra"], (profile) => { profile.coins = 500; }), b = await open(18, ["mosshara", "nocthra"]), { room } = floor();
+    const newest = () => [...room.clients].at(-1).sessionId, is = (session) => room.state.guests.get(session)?.look;
+    const spot = () => { [...room.clients].forEach(({ sessionId }, i) => { const at = { x: -0.9 + i * 0.8, z: 3 }; Object.assign(room.walkers.get(sessionId), at); Object.assign(room.state.guests.get(sessionId), at); }); };
+    spot();
+    const tab = async (name) => { await a.mouse.click(530 + 87.5 * ["body", "hair", "hats", "face", "tops", "pants", "shoes", "extras"].indexOf(name), 101); await a.waitForTimeout(500); };
+    const tile = async (n) => { await a.mouse.click(543 + 116 * (n % 6), 185 + 108 * Math.floor(n / 6)); await a.waitForTimeout(350); };
+    const place = (slot, id) => wearFor(slot).findIndex((wear) => wear.id === id) + (slot === "hair" || slot === "headwear" ? 1 : 0); // "none" comes first
+    const extras = SLOTS.slice(SLOTS.indexOf("clip")).flatMap((slot) => wearFor(slot).map(({ id }) => id));
+    const before = new Map([...room.clients].map(({ sessionId }) => [sessionId, is(sessionId)]));
+    await a.waitForTimeout(600);
+    await shot(b, "journey-1-before");
+    await a.keyboard.press("KeyC");
+    await a.waitForTimeout(2500);
+    await tab("body");
+    await a.mouse.click(833, 290);
+    await a.mouse.click(1030, 535);
+    await tab("hair"); await tile(place("hair", "hair-ponytail"));
+    await a.mouse.click(547, 564); // lavender
+    await tab("hats"); await tile(place("headwear", "hat-beanie"));
+    await tab("face"); await tile(place("face", "face-playful"));
+    await tab("tops"); await tile(place("top", "top-hoodie"));
+    await tab("pants"); await tile(place("pants", "pants-wide"));
+    await tab("shoes"); await tile(place("shoes", "shoes-slip-on"));
+    await tab("extras");
+    for (const id of ["glasses-round", "neck-scarf", "back-moon", "hand-wristband"]) { await tile(extras.indexOf(id)); }
+    await drag(a, [330, 300], [190, 300]);
+    await a.waitForTimeout(500);
+    await shot(a, "journey-2-wardrobe");
+    check("nothing changes for others before it's saved", [...before].every(([session, look]) => is(session) === look));
+    await a.mouse.click(1030, 655);
+    await a.waitForTimeout(1200);
+    const [mine] = [...before].find(([session, look]) => is(session) !== look) ?? [], look = readLook(is(mine) ?? "");
+    const wears = Object.fromEntries(Object.entries(look.wear).map(([slot, { id }]) => [slot, id]));
+    const wanted = { hair: "hair-ponytail", headwear: "hat-beanie", face: "face-playful", top: "top-hoodie", pants: "pants-wide", shoes: "shoes-slip-on", eyes: "glasses-round", neck: "neck-scarf", back: "back-moon", hand: "hand-wristband" };
+    check("everything picked is worn, at the same time", Object.entries(wanted).every(([slot, id]) => wears[slot] === id));
+    check("body, skin and hair color are saved", look.body === "feminine" && look.skin === 0x74432f && look.wear.hair.colors?.primary === 0xa274dc);
+    const purse = async (session) => { let coins; await room.change(room.clients.getById(session), (profile) => { coins = profile.coins; }); return coins; };
+    check("it cost 230 coins", (await purse(mine)) === 270);
+    await shot(a, "journey-3-saved");
+    await shot(b, "journey-4-others-see-it");
+    const late = await open(19, ["mosshara", "cindra"]);
+    spot();
+    await late.waitForTimeout(900);
+    await shot(late, "journey-5-who-came-later");
+    await a.context().close();
+    await b.waitForTimeout(1500);
+    check("they're gone", !room.state.guests.has(mine));
+    await shot(b, "journey-6-left");
+    const back = await open(17), again = newest();
+    check("they come back as they were, with their coins", is(again) === packLook(look) && (await purse(again)) === 270);
+    spot();
+    await b.waitForTimeout(900);
+    await shot(b, "journey-7-back");
+    await back.keyboard.press("KeyC");
+    await back.waitForTimeout(2000);
+    await back.mouse.click(530 + 87.5 * 4, 101);
+    await back.waitForTimeout(500);
+    await back.mouse.click(543, 185);
+    await back.waitForTimeout(500);
+    await shot(back, "journey-8-something-else");
+    await back.mouse.click(811, 655); // Cancel
+    await back.waitForTimeout(900);
+    check("after Cancel they still look the same", is(again) === packLook(look));
+    await shot(back, "journey-9-cancelled");
+    for (const [key, emote] of [["Digit1", "wave"], ["Digit4", "dance"]]) {
+      await back.keyboard.press(key);
+      await b.waitForTimeout(700);
+      check(`others get the ${emote}`, room.state.guests.get(again).emote === emote);
+      await shot(b, `journey-10-${emote}`);
+      await b.waitForTimeout(2500);
+    }
   }
   if (wants("decks")) {
     const more = (profile) => {
@@ -358,6 +434,14 @@ try {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await each("home", 2800);
+    // someone on every seat there is
+    const { STARTERS, packLook } = await server.ssrLoadModule("/src/shared/look.ts"), { FURNITURE } = await server.ssrLoadModule("/src/shared/furniture.ts"), { seatOn, LAYOUTS } = await server.ssrLoadModule("/src/shared/home.ts");
+    const { constructor: Guest } = home.state.guests.get(client.sessionId);
+    let n = 0;
+    for (const [id, piece] of home.state.pieces) {
+      (FURNITURE[piece.kind].seats ?? []).forEach((_, spot) => { const { x, z } = seatOn(home.layout ?? LAYOUTS[0], piece, spot); home.state.guests.set(`sitting-${n}`, Object.assign(new Guest(), { name: `Guest ${n + 1}`, x, z, seat: id, spot, look: packLook(STARTERS[n++ % STARTERS.length]) })); });
+    }
+    await each("home-seats", 1800);
   }
   if (wants("match")) {
     const pages = [await open(2, ["vitrix", "cindra"]), await open(3, ["mosshara", "nocthra"])];

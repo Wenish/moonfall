@@ -9,7 +9,7 @@ much of it gives light. The limits and what to do about them are in
 [CreatureArt/QUALITY_ASSURANCE.md](../CreatureArt/QUALITY_ASSURANCE.md).
 
 `npm test` also fails if a monster has no model, a card has no painting, a model is broken, or `public/assets/` reaches
-20 MB. So a new card can't be forgotten.
+23 MB. So a new card can't be forgotten.
 
 ## 2. Pictures
 
@@ -63,7 +63,7 @@ Compare with the pictures in `images/`.
 - [ ] worn and graded cards show it
 
 **Café** ([picture](images/after-lobby.webp))
-- [ ] guests have different hats
+- [ ] guests have different looks
 - [ ] the counter is the warmest place
 - [ ] ships pass outside the window
 
