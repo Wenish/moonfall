@@ -1,4 +1,5 @@
 import { schema, t, type SchemaType } from "@colyseus/schema";
+import { WIN_SCORE } from "../../shared/constants.js";
 
 export const MonsterState = schema({
   id: t.uint16(),
@@ -87,6 +88,10 @@ export const SideState = schema({
   pile: t.array("uint8"),
   energy: t.uint8().default(0),
   score: t.uint8().default(0),
+  /** The points that win it, and what only The Long Night has: see `Side` in the rules. */
+  goal: t.uint8().default(WIN_SCORE),
+  charms: t.array("string"),
+  polished: t.array("string"),
   lost: t.string().default(""),
   /** The last Trick played, how many there were this turn, and what waits for the next one: see `Side` in the rules. */
   spent: t.string().default(""),
@@ -117,6 +122,8 @@ export const CafeState = schema({
   plays: t.array(PlayState),
   /** Bit per seat that played a Showdown Trick this turn. */
   cast: t.uint8().default(0),
+  /** The round the dark begins in The Long Night, or 0. */
+  dark: t.uint8().default(0),
   /** The lesson at the tutorial table: no clock, and the bot explains. */
   lesson: t.boolean().default(false),
   /** The advanced table's lesson, from 1, or 0 for the first one. See `TACTICS` in `src/shared/tactics.ts`. */

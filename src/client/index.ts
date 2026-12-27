@@ -98,13 +98,14 @@ function saveRegular(regular: Regular) {
 function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: HandCard[]): Match {
   return {
     round: state.round, turn: state.turn, first: state.first, sudden: state.sudden,
-    winner: state.winner, winMoon: state.winMoon, cast: state.cast, nextId: 0,
+    winner: state.winner, winMoon: state.winMoon, cast: state.cast, dark: state.dark, nextId: 0,
     sides: [...state.sides].map((side, i) => ({
       planets: [...side.planets] as PlanetId[],
       deck: Array.from({ length: side.deck }, () => ""),
       hand: i === seat ? hand : [],
       looking: i === seat ? looking : [],
       energies: [...side.energies], pile: [...side.pile], energy: side.energy, score: side.score, lost: side.lost, spent: side.spent, tricks: side.tricks, brewed: side.brewed, echo: side.echo, looks: {},
+      goal: side.goal, charms: [...side.charms], polished: [...side.polished], fired: [] as string[],
     })),
     moons: [...state.moons].map(({ holder, heldAtStart, shadow }) => ({ holder, heldAtStart, shadow })),
     monsters: [...state.monsters.values()].map((m) => m.toJSON() as Monster),

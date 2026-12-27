@@ -1,7 +1,7 @@
 import { CARDS, totalCost } from "./cards.js";
-import { CHANNEL, HOLD_CAP, MOONS } from "./constants.js";
+import { CHANNEL, MOONS } from "./constants.js";
 import {
-  DOCK, act, activeSeat, at, clash, finishTurn, flippedOf, movesLeft, other, abilityOf, passThrough, powerOf, usesOf, whyNot, whyNotCard,
+  DOCK, act, activeSeat, at, clash, finishTurn, flippedOf, movesLeft, other, abilityOf, passThrough, powerOf, usesOf, whyNot, whyNotCard, holdCap,
   type Action, type HandCard, type Match,
 } from "./rules.js";
 
@@ -37,8 +37,8 @@ function judge(before: Match, seat: number): number {
     value += sign * (side.score * 9 + flippedOf(side).length * planet);
     match.moons.forEach((moon, i) => {
       if (moon.holder === s) {
-        value += sign * (side.score >= HOLD_CAP ? 4 : 8);
-      } else if (s === seat && side.score >= HOLD_CAP && at(match, i, other(s)).length === 0) {
+        value += sign * (side.score >= holdCap(side) ? 4 : 8);
+      } else if (s === seat && side.score >= holdCap(side) && at(match, i, other(s)).length === 0) {
         value += 6; // a free moon to capture for the last point
       }
     });
