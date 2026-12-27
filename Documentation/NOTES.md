@@ -23,10 +23,11 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Clients get `viewOf(run)`, never the run: it has the seed, and with that everything that comes.
 - An enemy's `goal` is the player's Light, the player's is what the enemy takes. Use `side.goal`, not `WIN_SCORE`.
 - `step` in the table `Night` counts saves: whoever saves with an old one gets `GoesOnElsewhere`. A run and the coins of its fight are saved together in `saveNight()`.
-- The café lists the runs being played in `LobbyState.nights`, from the set `nights` in `NightRoom.ts`. Spectators get a `RunView` with `seat` -1: `who` says whose things it shows.
+- The café lists the runs being played in `LobbyState.nights`, from the set `nights` in `NightRoom.ts`, and who looks for a partner in `LobbyState.seekers` (`nightSeek`, `nightJoin`, `nightSeat`). Spectators get a `RunView` with `seat` -1: `who` says whose things it shows.
+- For two, `Match.partner` holds the waiting player's `Side` and swaps with `sides[0]` before each team turn (`changePlaces()` in `rules.ts`), so all other rules stay 1v1. `CafeState.partner` and `CafeState.lead` sync it; `readMatch(..., waits)` puts each player's own cards and energy at the bottom. Both players have a saved copy under `day = PAIR` (`"two"`) with `self` marking their slot; `saveNight()` updates both together, and `loadNight()` drops the partner when resumed from the airlock.
 - A charm needs its text in `charms.ts`, what it does in `CHARM_EFFECTS` in `rules.ts` (or where Power and costs are counted), a sign in `charmIcons.ts` and a proof in `test/charms.test.ts`. The bot understands it by itself.
 - How long the late fights are decides far more about balance than how much Light there is: with later goals 2 points lower the bot won three times as often.
-- All its screens without a server: `node scripts/art/gallery/night.mjs <folder> [wide|tall|flat|all] [scenes]`.
+- All its screens without a server: `node scripts/art/gallery/night.mjs <folder> [wide|tall|flat|all] [scenes]`. Real browsers with spectators and a partner: `node scripts/art/gallery/states.mjs <folder> night pair`.
 
 ## Server
 - All floors and matches run in one process, and `FloorRoom` reads the matches directly. It has what guests do on any floor. `LobbyRoom` adds the café, `HomeRoom` a player's room and `StoreRoom` the furniture store.

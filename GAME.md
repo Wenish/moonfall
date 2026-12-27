@@ -211,11 +211,11 @@ The Colyseus server owns shuffles, timers, moves and scores. Hands are sent only
 
 ## The Long Night
 
-Runs against bots, alone, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `foes.ts` (enemies), `charms.ts` and `encounters.ts`.
+Runs against bots, alone or for two, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `foes.ts` (enemies), `charms.ts` and `encounters.ts`.
 
 **The idea:** the moons have gone dark, and you carry a lantern through the night. The points of a match are the damage: yours beat the enemy, and each point they score takes 1 **Light** from you, for the whole run. So it's played like any other match, and every moon you give up hurts until the end.
 
-**The airlock**, on a landing right of the café's floor, opposite the lift, is where it begins. It shows the run that waits for you, with "Go on" and "Give up", or what a new one starts with, and beside it the daily run with its board.
+**The airlock**, on a landing right of the café's floor, opposite the lift, is where it begins. Its tabs are **Alone** (a run of your own, or "Go on" and "Give up" for one that waits, beside the daily run with its board), **For two** (look for a partner or join one), and **Watch**.
 - **You start** with 25 Light and 10 simple cards: 6 of 1 of the four planets, 4 of the café. One card of your own of that planet or the café comes along, in its condition, and stays yours whatever happens. Whoever has none borrows one. Then you pick 1 of 3 charms.
 - **The map:** three stops, two random planets and then the Far Moon, each with 6 steps and a boss. Paths split and join, and every path ends at the boss, who can be seen from the start. About 11 fights and 40 minutes for a whole run.
 
@@ -239,7 +239,8 @@ Runs against bots, alone, with the pull of a game like Slay the Spire: different
 - **Coins**, paid after each fight: 10 for a fight, 20 for a strong enemy, 30, 45 and 70 for the bosses, and 60 more for the first boss of the day. A won run is about 250. People still pay better per minute, on purpose. Lost fights pay nothing, there are no stamps, and levels don't pay more.
 - **Levels:** winning a run opens the next of 10 levels, and brings a free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).
 - **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
-- **Balance:** the bot wins 16% of runs on level 0 and under 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0`). People should do better.
+- **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and polished cards; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. Enemies take more points (+1 for fights and strong enemies, +3 for bosses). Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, both keep a copy of the run and can go on alone: the one still there goes on right away, the other's waits under "For two". No daily run for two.
+- **Balance:** the bot wins 16% of runs on level 0 (23% for two) and under 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
 
 ## Cards
 

@@ -3,7 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
-- [active] 2026-12-27 night: The Long Night, a run mode against bots
+- [done] 2026-12-27 night: The Long Night, a run mode against bots
 - [done] 2026-12-27 rebuild: Other floors and walls for your own rooms, for coins
 - [done] 2026-12-27 parcels: Furniture arrives in a parcel you cut open
 - [done] 2026-12-27 avatars: Modular characters, 90 cosmetics and a wardrobe (branch `avatars`, not merged yet)
