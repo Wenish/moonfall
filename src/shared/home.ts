@@ -52,6 +52,34 @@ export const WALLS: Record<string, Paint> = {
 export const isFloor = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(FLOORS, id);
 export const isWall = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(WALLS, id);
 
+/**
+ * What a floor and the back wall can be made of, in any of those colors. An owner pays once for each in each room: see `buildPrice`.
+ * The first of each is what a room has at the start, for free. Their ids are saved, so never rename or remove one, and none is in
+ * both lists. What they look like is in `src/client/floors.ts` and `walls.ts`.
+ */
+export interface Build { name: string; about: string; cost: number; }
+export const FLOOR_KINDS: Record<string, Build> = {
+  tiles: { name: "Stone tiles", about: "What every room starts with.", cost: 0 },
+  planks: { name: "Wooden planks", about: "They only creak when nobody listens.", cost: 10 },
+  herringbone: { name: "Herringbone", about: "Laid by someone very patient.", cost: 20 },
+  honeycomb: { name: "Honeycomb stone", about: "Six sides, like the storm on Vitrix.", cost: 20 },
+  terrazzo: { name: "Stardust terrazzo", about: "What was swept up after a meteor shower.", cost: 30 },
+  phases: { name: "Moon phases", about: "Brass moons, from new to full.", cost: 40 },
+};
+export const WALL_KINDS: Record<string, Build> = {
+  panorama: { name: "Panorama window", about: "What every room starts with.", cost: 0 },
+  lattice: { name: "Wood and lattice", about: "Tall panels, and windows with many panes.", cost: 20 },
+  cabin: { name: "Ship's cabin", about: "Riveted plates and brass portholes.", cost: 20 },
+  arches: { name: "Brick arches", about: "Old bricks, round windows on top.", cost: 30 },
+  moongate: { name: "Moon gate", about: "Hewn stone with windows as round as the moon.", cost: 30 },
+  observatory: { name: "Observatory", about: "Pointed windows, each with a star of brass.", cost: 40 },
+};
+export type RoomPart = "floor" | "wall";
+export const KINDS: Record<RoomPart, Record<string, Build>> = { floor: FLOOR_KINDS, wall: WALL_KINDS };
+export const isKind = (part: RoomPart, id: unknown): id is string => typeof id === "string" && Object.hasOwn(KINDS[part], id);
+/** What it costs to build one into a room of this size. */
+export const buildPrice = (part: RoomPart, kind: string, size: Size) => KINDS[part][kind].cost * { S: 3, M: 5, L: 8 }[size];
+
 /** A piece that stands in a room. `x` and `z` are the tile at its back left, and it's turned a quarter to the left `turn` times. */
 export interface Piece { id: string; kind: string; x: number; z: number; turn: number; on: boolean; }
 type Where = Pick<Piece, "kind" | "x" | "z" | "turn">;

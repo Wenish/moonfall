@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buyFurniture, changeHome, createHome, deleteHome, findHomes, homesOf, loadHome, movePiece, packPiece, placePiece, switchLamp, HOMES_PER_PAGE, type Home } from "../src/homes.js";
+import { buyFurniture, changeHome, createHome, deleteHome, findHomes, homesOf, loadHome, movePiece, packPiece, placePiece, rebuildHome, switchLamp, HOMES_PER_PAGE, type Home } from "../src/homes.js";
 import { openLocal } from "../src/localDatabase.js";
 import { loadProfile, updateProfile } from "../src/profiles.js";
 import type { Profile } from "../src/shared/collection.js";
 import { FURNITURE, MAX_OF_A_KIND } from "../src/shared/furniture.js";
-import { MAX_HOMES, SIZES } from "../src/shared/home.js";
+import { MAX_HOMES, SIZES, buildPrice } from "../src/shared/home.js";
 import { db, savePlayer } from "../src/storage.js";
 
 describe("rooms, saved", () => {
@@ -103,6 +103,31 @@ describe("rooms, saved", () => {
     assert.deepStrictEqual(typeof off !== "string" && off.pieces.map(({ on }) => on), [true, false]);
   });
 
+  it("sell another floor and wall once for each room", async () => {
+    const small = buildPrice("floor", "planks", "S"), large = buildPrice("wall", "arches", "L"), player = await owner(5000);
+    const den = await make(player), hall = await make(player, "hall"), coins = async () => (await loadProfile(player)).coins, start = await coins();
+    const build = (home: Home, part: unknown, kind: unknown, buy: unknown = true, who = player) => updateProfile(who, (profile, saving) => rebuildHome(saving, who, profile, home.id, { part, kind, buy }));
+    const looks = async (home: Home) => { const { floorKind, wallKind, built } = await loadHome(home.id); return [floorKind, wallKind, built]; };
+    assert.deepStrictEqual(await looks(den), ["tiles", "panorama", []]);
+    // nobody pays by mistake, for what isn't there, or for someone else's room
+    for (const buy of [undefined, false, "yes"]) { assert.strictEqual(typeof await build(den, "floor", "planks", buy ?? null), "string"); }
+    for (const [part, kind] of [["floor", "arches"], ["wall", "planks"], ["floor", "constructor"], ["pieces", "planks"], [undefined, undefined]]) { assert.strictEqual(typeof await build(den, part, kind), "string"); }
+    assert.strictEqual(typeof await build(den, "floor", "planks", true, await owner(5000)), "string");
+    assert.deepStrictEqual([await looks(den), await coins()], [["tiles", "panorama", []], start]);
+    // two windows at once
+    await Promise.all([build(den, "floor", "planks"), build(den, "floor", "planks")]);
+    assert.deepStrictEqual([await looks(den), await coins()], [["planks", "panorama", ["planks"]], start - small]);
+    // back and forth is free, also without `buy`
+    for (const kind of ["tiles", "planks", "tiles"]) { assert.ok(typeof await build(den, "floor", kind, false) !== "string"); }
+    assert.deepStrictEqual([await looks(den), await coins()], [["tiles", "panorama", ["planks"]], start - small]);
+    assert.ok(typeof await build(hall, "wall", "arches") !== "string");
+    assert.strictEqual(typeof await build(hall, "floor", "planks", false), "string", "it's only built in the other room");
+    assert.deepStrictEqual([await looks(hall), await coins()], [["tiles", "arches", ["arches"]], start - small - large]);
+    const poor = await owner(small - 1), shed = await make(poor);
+    assert.strictEqual(await build(shed, "floor", "planks", true, poor), "Not enough coins");
+    assert.deepStrictEqual([await looks(shed), (await loadProfile(poor)).coins], [["tiles", "panorama", []], small - 1]);
+  });
+
   it("give all furniture back when they're deleted", async () => {
     const player = await owner(0, { chair: 2, sofa: 1 });
     const den = await make(player);
@@ -133,9 +158,9 @@ describe("rooms, saved", () => {
   });
 
   it("read rooms with furniture and floor plans that aren't in the game anymore", async () => {
-    await db.home.create({ data: { id: "old", player: "x", name: "Old", host: "x", layout: "castle", access: "??", floor: "lava", pieces: [{ id: "a", kind: "throne", x: 0, z: 0, turn: 0, on: true }] } });
+    await db.home.create({ data: { id: "old", player: "x", name: "Old", host: "x", layout: "castle", access: "??", floor: "lava", floorKind: "lava", wallKind: "planks", pieces: [{ id: "a", kind: "throne", x: 0, z: 0, turn: 0, on: true }] } });
     const home = await loadHome("old");
-    assert.deepStrictEqual([home.layout, home.access, home.pieces, home.floor, home.wall], ["studio", "closed", [], "plum", "night"]);
+    assert.deepStrictEqual([home.layout, home.access, home.pieces, home.floor, home.wall, home.floorKind, home.wallKind, home.built], ["studio", "closed", [], "plum", "night", "tiles", "panorama", []]);
   });
 
   it("lose and double nothing when the server is killed while a piece is placed", async () => {

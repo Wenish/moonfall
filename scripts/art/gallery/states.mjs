@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -374,6 +374,79 @@ try {
         await frames(phone, "grade-phone", [[60, "ripped"], [4000, "done"]]);
       })(),
     ]);
+  }
+  if (wants("rebuild")) {
+    // an owner tries out and builds a floor and a wall, while a guest watches. Fails if the guest sees what isn't built, or coins are wrong
+    const page = await open(40, ["vitrix", "cindra"], (profile) => { profile.coins = 250; }), guest = await open(41, ["mosshara", "cindra"], undefined, true);
+    const room = () => matchMaker.getLocalRoomById([...matchMaker.driver.rooms ?? []].findLast(({ name }) => name === "home")?.roomId);
+    const expect = (what, ok) => { console.log(ok ? "ok" : "WRONG", what); if (!ok) { problems.push(what); } };
+    const coins = async () => { let has; const home = room(); await home.change(home.clients[0], (profile) => { has = profile.coins; }); return has; };
+    const settled = async (check) => { for (let i = 0; i < 50 && !check(); i++) { await page.waitForTimeout(100); } return check(); };
+    floor().stand([CAFE_LIFT.x, CAFE_LIFT.z], [CAFE_LIFT.x, CAFE_LIFT.z + 0.6]);
+    await page.waitForTimeout(1500);
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(900);
+    await page.mouse.click(420, 243);
+    await page.waitForTimeout(500);
+    await page.mouse.click(710, 608);
+    await page.waitForTimeout(2600);
+    await guest.keyboard.press("Space");
+    await guest.waitForTimeout(900);
+    await shot(guest, "rebuild-lift-phone");
+    await guest.touchscreen.tap(200, 394);
+    await guest.waitForTimeout(2600);
+    expect("the guest is in the room", room().clients.length === 2);
+    await page.mouse.click(745, 663);
+    await page.waitForTimeout(700);
+    await page.mouse.click(1049, 37);
+    await page.waitForTimeout(500);
+    await shot(page, "rebuild-settings");
+    await page.mouse.click(640, 494);
+    await page.waitForTimeout(1800);
+    await shot(page, "rebuild-floor");
+    const tile = (i) => page.mouse.click(230 + i * 164, 570), press = () => page.mouse.click(1011, 678), { state } = room();
+    await tile(2);
+    await page.waitForTimeout(700);
+    await shot(page, "rebuild-floor-tried");
+    await shot(guest, "rebuild-guest-before-phone");
+    expect("trying a floor changes nothing", state.floorKind === "tiles" && await coins() === 250);
+    await press();
+    expect("the floor is built", await settled(() => state.floorKind === "herringbone") && await coins() === 190);
+    await page.mouse.click(269, 481);
+    await page.waitForTimeout(1800);
+    for (const [i, name] of [[0, "panorama"], [1, "lattice"], [2, "cabin"], [3, "arches"], [4, "moongate"], [5, "observatory"]]) { await tile(i); await page.waitForTimeout(900); await shot(page, `rebuild-wall-${name}`); }
+    await tile(3);
+    await press();
+    await press();
+    expect("the wall is built, and paid once", await settled(() => state.wallKind === "arches") && await coins() === 100);
+    await page.waitForTimeout(400);
+    await page.mouse.click(120 + 14 + 92 + 48 * 6 + 20, 675);
+    expect("colors are free", await settled(() => state.wall === "brick") && await coins() === 100);
+    await tile(5);
+    await page.waitForTimeout(500);
+    await press();
+    await page.waitForTimeout(500);
+    await shot(page, "rebuild-short");
+    expect("nothing is built without the coins", state.wallKind === "arches" && await coins() === 100);
+    await tile(0);
+    await press();
+    expect("the old wall is free", await settled(() => state.wallKind === "panorama"));
+    await tile(3);
+    await page.waitForTimeout(300);
+    await press();
+    expect("and so is the new one, from now on", await settled(() => state.wallKind === "arches") && await coins() === 100);
+    await tile(1);
+    // the same panel on a phone, upright and sideways
+    for (const [w, h, name] of [[390, 844, "phone"], [844, 390, "flat"]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(1500); await shot(page, `rebuild-${name}`); }
+    await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(900);
+    await shot(page, "rebuild-left");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1500);
+    await shot(page, "rebuild-done");
+    await shot(guest, "rebuild-guest-after-phone");
   }
   if (wants("home")) {
     // the inventory, the lift, the furniture store, and a room that's furnished and visited

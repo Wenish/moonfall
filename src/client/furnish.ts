@@ -1,7 +1,7 @@
 import { Container, Graphics, Point, Rectangle } from "pixi.js";
 import type { OwnProfile } from "../shared/collection.js";
 import { FURNITURE } from "../shared/furniture.js";
-import { FLOORS, HOME_NAME_LENGTH, SIZES, WALLS, sizeOf, whyNotPlace, type Access, type Paint, type Piece } from "../shared/home.js";
+import { HOME_NAME_LENGTH, SIZES, sizeOf, whyNotPlace, type Access, type Piece } from "../shared/home.js";
 import { createDialog } from "./dialog.js";
 import { countTag, createFurnitureTile, type FurniturePictures, type FurnitureTile } from "./furnitureTiles.js";
 import type { HomeFloor } from "./home.js";
@@ -177,6 +177,8 @@ export function createFurnish(grid: HomeFloor["grid"], pictures: FurniturePictur
   return {
     root,
     isOn: () => open,
+    /** Makes room for `rebuild.ts`, which looks at the room in its own way. */
+    hide(on: boolean) { root.visible = open && !on; if (!on && open) { grid.cover(((HEIGHT + 12) * zoom) / size.height); } },
     /** Units from the bottom that it covers. */
     height: () => (HEIGHT + 12) * zoom,
     start(fingers: boolean) { open = root.visible = true; touch = fingers; held = selected = pending = press = dragged = null; grid.open(true); arrange(); show(); },
@@ -274,8 +276,8 @@ export function createFurnish(grid: HomeFloor["grid"], pictures: FurniturePictur
 
 const CHOICES: [Access, string, string][] = [["open", "Open", "Everyone can come in"], ["bell", "Bell", "You let guests in one by one, while you're here"], ["closed", "Closed", "Only you. Others don't see it in the lift"]];
 
-/** Your room's name and colors, who may come in, and giving it up. */
-export function createRoomSettings(actions: { change(data: { name?: string; access?: Access; floor?: string; wall?: string }): void; remove(): void }) {
+/** Your room's name, who may come in, the way to other floors and walls, and giving it up. */
+export function createRoomSettings(actions: { change(data: { name?: string; access?: Access }): void; rebuild(): void; remove(): void }) {
   let before = "", written = "";
   const save = () => { const next = written.trim(); if (next && next !== before) { before = next; actions.change({ name: next }); } };
   const sheet = createSheet(() => { save(); field.show(false); }), { box } = sheet, WIDTH = 440, dialog = createDialog();
@@ -293,53 +295,31 @@ export function createRoomSettings(actions: { change(data: { name?: string; acce
     box.addChild(node);
     return { draw };
   });
-  /** The colors to choose from. The room behind shows the one that's picked at once. */
-  const paints = (["floor", "wall"] as const).map((what, row) => {
-    const node = new Container({ x: 24, y: 352 + row * 76 }), title = label("", 17, { fill: COLORS.muted }), dots = new Graphics({ y: 26 }), all: Record<string, Paint> = what === "floor" ? FLOORS : WALLS, ids = Object.keys(all), apart = (WIDTH - 48) / ids.length;
-    title.x = 2;
-    let now = ids[0], over = -1;
-    const at = (x: number) => Math.max(0, Math.min(ids.length - 1, Math.floor(x / apart)));
-    const draw = () => {
-      title.text = `${what === "floor" ? "Floor" : "Wall"}: ${all[ids[over]]?.name ?? all[now].name}`;
-      dots.clear();
-      ids.forEach((id, i) => {
-        const x = i * apart + 3;
-        dots.roundRect(x, 0, apart - 6, 34, 10).fill(all[id].color).stroke({ width: id === now ? 3.5 : 1.5, color: id === now ? COLORS.teal : COLORS.text, alpha: id === now ? 1 : i === over ? 0.8 : 0.3 });
-      });
-    };
-    Object.assign(dots, { eventMode: "static", cursor: "pointer", hitArea: new Rectangle(0, -6, WIDTH - 48, 46) });
-    dots.on("pointermove", (e) => { const next = e.pointerType === "touch" ? -1 : at(e.getLocalPosition(dots).x); if (next !== over) { over = next; draw(); } });
-    dots.on("pointerout", () => { over = -1; draw(); });
-    dots.on("pointertap", (e) => { const id = ids[at(e.getLocalPosition(dots).x)]; audio.play("click"); if (id !== now) { now = id; actions.change({ [what]: id }); draw(); } });
-    node.addChild(title, dots);
-    box.addChild(node);
-    return { set(id: string) { now = id in all ? id : ids[0]; over = -1; draw(); } };
-  });
+  const build = new Button("Floor and walls", WIDTH - 48, 48, "quiet", () => { sheet.close(); actions.rebuild(); });
+  build.position.set(24, 356);
   const who = label("Who can come in", 17, { fill: COLORS.muted });
   who.position.set(26, 108);
   const remove = new Button("Give this room up", 230, 46, "quiet", () => dialog.ask({
-    title: "Give this room up?", text: "It's gone for good, and everyone in it goes back to the café. Your furniture goes to your inventory, but what the room cost isn't paid back.",
+    title: "Give this room up?", text: "It's gone for good, and everyone in it goes back to the café. Your furniture goes to your inventory, but what the room, its floors and its walls cost isn't paid back.",
     answers: [{ text: "Keep it", kind: "primary", press: () => {} }, { text: "Give it up", press: () => { sheet.close(); actions.remove(); } }],
   }));
-  remove.position.set(24, 510);
+  remove.position.set(24, 424);
   const tip = label("To send a guest out, click them", 15, { fill: COLORS.muted, wordWrap: true, wordWrapWidth: 150 });
   tip.anchor.set(0, 0.5);
-  tip.position.set(268, 533);
-  box.addChild(who, remove, tip);
+  tip.position.set(268, 447);
+  box.addChild(who, build, remove, tip);
   const root = new Container();
   root.addChild(sheet.root, dialog.root);
   return {
     root, isOpen: sheet.isOpen,
     /** Returns whether it was only the question that closed. */
     close() { if (dialog.isOpen()) { dialog.close(); return; } sheet.close(); },
-    open({ name, access: now, floor, wall }: { name: string; access: Access; floor: string; wall: string }) {
+    open({ name, access: now }: { name: string; access: Access }) {
       before = written = name;
       access = now;
       field.set(name);
       for (const row of rows) { row.draw(); }
-      paints[0].set(floor);
-      paints[1].set(wall);
-      sheet.resize(WIDTH, 578);
+      sheet.resize(WIDTH, 492);
       sheet.title("Room settings");
       sheet.open();
     },

@@ -4,7 +4,7 @@ import { FloorRoom } from "./FloorRoom.js";
 import { HomeState, PieceState } from "./schema/HomeState.js";
 import { TableState, type GuestState } from "./schema/LobbyState.js";
 import { canUseDiscord } from "../discord.js";
-import { changeHome, deleteHome, loadHome, movePiece, packPiece, placePiece, switchLamp, type Home } from "../homes.js";
+import { changeHome, deleteHome, loadHome, movePiece, packPiece, placePiece, rebuildHome, switchLamp, type Home } from "../homes.js";
 import { PASS, keepOut, leftEmpty, openHomes, whyKeptOut } from "../lift.js";
 import { updateProfile } from "../profiles.js";
 import type { Profile } from "../shared/collection.js";
@@ -51,6 +51,8 @@ export class HomeRoom extends FloorRoom<HomeState> {
     switchLamp: (client: Client, data: any) => this.furnish(client, (saving, player, _, id) => switchLamp(saving, player, id, data?.id)),
     /** A new `name`, who may come in, `access`, or a color for the `floor` or the `wall`. */
     changeHome: (client: Client, data: any) => this.furnish(client, (saving, player, _, id) => changeHome(saving, player, id, { name: data?.name, access: data?.access, floor: data?.floor, wall: data?.wall })),
+    /** Another floor or wall: a `kind` for the `part`, and `buy` to pay for it if it wasn't built here before. */
+    rebuild: (client: Client, data: any) => this.furnish(client, (saving, player, profile, id) => rebuildHome(saving, player, profile, id, { part: data?.part, kind: data?.kind, buy: data?.buy })),
     /** Gives the room up. Everyone in it goes back to the café. */
     deleteHome: async (client: Client) => {
       if (this.isPlaying()) { client.send("denied", "Wait until the match at your table is over"); return; }
@@ -186,7 +188,8 @@ export class HomeRoom extends FloorRoom<HomeState> {
   private show(home: Home) {
     this.home = home;
     const { state } = this, pieces = new Map(home.pieces.map((piece) => [piece.id, piece]));
-    Object.assign(state, { name: home.name, access: home.access, floor: home.floor, wall: home.wall });
+    Object.assign(state, { name: home.name, access: home.access, floor: home.floor, wall: home.wall, floorKind: home.floorKind, wallKind: home.wallKind });
+    state.built.push(...home.built.filter((kind) => !state.built.includes(kind)));
     for (const id of [...state.pieces.keys()]) { if (!pieces.has(id)) { state.pieces.delete(id); } }
     for (const { id, kind, x, z, turn, on } of home.pieces) {
       const shown = state.pieces.get(id);

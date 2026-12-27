@@ -9,7 +9,7 @@ import type { HomeRoom } from "../src/rooms/HomeRoom.js";
 import type { LobbyRoom } from "../src/rooms/LobbyRoom.js";
 import type { OwnProfile } from "../src/shared/collection.js";
 import { FURNITURE } from "../src/shared/furniture.js";
-import { LAYOUTS, STORE, STORE_PIECES, awayFrom, chairOn, doorOf, inRoom, seatOn, whyNotPlace } from "../src/shared/home.js";
+import { LAYOUTS, STORE, STORE_PIECES, awayFrom, chairOn, buildPrice, doorOf, inRoom, seatOn, whyNotPlace } from "../src/shared/home.js";
 import { atCafeLift, distance, type Spot } from "../src/shared/lobby.js";
 import { savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
@@ -192,6 +192,32 @@ describe("the lift and players' rooms", () => {
     assert.deepStrictEqual([ben.floor.state.floor, room.state.name, room.state.access], ["ember", "Den", "open"]);
     const { floor, wall } = await loadHome(room.home.id);
     assert.deepStrictEqual([floor, wall], ["ember", "teal"]);
+  });
+
+  it("are rebuilt by their owner, for coins", async () => {
+    const [ana, ben] = [await guest({ coins: 100 }), await guest()], room = await ana.make(), price = buildPrice("floor", "honeycomb", "S"), look = () => [room.state.floorKind, room.state.wallKind, [...room.state.built]];
+    await ben.ride(room.home.id);
+    ben.floor.send("rebuild", { part: "floor", kind: "honeycomb", buy: true });
+    await until("ben is told no", () => ben.denied.length === 1);
+    ana.floor.send("rebuild", { part: "floor", kind: "honeycomb", buy: true });
+    await until("ben sees it, and she paid", () => ben.floor.state.floorKind === "honeycomb" && ana.profile.coins === 100 - price);
+    ana.floor.send("rebuild", { part: "wall", kind: "observatory", buy: true });
+    await until("she can't pay for that too", () => ana.denied.length === 1);
+    assert.deepStrictEqual(look(), ["honeycomb", "panorama", ["honeycomb"]]);
+    ana.floor.send("changeHome", { floor: "moss" });
+    ana.floor.send("rebuild", { part: "floor", kind: "tiles" });
+    ana.floor.send("rebuild", null);
+    await until("the old floor is back", () => ben.floor.state.floorKind === "tiles" && ana.denied.length === 2);
+    assert.deepStrictEqual([look(), room.state.floor, ana.profile.coins], [["tiles", "panorama", ["honeycomb"]], "moss", 100 - price]);
+    // the room closes when it's empty, and is read again
+    const { id } = room.home;
+    await ben.floor.leave();
+    const old = ana.floor;
+    ana.listen(await colyseus.sdk.joinOrCreate("store", { key: ana.key }));
+    await old.leave();
+    await until("the room is closed", () => !openHomes.has(room.roomId));
+    const again = await ana.ride(id);
+    assert.deepStrictEqual([again.state.floorKind, [...again.state.built]], ["tiles", ["honeycomb"]]);
   });
 
   it("send a guest out, who can't come straight back", async () => {

@@ -75,6 +75,11 @@ model Home {
   /// Keys of `FLOORS` and `WALLS`.
   floor  String   @default("plum")
   wall   String   @default("night")
+  /// Keys of `FLOOR_KINDS` and `WALL_KINDS`.
+  floorKind String @default("tiles")
+  wallKind  String @default("panorama")
+  /// A list of the kinds its owner paid for in this room.
+  built  Json     @default("[]") @db.Json
   /// A list of `Piece`.
   pieces Json     @db.Json
   /// When the owner was there last.

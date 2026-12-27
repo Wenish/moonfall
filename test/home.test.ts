@@ -2,7 +2,7 @@ import assert from "assert";
 
 import { FURNITURE, GROUPS, TILE, addFurniture, takeFurniture, wrapOf, type Inventory } from "../src/shared/furniture.js";
 import {
-  LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
+  KINDS, LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, buildPrice, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
 } from "../src/shared/home.js";
 import { distance, type Spot, type Walker } from "../src/shared/lobby.js";
 
@@ -20,6 +20,17 @@ describe("rooms", () => {
     const area = (size: string) => Object.values(LAYOUTS).filter((layout) => layout.size === size).map((layout) => tiles(layout).length);
     assert.ok(Math.max(...area("S")) < Math.min(...area("M")) && Math.max(...area("M")) < Math.min(...area("L")));
     assert.deepStrictEqual([homePrice("S", 0), homePrice("S", 1), homePrice("M", 0), homePrice("L", 0)], [0, SIZES.S.price, SIZES.M.price, SIZES.L.price]);
+  });
+
+  it("start with a floor and a wall that are free, and others cost more in larger rooms", () => {
+    const { floor, wall } = KINDS, ids = [...Object.keys(floor), ...Object.keys(wall)];
+    assert.strictEqual(new Set(ids).size, ids.length, "one list has what was paid for, of both");
+    for (const part of ["floor", "wall"] as const) {
+      const [first, ...rest] = Object.keys(KINDS[part]);
+      assert.strictEqual(first, { floor: "tiles", wall: "panorama" }[part]);
+      assert.deepStrictEqual((["S", "M", "L"] as const).map((size) => buildPrice(part, first, size)), [0, 0, 0]);
+      for (const kind of rest) { const [s, m, l] = (["S", "M", "L"] as const).map((size) => buildPrice(part, kind, size)); assert.ok(0 < s && s < m && m < l, kind); }
+    }
   });
 
   it("have tidy names", () => {

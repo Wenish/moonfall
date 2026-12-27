@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Profile } from "./shared/collection.js";
 import { FURNITURE, MAX_OF_A_KIND, addFurniture, isFurniture, takeFurniture } from "./shared/furniture.js";
-import { ACCESS, LAYOUTS, MAX_HOMES, cleanHomeName, homePrice, isFloor, isLayout, isWall, readWhere, whyNotPlace, type Access, type Piece } from "./shared/home.js";
+import { ACCESS, LAYOUTS, MAX_HOMES, buildPrice, cleanHomeName, homePrice, isFloor, isKind, isLayout, isWall, readWhere, whyNotPlace, type Access, type Piece } from "./shared/home.js";
 import { db, type Db, type Saving } from "./storage.js";
 
 /*
@@ -12,13 +12,14 @@ import { db, type Db, type Saving } from "./storage.js";
  * What changes something returns why not, in words for the player, or the room as it is now.
  */
 
-export interface Home { id: string; player: string; name: string; host: string; layout: string; access: Access; floor: string; wall: string; pieces: Piece[]; }
+export interface Home { id: string; player: string; name: string; host: string; layout: string; access: Access; floor: string; wall: string; floorKind: string; wallKind: string; /** The kinds paid for in this room. */ built: string[]; pieces: Piece[]; }
 
 type Row = Awaited<ReturnType<typeof db.home.findUnique>>;
 /** Pieces, layouts and colors can be taken out of the game. */
-const read = ({ id, player, name, host, layout, access, floor, wall, pieces }: Row): Home => ({
+const read = ({ id, player, name, host, layout, access, floor, wall, floorKind, wallKind, built, pieces }: Row): Home => ({
   id, player, name, host, layout: isLayout(layout) ? layout : "studio", access: ACCESS.includes(access as Access) ? access as Access : "closed",
   floor: isFloor(floor) ? floor : "plum", wall: isWall(wall) ? wall : "night",
+  floorKind: isKind("floor", floorKind) ? floorKind : "tiles", wallKind: isKind("wall", wallKind) ? wallKind : "panorama", built: built as string[],
   pieces: (pieces as unknown as Piece[]).filter(({ kind }) => isFurniture(kind)),
 });
 
@@ -63,6 +64,24 @@ export async function changeHome(saving: Saving, player: string, id: string, dat
   if (data.host !== undefined) { home.host = data.host; }
   const { name, access, floor, wall, host } = home;
   await saving.db.home.update({ where: { id }, data: { name, access, floor, wall, host, used: new Date() } });
+  return home;
+}
+
+/** Puts in another floor or wall. What was paid for in this room stays there for free, and with `buy` they pay for the rest first. */
+export async function rebuildHome(saving: Saving, player: string, profile: Profile, id: string, data: { part?: unknown; kind?: unknown; buy?: unknown }): Promise<string | Home> {
+  const home = await ownHome(saving, player, id), { part, kind } = data;
+  if (!home) { return GONE; }
+  if ((part !== "floor" && part !== "wall") || !isKind(part, kind)) { return "Nobody can build that. Reload the page"; }
+  const price = home.built.includes(kind) ? 0 : buildPrice(part, kind, LAYOUTS[home.layout].size);
+  if (price > 0) {
+    if (data.buy !== true) { return "It isn't built here yet"; }
+    if (profile.coins < price) { return "Not enough coins"; }
+    profile.coins -= price;
+    home.built.push(kind);
+  }
+  home[`${part}Kind`] = kind;
+  const { floorKind, wallKind, built } = home;
+  await saving.db.home.update({ where: { id }, data: { floorKind, wallKind, built } });
   return home;
 }
 

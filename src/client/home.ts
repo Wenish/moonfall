@@ -1,13 +1,14 @@
 import { Container3D, FlatMaterial, Material3D, Mesh3D, PlaneGeometry, Vector3, type RaycastHit3D, type View3D } from "@pixi/3d";
-import { Point, Texture } from "pixi.js";
+import { Point, type Texture } from "pixi.js";
 import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { GuestState } from "../rooms/schema/LobbyState.js";
 import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
 import {
-  FLOORS, LAYOUTS, MAX_TABLES, PIECE_REACH, STORE, WALLS, atLift, awayFrom, chairOn, createHomePlace, doorOf, inRoom, middleOf, pieceOn, reachOf, seatOn, sizeOf, tileUnder, type HomePlace, type Layout, type Piece,
+  FLOORS, LAYOUTS, MAX_TABLES, PIECE_REACH, STORE, WALLS, atLift, awayFrom, chairOn, createHomePlace, doorOf, inRoom, middleOf, pieceOn, reachOf, seatOn, sizeOf, tileUnder, type HomePlace, type Layout, type Piece, type RoomPart,
 } from "../shared/home.js";
 import { distance, type Spot } from "../shared/lobby.js";
 import { halo } from "./artDirection.js";
+import { ROUGHNESS, drawFloor, drawGrid, isTile } from "./floors.js";
 import { buildPiece } from "./furnitureTiles.js";
 import { createGuests, type Target } from "./guests.js";
 import { light, roomLight } from "./lights.js";
@@ -15,67 +16,15 @@ import { build, buildModel, pair, type Part } from "./models.js";
 import type { Pictures } from "./packShow.js";
 import type { Outlook } from "./ships.js";
 import { COLORS } from "./theme.js";
+import { buildWall, windowOf } from "./walls.js";
 
 type Where = Pick<Piece, "kind" | "x" | "z" | "turn">;
 
 const DARK = 0x2a1f3d, SQUARE = new PlaneGeometry({ width: 1, height: 1 }), PICTURE = new PlaneGeometry({ width: 1, height: 1, flipV: true });
-/** How high the window begins and ends, as in the café. */
-const SILL = 0.7, TOP = 2.9;
 /** The counter of the store, from its first tile. */
 const COUNTER = { x: 12.5, z: 1.5, front: 2.5 };
-/** Pixels of the floor's picture for each tile. */
-const FINE = 96;
 /** The light a lamp throws on the floor around it. */
 const POOLS: Record<string, [color: number, wide: number, alpha: number]> = { "floor-lamp": [0xffa850, 3, 0.42], "moon-lamp": [0xffe0b0, 3, 0.36], "neon-sign": [0xff8ab0, 2.8, 0.26], aquarium: [0x46dcec, 3, 0.3] };
-
-const isTile = ({ map }: Layout, x: number, z: number) => (map[z]?.[x] ?? " ") !== " ";
-
-/** The floor from above, tile by tile in two shades of its color, with a groove between them. With `grid`, only thin lines. */
-function drawFloor(layout: Layout, color: number, grid = false): Texture {
-  const base = [color >> 16, (color >> 8) & 255, color & 255];
-  /** The color, darker or lighter, and mixed with some white. */
-  const shade = (much: number, alpha = 1, white = 0) => `rgba(${base.map((one) => Math.round(Math.min(255, one * much * (1 - white) + 255 * white))).join(", ")}, ${alpha})`;
-  const width = layout.map[0].length, depth = layout.map.length, canvas = document.createElement("canvas");
-  canvas.width = width * FINE;
-  canvas.height = depth * FINE;
-  const g = canvas.getContext("2d");
-  // the same strokes every time
-  let seed = 7;
-  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let z = 0; z < depth; z++) {
-    for (let x = 0; x < width; x++) {
-      if (!isTile(layout, x, z)) { continue; }
-      g.save();
-      g.translate(x * FINE, z * FINE);
-      g.beginPath();
-      g.rect(0, 0, FINE, FINE);
-      g.clip();
-      if (grid) {
-        g.strokeStyle = layout.map[z][x] === "D" ? "rgba(255, 194, 94, 0.8)" : "rgba(70, 230, 236, 0.5)";
-        g.lineWidth = 3;
-        g.strokeRect(1, 1, FINE - 2, FINE - 2);
-      } else {
-        const odd = (x + z) % 2 === 1;
-        g.fillStyle = shade(odd ? 1 : 0.77);
-        g.fillRect(0, 0, FINE, FINE);
-        for (let i = 0; i < 16; i++) {
-          g.fillStyle = random() < 0.5 ? shade(1.7, 0.04 + random() * 0.07, 0.07) : shade(0.4, 0.04 + random() * 0.07);
-          g.beginPath();
-          g.ellipse(random() * FINE, random() * FINE, 14 + random() * 38, 3 + random() * 6, random() * 0.7 - 0.35, 0, Math.PI * 2);
-          g.fill();
-        }
-        // a diamond in the lighter ones, light along the upper edge and shade along the lower
-        if (odd) { g.strokeStyle = shade(1.7, 0.3, 0.08); g.lineWidth = 2.5; g.translate(FINE / 2, FINE / 2); g.rotate(Math.PI / 4); g.strokeRect(-FINE * 0.2, -FINE * 0.2, FINE * 0.4, FINE * 0.4); g.rotate(-Math.PI / 4); g.translate(-FINE / 2, -FINE / 2); }
-        g.fillStyle = shade(1.8, 0.24, 0.2);
-        g.fillRect(3, 3, FINE - 6, 3);
-        g.fillStyle = shade(0.3, 0.55);
-        for (const [a, c, w, h] of [[0, 0, FINE, 3], [0, FINE - 3, FINE, 3], [0, 0, 3, FINE], [FINE - 3, 0, 3, FINE]]) { g.fillRect(a, c, w, h); }
-      }
-      g.restore();
-    }
-  }
-  return Texture.from({ resource: canvas, autoGenerateMipmaps: true });
-}
 
 /** The ways along one side of the tiles, each as long as it's straight: `from` and `to` in tiles, at `at` across. */
 function edges(layout: Layout, dx: number, dz: number): { from: number; to: number; at: number }[] {
@@ -91,8 +40,8 @@ function edges(layout: Layout, dx: number, dz: number): { from: number; to: numb
   return found;
 }
 
-/** What never changes in a room: the slab with its lines of light, and the wall with the window and the lift in it. */
-function buildShell(layout: Layout, wall: number, ground: Texture): Container3D {
+/** What's the same whatever the room is made of: the slab with its lines of light, the lift, and the light. */
+export function buildShell(layout: Layout): Container3D {
   const shell = new Container3D(), reach = reachOf(layout), door = doorOf(layout), parts: Part[] = [];
   const strip = (color: number, x: number, z: number, w: number, d: number): Part => ["box", color, [x, -0.03, z], [w, 0.05, d], undefined, 1.5];
   for (let z = 0; z < layout.map.length; z++) {
@@ -110,26 +59,11 @@ function buildShell(layout: Layout, wall: number, ground: Texture): Container3D 
   for (const side of [-1, 1]) {
     for (const { from, to, at } of edges(layout, side, 0)) { const a = inRoom(layout, at, from), b = inRoom(layout, at, to); parts.push(strip(COLORS.pink, a.x, (a.z + b.z) / 2, 0.03, b.z - a.z)); }
   }
-  // the wall, open where the lift is
-  const back = -reach.z - 0.08, left = -reach.x - 0.08, right = reach.x + 0.08;
-  for (const [a, b] of [[left, door.x - 0.62], [door.x + 0.62, right]]) {
-    if (b - a < 0.1) { continue; }
-    parts.push(["box", wall, [(a + b) / 2, SILL / 2, back], [b - a, SILL, 0.16]], ["box", COLORS.pink, [(a + b) / 2, SILL + 0.02, back + 0.05], [b - a, 0.03, 0.05], undefined, 1.6]);
-  }
-  parts.push(["box", wall, [0, TOP + 0.1, back], [right - left, 0.2, 0.16]], ["box", COLORS.teal, [0, TOP - 0.02, back + 0.05], [right - left, 0.03, 0.05], undefined, 1.6]);
-  // posts at the ends, beside the lift, and wherever the window would get too wide
-  const posts = [left, right], wide = right - door.x - 0.7, more = Math.floor(wide / 3.4);
-  for (let i = 0; i <= more; i++) { posts.push(door.x + 0.7 + (wide * i) / (more + 1)); }
-  parts.push(...posts.map((x): Part => ["box", DARK, [x, TOP / 2, back], [0.14, TOP, 0.16], undefined, undefined, "metal"]));
   shell.addChild(build(parts));
   const lift = buildModel("home-lift");
   lift.position.set(door.x, 0, -reach.z - 0.42);
   shell.addChild(lift);
 
-  const floor = new Mesh3D({ geometry: PICTURE, material: new Material3D({ baseColorTexture: ground, alphaMode: "mask", roughness: 0.42 }), castShadow: false, parent: shell });
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.002;
-  floor.scale.set(reach.x * 2, reach.z * 2, 1);
   light(shell, roomLight(reach.x, reach.z));
   return shell;
 }
@@ -139,7 +73,7 @@ interface Shown { node: Container3D; lamp: Container3D | null; piece: Piece; /**
 /** The furniture store and the players' rooms. Draws their state, like `lobby.ts` does for the café. */
 export function createHome(view: View3D) {
   const root = new Container3D({ parent: view.root, visible: false }), furniture = new Container3D({ parent: root });
-  let layout: Layout = STORE, key = "", painted = "", shell: Container3D | null = null, ground: Texture | null = null, state: HomeState | null = null, time = 0;
+  let layout: Layout = STORE, key = "", painted: string[] = [], shell: Container3D | null = null, wall: ReturnType<typeof buildWall> | null = null, picture: Texture | null = null, state: HomeState | null = null, time = 0;
   let place: HomePlace = createHomePlace(STORE, []), standing = "";
   const shown = new Map<string, Shown>(), meshes = new Map<unknown, string>();
   const isStore = () => key === "store";
@@ -186,7 +120,7 @@ export function createHome(view: View3D) {
   };
   /** Where the camera looks while furnishing, and how far away it is. */
   const aim = new Vector3(), focus = new Vector3(), scratch = new Vector3(), hits: RaycastHit3D[] = [];
-  let close = 0, over = 0, entering = true;
+  let close = 0, over = 0, facing = 0, entering = true, viewed: RoomPart | null = null;
   const lean = (from: Vector3, x: number, y: number, z: number, k: number) => from.set(from.x + (x - from.x) * k, from.y + (y - from.y) * k, from.z + (z - from.z) * k);
 
   function modelOf(kind: string): { node: Container3D; lamp: Container3D | null } {
@@ -207,23 +141,45 @@ export function createHome(view: View3D) {
     shown.delete(id);
   }
 
-  /** Draws the floor and the wall in the room's colors. */
+  /** What its owner tries out before they pay for it. Nobody else sees it. */
+  let tried: { floor?: string; wall?: string } = {};
+  const ground = new Mesh3D({ geometry: PICTURE, castShadow: false, parent: root });
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0.002;
+  const floorKind = () => tried.floor ?? state?.floorKind ?? "tiles", wallKind = () => tried.wall ?? state?.wallKind ?? "panorama";
+  const looks = () => [`${floorKind()}/${state.floor}`, `${wallKind()}/${state.wall}`];
+
+  /** Draws the floor and the wall as the room has them now, or only what changed. */
   function paint() {
-    painted = `${state.floor}/${state.wall}`;
-    shell?.destroy({ children: true });
-    ground?.destroy(true);
-    ground = drawFloor(layout, (FLOORS[state.floor] ?? FLOORS.plum).color);
-    shell = buildShell(layout, (WALLS[state.wall] ?? WALLS.night).color, ground);
-    root.addChild(shell);
+    const [floor, back] = looks(), [oldFloor, oldBack] = painted;
+    painted = [floor, back];
+    if (floor !== oldFloor) {
+      const old = ground.material, before = picture;
+      picture = drawFloor(floorKind(), layout, (FLOORS[state.floor] ?? FLOORS.plum).color);
+      ground.material = new Material3D({ baseColorTexture: picture, alphaMode: "mask", roughness: ROUGHNESS[floorKind()] ?? 0.42 });
+      old?.destroy();
+      before?.destroy(true);
+    }
+    if (back !== oldBack) {
+      wall?.destroy();
+      wall = buildWall(wallKind(), layout, (WALLS[state.wall] ?? WALLS.night).color);
+      root.addChild(wall.node);
+    }
   }
   function rebuild() {
     for (const id of [...shown.keys()]) { drop(id); }
+    shell?.destroy({ children: true });
+    shell = buildShell(layout);
+    root.addChild(shell);
+    tried = {};
+    painted = [];
     paint();
     shop.visible = isStore();
     const { x, z } = reachOf(layout);
+    ground.scale.set(x * 2, z * 2, 1);
     plan.scale.set(x * 2, z * 2, 1);
     const old = plan.material;
-    plan.material = new FlatMaterial({ baseColorTexture: drawFloor(layout, 0, true), alphaMode: "blend" });
+    plan.material = new FlatMaterial({ baseColorTexture: drawGrid(layout), alphaMode: "blend" });
     old.destroy();
     standing = "";
     entering = true;
@@ -303,7 +259,7 @@ export function createHome(view: View3D) {
         layout = isStore() ? STORE : LAYOUTS[state.layout] ?? LAYOUTS.studio;
         rebuild();
       }
-      if (state && painted !== `${state.floor}/${state.wall}`) { paint(); }
+      if (state && looks().join() !== painted.join()) { paint(); }
       if (state) { syncPieces(); }
       people.sync(next, id);
     },
@@ -348,6 +304,15 @@ export function createHome(view: View3D) {
     /** Who sells the furniture says something. */
     remark(text: string) { remark = text; remarkTime = 4; },
 
+    /** What `rebuild.ts` needs: trying out floors and walls, and looking at them. */
+    building: {
+      layout: () => layout,
+      state: () => state,
+      try(next: { floor?: string; wall?: string }) { tried = next; if (state && looks().join() !== painted.join()) { paint(); } },
+      /** Shows the floor from above or the wall from the front, with this share of the screen's height covered from below. Null goes back to furnishing. */
+      view(part: RoomPart | null, share: number) { viewed = part; covered = share; plan.visible = furnishing && !part; },
+    },
+
     /** What `furnish.ts` needs: the room as a grid. */
     grid: {
       layout: () => layout,
@@ -364,7 +329,7 @@ export function createHome(view: View3D) {
       open(on: boolean) {
         if (on && !furnishing) { aim.set(focus.x, 0, focus.z); }
         furnishing = on;
-        plan.visible = on;
+        plan.visible = on && !viewed;
         if (!on) { this.choose(null); this.show(null, null, true); }
       },
       choose(id: string | null) { picked = id; },
@@ -435,8 +400,8 @@ export function createHome(view: View3D) {
 
     /** Where ships pass outside the window. */
     outlook(): Outlook {
-      const z = -reachOf(layout).z - 0.08;
-      return { sill: new Vector3(0, SILL + 0.04, z), top: new Vector3(0, TOP - 0.03, z), near: z - 2.6, far: z - 6.6 };
+      const z = -reachOf(layout).z - 0.08, { from, to } = windowOf(wallKind());
+      return { sill: new Vector3(0, from + 0.04, z), top: new Vector3(0, to - 0.03, z), near: z - 2.6, far: z - 6.6 };
     },
 
     /** Follows your guest, comes closer once you sit, and looks from above while furnishing. */
@@ -444,9 +409,10 @@ export function createHome(view: View3D) {
       const ease = 1 - Math.exp(-4 * dt), reach = reachOf(layout), guest = self(), table = seated() ? tablePiece(guest.table) : null;
       close += ((table ? 1 : 0) - close) * ease;
       over += ((furnishing ? 1 : 0) - over) * (1 - Math.exp(-6 * dt));
+      facing += ((viewed === "wall" ? 1 : 0) - facing) * (1 - Math.exp(-6 * dt));
       const wide = Math.max(1, Math.min(1.6, 1.1 / aspect)), side = Math.max(0, reach.x - 3.6 / wide), at = table ? middleOf(layout, table) : null;
       const x = at ? at.x : Math.max(-side, Math.min(side, me.x)), z = at ? at.z : Math.max(Math.min(0, 3.6 - reach.z), Math.min(Math.max(0, reach.z - 2.8), me.z));
-      if (entering) { entering = false; close = over = 0; focus.set(x, 0, z); }
+      if (entering) { entering = false; close = over = facing = 0; focus.set(x, 0, z); }
       focus.x += (x - focus.x) * ease;
       focus.z += (z - focus.z) * ease;
       const far = wide * (1 - close * 0.35);
@@ -465,6 +431,11 @@ export function createHome(view: View3D) {
       const middle = aim.z + (back * (away - toward)) / 2;
       lean(position, aim.x, sin * back, middle + cos * back, over);
       lean(look, aim.x, 0, middle, over);
+      if (facing < 0.01) { return; }
+      // the whole wall if it isn't too small then, in the middle of what the panel leaves free
+      const free = 1 - covered, span = Math.max(1.75 / (half * free), Math.min(12, Math.min(reach.x, 4.2) / (half * aspect))), sideways = Math.max(0, reach.x + 0.3 - half * aspect * span), mid = Math.max(-sideways, Math.min(sideways, me.x)), height = 1.5 - covered * half * span;
+      lean(position, mid, height + 0.5, span - reach.z, facing);
+      lean(look, mid, height, -reach.z, facing);
     },
   };
 }
