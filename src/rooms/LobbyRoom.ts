@@ -3,12 +3,15 @@ import { matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { FloorRoom, isNumber } from "./FloorRoom.js";
 import { LitterState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
+import { boardOf, giveUp, loadNight, planetToday, startNight, today } from "../nights.js";
 import { loadProfile, playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { opened, restock, stock } from "../shop.js";
 import { CARDS } from "../shared/cards.js";
+import type { NightNews, Run } from "../shared/night.js";
+import { whatFailed } from "../storage.js";
 import { CAFE_LIFT, CAFE_PLACE, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, clearSpot, distance, isBrewing, step, type Drink, type Walker } from "../shared/lobby.js";
 
 /** What pages from before cards had a condition are told when they trade. */
@@ -48,6 +51,51 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
           client.send("refused", { ticket, reason: "The bot is on a break. Try again" });
         }
       });
+    },
+    /** What the airlock shows: their runs that aren't over, today's planet and its board. Answers "night". */
+    night: (client: Client) => {
+      this.inTurn(client, async () => {
+        const player = this.players.get(client.sessionId), day = today();
+        if (!player) { return; }
+        const [run, daily, planet, board] = await Promise.all([loadNight(player, ""), loadNight(player, day), planetToday(), boardOf(day, player)]);
+        const tell = (going: Run | null) => going && { level: going.level, stop: going.stop, light: going.light, most: going.most, planets: going.crew[0].planets, charms: going.charms.length };
+        client.send("night", { run: tell(run), daily: tell(daily), day, planet, board } satisfies NightNews);
+      });
+    },
+    /** Goes through the airlock: begins a run, see `Start` in `src/nights.ts`, or with `goOn` returns to the one they're on. Answers like "sit". */
+    nightGo: (client: Client, data: any) => {
+      this.enqueue(client, async () => {
+        const guest = this.state.guests.get(client.sessionId), player = this.players.get(client.sessionId);
+        if (!guest || !player || guest.table !== -1 || guest.away) { return; }
+        const { ticket } = data ?? {}, no = (reason: string) => client.send("refused", { ticket, reason });
+        if (isBrewing(guest.coffee)) { return no("Your coffee is almost ready"); }
+        const day = data?.daily === true ? today() : "";
+        try {
+          if (data?.goOn === true) {
+            if (!await loadNight(player, day)) { return no("That run is over"); }
+          } else {
+            const { reason } = await startNight(player, data ?? {});
+            if (reason) { return no(reason); }
+          }
+          // they can have left while the database answered
+          if (!this.state.guests.has(client.sessionId)) { return; }
+          this.putAway(client.sessionId, guest);
+          guest.away = true;
+          client.send("seat", { ticket, reservation: await matchMaker.create("night", { name: guest.name, player, day }) });
+        } catch (e) {
+          console.error("night:", whatFailed(e));
+          this.stand(client.sessionId);
+          no("The airlock is stuck. Try again");
+        }
+      });
+    },
+    /** Ends the run they're on, or with `daily` that of today. Answers "night" once it's done. */
+    nightOver: (client: Client, data: any) => {
+      this.inTurn(client, async () => {
+        const player = this.players.get(client.sessionId), name = this.state.guests.get(client.sessionId)?.name ?? "";
+        if (player) { await giveUp(player, data?.daily === true ? today() : "", name); }
+      });
+      this.messages.night(client);
     },
     /** A free coffee from the machine, an espresso unless `drink` is "cappuccino". They stand there until the cup is in their hand. */
     coffee: (client: Client, data: any) => {
@@ -251,7 +299,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
   private returnToTable(sessionId: string, guest: GuestState, roomId: string, player: string) {
     const taken = this.names(sessionId);
     const match = matchMaker.getLocalRoomById(roomId) as unknown as CafeRoom | undefined;
-    if (match?.roomName === "lesson" || match?.roomName === "tactics") { guest.away = true; }
+    if (["lesson", "tactics", "night"].includes(match?.roomName)) { guest.away = true; }
     if (match?.roomName !== "cafe") { return; }
     if (match.atHome) { guest.away = true; }
     const side = match.state.sides[match.seatOf(player)]

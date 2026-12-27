@@ -1,0 +1,282 @@
+import assert from "assert";
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openLocal } from "../src/localDatabase.js";
+import { GoesOnElsewhere, boardOf, giveUp, loadNight, openNight, planetToday, saveNight, startNight, today } from "../src/nights.js";
+import { loadProfile, playerOf, updateProfile } from "../src/profiles.js";
+import type { NightRoom } from "../src/rooms/NightRoom.js";
+import { PLANET_IDS } from "../src/shared/cards.js";
+import { addCopy, type Profile } from "../src/shared/collection.js";
+import { FOES } from "../src/shared/foes.js";
+import { LENT, START_LIGHT, createRun, endFight, roads, travel, type NightNews, type Run, type RunView } from "../src/shared/night.js";
+import { activeSeat } from "../src/shared/rules.js";
+import { db, savePlayer } from "../src/storage.js";
+import { colyseus, until } from "./server.js";
+
+const BEGIN = { planet: "cindra", card: LENT.cindra };
+
+describe("runs of The Long Night, saved", () => {
+  let players = 0;
+  async function traveller(data: Partial<Profile> = {}) {
+    const player = `night-${players++}`;
+    await savePlayer(player, data);
+    return player;
+  }
+
+  it("begin with a card of one's own or a borrowed one, on a level that's open", async () => {
+    const player = await traveller();
+    await updateProfile(player, (profile) => { addCopy(profile, "cindra-m2", { id: 5, grade: 7, graded: true }); addCopy(profile, "vitrix-m2", { id: 6, grade: 9, graded: false }); });
+    for (const data of [
+      {}, { planet: "pluto" }, { planet: "cindra" }, { planet: "cindra", card: "vitrix-m2", copy: 6 }, { planet: "cindra", card: "cindra-m2", copy: 9 },
+      { planet: "cindra", card: "cindra-m6", copy: 1 }, { ...BEGIN, copy: 5, level: 1 }, { ...BEGIN, copy: 5, level: -1 }, { ...BEGIN, copy: 5, level: 0.5 }, { ...BEGIN, copy: 5, level: "0" },
+    ]) { assert.ok((await startNight(player, data)).reason, JSON.stringify(data)); }
+    assert.strictEqual(await loadNight(player, ""), null);
+    assert.deepStrictEqual(await startNight(player, { ...BEGIN, copy: 5 }), { day: "" });
+    assert.deepStrictEqual((await loadNight(player, "")).crew[0].own, { card: "cindra-m2", look: "7g/5" });
+    assert.strictEqual((await loadProfile(player)).copies["cindra-m2"].length, 1, "it stays theirs");
+    assert.ok((await startNight(player, BEGIN)).reason, "one run at a time");
+    assert.ok((await startNight(await traveller(), { planet: "nocthra", card: LENT.nocthra })).day === "", "who has no cards borrows one");
+  });
+
+  it("can only go on in the room that opened them last, and pay every fight once", async () => {
+    const player = await traveller({ coins: 0 });
+    await startNight(player, BEGIN);
+    const first = await openNight(player, ""), second = await openNight(player, "");
+    for (const { run } of [first, second]) { run.crew[0].tasks = []; travel(run, roads(run)[0]); }
+    await assert.rejects(saveNight([player], "Mochi", first.run, first.step, [endFight(first.run, true, 0)]), GoesOnElsewhere);
+    assert.strictEqual((await loadProfile(player)).coins, 0);
+    const won = endFight(second.run, true, 0);
+    assert.deepStrictEqual(await saveNight([player], "Mochi", second.run, second.step, [won]), [[{ coins: 10, firstBoss: 0, booster: false }]]);
+    await assert.rejects(saveNight([player], "Mochi", second.run, second.step, [won]), GoesOnElsewhere, "the same save twice");
+    assert.strictEqual((await loadProfile(player)).coins, 10);
+  });
+
+  it("are the same for everyone on a day, and the first try counts for the board", async () => {
+    const day = today(), [ana, ben, cleo] = [await traveller(), await traveller(), await traveller()];
+    const runs: { run: Run; step: number }[] = [];
+    for (const player of [ana, ben]) { assert.deepStrictEqual(await startNight(player, { daily: true }), { day }); runs.push(await openNight(player, day)); }
+    assert.deepStrictEqual(runs[0].run, runs[1].run);
+    assert.strictEqual(runs[0].run.crew[0].planets[0], await planetToday());
+    assert.strictEqual(runs[0].run.crew[0].own, null, "nobody brings anything along");
+    const end = async (player: string, fights: number, { run, step } = runs[0]) => {
+      run.won.fight = fights;
+      run.over = "lost";
+      await saveNight([player], player === ana ? "Ana" : "Ben", run, step, []);
+    };
+    await end(ana, 2, runs[0]);
+    await end(ben, 5, runs[1]);
+    assert.deepStrictEqual(await boardOf(day, ana), { best: [{ name: "Ben", score: 100, won: false }, { name: "Ana", score: 40, won: false }], own: { name: "Ana", score: 40, won: false, place: 2 }, tries: 2 });
+    assert.deepStrictEqual(await startNight(ana, { daily: true }), { day }, "for fun");
+    await end(ana, 9, await openNight(ana, day));
+    assert.strictEqual((await boardOf(day, ana)).own.score, 40);
+    await startNight(cleo, { daily: true });
+    assert.ok(await giveUp(cleo, day, "Cleo"));
+    assert.deepStrictEqual((await boardOf(day, cleo)).own, { name: "Cleo", score: 0, won: false, place: 3 }, "giving up is a try, too");
+    assert.ok(!await giveUp(cleo, day, "Cleo"));
+    assert.ok(!JSON.stringify(await boardOf(day, ana)).includes("night-"), "no player ids");
+  });
+
+  it("start over when a saved run can't be read anymore", async () => {
+    const player = await traveller();
+    await db.night.create({ data: { player, run: { version: 0 } } });
+    assert.strictEqual(await loadNight(player, ""), null);
+    assert.strictEqual(await openNight(player, ""), null);
+    assert.deepStrictEqual(await startNight(player, BEGIN), { day: "" });
+  });
+
+  it("neither lose nor double a coin when the server is killed while a won fight is saved", async () => {
+    await Promise.all((["between", "after"] as const).map(async (when) => {
+      const dir = mkdtempSync(join(tmpdir(), "night-"));
+      try {
+        const run = createRun({ seed: 1, crew: [{ planet: "cindra" }] });
+        run.crew[0].tasks = [];
+        travel(run, roads(run)[0]);
+        const fresh = await openLocal(dir);
+        await fresh.query("INSERT INTO players VALUES ('ana', $1)", [{ coins: 5 }]);
+        await fresh.query("INSERT INTO nights (player, run) VALUES ('ana', $1)", [run]);
+        await fresh.close();
+        const child = spawn(process.execPath, ["--import", "tsx", "test/crashNight.ts", when], { env: { ...process.env, STATE_DIRECTORY: dir } });
+        let out = "", err = "";
+        child.stdout.on("data", (data) => { out += data; });
+        child.stderr.on("data", (data) => { err += data; });
+        await new Promise((resolve) => child.on("close", resolve));
+        assert.strictEqual(out, when, err);
+        const again = await openLocal(dir);
+        const { rows: [{ data, run: saved }] } = await again.query<{ data: Profile; run: Run }>("SELECT data, run FROM players, nights");
+        await again.close();
+        assert.deepStrictEqual([data.coins, saved.foe === "", saved.light], when === "after" ? [15, true, START_LIGHT - 2] : [5, false, START_LIGHT], when);
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    }));
+  }).timeout(60_000);
+});
+
+describe("NightRoom", () => {
+  beforeEach(async () => { await colyseus.cleanup(); });
+
+  /** Someone on the floor, with what they were told last. */
+  async function enter(key: string) {
+    const lobby = await colyseus.sdk.joinOrCreate("lobby", { key }) as any, told: Record<string, any> = {};
+    for (const type of ["profile", "seat", "refused", "night"]) { lobby.onMessage(type, (data: any) => { told[type] = data; }); }
+    lobby.onMessage("*", () => {});
+    return { lobby, told };
+  }
+  /** Goes through the airlock. */
+  async function go(lobby: any, told: Record<string, any>, data: object) {
+    delete told.seat;
+    lobby.send("nightGo", { ticket: 1, ...data });
+    await until("a seat is given", () => told.seat);
+    const joined = await colyseus.sdk.consumeSeatReservation<any>(told.seat.reservation);
+    const got: { run?: RunView; paid: any[]; refused: string[]; hand?: any; all: string[] } = { paid: [], refused: [], all: [] };
+    joined.onMessage("run", (run: any) => { got.run = run; got.all.push(JSON.stringify(run)); });
+    joined.onMessage("paid", (paid: any) => { got.paid.push(paid); });
+    joined.onMessage("refused", (reason: any) => { got.refused.push(reason); });
+    joined.onMessage("hand", (hand: any) => { got.hand = hand; });
+    joined.onMessage("*", () => {});
+    joined.send("ready");
+    await until("the run shows", () => got.run);
+    const room = colyseus.getRoomById(joined.roomId) as unknown as NightRoom;
+    room.pace = 0.02;
+    return { joined, got, room };
+  }
+  /** Makes the fight end with this turn: the player takes a moon for the last point, or the dark takes the last Light. */
+  async function finish(room: NightRoom, joined: any, win = true) {
+    await until("it's the player's move", () => room.state.phase === "playing" && activeSeat(room.match) === 0);
+    const { match } = room;
+    if (win) {
+      match.sides[0].score = match.sides[0].goal - 1;
+      match.monsters = [];
+      Object.assign(match.moons[0], { holder: -1, heldAtStart: -1 });
+      match.monsters.push({ id: match.nextId++, owner: 0, card: "cafe-m6", zone: 0, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0, look: "", gearLook: "" } as any);
+    } else {
+      match.dark = 1;
+      match.round = 20;
+      match.sides[1].score = match.sides[1].goal - 1;
+    }
+    joined.send("endTurn");
+  }
+
+  it("leads from the airlock over the map into a fight and back, saves every step, and pays when it's won", async () => {
+    const key = "a-traveller-who-takes-the-airlock", { lobby, told } = await enter(key), player = await playerOf(key);
+    lobby.send("nightGo", { ticket: 1, planet: "cindra", card: "cindra-m6" });
+    await until("it's refused", () => told.refused);
+    assert.ok(!lobby.state.guests.get(lobby.sessionId).away);
+    const { joined, got, room } = await go(lobby, told, BEGIN);
+    await until("everyone sees where the guest is", () => lobby.state.guests.get(lobby.sessionId).away);
+    assert.ok(joined.state.night && joined.state.phase === "travelling");
+    assert.strictEqual(got.run.task.kind, "charm");
+
+    joined.send("travel", { lane: 0 });
+    await until("the charm comes first", () => got.refused.length === 1);
+    joined.send("decide", { pick: 7 });
+    joined.send("decide", { pick: "0" });
+    joined.send("decide");
+    await until("that's no charm", () => got.refused.length === 4);
+    joined.send("decide", { pick: 0 });
+    await until("they have the charm", () => got.run.charms.length === 1);
+    const [lane] = got.run.roads;
+    joined.send("travel", { lane });
+    await until("the fight begins", () => joined.state.phase === "playing" && got.run.foe);
+    assert.strictEqual(joined.state.sides[1].name, FOES[got.run.foe].name);
+    assert.deepStrictEqual([joined.state.sides[0].goal, joined.state.sides[1].goal, joined.state.turn], [3, START_LIGHT, 0]);
+    assert.strictEqual((await loadNight(player, "")).foe, got.run.foe, "it's saved that they're in it");
+    joined.send("decide", { pick: 0 });
+    joined.send("travel", { lane });
+
+    const { seconds } = joined.state;
+    await finish(room, joined);
+    await until("the coins are there", () => got.paid.length === 1);
+    assert.deepStrictEqual(got.paid[0].rewards, [{ coins: 10, firstBoss: 0, booster: false }]);
+    assert.strictEqual(got.paid[0].profile.coins, 200 + 10);
+    assert.strictEqual(joined.state.seconds, seconds, "nobody is in a hurry");
+    await until("the map is back", () => joined.state.phase === "travelling" && got.run.task?.kind === "cards");
+    const [, card] = (got.run.task as unknown as { cards: string[] }).cards;
+    joined.send("decide", { pick: 1 });
+    await until("the card is theirs", () => got.run.crew[0].deck.at(-1) === card);
+    assert.ok(got.run.roads.length);
+    await until("it's saved", async () => (await loadNight(player, "")).crew[0].deck.at(-1) === card);
+    assert.ok(got.all.every((text) => !text.includes(`${room.run.seed}`) && !text.includes(player)), "neither the seed nor who they are");
+
+    await joined.leave();
+    lobby.send("stand");
+    lobby.send("night");
+    await until("the airlock knows about the run", () => told.night?.run);
+    const { run, daily, planet, board } = told.night as NightNews;
+    assert.deepStrictEqual([run.stop, run.charms, run.most, daily], [0, 1, room.run.most, null]);
+    assert.ok(PLANET_IDS.includes(planet) && Array.isArray(board.best));
+    const later = await go(lobby, told, { goOn: true });
+    assert.strictEqual(later.got.run.crew[0].deck.at(-1), card);
+    assert.strictEqual(later.got.run.restarts, 0);
+  });
+
+  it("begins a fight again that was left, with the same cards, and lets a lost connection come back into it", async () => {
+    const { lobby, told } = await enter("a-traveller-who-leaves-in-the-middle"), { joined, got, room } = await go(lobby, told, BEGIN);
+    joined.send("decide", { pick: -1 });
+    await until("there are ways", () => got.run.roads.length);
+    joined.send("travel", { lane: got.run.roads[0] });
+    await until("the hand is there", () => got.hand?.cards.length);
+    const cards = () => room.match.sides[0].hand.map(({ card }) => card), before = cards();
+    joined.reconnection.enabled = false;
+    const { reconnectionToken } = joined;
+    joined.connection.close();
+    await until("the server notices", () => !room.state.sides[0].connected);
+    const back = await colyseus.sdk.reconnect<any>(reconnectionToken);
+    let hand: any, view: any;
+    back.onMessage("hand", (data: any) => { hand = data; });
+    back.onMessage("run", (data: any) => { view = data; });
+    back.onMessage("*", () => {});
+    back.send("ready");
+    await until("it goes on", () => hand && view?.foe);
+    assert.deepStrictEqual(hand.cards.map(({ card }: any) => card), before);
+    await back.leave();
+    await until("the room is gone", () => !colyseus.getRoomById(joined.roomId));
+    lobby.send("stand");
+    const again = await go(lobby, told, { goOn: true });
+    await until("the hand is there", () => again.got.hand?.cards.length);
+    assert.deepStrictEqual(again.got.hand.cards.map(({ card }: any) => card), before);
+    assert.deepStrictEqual([again.got.run.restarts, again.joined.state.round, again.got.run.light], [1, 1, START_LIGHT]);
+  });
+
+  it("ends when the dark takes the last Light, and shows it", async () => {
+    const { lobby, told } = await enter("a-traveller-who-runs-out-of-light"), { joined, got, room } = await go(lobby, told, BEGIN);
+    joined.send("decide", { pick: -1 });
+    await until("there are ways", () => got.run.roads.length);
+    joined.send("travel", { lane: got.run.roads[0] });
+    await finish(room, joined, false);
+    await until("it's over", () => joined.state.phase === "over" && got.run.over === "lost");
+    assert.strictEqual(got.run.light, 0);
+    assert.strictEqual(got.paid.length, 0);
+    for (const [type, data] of [["rematch", {}], ["decide", { pick: 0 }], ["travel", { lane: 0 }]] as const) { joined.send(type, data); }
+    lobby.send("night");
+    await until("the airlock knows", () => told.night);
+    assert.strictEqual(told.night.run, null);
+    assert.strictEqual(joined.state.phase, "over");
+  });
+
+  it("closes a room whose run was opened in another window", async () => {
+    const key = "a-traveller-with-two-windows", one = await enter(key), two = await enter(key);
+    const { joined, got } = await go(one.lobby, one.told, BEGIN);
+    let gone = false, elsewhere = false;
+    joined.onLeave(() => { gone = true; });
+    joined.onMessage("elsewhere", () => { elsewhere = true; });
+    const other = await go(two.lobby, two.told, { goOn: true });
+    joined.send("decide", { pick: 0 });
+    await until("it closes", () => gone && elsewhere);
+    assert.ok(got.run);
+    other.joined.send("decide", { pick: 1 });
+    await until("the other goes on", () => other.got.run.charms.length === 1);
+  });
+
+  it("can't be entered without a run, and ends one that's given up", async () => {
+    for (const options of [{}, { player: "nobody", day: "" }]) { await assert.rejects(colyseus.sdk.create("night", options)); }
+    const { lobby, told } = await enter("a-traveller-who-gives-up");
+    lobby.send("nightGo", { ticket: 1, goOn: true });
+    await until("there's nothing to go on with", () => told.refused);
+    const { joined } = await go(lobby, told, BEGIN);
+    await joined.leave();
+    lobby.send("stand");
+    lobby.send("nightOver");
+    await until("it's over", () => told.night && !told.night.run);
+  });
+});

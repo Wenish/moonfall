@@ -76,10 +76,16 @@ export async function discordName(player: string): Promise<string | null> {
  * neither is what it did to the cashier's stock with `saving`.
  */
 export function updateProfile<T>(player: string, change: (profile: Profile, saving: Saving) => T | Promise<T>): Promise<T> {
-  return atomically([player], async (saving) => {
-    const profile = await readProfile(player, saving.db);
-    const result = await change(profile, saving);
-    await savePlayer(player, profile, saving.db);
+  return updateProfiles([player], ([profile], saving) => change(profile, saving));
+}
+
+/** The same with several different players, all in one change. */
+export function updateProfiles<T>(players: string[], change: (profiles: Profile[], saving: Saving) => T | Promise<T>): Promise<T> {
+  return atomically(players, async (saving) => {
+    const profiles: Profile[] = [];
+    for (const player of players) { profiles.push(await readProfile(player, saving.db)); }
+    const result = await change(profiles, saving);
+    for (const [i, player] of players.entries()) { await savePlayer(player, profiles[i], saving.db); }
     return result;
   });
 }

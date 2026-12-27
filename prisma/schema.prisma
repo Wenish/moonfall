@@ -89,3 +89,41 @@ model Home {
   @@index([access, used])
   @@map("homes")
 }
+
+/// The Long Night of a player: the run they're in, or their last one. Another one for the daily run of a day.
+model Night {
+  player String
+  /// The day of a daily run, in UTC, "" for others.
+  day    String   @default("")
+  /// Goes up with every save. Who saves has to know it, so a run that's open twice can't go on twice.
+  step   Int      @default(0)
+  /// A `Run`.
+  run    Json     @db.Json
+  used   DateTime @default(now())
+
+  @@id([player, day])
+  @@map("nights")
+}
+
+/// The seed of each day's run, made up when the first one begins it.
+model NightDay {
+  day  String @id
+  seed Int
+
+  @@map("night_days")
+}
+
+/// What everyone's first try at a daily run was worth.
+model NightScore {
+  day    String
+  player String
+  /// What the café called them.
+  name   String
+  score  Int
+  won    Boolean
+  at     DateTime @default(now())
+
+  @@id([day, player])
+  @@index([day, score])
+  @@map("night_scores")
+}

@@ -68,7 +68,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
 
   match: Match | null = null;
   /** Session id per seat, "" for a free seat or a bot. */
-  private seats = ["", ""];
+  protected seats = ["", ""];
   /** Whose profile each seat plays with and earns for. "" for a bot. Never in the state: it works like a password. */
   protected players = ["", ""];
   /** The id of the deck each picked at the table, or 0. Nobody else is told. */
@@ -79,7 +79,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private countdown: Delayed | null = null;
   protected decks: string[][] = [[], []];
   /** The energy deck that goes with each. */
-  private energies: string[][] = [[], []];
+  protected energies: string[][] = [[], []];
   /** The conditions of the cards in each deck. Borrowed and bots' cards have none, so they look new. */
   private looks: Record<string, string[]>[] = [{}, {}];
   /** Cards and moves made in this match, per seat. */
@@ -94,7 +94,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** Who the match that's about to start is for, while their decks are read. "" when none is. */
   private starting = "";
 
-  messages = {
+  protected matchMessages = {
     /** Sent once the client listens to messages, so it can't miss its first hand. */
     ready: (client: Client) => { this.sendDeck(client); this.sendHand(client); },
     act: (client: Client, data: unknown) => {
@@ -128,6 +128,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       this.tryRematch();
     },
   };
+  messages = this.matchMessages;
 
   /** Played at a table in someone's room, not in the café. */
   atHome = false;
@@ -267,9 +268,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.maxClients = 2 + SPECTATORS;
     for (const side of this.state.sides) { side.rematch = false; }
     this.againstBot = this.state.sides.some((side) => side.bot);
+    this.begin(this.deal(profiles));
+  }
+
+  /** Puts a match on the table, and starts its first turn. */
+  protected begin(match: Match) {
     this.actions = [0, 0];
     this.state.plays.clear();
-    this.match = this.deal(profiles);
+    this.match = match;
     this.match.sides.forEach(({ planets, energies }, seat) => {
       const side = this.state.sides[seat];
       side.planets.clear();
@@ -351,11 +357,23 @@ export class CafeRoom extends Room<{ state: CafeState }> {
 
   private beginTurn() {
     const events = startTurn(this.match);
+    if (this.match.winner !== -1) { return this.end(events); } // the dark took the last Light
     this.state.phase = "playing";
     this.state.seconds = TURN_SECONDS;
     this.publish(events);
     this.schedule();
   }
+
+  /** Someone won. */
+  private end(events: GameEvent[]) {
+    this.state.phase = "finisher";
+    this.publish(events);
+    this.pay();
+    this.wait(FINISHER_SECONDS * 1000, () => this.afterMatch());
+  }
+
+  /** The end of a match has been shown. */
+  protected afterMatch() { this.state.phase = "over"; }
 
   /** Applies an allowed action, then moves the match along: into, through or out of a showdown. */
   private perform(seat: number, action: Action) {
@@ -412,14 +430,11 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private resolveTurn() {
     this.nextStep?.clear();
     const events = finishTurn(this.match);
-    const won = this.match.winner !== -1, missed = !won && this.isMissed();
-    this.state.phase = won ? "finisher" : "resolving";
+    if (this.match.winner !== -1) { return this.end(events); }
+    this.state.phase = "resolving";
     this.publish(events);
-    if (missed) {
+    if (this.isMissed()) {
       this.wait(1200, () => { this.state.phase = "over"; });
-    } else if (won) {
-      this.pay();
-      this.wait(FINISHER_SECONDS * 1000, () => { this.state.phase = "over"; });
     } else {
       this.wait(events.length > 0 ? 900 : 200, () => this.beginTurn());
     }
@@ -431,7 +446,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     if (seat !== -1 && this.match) { client.send("deck", [...this.decks[seat]].sort()); }
   }
 
-  private sendHand(client: Client) {
+  protected sendHand(client: Client) {
     const seat = this.seats.indexOf(client.sessionId);
     if (seat === -1) { return; }
     const side = this.match?.sides[seat];

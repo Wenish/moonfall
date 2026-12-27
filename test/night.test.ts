@@ -6,8 +6,8 @@ import { freshProfile, isCard, isEnergy } from "../src/shared/collection.js";
 import { ENCOUNTERS, effectWords } from "../src/shared/encounters.js";
 import { FOES, foesOf } from "../src/shared/foes.js";
 import {
-  CAMPFIRE, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, START_LIGHT, campfireLight, canBring, canPolish, createRun, daySeed, dealFight, decide, endFight, firstCards,
-  goalOf, isRun, payNight, placeOf, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
+  CAMPFIRE, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, START_LIGHT, LENT, campfireLight, canBring, canPolish, createRun, dealFight, decide, endFight, firstCards,
+  goalOf, isRun, payNight, placeOf, planetOfDay, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
 } from "../src/shared/night.js";
 import { startTurn } from "../src/shared/rules.js";
 
@@ -30,7 +30,7 @@ function walk(run: Run, turn: (step: number, ways: number[]) => number, each: (r
     assert.ok(ways.length, "there's always a way");
     assert.strictEqual(travel(run, ways[turn(step, ways) % ways.length]), undefined);
     each(run);
-    if (run.foe) { assert.ok(endFight(run, true, 0) > 0); }
+    if (run.foe) { assert.ok(endFight(run, true, 0).coins > 0); }
   }
   return run;
 }
@@ -81,6 +81,7 @@ describe("The Long Night", () => {
       assert.strictEqual(firstCards(planet).length, 10);
       for (const id of firstCards(planet)) { assert.ok(canBring(id, planet) && CARDS[id].rarity === "common", id); }
       assert.strictEqual(run.light, START_LIGHT);
+      assert.ok(canBring(LENT[planet], planet));
       assert.ok(who.tasks[0].kind === "charm" && new Set(who.tasks[0].charms).size === 3);
       assert.deepStrictEqual(roads(run), [], "the charm comes first");
     }
@@ -125,9 +126,7 @@ describe("The Long Night", () => {
     assert.notStrictEqual(tell(5), tell(6));
     const fight = () => { const run = fighting("enkai"); return JSON.stringify(dealFight(run)); };
     assert.strictEqual(fight(), fight(), "beginning a fight again brings the same cards");
-    assert.strictEqual(daySeed("2026-12-27", 9), daySeed("2026-12-27", 9));
-    assert.notStrictEqual(daySeed("2026-12-27", 9), daySeed("2026-12-28", 9));
-    assert.notStrictEqual(daySeed("2026-12-27", 9), daySeed("2026-12-27", 8), "nobody can work it out from the date");
+    assert.strictEqual(new Set(Array.from({ length: 40 }, (_, seed) => planetOfDay(seed))).size, 4, "every planet has its days");
   });
 
   it("survives being saved, and refuses runs with things that are gone", () => {
@@ -270,21 +269,19 @@ describe("The Long Night", () => {
   });
 
   it("ends when the Light is gone, and pays nothing for it", () => {
-    const run = fighting("nest"), profile = freshProfile(), before = JSON.stringify(profile);
-    assert.strictEqual(endFight(run, false, 30), 0);
+    const run = fighting("nest");
+    assert.strictEqual(endFight(run, false, 30), null);
     assert.deepStrictEqual([run.over, run.light, roads(run)], ["lost", 0, []]);
-    assert.deepStrictEqual(payNight(profile, run, 0, false, "2026-12-27"), { coins: 0, firstBoss: 0, booster: false });
-    assert.strictEqual(JSON.stringify(profile), before);
-    assert.strictEqual(endFight(run, true, 0), 0, "once is all");
+    assert.strictEqual(endFight(run, true, 0), null, "once is all");
     const close = fighting("nest");
-    assert.strictEqual(endFight(close, true, START_LIGHT), 0, "nobody walks on without Light");
+    assert.strictEqual(endFight(close, true, START_LIGHT), null, "nobody walks on without Light");
   });
 
   it("pays for each fight, for the first boss of a day and with a booster for each new level", () => {
     const profile = freshProfile(), { coins, packs } = profile;
     const pay = (foe: string, stop: number, day: string, level = 0, daily = "") => {
       const run = Object.assign(fighting(foe, { stop, level }), { day: daily });
-      return payNight(profile, run, endFight(run, true, 1), FOES[foe].kind === "boss", day);
+      return payNight(profile, run, endFight(run, true, 1), day);
     };
     assert.deepStrictEqual(pay("nest", 0, "2026-12-27"), { coins: 10, firstBoss: 0, booster: false });
     assert.deepStrictEqual(pay("siege", 0, "2026-12-27"), { coins: 20, firstBoss: 0, booster: false });

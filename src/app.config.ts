@@ -5,6 +5,7 @@ import { CafeRoom } from "./rooms/CafeRoom.js";
 import { HomeRoom } from "./rooms/HomeRoom.js";
 import { LessonRoom } from "./rooms/LessonRoom.js";
 import { LobbyRoom } from "./rooms/LobbyRoom.js";
+import { NightRoom } from "./rooms/NightRoom.js";
 import { StoreRoom } from "./rooms/StoreRoom.js";
 import { TacticsRoom } from "./rooms/TacticsRoom.js";
 
@@ -23,6 +24,7 @@ const server = defineServer({
     cafe: defineRoom(CafeRoom),
     lesson: defineRoom(LessonRoom),
     tactics: defineRoom(TacticsRoom),
+    night: defineRoom(NightRoom),
   },
 
   express: (app) => {

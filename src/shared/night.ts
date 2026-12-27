@@ -125,8 +125,8 @@ export function shuffled<T>(items: readonly T[], random: () => number): T[] {
 const one = <T>(items: readonly T[], random: () => number): T => items[Math.floor(random() * items.length)];
 /** Where a run is, as the purpose of what happens there. */
 const here = (run: Run) => `${run.stop}/${run.way.join("")}`;
-/** The day a daily run belongs to, in UTC, makes its seed. Nobody can know it: `secret` is the server's. */
-export const daySeed = (day: string, secret: number) => Math.floor(chance(secret, day)() * 2 ** 31);
+/** A daily run is the same for everyone, so its seed also says which planet it starts with. */
+export const planetOfDay = (seed: number): PlanetId => one(PLANET_IDS, chance(seed, "planet"));
 
 // ---------------------------------------------------------------- the map
 
@@ -188,6 +188,8 @@ const FIRST: Record<PlanetId, string[]> = {
 };
 export const firstCards = (planet: PlanetId) => [...FIRST[planet].flatMap((id) => [id, id]), "cafe-m2", "cafe-m3", "cafe-m5", "cafe-m6"];
 
+/** Who has no card of their own for a planet can borrow this one. */
+export const LENT: Record<PlanetId, string> = { cindra: "cindra-m2", vitrix: "vitrix-m2", mosshara: "mosshara-m2", nocthra: "nocthra-m2" };
 /** Whether someone can bring this card along with that planet. */
 export const canBring = (card: unknown, planet: PlanetId): card is string => isCard(card) && !isEnergy(CARDS[card]) && (!CARDS[card].planet || CARDS[card].planet === planet);
 
@@ -424,28 +426,30 @@ export function dealFight(run: Run, nextId = 1): Match {
 /** Coins for the fight that was just won. */
 const coinsFor = (run: Run, kind: Foe["kind"]) => NIGHT_COINS[kind][run.stop];
 
+/** A fight that was won, until it's paid. */
+export interface Won { coins: number; boss: boolean; /** It was the last one. */ last: boolean; }
 /** What a won fight brings in coins, and what's first of the day or of its level. */
 export interface NightReward { coins: number; firstBoss: number; booster: boolean; }
 
 /**
- * After a fight: takes the Light the enemy scored, and gives stardust and rewards. Returns the coins it's worth, 0 when it's lost.
- * Call it together with `payNight`, in one save.
+ * After a fight: takes the Light the enemy scored, and gives stardust and rewards. Returns what it's worth, or null when it's lost.
+ * It's paid with `payNight`, in the same save.
  */
-export function endFight(run: Run, won: boolean, scored: number): number {
+export function endFight(run: Run, won: boolean, scored: number): Won | null {
   const foe = FOES[run.foe];
-  if (!foe || run.over) { return 0; }
+  if (!foe || run.over) { return null; }
   run.light = Math.max(0, run.light - scored);
   if (!won || run.light === 0) {
     run.light = 0;
     run.over = "lost";
-    return 0;
+    return null;
   }
   const { kind } = foe, coins = coinsFor(run, kind), random = chance(run.seed, `reward ${here(run)}`);
   run.foe = "";
   run.met.push(foe.id);
   run.won[kind]++;
   run.coins += coins;
-  if (kind === "boss" && isFar(run)) { run.over = "won"; return coins; }
+  if (kind === "boss" && isFar(run)) { run.over = "won"; return { coins, boss: true, last: true }; }
   if (run.charms.includes("plaster")) { heal(run, 2); }
   const dust = DUST[kind] * (run.charms.includes("purse") ? 1.25 : 1);
   for (const who of run.crew) {
@@ -460,17 +464,17 @@ export function endFight(run: Run, won: boolean, scored: number): number {
     run.stop++;
     run.way = [];
   }
-  return coins;
+  return { coins, boss: kind === "boss", last: false };
 }
 
 /** Puts what a fight brought into a profile. `today` is the date in UTC. */
-export function payNight(profile: Pick<Profile, "coins" | "packs" | "night">, run: Run, coins: number, boss: boolean, today: string): NightReward {
+export function payNight(profile: Pick<Profile, "coins" | "packs" | "night">, run: Pick<Run, "day" | "level">, { coins, boss, last }: Won, today: string): NightReward {
   const { night } = profile;
-  const firstBoss = boss && coins > 0 && night.bonus !== today ? NIGHT_COINS.firstBoss : 0;
+  const firstBoss = boss && night.bonus !== today ? NIGHT_COINS.firstBoss : 0;
   if (firstBoss) { night.bonus = today; }
   profile.coins += coins + firstBoss;
   let booster = false;
-  if (run.over === "won") {
+  if (last) {
     night.wins++;
     // each level opens the next one, and gives a booster the first time
     if (!run.day && !night.beaten.includes(run.level)) {
@@ -504,6 +508,15 @@ export function viewOf(run: Run, seat: number): RunView {
     crew: crew.map(({ tasks, ...who }) => ({ ...who, busy: tasks.length })),
   };
 }
+
+/** A run that waits at the airlock. */
+export interface Going { level: number; stop: number; light: number; most: number; planets: PlanetId[]; charms: number; }
+/** One line of the board of a daily run. */
+export interface Scored { name: string; score: number; won: boolean; }
+/** The best of a day, how the one who asks did, and how many have played it. */
+export interface Board { best: Scored[]; own: (Scored & { place: number }) | null; tries: number; }
+/** What the airlock shows. */
+export interface NightNews { run: Going | null; daily: Going | null; day: string; planet: PlanetId; board: Board; }
 
 /** Whether a run saved by some version can still be played: cards, charms and enemies can be taken out of the game. */
 export function isRun(data: unknown): data is Run {
