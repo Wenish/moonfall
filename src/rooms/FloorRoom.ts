@@ -194,11 +194,11 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
         if (profile.unopened?.id === data?.id) { profile.unopened = null; }
       });
     },
-    /** Asks the guest of that session to trade cards. They answer with "tradeAnswer", or by asking back. */
+    /** Asks the guest of that session to trade. They answer with "tradeAnswer", or by asking back. */
     tradeAsk: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.ask(id, data?.guest, now)),
     tradeAnswer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.answer(id, data?.guest, data?.yes === true, now)),
-    /** All cards this side puts in. */
-    tradeOffer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.offer(id, data?.cards, now)),
+    /** All this side puts in: `cards`, and `furniture` from the inventory. */
+    tradeOffer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.offer(id, data, now)),
     tradeReady: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.ready(id, data, now)),
     tradeLeave: (client: Client) => this.trade(client, (id) => this.trades.leave(id)),
     /** Saves a deck in its place, a new one or in place of the one there. Energy cards that don't go with it, or aren't free, are replaced. */

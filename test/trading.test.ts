@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openLocal } from "../src/localDatabase.js";
-import { loadProfile, playerOf, swapCards, updateProfile } from "../src/profiles.js";
+import { loadProfile, playerOf, swapGoods, updateProfile, type Trader } from "../src/profiles.js";
 import type { LobbyRoom } from "../src/rooms/LobbyRoom.js";
 import { addCopy, putDeck, starterDeck, type Profile } from "../src/shared/collection.js";
 import { WEAR_LOOKS, lookOf, type Copy } from "../src/shared/grading.js";
@@ -38,7 +38,7 @@ describe("swapping cards", () => {
     await owner("ana", { "cindra-m1": [copy(1, 9, true), copy(2)] });
     await owner("ben", { "vitrix-m1": [copy(7, 3)], "cindra-m1": [copy(1, 2)] });
     const before = await allOf("ana", "ben");
-    const got = await swapCards([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 7 }] }]);
+    const got = await swapGoods([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 7 }] }]);
     assert.deepStrictEqual(got[0], [{ card: "vitrix-m1", copy: copy(7, 3) }]);
     const [{ copy: moved }] = got[1];
     assert.ok(moved.id !== 1 && moved.id % WEAR_LOOKS === 1 && moved.grade === 9 && moved.graded, "ben had a copy with that id, so it got another one and looks the same");
@@ -54,10 +54,32 @@ describe("swapping cards", () => {
     const before = [await loadPlayer("ana"), await loadPlayer("ben")];
     const bens = [{ card: "vitrix-m1", id: 7 }];
     for (const gives of [[{ card: "cindra-m1", id: 3 }], [{ card: "cindra-m1", id: 1 }, { card: "cindra-m1", id: 2 }], [{ card: "cindra-m1", id: 1 }, { card: "cindra-m1", id: 1 }], [{ card: "gone", id: 1 }]]) {
-      assert.strictEqual(await swapCards([{ player: "ana", gives }, { player: "ben", gives: bens }]), null);
+      assert.strictEqual(await swapGoods([{ player: "ana", gives }, { player: "ben", gives: bens }]), null);
     }
-    assert.strictEqual(await swapCards([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ana", gives: [] }]), null);
+    assert.strictEqual(await swapGoods([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ana", gives: [] }]), null);
     assert.deepStrictEqual([await loadPlayer("ana"), await loadPlayer("ben")], before);
+  });
+
+  it("moves furniture from one inventory to the other, and nothing when a side doesn't have it", async () => {
+    await owner("ana", { "cindra-m1": [copy(1)] }, (profile) => { profile.furniture = { sofa: 2, bed: 1 }; });
+    await owner("ben", {}, (profile) => { profile.furniture = { sofa: 1 }; });
+    const inventories = async () => [(await loadProfile("ana")).furniture, (await loadProfile("ben")).furniture];
+    const card = [{ card: "cindra-m1", id: 1 }];
+    for (const [mine, theirs] of [[["bed", "bed"], []], [["sofa"], ["bed"]], [["sofa", "sofa", "sofa"], []]]) {
+      assert.strictEqual(await swapGoods([{ player: "ana", gives: card, furniture: mine }, { player: "ben", gives: [], furniture: theirs }]), null);
+    }
+    assert.deepStrictEqual([await inventories(), (await loadProfile("ana")).cards], [[{ sofa: 2, bed: 1 }, { sofa: 1 }], { "cindra-m1": 1 }]);
+    // furniture for a card, and one of a kind both have
+    assert.deepStrictEqual(await swapGoods([{ player: "ana", gives: [], furniture: ["bed", "sofa"] }, { player: "ben", gives: [], furniture: ["sofa"] }]), [[], []]);
+    assert.deepStrictEqual(await inventories(), [{ sofa: 2 }, { bed: 1, sofa: 1 }]);
+    await swapGoods([{ player: "ana", gives: card }, { player: "ben", gives: [], furniture: ["bed"] }]);
+    assert.deepStrictEqual([await inventories(), (await loadProfile("ben")).cards], [[{ sofa: 2, bed: 1 }, { sofa: 1 }], { "cindra-m1": 1 }]);
+    // of two trades at once with the same bed, one happens
+    await owner("cleo", {});
+    const bed: Trader = { player: "ana", gives: [], furniture: ["bed"] };
+    const both = await Promise.all([swapGoods([bed, { player: "ben", gives: [] }]), swapGoods([{ player: "cleo", gives: [] }, bed])]);
+    assert.strictEqual(both.filter(Boolean).length, 1);
+    assert.strictEqual((await Promise.all(["ana", "ben", "cleo"].map(loadProfile))).reduce((sum, { furniture }) => sum + (furniture.bed ?? 0), 0), 1);
   });
 
   it("never adds or loses a card, however often it's done", async () => {
@@ -70,7 +92,7 @@ describe("swapping cards", () => {
       const [a, b] = await Promise.all(pair.map(async (player, side) => ({
         player, gives: Object.entries((await loadProfile(player)).copies).flatMap(([card, copies]) => copies.map(({ id }) => ({ card, id }))).filter((_, n) => (n * 7 + i + side) % 5 === 0).slice(0, TRADE_MAX),
       })));
-      if (await swapCards([a, b])) { done++; }
+      if (await swapGoods([a, b])) { done++; }
     }
     assert.ok(done > 250);
     assert.deepStrictEqual(await allOf(...players), before);
@@ -90,7 +112,7 @@ describe("swapping cards", () => {
     await db.$executeRaw`CREATE FUNCTION full_disk() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'disk full'; END $$`;
     await db.$executeRaw`CREATE TRIGGER full_disk BEFORE UPDATE ON players FOR EACH ROW WHEN (NEW.id = 'ben') EXECUTE FUNCTION full_disk()`;
     try {
-      await assert.rejects(swapCards([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 7 }] }]), /disk full/);
+      await assert.rejects(swapGoods([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 7 }] }]), /disk full/);
     } finally { await db.$executeRaw`DROP FUNCTION full_disk CASCADE`; }
     assert.deepStrictEqual([await loadPlayer("ana"), await loadPlayer("ben")], before);
     // and the database goes on
@@ -104,7 +126,7 @@ describe("swapping cards", () => {
     await owner("cleo", { "nocthra-m1": [copy(3)] });
     const before = await allOf("ana", "ben", "cleo");
     const ana = { player: "ana", gives: [{ card: "cindra-m1", id: 1 }] };
-    const swaps = await Promise.all([swapCards([ana, { player: "ben", gives: [{ card: "vitrix-m1", id: 7 }] }]), swapCards([{ player: "cleo", gives: [{ card: "nocthra-m1", id: 3 }] }, ana])]);
+    const swaps = await Promise.all([swapGoods([ana, { player: "ben", gives: [{ card: "vitrix-m1", id: 7 }] }]), swapGoods([{ player: "cleo", gives: [{ card: "nocthra-m1", id: 3 }] }, ana])]);
     assert.strictEqual(swaps.filter(Boolean).length, 1, "a card can only be given away once");
     assert.deepStrictEqual(await allOf("ana", "ben", "cleo"), before);
     const { coins } = await loadProfile("ana");
@@ -135,9 +157,12 @@ describe("swapping cards", () => {
 
   it("reads only offers that make sense", async () => {
     const one = { card: "cindra-m1", id: 1 };
-    assert.deepStrictEqual(readOffer([{ ...one, extra: 1 }]), [one]);
+    assert.deepStrictEqual(readOffer({ cards: [{ ...one, extra: 1 }] }), { cards: [one], furniture: [] }, "older pages name no furniture");
+    assert.deepStrictEqual(readOffer({ cards: [one], furniture: ["sofa", "sofa"] }), { cards: [one], furniture: ["sofa", "sofa"] });
+    for (const furniture of [null, "sofa", ["throne"], ["constructor"], [1], Array(TRADE_MAX).fill("sofa")]) { assert.strictEqual(readOffer({ cards: [one], furniture }), null); }
+    for (const bad of [null, [one], {}]) { assert.strictEqual(readOffer(bad), null); }
     for (const bad of [null, {}, [null], [one, one], [{ card: "nope", id: 1 }], [{ card: "cindra-m1", id: "1" }], Array.from({ length: TRADE_MAX + 1 }, (_, id) => ({ card: "cindra-m1", id }))]) {
-      assert.strictEqual(readOffer(bad), null);
+      assert.strictEqual(readOffer({ cards: bad }), null);
     }
   });
 });
@@ -202,7 +227,7 @@ describe("trading in the café", () => {
     assert.deepStrictEqual(await allOf(a.player, b.player), before);
     agree(a);
     await until("it's done", () => a.ends.length && b.ends.length);
-    assert.deepStrictEqual(a.ends[0], { got: [{ card: "vitrix-m1", copy: copy(20, 2) }], gave: [{ card: "cindra-m1", copy: copy(100, 9, true) }] });
+    assert.deepStrictEqual(a.ends[0], { got: [{ card: "vitrix-m1", copy: copy(20, 2) }], gave: [{ card: "cindra-m1", copy: copy(100, 9, true) }], furniture: [[], []] });
     await until("they're told what they have", () => a.profile?.cards["vitrix-m1"] === 1 && b.profile?.cards["cindra-m1"] === 1);
     assert.deepStrictEqual(await allOf(a.player, b.player), before);
     assert.ok(!room.state.guests.get(a.id).trading && !room.state.guests.get(b.id).trading);
@@ -212,6 +237,32 @@ describe("trading in the café", () => {
     assert.deepStrictEqual(await allOf(a.player, b.player), before);
     await healthy(a.player);
     await healthy(b.player);
+  });
+
+  it("swaps furniture for a card, and notices when a piece is gone from the inventory", async () => {
+    const room = await create();
+    const a = await enter(room, {}, (profile) => { profile.furniture = { sofa: 1, chair: 2 }; }), b = await enter(room, { "vitrix-m1": [copy(9)] });
+    await start(a, b);
+    a.lobby.send("tradeOffer", { cards: [], furniture: ["sofa", "sofa", "chair"] });
+    await until("b sees what there really is", () => seen(b).furniture[1].length === 2 && seen(a).note);
+    assert.deepStrictEqual([seen(a).furniture, seen(b).furniture], [[["sofa", "chair"], []], [[], ["sofa", "chair"]]]);
+    await offer(b, a, [{ card: "vitrix-m1", id: 9 }]);
+    // it was placed in another window
+    await updateProfile(a.player, (profile) => { delete profile.furniture.sofa; });
+    await pause();
+    agree(a);
+    await until("a agreed", () => seen(b).ready[1]);
+    agree(b);
+    await until("the trade goes on without the sofa", () => seen(b).note && seen(b).furniture[1].length === 1);
+    assert.deepStrictEqual(seen(b).ready, [false, false]);
+    await pause();
+    agree(a);
+    await until("a agreed again", () => seen(b).ready[1]);
+    agree(b);
+    await until("it's done", () => a.ends.length && b.ends.length);
+    assert.deepStrictEqual([a.ends[0], b.ends[0]].map((end) => "got" in end && end.furniture), [[[], ["chair"]], [["chair"], []]]);
+    await until("they're told what they have", () => a.profile?.furniture.chair === 1 && b.profile?.furniture.chair === 1);
+    assert.deepStrictEqual([(await loadProfile(a.player)).furniture, (await loadProfile(b.player)).furniture, (await loadProfile(a.player)).cards], [{ chair: 1 }, { chair: 1 }, { "vitrix-m1": 1 }]);
   });
 
   it("notices when an offered card was sold in the meantime, and keeps what the deck needs", async () => {

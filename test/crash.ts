@@ -1,5 +1,5 @@
 import { writeSync } from "node:fs";
-import { swapCards } from "../src/profiles.js";
+import { swapGoods } from "../src/profiles.js";
 import { db } from "../src/storage.js";
 
 /*
@@ -18,5 +18,5 @@ if (when === "between") {
     },
   })));
 }
-await swapCards([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 1 }, { card: "vitrix-m1", id: 2 }] }]);
+await swapGoods([{ player: "ana", gives: [{ card: "cindra-m1", id: 1 }] }, { player: "ben", gives: [{ card: "vitrix-m1", id: 1 }, { card: "vitrix-m1", id: 2 }] }]);
 die("after");

@@ -361,8 +361,9 @@ async function main() {
     turned: () => { turnedOver = true; floor?.send("opened", { id: shownBooster }); },
     done: () => { ordered = true; menu.showFloor(); say("Put your new cards in your deck", COLORS.teal); },
   });
-  const trade = createTrade(art, {
-    offer: (cards) => floor?.send("tradeOffer", { cards }),
+  const pictures = createFurniturePictures(app);
+  const trade = createTrade(art, pictures, {
+    offer: (offer) => floor?.send("tradeOffer", offer),
     ready: (rev, ready) => floor?.send("tradeReady", { rev, ready }),
     leave: () => { if (floor) { floor.send("tradeLeave"); } else { trade.close(); } },
   });
@@ -390,7 +391,7 @@ async function main() {
     const guest = walking() && scene.floor().free() ? asked?.guest ?? partner() : null, at = guest && scene.floor().overHead(guest);
     tradeButton.visible = !!at;
     if (!at) { return; }
-    tradeButton.set(asked ? "Asked them…" : touch ? "Trade cards" : "Trade cards (F)", !asked);
+    tradeButton.set(asked ? "Asked them…" : touch ? "Trade" : "Trade (F)", !asked);
     const zoom = touchZoom(size.width, size.height, ui.scale.x);
     tradeButton.scale.set(zoom);
     tradeButton.position.set(Math.max(8, Math.min(size.width - 186 * zoom, at.x - 89 * zoom)), Math.max(8, at.y - 48 * zoom));
@@ -437,7 +438,6 @@ async function main() {
     floor.send("holdPack", { id: next.id }); // so the others can watch
     booster.show(next.planet, next.pulls, profile.cards, menu.canOpen(next.planet));
   }
-  const pictures = createFurniturePictures(app);
   /** The lift goes where you like, and opens a panel for that. */
   const lift = createLiftPanel({
     ask: (search, page) => floor?.send("lift", { search, page }),

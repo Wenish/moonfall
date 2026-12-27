@@ -3,7 +3,8 @@ import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile
 import { newCopy, type Copy } from "./shared/grading.js";
 import { whoIs } from "./discord.js";
 import { cleanName } from "./shared/lobby.js";
-import { givable, handOver, type Offered, type TradeCard } from "./shared/trading.js";
+import { addFurniture, takeFurniture } from "./shared/furniture.js";
+import { givable, givableFurniture, handOver, type Offered, type TradeCard } from "./shared/trading.js";
 import { atomically, db, loadPlayer, savePlayer, type Db, type Saving } from "./storage.js";
 
 /*
@@ -71,26 +72,28 @@ export function updateProfile<T>(player: string, change: (profile: Profile, savi
   });
 }
 
-/** One side of a trade: whose cards, and which copies they give away. */
-export interface Trader { player: string; gives: Offered[]; }
+/** One side of a trade: who, and which copies and furniture they give away. */
+export interface Trader { player: string; gives: Offered[]; furniture?: string[]; }
 
 /**
- * Swaps cards between two players, and returns what each of them got. Both profiles are read again, checked and saved in
- * one transaction, so every card has exactly one owner whenever the server stops. Returns null, with nothing changed,
+ * Swaps cards and furniture between two players, and returns the copies each of them got. Both profiles are read again, checked
+ * and saved in one transaction, so everything has exactly one owner whenever the server stops. Returns null, with nothing changed,
  * when one of them can't give all of it anymore.
  */
-export async function swapCards(traders: [Trader, Trader]): Promise<[TradeCard[], TradeCard[]] | null> {
+export async function swapGoods(traders: [Trader, Trader]): Promise<[TradeCard[], TradeCard[]] | null> {
   const [a, b] = traders;
   if (a.player === b.player) { return null; } // one profile saved twice would lose a side
   return atomically([a.player, b.player], async (saving) => {
     const profiles = [await readProfile(a.player, saving.db), await readProfile(b.player, saving.db)];
     if (traders.some(({ gives }, i) => givable(profiles[i], gives).length !== gives.length)) { return null; }
+    if (traders.some(({ furniture = [] }, i) => givableFurniture(profiles[i], furniture).length !== furniture.length)) { return null; }
     const taken = traders.map(({ gives }, i) => gives.map(({ card, id }) => ({ card, copy: takeCopy(profiles[i], card, id) })));
     const got = profiles.map((profile, i) => taken[1 - i].map(({ card, copy }) => {
       const own = handOver(copy, profile.copies[card], Math.random);
       addCopy(profile, card, own);
       return { card, copy: own };
     }));
+    for (const [i, { furniture = [] }] of traders.entries()) { for (const kind of furniture) { takeFurniture(profiles[i].furniture, kind); addFurniture(profiles[1 - i].furniture, kind); } }
     for (const [i, { player }] of traders.entries()) { await savePlayer(player, profiles[i], saving.db); }
     return [got[0], got[1]];
   });

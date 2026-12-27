@@ -1,8 +1,8 @@
 # Homes, part 2: worn cards on Windows, colors, sending guests out, trading furniture
 
-Status: active
+Status: done
 Created: 2026-12-27 · Updated: 2026-12-27
-Next step: WP-4
+Next step: none
 
 ## Goal
 
@@ -12,9 +12,9 @@ and players trade furniture like cards.
 ## Done when
 
 - [x] A worn card shows within 2 seconds in Chrome on Windows with Direct3D, and looks as before
-- [ ] Two browsers: a room in other colors, a guest sent out who can't come straight back, furniture for a card
-- [ ] Tests for all three rules, `GAME.md`, `NOTES.md`, `CLAUDE.md`, `privacy.html`, `terms.html` are current
-- [ ] The `verify` skill and `npm run discord` are green, pushed once at the end
+- [x] Two browsers: a room in other colors, a guest sent out who can't come straight back, furniture for a card
+- [x] Tests for all three rules, `GAME.md`, `NOTES.md`, `CLAUDE.md`, `privacy.html`, `terms.html` are current
+- [x] The `verify` skill and `npm run discord` are green, pushed once at the end
 
 ## Constraints
 
@@ -35,10 +35,10 @@ Files: `prisma/`, `src/homes.ts`, `src/shared/home.ts`, `src/rooms/HomeRoom.ts`,
 ### WP-3 Sending guests out [x]
 Files: `src/rooms/HomeRoom.ts`, `src/lift.ts`, `src/client/index.ts`
 
-### WP-4 Trading furniture [ ]
+### WP-4 Trading furniture [x]
 Files: `src/shared/trading.ts`, `src/trades.ts`, `src/profiles.ts`, `src/client/trade.ts`
 
-### WP-5 Documents, pictures, the whole flow in two browsers, push [ ]
+### WP-5 Documents, pictures, the whole flow in two browsers, push [x]
 
 ## Decisions
 

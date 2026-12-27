@@ -1,9 +1,11 @@
-import { Container, Graphics, Rectangle } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { CARDS, PLANETS, PLANET_IDS } from "../shared/cards.js";
 import { freshProfile, isLent, sellable, takes, type OwnProfile } from "../shared/collection.js";
-import { gradeName, type Copy } from "../shared/grading.js";
-import { TRADE_ASK_SECONDS, TRADE_MAX, TRADE_PAUSE_MS, type Offered, type TradeCard, type TradeEnd, type TradeView } from "../shared/trading.js";
-import { CARD_HEIGHT, CARD_WIDTH, type CardArt, type CardView } from "./cardArt.js";
+import { FURNITURE } from "../shared/furniture.js";
+import { gradeName } from "../shared/grading.js";
+import { TRADE_ASK_SECONDS, TRADE_MAX, TRADE_PAUSE_MS, type Offer, type Offered, type TradeCard, type TradeEnd, type TradeView } from "../shared/trading.js";
+import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
+import type { FurniturePictures } from "./furnitureTiles.js";
 import { drawPlanet } from "./menu.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { audio } from "./sound.js";
@@ -17,20 +19,32 @@ const RARITIES = ["super", "rare", "uncommon", "common"];
 const HOLD_SECONDS = 0.35;
 /** Seconds for the cards to change sides once both agreed. */
 const SWAP_SECONDS = 1.1;
-type Filter = (typeof PLANET_IDS)[number] | "other" | null;
+type Filter = (typeof PLANET_IDS)[number] | "other" | "furniture" | null;
 interface Box { x: number; y: number; width: number; height: number; }
-/** A card in one of the offers or among those you could put in. It glides to its place. */
-interface Piece { key: string; node: Container; face: CardView; x: number; y: number; scale: number; fresh: boolean; }
+/** A copy of a card, or a kind of furniture. */
+type Thing = TradeCard | { kind: string };
+/** A card or a piece of furniture in one of the offers or among those you could put in. It glides to its place. `count` says how many of a kind there are. */
+interface Piece { key: string; node: Container; count: ReturnType<typeof label> | null; x: number; y: number; scale: number; fresh: boolean; }
 
 const keyOf = (card: string, id: number) => `${card}/${id}`;
+/** A piece of furniture as large as a card, so it lies among them. */
+function furnitureCard(pictures: FurniturePictures, kind: string): Container {
+  const node = new Container(), name = label(FURNITURE[kind].name, 42, { fontWeight: "800", align: "center", wordWrap: true, wordWrapWidth: CARD_WIDTH - 40 });
+  name.anchor.set(0.5);
+  name.y = 140;
+  node.addChild(new Graphics().roundRect(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 24).fill(COLORS.space), tile(new Graphics(), -CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 24, null), new Sprite({ texture: pictures(kind), anchor: 0.5, width: 280, height: 280, y: -44 }), name);
+  return node;
+}
+/** Which one of its kind this is: the first is 0. */
+const nth = (kinds: string[], i: number) => kinds.slice(0, i).filter((kind) => kind === kinds[i]).length;
 const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
 /**
- * Trading cards with another guest: what each side puts in at the right, and your cards to choose from at the left
- * (on phones below). A tap puts a card in or takes it back. Everything shown is what the server last said, so both see
- * the same, and it's the server that swaps the cards.
+ * Trading cards and furniture with another guest: what each side puts in at the right, and yours to choose from at the left
+ * (on phones below). A tap puts something in or takes it back. Everything shown is what the server last said, so both see
+ * the same, and it's the server that swaps it.
  */
-export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): void; ready(rev: number, ready: boolean): void; leave(): void }) {
+export function createTrade(art: CardArt, pictures: FurniturePictures, actions: { offer(offer: Offer): void; ready(rev: number, ready: boolean): void; leave(): void }) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = new Container({ visible: false, eventMode: "static" });
   root.on("pointerdown", (e) => e.stopPropagation());
@@ -47,23 +61,24 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
   empty.anchor.set(0.5);
   const cards = new Container();
   const sparks = createSparks(calm);
-  const big = new Container({ visible: false, eventMode: "none" }), bigCard = art.view();
+  const big = new Container({ visible: false, eventMode: "none" }), bigCard = art.view(), bigPiece = new Container();
   const bigNote = label("", 18, { fontWeight: "800", align: "center", stroke: { color: COLORS.space, width: 6 } });
   bigNote.anchor.set(0.5, 0);
-  big.addChild(bigCard, bigNote);
+  big.addChild(bigCard, bigPiece, bigNote);
 
   // --- which of your cards are shown ---
   let filter: Filter = null, sheet = 0, pages = 1;
-  const chips = ([null, ...PLANET_IDS, "other"] as Filter[]).map((id) => {
+  const chips = ([null, ...PLANET_IDS, "other", "furniture"] as Filter[]).map((id) => {
     const node = new Container({ eventMode: "static", cursor: "pointer" }), box = new Graphics(), picture = new Graphics();
     node.addChild(box, picture);
     let hovered = false;
     if (id === null) { for (const [x, y] of [[-9, -9], [1, -9], [-9, 1], [1, 1]]) { picture.roundRect(x, y, 8, 8, 2).fill(COLORS.lamp); } }
     else if (id === "other") { picture.circle(7, 1, 5).stroke({ width: 3, color: COLORS.text }).roundRect(-9, -7, 16, 16, 4).fill(COLORS.text).ellipse(-1, -5, 6, 2).fill(0x4a2a1c); }
+    else if (id === "furniture") { picture.roundRect(-10, -9, 20, 12, 4).fill(COLORS.pink).roundRect(-13, -3, 26, 9, 3).fill(COLORS.pink).rect(-10, 6, 3, 3).rect(7, 6, 3, 3).fill(COLORS.text); }
     else { drawPlanet(picture, id, 0, 0, 10, 1.5); }
     const redraw = (w = node.hitArea ? (node.hitArea as Rectangle).width : 48, h = 40) => {
       node.hitArea = new Rectangle(0, 0, w, h);
-      tile(box.clear(), 0, 0, w, h, 12, filter === id ? (id === null || id === "other" ? COLORS.lamp : PLANETS[id].color) : null, hovered);
+      tile(box.clear(), 0, 0, w, h, 12, filter === id ? (id === null || id === "other" ? COLORS.lamp : id === "furniture" ? COLORS.pink : PLANETS[id].color) : null, hovered);
       picture.position.set(w / 2, h / 2);
     };
     node.on("pointerover", () => { hovered = true; redraw(); });
@@ -79,16 +94,18 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
   let view: TradeView | null = null, ended: TradeEnd | null = null;
   let profile: OwnProfile = { ...freshProfile(), account: null, discord: null };
   /** What you put in, before the server has answered. */
-  let mine: Offered[] = [];
+  let mine: Offered[] = [], pieceKinds: string[] = [];
   /** Since the offers last changed, and since the cards changed hands. */
   let quiet = 0, since = 0, popped = false;
   let size = { width: 1280, height: 720 }, pixels = 1, zoom = 1, tall = false;
   let boxes: [Box, Box] = [{ x: 0, y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: 1, height: 1 }], grid: Box = { x: 0, y: 0, width: 1, height: 1 };
   let pieces: Piece[] = [];
-  let reading: { card: string; copy: Copy; x: number } | null = null, press0: { card: string; copy: Copy; x: number; time: number } | null = null;
+  /** What's shown large, and what a finger rests on. */
+  let reading: { key: string; thing: Thing; x: number } | null = null, press0: { key: string; thing: Thing; x: number; time: number } | null = null, shownKind = "";
 
   /** Your copies that can go in: all but those your decks need. The rarest first, then the best kept. */
   function choices(): TradeCard[] {
+    if (filter === "furniture") { return []; }
     const list = Object.keys(profile.cards).filter((card) => CARDS[card]).flatMap((card) => {
       const { planet } = CARDS[card];
       if (filter !== null && (filter === "other" ? planet : planet !== filter)) { return []; }
@@ -99,6 +116,8 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
     const rank = ({ card, copy }: TradeCard) => RARITIES.indexOf(CARDS[card].rarity) * 100 + (isLent(CARDS[card]) ? 1000 : 0) - (copy.graded ? 20 : 0) - copy.grade;
     return list.sort((a, b) => rank(a) - rank(b) || (a.card < b.card ? -1 : a.card > b.card ? 1 : a.copy.id - b.copy.id));
   }
+  /** How many of a kind are left in your inventory, without those you've put in. */
+  const left = (kind: string) => (profile.furniture[kind] ?? 0) - pieceKinds.filter((other) => other === kind).length;
   function turnPage(by: number) {
     const to = Math.max(0, Math.min(pages - 1, sheet + by));
     if (to === sheet) { return; }
@@ -107,15 +126,30 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
     arrange();
   }
 
-  function put(card: string, copy: Copy) {
+  function put({ card, copy }: TradeCard) {
     if (ended || !view) { return; }
     const inside = mine.some((one) => one.card === card && one.id === copy.id);
-    if (!inside && mine.length >= TRADE_MAX) { audio.play("error"); say(`${TRADE_MAX} cards each at most`, COLORS.danger); return; }
+    if (!inside && isFull()) { return; }
     mine = inside ? mine.filter((one) => one.card !== card || one.id !== copy.id) : [...mine, { card, id: copy.id }];
-    audio.play(inside ? "cardDraw" : "cardPlay", { volume: 0.6 });
+    offered(!inside);
+  }
+  /** Puts one of a kind in, or takes one back. */
+  function putPiece(kind: string, back: boolean) {
+    if (ended || !view || (!back && (left(kind) <= 0 || isFull()))) { return; }
+    if (back) { pieceKinds.splice(pieceKinds.lastIndexOf(kind), 1); } else { pieceKinds.push(kind); }
+    offered(!back);
+  }
+  function isFull(): boolean {
+    if (mine.length + pieceKinds.length < TRADE_MAX) { return false; }
+    audio.play("error");
+    say(`${TRADE_MAX} things each at most`, COLORS.danger);
+    return true;
+  }
+  function offered(more: boolean) {
+    audio.play(more ? "cardPlay" : "cardDraw", { volume: 0.6 });
     quiet = 0;
     reading = null;
-    actions.offer(mine);
+    actions.offer({ cards: mine, furniture: pieceKinds });
     arrange();
   }
 
@@ -134,24 +168,26 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
   }
   const say = (text: string, color: number) => { status.text = text; status.style.fill = color; };
 
-  function piece(key: string, card: string, copy: Copy, tap: (() => void) | null, from?: { x: number; y: number; scale: number }): Piece {
+  function piece(key: string, thing: Thing, tap: (() => void) | null, from?: { x: number; y: number; scale: number }): Piece {
     const old = pieces.find((one) => one.key === key);
     if (old) { return old; }
     const node = new Container({ eventMode: "static", cursor: "pointer", hitArea: new Rectangle(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT) });
-    const face = art.view(card, copy);
-    face.scale.set(caseFit(copy));
-    node.addChild(face);
-    const made: Piece = { key, node, face, x: 0, y: 0, scale: 1, fresh: !from };
+    if ("card" in thing) {
+      const face = art.view(thing.card, thing.copy);
+      face.scale.set(caseFit(thing.copy));
+      node.addChild(face);
+    } else { node.addChild(furnitureCard(pictures, thing.kind)); }
+    const made: Piece = { key, node, count: null, x: 0, y: 0, scale: 1, fresh: !from };
     if (from) { node.position.set(from.x, from.y); node.scale.set(from.scale); }
-    const read = (x: number) => { reading = { card, copy, x }; };
+    const read = (x: number) => { reading = { key, thing, x }; };
     node.on("pointerover", (e) => { if (e.pointerType !== "touch") { read(node.x); audio.play("cardHover"); } });
-    node.on("pointerout", () => { if (reading?.copy === copy) { reading = null; } });
-    node.on("pointerdown", (e) => { press0 = e.pointerType === "touch" ? { card, copy, x: node.x, time: 0 } : null; });
+    node.on("pointerout", () => { if (reading?.key === key) { reading = null; } });
+    node.on("pointerdown", (e) => { press0 = e.pointerType === "touch" ? { key, thing, x: node.x, time: 0 } : null; });
     node.on("pointertap", (e) => {
       const held = press0 !== null && press0.time > HOLD_SECONDS;
       press0 = null;
       if (held) { reading = null; return; }
-      if (tap) { tap(); } else if (e.pointerType === "touch") { reading = reading?.copy === copy ? null : { card, copy, x: node.x }; }
+      if (tap) { tap(); } else if (e.pointerType === "touch") { reading = reading?.key === key ? null : { key, thing, x: node.x }; }
     });
     node.on("pointerupoutside", () => { press0 = null; });
     cards.addChild(node);
@@ -196,15 +232,34 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
     const over = ended && "got" in ended ? ended : null;
     const theirs = over ? over.got : view.theirs, ours = over ? over.gave : mine.map(({ card, id }) => ({ card, copy: profile.copies[card]?.find((copy) => copy.id === id) ?? view.mine.find((one) => one.card === card && one.copy.id === id)?.copy })).filter(({ copy }) => copy);
     const swapped = over && since > 0;
-    spread(boxes[swapped ? 1 : 0], theirs.length).forEach((spot, i) => { const { card, copy } = theirs[i]; lay(piece(`t${i}/${keyOf(card, over ? copy.id % 6 : copy.id)}/${copy.grade}`, card, copy, null), spot); });
-    spread(boxes[swapped ? 0 : 1], ours.length).forEach((spot, i) => { const { card, copy } = ours[i]; lay(piece(`m/${keyOf(card, copy.id)}`, card, copy, over ? null : () => put(card, copy)), spot); });
+    const [ourKinds, theirKinds] = over ? [over.furniture[1], over.furniture[0]] : [pieceKinds, view.furniture[1]];
+    spread(boxes[swapped ? 1 : 0], theirs.length + theirKinds.length).forEach((spot, i) => {
+      if (i >= theirs.length) { const kind = theirKinds[i - theirs.length]; lay(piece(`t/f:${kind}/${nth(theirKinds, i - theirs.length)}`, { kind }, null), spot); return; }
+      const { card, copy } = theirs[i];
+      lay(piece(`t${i}/${keyOf(card, over ? copy.id % 6 : copy.id)}/${copy.grade}`, theirs[i], null), spot);
+    });
+    spread(boxes[swapped ? 0 : 1], ours.length + ourKinds.length).forEach((spot, i) => {
+      if (i < ours.length) { lay(piece(`m/${keyOf(ours[i].card, ours[i].copy.id)}`, ours[i], over ? null : () => put(ours[i])), spot); return; }
+      const kind = ourKinds[i - ours.length], from = pieces.find(({ key }) => key === `f/${kind}`);
+      lay(piece(`m/f:${kind}/${nth(ourKinds, i - ours.length)}`, { kind }, over ? null : () => putPiece(kind, true), from && { x: from.node.x, y: from.node.y, scale: from.node.scale.x }), spot);
+    });
 
-    const all = over ? [] : choices();
+    const all: Thing[] = over ? [] : filter === "furniture" ? Object.keys(FURNITURE).filter((kind) => left(kind) > 0).map((kind) => ({ kind })) : choices();
     const { across, rows, w, h, scale } = tiling(), per = across * rows;
     pages = Math.max(1, Math.ceil(all.length / per));
     sheet = Math.min(sheet, pages - 1);
-    all.slice(sheet * per, (sheet + 1) * per).forEach(({ card, copy }, i) => {
-      lay(piece(`m/${keyOf(card, copy.id)}`, card, copy, () => put(card, copy)), { x: grid.x + (i % across + 0.5) * w, y: grid.y + (Math.floor(i / across) + 0.5) * h, scale });
+    all.slice(sheet * per, (sheet + 1) * per).forEach((thing, i) => {
+      const spot = { x: grid.x + (i % across + 0.5) * w, y: grid.y + (Math.floor(i / across) + 0.5) * h, scale };
+      if ("card" in thing) { lay(piece(`m/${keyOf(thing.card, thing.copy.id)}`, thing, () => put(thing)), spot); return; }
+      const one = piece(`f/${thing.kind}`, thing, () => putPiece(thing.kind, false));
+      if (!one.count) {
+        one.count = label("", 60, { fontWeight: "900", fill: COLORS.teal, stroke: { color: COLORS.space, width: 8 } });
+        one.count.anchor.set(1, 0);
+        one.count.position.set(CARD_WIDTH / 2 - 14, -CARD_HEIGHT / 2 + 8);
+        one.node.addChild(one.count);
+      }
+      one.count.text = `×${left(thing.kind)}`;
+      lay(one, spot);
     });
     for (const one of pieces.filter(({ key }) => !wanted.has(key))) { one.node.destroy({ children: true }); }
     pieces = pieces.filter(({ key }) => wanted.has(key));
@@ -215,7 +270,7 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
     next.set("›", sheet < pages - 1);
     pageText.text = `${sheet + 1} of ${pages}`;
     empty.visible = !over && all.length === 0;
-    empty.text = filter === null ? "You have no cards to spare. Those in your deck stay with you" : "None of these to spare";
+    empty.text = filter === "furniture" ? pieceKinds.length ? "All your furniture is in the trade" : "No furniture in your inventory. What stands in a room has to be packed up first" : filter === null ? "You have no cards to spare. Those in your deck stay with you" : "None of these to spare";
     write();
   }
   function write() {
@@ -229,18 +284,23 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
       signs[i].text = over ? "" : ready[i] ? "Agreed" : "";
       signs[i].style.fill = sideColor(i === 1);
     });
-    hints[0].visible = !over && view.theirs.length === 0;
+    const gave = [view.theirs.length + view.furniture[1].length, mine.length + pieceKinds.length];
+    hints[0].visible = !over && !gave[0];
     hints[0].text = `${name} hasn't put anything in yet`;
-    hints[1].visible = !over && mine.length === 0;
-    hints[1].text = "Tap one of your cards to put it in";
-    if (over) { hints.forEach((hint, i) => { hint.visible = (i ? over.got : over.gave).length === 0; hint.text = "Nothing"; }); }
-    const waits = quiet < TRADE_PAUSE_MS / 1000, nothing = !mine.length && !view.theirs.length;
+    hints[1].visible = !over && !gave[1];
+    hints[1].text = "Tap a card or a piece of furniture to put it in";
+    if (over) { hints.forEach((hint, i) => { hint.visible = (i ? over.got : over.gave).length + over.furniture[1 - i].length === 0; hint.text = "Nothing"; }); }
+    const waits = quiet < TRADE_PAUSE_MS / 1000, nothing = !gave[0] && !gave[1];
     if (over) { accept.set("Done", true, "primary"); } else if (view.ready[0]) { accept.set("Wait, not yet", true, "quiet"); } else {
-      accept.set(!mine.length && view.theirs.length ? "Take the present" : mine.length && !view.theirs.length ? "Give it away for nothing" : "Agree to this trade", !waits && !nothing, "primary");
+      accept.set(!gave[1] && gave[0] ? "Take the present" : gave[1] && !gave[0] ? "Give it away for nothing" : "Agree to this trade", !waits && !nothing, "primary");
     }
-    if (over) { say("Your cards are in your collection", COLORS.muted); return; }
+    if (over) {
+      const cards = over.got.length > 0, furniture = over.furniture[0].length > 0;
+      say(cards && furniture ? "The cards are in your collection, the furniture is in your inventory" : furniture ? "The furniture is in your inventory. Put it in a room of yours" : cards ? "Your cards are in your collection" : "How kind of you", COLORS.muted);
+      return;
+    }
     if (view.note) { say(view.note, COLORS.danger); return; }
-    say(nothing ? "Up to 6 cards each" : view.ready[0] ? `Waiting for ${name} to agree` : view.ready[1] ? `${name} agrees. What about you?` : "The cards change hands when both agree", view.ready[1] ? COLORS.lamp : COLORS.muted);
+    say(nothing ? `Up to ${TRADE_MAX} things each, cards and furniture` : view.ready[0] ? `Waiting for ${name} to agree` : view.ready[1] ? `${name} agrees. What about you?` : "It all changes hands when both agree", view.ready[1] ? COLORS.lamp : COLORS.muted);
   }
 
   function layout(width: number, height: number, scale = pixels) {
@@ -286,7 +346,7 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
     status.scale.set(Math.min(zoom, side.width / Math.max(1, status.width)));
     status.position.set(middle, foot + 16 * zoom);
     accept.position.set(middle - 160 * zoom, foot + 30 * zoom);
-    const chip = Math.min(74, (grid.width - 5 * 8) / 6);
+    const chip = Math.min(74, (grid.width - (chips.length - 1) * 8) / chips.length);
     chips.forEach(({ node, redraw }, i) => { node.position.set(grid.x + i * (chip + 8), grid.y - 50); redraw(chip); });
     const under = grid.y + grid.height + 8;
     previous.position.set(grid.x + grid.width / 2 - 110, under);
@@ -325,13 +385,15 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
         filter = null;
         sheet = 0;
         mine = [];
+        pieceKinds = [];
         audio.play("cardFlip");
       }
       if (opening || view.rev !== nextView.rev) { quiet = 0; }
-      if (!opening && nextView.theirs.length > view.theirs.length) { audio.play("cardPlay", { volume: 0.5 }); }
+      if (!opening && nextView.theirs.length + nextView.furniture[1].length > view.theirs.length + view.furniture[1].length) { audio.play("cardPlay", { volume: 0.5 }); }
       if (!opening && nextView.ready[1] && !view.ready[1]) { audio.play("revealUncommon"); }
       view = nextView;
       mine = view.mine.map(({ card, copy }) => ({ card, id: copy.id }));
+      pieceKinds = [...view.furniture[0]];
       layout(size.width, size.height);
     },
     /** It's over. Returns what to tell the player when nothing was traded. */
@@ -389,12 +451,23 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
       }
       big.visible = reading !== null;
       if (reading) {
-        const { card, copy, x } = reading, scale = Math.min(1.15, (size.height - 110) / CARD_HEIGHT, (size.width * (tall ? 0.8 : 0.42)) / CARD_WIDTH);
-        bigCard.show(card, copy);
-        bigCard.scale.set(scale * caseFit(copy));
-        const owned = profile.cards[card] ?? 0;
-        bigNote.text = `${copy.graded ? `Grade ${copy.grade}, ${gradeName(copy.grade)}` : "No grade yet"}\n${owned ? `You have ${owned}${profile.decks.some((deck) => takes(deck, card)) ? ", in your decks too" : ""}` : "You don't have this card yet"}`;
-        bigNote.style.fill = copy.graded ? gradeColor(copy.grade) : COLORS.text;
+        const { thing, x } = reading, scale = Math.min(1.15, (size.height - 110) / CARD_HEIGHT, (size.width * (tall ? 0.8 : 0.42)) / CARD_WIDTH);
+        bigCard.visible = "card" in thing;
+        bigPiece.visible = !bigCard.visible;
+        if ("card" in thing) {
+          const { card, copy } = thing;
+          bigCard.show(card, copy);
+          bigCard.scale.set(scale * caseFit(copy));
+          const owned = profile.cards[card] ?? 0;
+          bigNote.text = `${copy.graded ? `Grade ${copy.grade}, ${gradeName(copy.grade)}` : "No grade yet"}\n${owned ? `You have ${owned}${profile.decks.some((deck) => takes(deck, card)) ? ", in your decks too" : ""}` : "You don't have this card yet"}`;
+          bigNote.style.fill = copy.graded ? gradeColor(copy.grade) : COLORS.text;
+        } else {
+          const { kind } = thing, { about, size: [across, deep] } = FURNITURE[kind];
+          if (shownKind !== kind) { for (const child of bigPiece.removeChildren()) { child.destroy({ children: true }); } bigPiece.addChild(furnitureCard(pictures, kind)); shownKind = kind; }
+          bigPiece.scale.set(scale);
+          bigNote.text = `${about}\n${across} by ${deep} tiles. You have ${profile.furniture[kind] ?? 0} in your inventory`;
+          bigNote.style.fill = COLORS.text;
+        }
         bigNote.position.set(0, (CARD_HEIGHT * scale) / 2 + 12);
         const half = (CARD_WIDTH * scale) / 2 + 24;
         big.position.set(tall ? size.width / 2 : x < size.width / 2 ? Math.min(size.width - half, size.width * 0.73) : Math.max(half, size.width * 0.27), size.height / 2 - 20);
@@ -405,7 +478,7 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
 }
 
 /** Someone asks for something, to trade unless `question` says what else: a note at the top of the screen with a yes, a no, and how long there's time. */
-export function createTradeAsk(actions: { answer(guest: string, yes: boolean): void }, { asks: question, yes: agree, no: refuse, seconds } = { asks: "wants to trade cards", yes: "Trade", no: "Not now", seconds: TRADE_ASK_SECONDS }) {
+export function createTradeAsk(actions: { answer(guest: string, yes: boolean): void }, { asks: question, yes: agree, no: refuse, seconds } = { asks: "wants to trade", yes: "Trade", no: "Not now", seconds: TRADE_ASK_SECONDS }) {
   const root = new Container({ visible: false, eventMode: "static" });
   root.on("pointerdown", (e) => e.stopPropagation());
   const back = new Graphics(), left = new Graphics();

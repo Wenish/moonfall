@@ -521,7 +521,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
       return pointed ? table : -1;
     },
 
-    /** Whether this guest, or you without an id, has the hands free to trade cards. */
+    /** Whether this guest, or you without an id, has the hands free to trade. */
     free(id = myId): boolean { const s = state?.guests.get(id); return !!s && s.table === -1 && !s.away && !s.trading && !s.pack; },
     /** The guest standing next to you who could trade, or null. */
     neighbor(): string | null {

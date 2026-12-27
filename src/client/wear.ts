@@ -323,7 +323,7 @@ export const CASE_EDGE = 32;
 /** How much smaller to draw a card so its case takes about the room of a card without one. */
 export const caseFit = (copy: Copy | null) => (copy?.graded ? (W + 12) / (W + CASE_EDGE * 2) : 1);
 /** The clear case around a graded card, around its middle, with the grade on top. */
-export function drawCase({ grade }: Copy): Graphics {
+export function drawCase({ grade }: Copy): Container {
   const color = gradeColor(grade), x = -W / 2 - 13, y = -H / 2 - 13;
   const g = new Graphics();
   g.roundRect(x, y, W + 26, H + 26, 26).stroke({ width: 13, color: 0xffffff, alpha: 0.2 });
@@ -335,6 +335,7 @@ export function drawCase({ grade }: Copy): Graphics {
   const number = label(String(grade), 42, { fontWeight: "900", fill: color });
   number.anchor.set(0.5);
   number.position.set(0, y + 12);
-  g.addChild(number);
-  return g;
+  const node = new Container();
+  node.addChild(g, number);
+  return node;
 }

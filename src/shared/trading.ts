@@ -1,9 +1,10 @@
 import { isCard, sellable, type Profile } from "./collection.js";
+import { isFurniture, takeFurniture } from "./furniture.js";
 import { newId, WEAR_LOOKS, type Copy } from "./grading.js";
 
-/** Trading cards between two guests of the café. What a trade changes is saved by `swapCards` in `src/profiles.ts`. */
+/** Trading cards and furniture between two guests on a floor. What a trade changes is saved by `swapGoods` in `src/profiles.ts`. */
 
-/** The most cards each side can put in one trade. */
+/** The most each side can put in one trade: each copy of a card and each piece of furniture is one. */
 export const TRADE_MAX = 6;
 /** How long a guest can answer when they're asked to trade. */
 export const TRADE_ASK_SECONDS = 20;
@@ -14,7 +15,9 @@ export const TRADE_PAUSE_MS = 1200;
 
 /** One copy of a card, as its owner offers it. */
 export interface Offered { card: string; id: number; }
-/** The same as both sides see it. For the other side `id` only says how it's worn. */
+/** All that one side puts in. Furniture comes from the inventory, by its kind, once for each piece. */
+export interface Offer { cards: Offered[]; furniture: string[]; }
+/** A copy as both sides see it. For the other side `id` only says how it's worn. */
 export interface TradeCard { card: string; copy: Copy; }
 /** What one of the two sees of their trade. `ready` is who agreed, themselves first. */
 export interface TradeView {
@@ -25,19 +28,23 @@ export interface TradeView {
   rev: number;
   mine: TradeCard[];
   theirs: TradeCard[];
+  /** The furniture in it, their own first. */
+  furniture: [string[], string[]];
   ready: [boolean, boolean];
   /** Something to tell them. */
   note?: string;
 }
 /** How it ended: with what changed hands, or why it didn't happen. */
-export type TradeEnd = { got: TradeCard[]; gave: TradeCard[] } | { reason: string };
+export type TradeEnd = { got: TradeCard[]; gave: TradeCard[]; /** What they got and gave of it. */ furniture: [string[], string[]] } | { reason: string };
 
 /** What a client says it offers, or null when that's nonsense. */
-export function readOffer(data: unknown): Offered[] | null {
-  if (!Array.isArray(data) || data.length > TRADE_MAX) { return null; }
-  const offer = data.map((item) => ({ card: item?.card, id: item?.id }));
-  if (!offer.every(({ card, id }) => isCard(card) && Number.isInteger(id))) { return null; }
-  return new Set(offer.map(({ card, id }) => `${card}/${id}`)).size === offer.length ? offer : null;
+export function readOffer(data: any): Offer | null {
+  // pages from before furniture could be traded don't name any
+  const { cards, furniture = [] } = data ?? {};
+  if (!Array.isArray(cards) || !Array.isArray(furniture) || cards.length + furniture.length > TRADE_MAX || !furniture.every(isFurniture)) { return null; }
+  const copies: Offered[] = cards.map((item) => ({ card: item?.card, id: item?.id }));
+  if (!copies.every(({ card, id }) => isCard(card) && Number.isInteger(id))) { return null; }
+  return new Set(copies.map(({ card, id }) => `${card}/${id}`)).size === copies.length ? { cards: copies, furniture: [...furniture] } : null;
 }
 
 /** The part of an offer its owner can really give away: copies they have, and not the ones their decks need. */
@@ -50,6 +57,12 @@ export function givable(profile: Profile, offer: Offered[]): TradeCard[] {
     copies.push(copy);
     return [{ card, copy }];
   });
+}
+
+/** The furniture of an offer that's really in its owner's inventory. */
+export function givableFurniture({ furniture }: Pick<Profile, "furniture">, kinds: string[]): string[] {
+  const left = { ...furniture };
+  return kinds.filter((kind) => isFurniture(kind) && takeFurniture(left, kind));
 }
 
 /** A copy for its new owner. It looks the same, and only gets another id when they have one with that id already. */
