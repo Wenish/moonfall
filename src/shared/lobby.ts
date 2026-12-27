@@ -92,7 +92,18 @@ export const WALK_SPEED = 3.2;
 
 export interface Spot { x: number; z: number; }
 /** `dx` and `dz` are the direction held on the keyboard. Otherwise it walks to its goal, if it has one. */
-export interface Walker extends Spot { dx: number; dz: number; goal: Spot | null; }
+export interface Walker extends Spot {
+  dx: number; dz: number; goal: Spot | null;
+  /** The corners still ahead on the way to that goal, in a room with furniture. `src/shared/home.ts` keeps it. */
+  way?: { goal: Spot; place: Place; corners: Spot[] };
+}
+/** Somewhere to walk around in: the café, or a room with its furniture. */
+export interface Place {
+  /** The nearest place someone can stand. */
+  clear(spot: Spot): Spot;
+  /** Walks for `dt` seconds. */
+  step(w: Walker, dt: number): void;
+}
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 export const distance = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -173,3 +184,5 @@ export function step(w: Walker, dt: number) {
   }
   Object.assign(w, clearSpot(next));
 }
+
+export const CAFE_PLACE: Place = { clear: clearSpot, step };
