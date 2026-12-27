@@ -249,14 +249,14 @@ export function powerOf(match: Match, m: Monster): number {
   const side = match.sides[m.owner];
   let power = CARDS[m.card].power + m.bonus + m.grown + m.surge;
   if (side.polished.includes(baseOf(m.card))) { power++; }
-  if (hasCharm(side, "crown")) { power++; }
+  if (hasCharm(side, "crown") || hasCharm(side, "foe-far")) { power++; }
   if (m.gear) { power += CARDS[m.gear].power; }
   if (m.zone !== DOCK) {
     if (match.turn !== m.owner) { power += abilityOf(m, "shell"); }
     if (match.moons[m.zone].shadow & (1 << m.owner)) { power += 2; }
     const others = match.monsters.filter((o) => o !== m && o.owner === m.owner);
     const beside = others.filter((o) => o.zone === m.zone);
-    if (beside.length > 0) { power += abilityOf(m, "formation"); } else if (hasCharm(side, "anchor")) { power += 2; }
+    if (beside.length > 0) { power += abilityOf(m, "formation"); } else if (hasCharm(side, "anchor")) { power++; }
     if (match.turn !== m.owner && (hasCharm(side, "umbrella") || hasCharm(side, "foe-walls"))) { power++; }
     power += beside.filter((o) => o.card === "mosshara-marshal").length;
     if (m.card === "mosshara-bear") { power += others.length; }
@@ -1100,7 +1100,7 @@ const CHARM_EFFECTS: Record<string, (match: Match, seat: number, events: GameEve
   key: (match, seat) => { match.sides[seat].score++; return true; },
   hourglass: (_match, _seat, _events, self) => onOne(self, ready),
   radio: (match, seat) => match.sides[seat].echo = true,
-  greenhouse: (match, seat, events) => sprout(match, seat, events),
+  greenhouse: (match, seat, events) => !allOf(match, seat).some(({ zone }) => zone === DOCK) && sprout(match, seat, events),
 
   "foe-furnace": (match, seat, events) => {
     const enemies = allOf(match, other(seat)).filter((m) => m.zone !== DOCK);
@@ -1108,11 +1108,7 @@ const CHARM_EFFECTS: Record<string, (match: Match, seat: number, events: GameEve
     return enemies.length > 0;
   },
   "foe-feathers": (match, seat, _events, self) => onOne(byPower(match, at(match, self.zone, other(seat)))[0], daze),
-  "foe-bloom": (match, seat) => {
-    const friends = byPower(match, allOf(match, seat));
-    for (const m of new Set([friends[0], friends.at(-1)])) { if (m) { boost(m, 1); } }
-    return friends.length > 0;
-  },
+  "foe-bloom": (match, seat) => onOne(byPower(match, allOf(match, seat)).at(-1), (m) => boost(m, 1)),
   "foe-curse": (match, seat) => onOne(byPower(match, foes(match, seat))[0], (m) => weaken(m, 1)),
   "foe-swarm": (match, seat, events) => charmHit(match, seat, 2, events),
   "foe-refill": (match, seat) => { match.sides[seat].energy += 2; draw(match, seat); return true; },

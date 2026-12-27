@@ -47,7 +47,7 @@ const LIST: Charm[] = [
   { id: "bell", name: "Counter Bell", rarity: "uncommon", when: "felled", once: true, text: "The first time each turn an enemy is destroyed: Gain 2 energy." },
   { id: "fang", name: "Wolf Fang", rarity: "uncommon", when: "felled", once: true, text: "The first time each turn an enemy is destroyed: Give your strongest monster {boost:1}." },
   { id: "umbrella", name: "Paper Umbrella", rarity: "uncommon", text: "Your monsters on moons have +1 Power during the enemy's turn." },
-  { id: "anchor", name: "Moon Anchor", rarity: "uncommon", text: "Your monsters have +2 Power while they're alone on a moon." },
+  { id: "anchor", name: "Moon Anchor", rarity: "uncommon", text: "Your monsters have +1 Power while they're alone on a moon." },
   { id: "ink", name: "Ink Bottle", rarity: "uncommon", when: "attacking", once: true, text: "The first time each turn you attack: Give the strongest enemy there {weaken:1}." },
   { id: "kettle", name: "Singing Kettle", rarity: "uncommon", when: "turnStart", text: "Start of Turn: Deal 1 damage to the strongest enemy." },
   { id: "spring", name: "Clock Spring", rarity: "uncommon", when: "casting", once: true, text: "The first time each turn you play a Trick: {ready} your weakest monster." },
@@ -59,13 +59,13 @@ const LIST: Charm[] = [
   { id: "key", name: "Crescent Key", rarity: "boss", when: "begin", text: "Start of Fight: You have 1 point already." },
   { id: "hourglass", name: "Broken Hourglass", rarity: "boss", when: "played", text: "{ready} every monster you play." },
   { id: "radio", name: "Shell Radio", rarity: "boss", when: "turnStart", text: "The first Trick you play in each of your turns happens twice." },
-  { id: "greenhouse", name: "Greenhouse", rarity: "boss", when: "turnEnd", text: "End of Turn: Put 1 Thornling in your dock." },
+  { id: "greenhouse", name: "Greenhouse", rarity: "boss", when: "turnEnd", text: "End of Turn: If your dock is empty, put 1 Thornling there." },
   { id: "lantern", name: "Big Lantern", rarity: "boss", text: "Your lantern holds 10 more Light, and gets them now." },
 
   // --- what enemies have ---
   { id: "foe-furnace", name: "Furnace", rarity: "foe", when: "turnStart", text: "At the start of its turn, it deals 1 damage to all your monsters on moons." },
   { id: "foe-feathers", name: "Blinding Feathers", rarity: "foe", when: "attacking", once: true, text: "The first time each turn it attacks, your strongest monster there gets {daze}." },
-  { id: "foe-bloom", name: "Endless Spring", rarity: "foe", when: "turnEnd", text: "At the end of its turn, its strongest and its weakest monster get {boost:1}." },
+  { id: "foe-bloom", name: "Endless Spring", rarity: "foe", when: "turnEnd", text: "At the end of its turn, its weakest monster gets {boost:1}." },
   { id: "foe-curse", name: "Old Curse", rarity: "foe", when: "turnEnd", text: "At the end of its turn, your strongest monster gets {weaken:1}." },
   { id: "foe-swarm", name: "The Swarm", rarity: "foe", when: "destroyed", text: "When 1 of its monsters is destroyed, your strongest monster takes 2 damage." },
   { id: "foe-refill", name: "Free Refills", rarity: "foe", when: "turnStart", text: "At the start of its turn, it draws 1 card more and gets 2 more energy." },
@@ -76,6 +76,7 @@ const LIST: Charm[] = [
   { id: "foe-plates", name: "Riveted Plates", rarity: "foe", when: "played", text: "Every monster it plays gets {armor:1}." },
   { id: "foe-feast", name: "Night Feast", rarity: "foe", when: "felled", once: true, text: "The first time each turn 1 of your monsters is destroyed, its strongest monster gets {boost:1}." },
   { id: "foe-battery", name: "Full Batteries", rarity: "foe", when: "turnStart", text: "At the start of its turn, it gets 1 more energy." },
+  { id: "foe-far", name: "Far Moon", rarity: "foe", text: "Its monsters have +1 Power." },
   { id: "foe-tide", name: "Undertow", rarity: "foe", when: "turnStart", text: "At the start of its turn, your weakest monster on a moon goes back to your dock." },
 ];
 

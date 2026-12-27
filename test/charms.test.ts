@@ -57,7 +57,7 @@ const PROOFS: Record<string, () => void> = {
   bell() { const m = table(["bell"]); m.sides[0].energy = 3; put(m, 1, "cafe-m2", DOCK, { damage: 2 }); play(m, "cindra-rain"); assert.strictEqual(m.sides[0].energy, 2); },
   fang() { const m = table(["fang"]), mine = put(m, 0, "cafe-m3"); put(m, 1, "cafe-m2", DOCK, { damage: 2 }); put(m, 1, "cafe-m2", DOCK, { damage: 2 }); play(m, "cindra-rain"); assert.strictEqual(mine.bonus, 1, "once, for two of them"); },
   umbrella() { const m = table(["umbrella"]), mine = put(m, 0, CHICK, 0), home = put(m, 0, CHICK); assert.strictEqual(powerOf(m, mine), 2); pass(m); assert.deepStrictEqual([powerOf(m, mine), powerOf(m, home)], [3, 2]); },
-  anchor() { const m = table(["anchor"]), mine = put(m, 0, CHICK, 0); assert.strictEqual(powerOf(m, mine), 4); put(m, 0, CHICK, 0); assert.strictEqual(powerOf(m, mine), 2); },
+  anchor() { const m = table(["anchor"]), mine = put(m, 0, CHICK, 0); assert.strictEqual(powerOf(m, mine), 3); put(m, 0, CHICK, 0); assert.strictEqual(powerOf(m, mine), 2); },
   ink() { const m = table(["ink"]), foe = put(m, 1, "cafe-m5", 0), mine = [put(m, 0, CHICK), put(m, 0, CHICK)]; for (const { id } of mine) { move(m, id, 0); } assert.strictEqual(foe.bonus, -1); },
   kettle() { const m = fresh(["kettle"]), foe = put(m, 1, "cafe-m5"); startTurn(m); assert.strictEqual(foe.damage, 1); },
   spring() { const m = table(["spring"]), mine = put(m, 0, "cafe-m2", DOCK, { tired: true }); play(m, "vitrix-charts"); assert.strictEqual(movesLeft(mine), 1); },
@@ -67,11 +67,17 @@ const PROOFS: Record<string, () => void> = {
   key() { const m = fresh(["key"]); startTurn(m); assert.strictEqual(m.sides[0].score, 1); },
   hourglass() { const m = table(["hourglass"]); play(m, "cafe-m2"); play(m, "cafe-m2"); assert.ok(m.monsters.every((o) => movesLeft(o) === 1)); },
   radio() { const m = table(["radio"]), foe = put(m, 1, "cafe-m6"); play(m, "cindra-fry", { monster: foe.id }); assert.strictEqual(foe.damage, 2); play(m, "cindra-fry", { monster: foe.id }); assert.strictEqual(foe.damage, 3); },
-  greenhouse() { const m = table(["greenhouse"]); finishTurn(m); assert.deepStrictEqual(m.monsters.map(({ card }) => card), ["mosshara-m1"]); },
+  greenhouse() {
+    const m = table(["greenhouse"]);
+    finishTurn(m);
+    assert.deepStrictEqual(m.monsters.map(({ card }) => card), ["mosshara-m1"]);
+    startTurn(m); pass(m);
+    assert.strictEqual(m.monsters.length, 1, "there's one in the dock already");
+  },
 
   "foe-furnace"() { const m = table([], ["foe-furnace"]), there = put(m, 0, "cafe-m3", 0), home = put(m, 0, "cafe-m3"); pass(m); assert.deepStrictEqual([there.damage, home.damage], [1, 0]); },
   "foe-feathers"() { const m = table([], ["foe-feathers"]), mine = put(m, 0, "cafe-m5", 0), foe = put(m, 1, "cafe-m5"); pass(m); move(m, foe.id, 0); assert.ok(mine.dazed); },
-  "foe-bloom"() { const m = table([], ["foe-bloom"]), foes = [CHICK, "cafe-m2", "cafe-m6"].map((card) => put(m, 1, card)); pass(m); finishTurn(m); assert.deepStrictEqual(foes.map(({ bonus }) => bonus), [1, 0, 1]); },
+  "foe-bloom"() { const m = table([], ["foe-bloom"]), foes = [CHICK, "cafe-m2", "cafe-m6"].map((card) => put(m, 1, card)); pass(m); finishTurn(m); assert.deepStrictEqual(foes.map(({ bonus }) => bonus), [1, 0, 0]); },
   "foe-curse"() { const m = table([], ["foe-curse"]), mine = put(m, 0, "cafe-m5"); pass(m); finishTurn(m); assert.strictEqual(mine.bonus, -1); },
   "foe-swarm"() { const m = table([], ["foe-swarm"]), mine = put(m, 0, "cafe-m5"); put(m, 1, CHICK, DOCK, { damage: 1 }); play(m, "cindra-rain"); assert.strictEqual(mine.damage, 2); },
   "foe-refill"() { const m = table([], ["foe-refill"]); pass(m); assert.deepStrictEqual([m.sides[1].hand.length, m.sides[1].energy], [2, 5]); },
@@ -82,6 +88,7 @@ const PROOFS: Record<string, () => void> = {
   "foe-plates"() { const m = table([], ["foe-plates"]); pass(m); m.sides[1].energy = 9; play(m, "cafe-m2", {}, 1); assert.strictEqual(last(m).armor, 1); },
   "foe-feast"() { const m = table([], ["foe-feast"]), foe = put(m, 1, "cafe-m5"); put(m, 0, CHICK, DOCK, { damage: 2 }); play(m, "vitrix-charts"); assert.strictEqual(foe.bonus, 1); },
   "foe-battery"() { const m = table([], ["foe-battery"]); pass(m); assert.strictEqual(m.sides[1].energy, 4); },
+  "foe-far"() { const m = table([], ["foe-far"]), foe = put(m, 1, CHICK), mine = put(m, 0, CHICK); assert.deepStrictEqual([powerOf(m, foe), powerOf(m, mine)], [3, 2]); },
   "foe-tide"() { const m = table([], ["foe-tide"]), weak = put(m, 0, CHICK, 0), strong = put(m, 0, "cafe-m5", 1); pass(m); assert.deepStrictEqual([weak.zone, strong.zone], [DOCK, 1]); },
 };
 /** Charms that only matter between fights. */

@@ -1,0 +1,326 @@
+import assert from "assert";
+import { playTurn } from "../src/shared/bot.js";
+import { CARDS, PLANET_IDS, baseOf } from "../src/shared/cards.js";
+import { CHARMS } from "../src/shared/charms.js";
+import { freshProfile, isCard, isEnergy } from "../src/shared/collection.js";
+import { ENCOUNTERS, effectWords } from "../src/shared/encounters.js";
+import { FOES, foesOf } from "../src/shared/foes.js";
+import {
+  CAMPFIRE, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, START_LIGHT, campfireLight, canBring, canPolish, createRun, daySeed, dealFight, decide, endFight, firstCards,
+  goalOf, isRun, payNight, placeOf, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
+} from "../src/shared/night.js";
+import { startTurn } from "../src/shared/rules.js";
+
+const OWN = { card: "cafe-m3", look: "" };
+const start = (seed: number, level = 0, planet = PLANET_IDS[seed % 4]) => createRun({ seed, level, crew: [{ planet, own: OWN }] });
+/** Decides about everything that's open: always the same pick, or nothing. */
+function settle(run: Run, pick = 0) {
+  for (let i = 0; run.crew.some(({ tasks }) => tasks.length); i++) {
+    assert.ok(i < 100, `stuck at ${JSON.stringify(run.crew.map(({ tasks }) => tasks[0]))}`);
+    const seat = run.crew.findIndex(({ tasks }) => tasks.length), [task] = run.crew[seat].tasks;
+    const last = task.kind === "encounter" ? ENCOUNTERS[task.id].choices.length - 1 : task.kind === "trader" || task.kind === "deck" ? -1 : 0;
+    if (decide(run, seat, { pick })) { assert.strictEqual(decide(run, seat, { pick: last }), undefined, JSON.stringify(task)); }
+  }
+}
+/** Walks a whole run and wins every fight without a scratch. `turn` picks the way. */
+function walk(run: Run, turn: (step: number, ways: number[]) => number, each: (run: Run) => void = () => {}): Run {
+  for (let step = 0; !run.over; step++) {
+    settle(run);
+    const ways = roads(run);
+    assert.ok(ways.length, "there's always a way");
+    assert.strictEqual(travel(run, ways[turn(step, ways) % ways.length]), undefined);
+    each(run);
+    if (run.foe) { assert.ok(endFight(run, true, 0) > 0); }
+  }
+  return run;
+}
+/** A run standing in front of this decision. */
+function facing(task: Task, options: { charms?: string[]; level?: number; dust?: number; light?: number } = {}): Run {
+  const run = start(1, options.level);
+  run.crew[0].tasks = [task];
+  run.crew[0].dust = options.dust ?? run.crew[0].dust;
+  run.charms.push(...(options.charms ?? []));
+  run.light = options.light ?? run.light;
+  return run;
+}
+/** A run in a fight with this enemy. */
+function fighting(foe: string, options: { level?: number; stop?: number; way?: number[] } = {}): Run {
+  const run = start(1, options.level);
+  run.crew[0].tasks = [];
+  return Object.assign(run, { foe, stop: options.stop ?? 0, way: options.way ?? [0, 0] });
+}
+
+describe("The Long Night", () => {
+  it("has enemies, encounters and charms that hold together", () => {
+    for (const { id, deck, later = [], ace, charms, second, portrait, kind, line } of Object.values(FOES)) {
+      for (const card of [...deck, ...later, ...(ace ? [ace] : [])]) { assert.ok(isCard(card) && !isEnergy(CARDS[card]), `${id}: ${card}`); }
+      for (const charm of [...charms, ...(second ? [second] : [])]) { assert.strictEqual(CHARMS[charm]?.rarity, "foe", `${id}: ${charm}`); }
+      assert.ok(portrait === "barista" || CARDS[portrait]?.type === "monster", `${id}: ${portrait}`);
+      assert.ok(line && deck.length >= 10, id);
+      assert.strictEqual(charms.length > 0 && !!second, kind !== "fight", `${id}: strong enemies have a rule, others don't`);
+    }
+    for (const planet of [...PLANET_IDS, null]) {
+      assert.ok(foesOf("fight", planet).length >= 3 && foesOf("elite", planet).length >= 2 && foesOf("boss", planet).length >= 1, String(planet));
+    }
+    for (const { id, choices } of Object.values(ENCOUNTERS)) {
+      assert.ok(choices.length >= 2 && choices.length <= 3, id);
+      for (const { does, chance, else: or, afterElse, after } of choices) {
+        assert.ok(after && (chance === undefined) === !or && !or === !afterElse, id);
+        for (const { card } of [does, or ?? {}]) { assert.ok(!card || isCard(card), id); }
+        assert.ok(!/undefined|NaN/.test(effectWords(does)), id);
+      }
+      assert.strictEqual(whyNotChoice({ light: 1, most: 1 }, 0, choices.at(-1).does), null, `${id}: the last choice always works`);
+    }
+    assert.strictEqual(LEVEL_RULES.length, LEVELS);
+  });
+
+  it("starts with ten cards of the planet and the café, one's own card and a charm to pick", () => {
+    for (const planet of PLANET_IDS) {
+      const run = start(3, 0, planet), [who] = run.crew;
+      assert.deepStrictEqual(who.deck, [...firstCards(planet), OWN.card]);
+      assert.strictEqual(firstCards(planet).length, 10);
+      for (const id of firstCards(planet)) { assert.ok(canBring(id, planet) && CARDS[id].rarity === "common", id); }
+      assert.strictEqual(run.light, START_LIGHT);
+      assert.ok(who.tasks[0].kind === "charm" && new Set(who.tasks[0].charms).size === 3);
+      assert.deepStrictEqual(roads(run), [], "the charm comes first");
+    }
+    assert.ok(!canBring("vitrix-m1", "cindra") && !canBring("cindra-e1", "cindra") && !canBring("nope", "cindra") && !canBring(null, "cindra") && !canBring("toString", "cindra"));
+  });
+
+  it("can be walked to its end on every way, with a campfire before each boss and fights that can't be avoided", () => {
+    const coins: number[] = [], places = new Set<PlaceKind>();
+    for (let seed = 0; seed < 300; seed++) {
+      const run = start(seed), stops = run.stops.map(({ planet }) => planet);
+      assert.ok(stops[2] === null && stops[0] && stops[1] && stops[0] !== stops[1]);
+      for (const { steps, boss, planet } of run.stops) {
+        assert.strictEqual(steps.length, 7);
+        assert.ok(steps[0].every(({ kind }) => kind === "fight") && steps[5].every(({ kind }) => kind === "campfire") && steps[6].length === 1 && steps[6][0].kind === "boss");
+        assert.ok(steps[0].length >= 2, "there's something to choose");
+        assert.strictEqual(FOES[boss].planet, planet);
+        steps.slice(0, -1).forEach((row, step) => {
+          for (const { next, lane } of row) {
+            assert.ok(next.length && next.every((to) => steps[step + 1].some((place) => place.lane === to)));
+            // paths don't cross
+            assert.ok(!next.some((to) => to !== lane && step < 5 && row.some((other) => other.lane === to && other.next.includes(lane))));
+          }
+          assert.ok(steps[step + 1].every(({ lane }) => row.some(({ next }) => next.includes(lane))), "no place without a way to it");
+        });
+      }
+      walk(run, (step) => (seed * 7 + step * step) % 5, () => places.add(placeOf(run).kind));
+      assert.strictEqual(run.over, "won");
+      assert.strictEqual(run.won.boss, 3);
+      assert.strictEqual(run.crew[0].planets.length, 2);
+      assert.ok(run.crew[0].deck.every(isCard) && new Set(run.charms).size === run.charms.length);
+      coins.push(run.coins);
+    }
+    assert.strictEqual(places.size, 7);
+    const mean = coins.reduce((sum, n) => sum + n, 0) / coins.length;
+    assert.ok(mean > 230 && mean < 265, `a won run pays about 250 coins, not ${mean}`);
+    assert.ok(Math.min(...coins) >= 175 && Math.max(...coins) <= 340, `${Math.min(...coins)} to ${Math.max(...coins)}`);
+  });
+
+  it("is the same for the same seed, and another for another", () => {
+    const tell = (seed: number) => JSON.stringify(walk(start(seed, 0, "cindra"), (step) => step));
+    assert.strictEqual(tell(5), tell(5));
+    assert.notStrictEqual(tell(5), tell(6));
+    const fight = () => { const run = fighting("enkai"); return JSON.stringify(dealFight(run)); };
+    assert.strictEqual(fight(), fight(), "beginning a fight again brings the same cards");
+    assert.strictEqual(daySeed("2026-12-27", 9), daySeed("2026-12-27", 9));
+    assert.notStrictEqual(daySeed("2026-12-27", 9), daySeed("2026-12-28", 9));
+    assert.notStrictEqual(daySeed("2026-12-27", 9), daySeed("2026-12-27", 8), "nobody can work it out from the date");
+  });
+
+  it("survives being saved, and refuses runs with things that are gone", () => {
+    walk(start(11), (step) => step, (run) => { assert.ok(isRun(JSON.parse(JSON.stringify(run)))); });
+    const broken = (change: (run: Run) => void) => { const run = start(11); change(run); return isRun(run); };
+    assert.ok(!isRun(null) && !isRun({}));
+    assert.ok(!broken((run) => { run.version = 0; }));
+    assert.ok(!broken((run) => { run.foe = "gone"; }));
+    assert.ok(!broken((run) => { run.charms.push("gone"); }));
+    assert.ok(!broken((run) => { run.crew[0].deck.push("gone"); }));
+    assert.ok(!broken((run) => { run.crew[0].tasks = [{ kind: "encounter", id: "gone" }]; }));
+  });
+
+  it("only goes where a way leads, and only when nothing is left to do", () => {
+    const run = start(2);
+    assert.ok(travel(run, run.stops[0].steps[0][0].lane));
+    settle(run);
+    for (const lane of [-1, 3, 0.5, "0", null, undefined, {}]) { assert.ok(travel(run, lane), String(lane)); }
+    const [lane] = roads(run);
+    assert.strictEqual(travel(run, lane), undefined);
+    assert.ok(run.foe && !roads(run).length);
+    assert.ok(travel(run, placeOf(run).next[0]), "not past an enemy");
+    assert.ok(decide(run, 0, { pick: 0 }), "nothing to decide in a fight");
+    endFight(run, true, 2);
+    assert.strictEqual(run.light, START_LIGHT - 2);
+    assert.ok(travel(run, placeOf(run).next[0]), "the reward comes first");
+  });
+
+  it("refuses made-up decisions", () => {
+    const cards = { kind: "cards" as const, cards: ["cindra-m1", "cindra-m2"] };
+    for (const pick of [2, -2, 0.5, "0", null, undefined, NaN, [0]]) {
+      const run = facing({ ...cards }), before = JSON.stringify(run);
+      assert.ok(decide(run, 0, { pick }), String(pick));
+      assert.strictEqual(JSON.stringify(run), before);
+    }
+    const run = facing({ ...cards });
+    assert.ok(decide(run, 1, { pick: 0 }) && decide(run, -1, { pick: 0 }) && decide(run, 0, null));
+    assert.strictEqual(decide(run, 0, { pick: 1 }), undefined);
+    assert.strictEqual(run.crew[0].deck.at(-1), "cindra-m2");
+    assert.ok(decide(run, 0, { pick: 1 }), "once");
+  });
+
+  it("sells what's on the shelf once, for stardust", () => {
+    const shelf = (): Task => ({ kind: "trader", remove: 60, removed: false, cards: [{ id: "cindra-m2", price: 60, sold: false }], charms: [{ id: "lantern", price: 100, sold: false }] });
+    const poor = facing(shelf(), { dust: 59 });
+    assert.ok(decide(poor, 0, { pick: 0, what: "cards" }) && decide(poor, 0, { pick: 0, what: "charms" }) && decide(poor, 0, { pick: 0, what: "remove" }));
+    assert.strictEqual(poor.crew[0].dust, 59);
+    const run = facing(shelf(), { dust: 220 }), [who] = run.crew, size = who.deck.length;
+    assert.strictEqual(decide(run, 0, { pick: 0, what: "charms" }), undefined);
+    assert.deepStrictEqual([run.charms, run.most, run.light], [["lantern"], START_LIGHT + 10, START_LIGHT + 10]);
+    assert.strictEqual(decide(run, 0, { pick: 0, what: "cards" }), undefined);
+    assert.ok(decide(run, 0, { pick: 0, what: "cards" }), "sold");
+    assert.strictEqual(decide(run, 0, { pick: 0, what: "remove" }), undefined);
+    assert.ok(decide(run, 0, { pick: 0, what: "remove" }), "once");
+    assert.deepStrictEqual([who.dust, who.deck.length], [0, size]);
+    assert.strictEqual(decide(run, 0, { pick: -1 }), undefined);
+    assert.strictEqual(who.tasks.length, 0);
+  });
+
+  it("rests or polishes at a campfire, and keeps a deck of at least 8 cards", () => {
+    const run = facing({ kind: "campfire" }, { light: 5 });
+    decide(run, 0, { pick: 0 });
+    assert.strictEqual(run.light, 5 + CAMPFIRE);
+    const full = facing({ kind: "campfire" });
+    decide(full, 0, { pick: 0 });
+    assert.strictEqual(full.light, START_LIGHT, "never more than the lantern holds");
+    assert.strictEqual(campfireLight(facing({ kind: "campfire" }, { charms: ["jar"], level: 6 })), CAMPFIRE - 3 + 5);
+
+    const smith = facing({ kind: "campfire" }), [who] = smith.crew;
+    decide(smith, 0, { pick: 1 });
+    assert.deepStrictEqual(who.tasks, [{ kind: "deck", what: "polish" }]);
+    decide(smith, 0, { pick: 0 });
+    assert.deepStrictEqual(who.polished, [baseOf(who.deck[0])]);
+    who.tasks = [{ kind: "deck", what: "polish" }];
+    assert.ok(decide(smith, 0, { pick: 0 }), "not twice");
+    assert.ok(!canPolish(who, who.deck[0]));
+
+    who.deck.splice(LEAST_CARDS);
+    who.tasks = [{ kind: "deck", what: "remove" }];
+    assert.ok(decide(smith, 0, { pick: 0 }));
+    assert.strictEqual(decide(smith, 0, { pick: -1 }), undefined);
+    assert.strictEqual(who.deck.length, LEAST_CARDS);
+  });
+
+  it("keeps the promises on the buttons of encounters, and never takes the last Light", () => {
+    for (const { id, choices } of Object.values(ENCOUNTERS)) {
+      choices.forEach(({ does, else: or }, pick) => {
+        const poor = facing({ kind: "encounter", id }, { dust: 0, light: 1 });
+        const refused = decide(poor, 0, { pick });
+        assert.strictEqual(!!refused, [does, or ?? {}].some(({ light = 0, dust = 0 }) => light < 0 || dust < 0), `${id} ${pick}`);
+        assert.ok(poor.light >= 1 && poor.crew[0].dust >= 0);
+
+        const run = facing({ kind: "encounter", id }, { dust: 100, light: 15 });
+        assert.strictEqual(decide(run, 0, { pick }), undefined);
+        const [task] = run.crew[0].tasks;
+        assert.ok(task.kind === "encounter" && task.after);
+        const matches = [does, ...(or ? [or] : [])].some(({ light = 0, dust = 0 }) => run.light === 15 + light && run.crew[0].dust === 100 + dust);
+        assert.ok(matches, `${id} ${pick}: ${run.light} Light, ${run.crew[0].dust} stardust`);
+        decide(run, 0, { pick: 0 });
+        settle(run);
+        assert.ok(roads(run).length);
+      });
+    }
+  });
+
+  it("sets up a fight by stop and level", () => {
+    const deal = (foe: string, options = {}) => { const run = fighting(foe, options); return { run, match: dealFight(run) }; };
+    const { run, match } = deal("nest", { way: [0] });
+    assert.strictEqual(goalOf(run), 3, "the first fight is a short one");
+    assert.deepStrictEqual(match.sides.map(({ goal }) => goal), [3, START_LIGHT]);
+    assert.deepStrictEqual(match.sides.map(({ pile }) => 12 - pile.length), [2, 3], "who goes second has 1 more, as in every match");
+    assert.strictEqual(match.dark, 10);
+    startTurn(match);
+    assert.strictEqual(match.turn, 0);
+
+    assert.deepStrictEqual([0, 1, 2].map((stop) => goalOf(fighting("nest", { stop }))), [4, 6, 8]);
+    assert.strictEqual(goalOf(fighting("siege", { level: 1 })), goalOf(fighting("siege")) + 1);
+    assert.strictEqual(goalOf(fighting("enkai", { level: 5 })), goalOf(fighting("enkai", { level: 4 })) + 1);
+    assert.strictEqual(start(1, 3).light, START_LIGHT - 4);
+    assert.strictEqual(deal("nest", { level: 7 }).match.sides[1].pile.length, deal("nest").match.sides[1].pile.length - 1);
+    assert.deepStrictEqual(rulesOf(fighting("siege", { level: 7 })), ["foe-plates"]);
+    assert.deepStrictEqual(rulesOf(fighting("siege", { level: 8 })), ["foe-plates", "foe-spores"]);
+    assert.deepStrictEqual(rulesOf(fighting("enkai", { level: 9 })), ["foe-furnace"]);
+    assert.deepStrictEqual(rulesOf(fighting("enkai", { level: 10 })), ["foe-furnace", "foe-ambush"]);
+    assert.deepStrictEqual(rulesOf(fighting("wraiths", { stop: 2 })), ["foe-far"]);
+    assert.strictEqual(deal("nest", { level: 9 }).match.dark, 8);
+    const cards = (options: object) => { const { sides: [, foe] } = deal("nest", options).match; return foe.deck.length + foe.hand.length; };
+    assert.ok(cards({ level: 2 }) > cards({ level: 1 }), "their better cards");
+  });
+
+  it("brings a boss's own card in its fourth turn, or before", () => {
+    for (const { id, ace } of Object.values(FOES)) {
+      if (!ace) { continue; }
+      const match = dealFight(fighting(id));
+      match.sides[0].goal = match.sides[1].goal = 99;
+      let seen = false;
+      for (let turn = 0; turn < 8 && !seen; turn++) { startTurn(match); seen = match.sides[1].hand.some(({ card }) => card === ace); playTurn(match); }
+      assert.ok(seen, `${id} never shows ${ace}`);
+    }
+  });
+
+  it("ends when the Light is gone, and pays nothing for it", () => {
+    const run = fighting("nest"), profile = freshProfile(), before = JSON.stringify(profile);
+    assert.strictEqual(endFight(run, false, 30), 0);
+    assert.deepStrictEqual([run.over, run.light, roads(run)], ["lost", 0, []]);
+    assert.deepStrictEqual(payNight(profile, run, 0, false, "2026-12-27"), { coins: 0, firstBoss: 0, booster: false });
+    assert.strictEqual(JSON.stringify(profile), before);
+    assert.strictEqual(endFight(run, true, 0), 0, "once is all");
+    const close = fighting("nest");
+    assert.strictEqual(endFight(close, true, START_LIGHT), 0, "nobody walks on without Light");
+  });
+
+  it("pays for each fight, for the first boss of a day and with a booster for each new level", () => {
+    const profile = freshProfile(), { coins, packs } = profile;
+    const pay = (foe: string, stop: number, day: string, level = 0, daily = "") => {
+      const run = Object.assign(fighting(foe, { stop, level }), { day: daily });
+      return payNight(profile, run, endFight(run, true, 1), FOES[foe].kind === "boss", day);
+    };
+    assert.deepStrictEqual(pay("nest", 0, "2026-12-27"), { coins: 10, firstBoss: 0, booster: false });
+    assert.deepStrictEqual(pay("siege", 0, "2026-12-27"), { coins: 20, firstBoss: 0, booster: false });
+    assert.deepStrictEqual(pay("enkai", 0, "2026-12-27"), { coins: 30, firstBoss: NIGHT_COINS.firstBoss, booster: false });
+    assert.deepStrictEqual(pay("enkai", 1, "2026-12-27"), { coins: 45, firstBoss: 0, booster: false });
+    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28", 0, "2026-12-28"), { coins: 70, firstBoss: NIGHT_COINS.firstBoss, booster: false }, "a daily run opens no level");
+    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 70, firstBoss: 0, booster: true });
+    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 70, firstBoss: 0, booster: false });
+    assert.deepStrictEqual(profile.night, { level: 1, beaten: [0], wins: 3, bonus: "2026-12-28" });
+    assert.strictEqual(pay("deathskull", 2, "2026-12-28", LEVELS).booster, true);
+    assert.strictEqual(profile.night.level, LEVELS, "there's no level after the last");
+    assert.deepStrictEqual([profile.coins - coins, profile.packs - packs], [10 + 20 + 90 + 45 + 130 + 70 + 70 + 70, 2]);
+  });
+
+  it("scores who gets further higher, and takes some for beginning a fight again", () => {
+    const at = (change: Partial<Run>) => scoreOf(Object.assign(start(1), change));
+    assert.strictEqual(at({ won: { fight: 0, elite: 0, boss: 0 } }), 0);
+    assert.ok(at({ won: { fight: 3, elite: 0, boss: 1 } }) > at({ won: { fight: 4, elite: 0, boss: 0 } }));
+    const won = { won: { fight: 6, elite: 2, boss: 3 }, over: "won" as const };
+    assert.strictEqual(at({ ...won, light: 10 }) - at({ ...won, light: 8 }), 10);
+    assert.strictEqual(at({ ...won, light: 10 }) - at({ ...won, light: 10, restarts: 2 }), 30);
+    assert.strictEqual(at({ restarts: 5 }), 0);
+  });
+
+  it("never shows the seed or who waits on the way", () => {
+    const run = start(7);
+    run.seed = 987654321;
+    settle(run);
+    travel(run, roads(run)[0]);
+    endFight(run, true, 0);
+    for (const seat of [0, -1]) {
+      const view = viewOf(run, seat), text = JSON.stringify(view);
+      assert.ok(!text.includes("987654321") && !("met" in view) && !("seed" in view));
+      assert.strictEqual(view.task === null, seat === -1);
+      assert.strictEqual(view.crew[0].busy, 1);
+      assert.ok(!("tasks" in view.crew[0]));
+    }
+  });
+});
