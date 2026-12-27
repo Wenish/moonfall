@@ -19,11 +19,12 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - **Watching a booster**: whoever opens a booster stands still and holds it up, and everyone on the floor sees it tremble, rip apart, and each card come up over their head as they turn it over, in the condition it was pulled in. For a super rare they jump around in a pillar of light, with rings and gems circling, and hold the card up large for 9 more seconds. What's in the pack stays a secret until a card is turned over: the server only shows those (`GuestState.pulled`).
 - **Trading**: walk up to a guest and press F or "Trade" over their head, or click them (see Trading).
 - **Card grading**: the counter on the left, with an owl who has a loupe (see Grading).
-- **First steps**: a list at the bottom right shows new guests what there is to do: learn to play, get the starter deck, play a match, open a booster, build a deck, have a card graded, get a coffee, get a room of their own, choose their look and take the advanced lessons. Clicking one walks there. What's done gets a tick, whichever way it was done, and the next one is lit. Nothing waits for it: the X puts it away for good, a "?" in its place brings it back, and it goes by itself once everything is done. Phones only show the next step. Until you walk or take the lesson, the line over Play says what the game is about: capture moons, first to 8 points. It's saved with the profile, and stays away for guests who had a starter deck before there was a list.
+- **First steps**: a list at the bottom right shows new guests what there is to do: learn to play, get the starter deck, play a match, open a booster, build a deck, have a card graded, go into The Long Night, get a coffee, get a room of their own, choose their look and take the advanced lessons. Clicking one walks there. What's done gets a tick, whichever way it was done, and the next one is lit. Nothing waits for it: the X puts it away for good, a "?" in its place brings it back, and it goes by itself once everything is done. Phones only show the next step. Until you walk or take the lesson, the line over Play says what the game is about: capture moons, first to 8 points. It's saved with the profile, and stays away for guests who had a starter deck before there was a list.
 - **Tutorial table**, in the back on the right under a neon question mark: a round against Barista Bot, who explains it (see Tutorial). Everyone gets a round of their own, so it's never taken.
 - **Advanced table**, left of it under a neon exclamation mark: Barista Bot in a scholar's cap teaches five strategic moves (see Advanced lessons). Everyone gets a round of their own here too.
 - **Cashier:** gives you your free starter deck, sells boosters, and buys and sells single cards (see Collecting). "Close" in the corner, Escape or a walking key goes back to the café.
 - **The shelf** behind the counter shows what the cashier has: boosters of each planet and of energy cards on top, and every single card in stock below, in the condition it's in, the most expensive first, with a glowing stand for rares. The three best stand on the counter. Cards graded 8 or more come before all others, on a stand with a halo: teal, and gold with circling sparks for a 10. Up to 3 copies show as a small stack, and pointing at a card tells its name, grade, how many are left and the price. There's room for 25 different cards; the shop screen lists all.
+- **The airlock**, on the right: the way into The Long Night (see there).
 - **Coffee machine**, left of the cashier: walk up to it for a free coffee, an espresso or a cappuccino. It takes 3 seconds to run into a glass cup, and you can't leave until the cup is in your hand. Then you walk freely. Everyone on the floor sees it, and hears it if they're close. Two guests can make one at once, a third waits. It's only for fun: it changes nothing in a match. (Numbers are `COFFEE_TIMES` and `SIPS` in `src/shared/lobby.ts`.)
   - **Espresso** (Space at the machine): drinks itself, in two sips of 2 seconds each, from the 4th second, with a very soft swallow.
   - **Cappuccino** (E at the machine): a larger cup with 20 sips, one for each press of E. The button "Sip" does the same and counts them.
@@ -207,6 +208,37 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 **Controls:** Drag cards and monsters with the mouse. Click a monster of yours to use its Action. Hover to enlarge. On a touchscreen, hold a finger on a card or monster to read it, enlarged as far as fits next to the finger, never under it. Slide sideways to read the next card in the hand, up to pick it up; a monster is picked up by moving the finger. Letting go without that does nothing. Click End turn (Pass in a showdown) or press Space. Space also presses the main button in the café, where E sips a cappuccino and Q drops the cup. Enter opens the chat, everywhere. A rematch is only a click, so a late Space doesn't ask for one.
 
 The Colyseus server owns shuffles, timers, moves and scores. Hands are sent only to their owner.
+
+## The Long Night
+
+Runs against bots, alone, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `foes.ts` (enemies), `charms.ts` and `encounters.ts`.
+
+**The idea:** the moons have gone dark, and you carry a lantern through the night. The points of a match are the damage: yours beat the enemy, and each point they score takes 1 **Light** from you, for the whole run. So it's played like any other match, and every moon you give up hurts until the end.
+
+**The airlock**, on a landing right of the café's floor, opposite the lift, is where it begins. It shows the run that waits for you, with "Go on" and "Give up", or what a new one starts with, and beside it the daily run with its board.
+- **You start** with 25 Light and 10 simple cards: 6 of 1 of the four planets, 4 of the café. One card of your own of that planet or the café comes along, in its condition, and stays yours whatever happens. Whoever has none borrows one. Then you pick 1 of 3 charms.
+- **The map:** three stops, two random planets and then the Far Moon, each with 6 steps and a boss. Paths split and join, and every path ends at the boss, who can be seen from the start. About 11 fights and 40 minutes for a whole run.
+
+| Place | What happens |
+|---|---|
+| Fight | First to 3 points at the very first place, then 4, 6 and 8 at the three stops. Then pick 1 of 3 cards, or none |
+| Strong enemy | 5, 7 and 8 points, and a rule of its own. Brings a charm too, and better cards |
+| Boss | 7, 9 and 10 points and a rule that changes the match. Then 1 of 3 rares and 1 of 3 strong charms. The first boss also brings a second planet, whose cards you find from then on |
+| Trader | Sells 5 cards and 2 charms, and takes a card out of your deck, for stardust. That's what enemies leave behind, and it's only good for this run |
+| Campfire | 8 Light back, or polish a card: +1 Power for a monster, 1 energy less for a Trick or Gear, on all its copies |
+| Encounter | One of 12 short stories with 2 or 3 choices. What each brings and costs is on its button |
+| Treasure | A charm |
+
+- **Your deck** can have any number of copies of a card, which allows what normal matches don't.
+- **Fights** begin with 2 planets on the table for each side. You go first, and there's no clock. From round 10 on the dark takes 1 Light at the start of your turn, then 2, then 3, so nobody can wait forever. There's no last round.
+- **Charms** last the whole run: 33 of them, built on words players know from cards, like "On Trick: Deal 1 damage to the weakest enemy". The rules of enemies are charms on their side. In a fight both stand below the score, and jump when they do something.
+- **Bosses** are Enkai, Tsurumi, Midori and Gasha on their planets, and Deathskull or Barista Bot "after hours" on the Far Moon.
+- **It's saved after every step.** Leaving is fine at any time: the run waits at the airlock. A fight that was left begins again, with the same shuffle. It can only be open in one window.
+- **It ends** when the last boss falls or your Light is gone, with what you beat and what it brought.
+- **Coins**, paid after each fight: 10 for a fight, 20 for a strong enemy, 30, 45 and 70 for the bosses, and 60 more for the first boss of the day. A won run is about 250. People still pay better per minute, on purpose. Lost fights pay nothing, there are no stamps, and levels don't pay more.
+- **Levels:** winning a run opens the next of 10 levels, and brings a free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).
+- **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
+- **Balance:** the bot wins 16% of runs on level 0 and under 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0`). People should do better.
 
 ## Cards
 

@@ -61,7 +61,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
 
   let view: RunView | null = null, fighting = false, met = "", form: Form = "wide", size = { width: 1280, height: 720 }, charmsShown = "";
   /** Looking through the deck, taking a card out at the trader's, and what the last fight brought. */
-  let looking = false, removing = false, news: { title: string; note: string } | null = null, beaten = "", dustBefore = 0;
+  let looking = false, removing = false, news: { title: string; note: string; bonus: string } | null = null, beaten = "", dustBefore = 0;
   /** `show()` was asked for. The run can come a moment later. */
   let shown = false;
   /** What's special about the coins of the last fight, and how many cards are still in the deck during one. */
@@ -80,9 +80,9 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   const none = (text: string) => ({ text, press: () => actions.decide(-1) });
 
   function offerFor(task: Task): Offer {
-    const fresh = news ?? { title: "", note: "" };
+    const fresh = news ?? { title: "", note: "", bonus: "" };
     if (task.kind === "cards") {
-      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note} Pick a card for your deck.` : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none("None of them") };
+      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus} Pick a card for your deck.` : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none("None of them") };
     }
     if (task.kind === "charm") {
       if (task.charms.length === 1) { const [id] = task.charms; return { title: "You found a charm", picture: { make: () => charmBadge(id, 96), height: 96 }, story: `${CHARMS[id].name}\n${plain(id)}`, main: { text: "Take it", press: () => actions.decide(0) } }; }
@@ -149,7 +149,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     return {
       title: over === "won" ? "It's morning" : "Your light went out", picture: { make: () => { const g = new Graphics(); drawLight(g, over === "won" ? 1 : 0, 1, 0); g.scale.set(3); const node = new Container(); node.addChild(g); return node; }, height: 110 },
       note: over === "won" ? "The moons are back, and so are you." : beaten && FOES[beaten] ? `${FOES[beaten].name} was the last one you met.` : undefined,
-      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\nYour score: ${score}` : ""}${news?.note && over === "won" ? `\n${news.note}` : ""}`,
+      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\nYour score: ${score}` : ""}${news?.bonus && over === "won" ? `\n${news.bonus.trim()}` : ""}`,
       main: { text: "Back to the café", press: actions.leave }, none: { text: "Your deck", press: () => { looking = true; arrange(); } },
     };
   }
@@ -209,7 +209,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     /** How the run stands. */
     set(next: RunView) {
       // what a fight brought is seen from what changed
-      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[Math.max(0, next.seat)].dust - dustBefore)} stardust.${bonus}` }; bonus = ""; }
+      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[Math.max(0, next.seat)].dust - dustBefore)} stardust.`, bonus }; bonus = ""; }
       else if (view && next.way.length !== view.way.length) { news = null; }
       if (next.foe) { beaten = next.foe; }
       dustBefore = next.crew[Math.max(0, next.seat)].dust;
@@ -228,7 +228,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       const more = `${first ? ` +${first} coins for your first boss today.` : ""}${booster ? " A free booster waits at the cashier." : ""}`;
       // it's saved while the end of the fight is still shown
       if (!more) { return; }
-      if (news) { news.note += more; if (shown) { arrange(); } } else { bonus = more; }
+      if (news) { news.bonus = more; if (shown) { arrange(); } } else { bonus = more; }
     },
     clear() { view = null; news = null; met = ""; shown = fighting = looking = removing = false; bonus = ""; charmsShown = "?"; root.visible = false; offers.hide(); },
     /** The main thing to do, for Space. */
@@ -248,9 +248,9 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     },
     tick(dt: number) {
       if (armed > 0) { armed -= dt; if (armed <= 0) { leave.set("Leave"); } }
+      offers.tick(dt);
       if (!root.visible) { return; }
       map.tick(dt);
-      offers.tick(dt);
     },
   };
 }

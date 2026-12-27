@@ -9,6 +9,7 @@ import {
   CAMPFIRE, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, START_LIGHT, LENT, campfireLight, canBring, canPolish, createRun, dealFight, decide, endFight, firstCards,
   goalOf, isRun, payNight, placeOf, planetOfDay, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
 } from "../src/shared/night.js";
+import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
 import { startTurn } from "../src/shared/rules.js";
 
 const OWN = { card: "cafe-m3", look: "" };
@@ -319,5 +320,17 @@ describe("The Long Night", () => {
       assert.strictEqual(view.crew[0].busy, 1);
       assert.ok(!("tasks" in view.crew[0]));
     }
+  });
+});
+
+describe("the airlock", () => {
+  it("can be reached from everywhere in the café, and nothing else is there", () => {
+    assert.deepEqual(clearSpot(GATE), GATE);
+    for (const from of [CASHIER, CAFE_LIFT, LESSON, { x: 0, z: 4 }, { x: 5, z: 3.7 }]) {
+      const guest: Walker = { ...clearSpot(from), dx: 0, dz: 0, goal: GATE };
+      for (let i = 0; i < 400 && guest.goal; i++) { step(guest, 0.05); }
+      assert.ok(atGate(guest), `not from ${JSON.stringify(from)}`);
+    }
+    for (const at of [atCafeLift, atLesson, atTactics, atCoffee, atGrader]) { assert.ok(!at(GATE)); }
   });
 });

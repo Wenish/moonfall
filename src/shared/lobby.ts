@@ -44,6 +44,9 @@ export const TABLES = [-0.4, 2.4].flatMap((z) => [-2, 2, -5, 5].map((x) => ({ x,
 /** The lift, on a landing left of the floor: it goes to the furniture store and the players' rooms. */
 export const CAFE_LIFT = { x: -FLOOR.x, z: 1 };
 export const atCafeLift = ({ x, z }: Spot) => x < CAFE_LIFT.x + 0.7 && Math.abs(z - CAFE_LIFT.z) < 0.9;
+/** The airlock, on a landing right of the floor: from there you set out into The Long Night. */
+export const GATE = { x: FLOOR.x, z: 1 };
+export const atGate = ({ x, z }: Spot) => x > GATE.x - 0.7 && Math.abs(z - GATE.z) < 0.9;
 /** Where you order. */
 export const CASHIER = { x: 0, z: FLOOR.back };
 /** Where cards get graded: the counter on the left. */

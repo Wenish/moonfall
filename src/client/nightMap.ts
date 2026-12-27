@@ -196,7 +196,7 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     title.text = `${["First stop", "Second stop", "Last stop"][stop]}: ${planet ? PLANETS[planet].name : "the Far Moon"}`;
     title.style.fill = planet ? mix(PLANETS[planet].color, 0xffffff, 0.35) : COLORS.text;
     title.position.set(size.width / 2, 30);
-    hint.text = roads.length ? (roads.length === 1 && way.length === 6 ? "The boss is waiting" : "Pick where to go") : "";
+    hint.text = roads.length ? (roads.length === 1 && way.length === 6 ? "The boss is waiting" : way.length ? "Pick where to go" : "Pick where to go. Every path ends at the boss") : "";
     hint.position.set(size.width / 2, size.height - 34);
   }
 

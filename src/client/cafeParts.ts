@@ -223,6 +223,28 @@ const ROOM: Part[] = [
 ];
 
 
+/** The airlock out into the night: a heavy round hatch in a brass ring, the dark moon in its window, and a lantern to take along. */
+const BRASS = 0xc08a4a, FLAT: [number, number, number] = [Math.PI / 2, 0, 0];
+const AIRLOCK: Part[] = [
+  ["box", IRON, [0, 0.03, 0], [1.6, 0.06, 0.95], undefined, undefined, "metal"], ["box", BRASS, [0, 0.07, 0.42], [1.3, 0.05, 0.16], undefined, undefined, "metal"],
+  // the chamber behind it, with ribs
+  ["tube", 0x2c2358, [0, 0.9, -0.08], [1.56, 0.66, 1.56], FLAT, undefined, "ceramic"], ...[-0.34, -0.04].map((z): Part => ["ring", BRASS, [0, 0.9, z], [1.6, 0.5, 1.6], FLAT, undefined, "metal"]),
+  ...pair((s) => ["box", 0x33284f, [s * 0.66, 0.34, -0.05], [0.24, 0.62, 0.6], undefined, undefined, "metal"]),
+  // the hatch in its ring of light, and bolts around it
+  ["tube", 0x4a3f66, [0, 0.9, 0.27], [1.5, 0.1, 1.5], FLAT, undefined, "metal"], ["hoop", COLORS.lamp, [0, 0.9, 0.335], [1.24, 2.2, 1.24], FLAT, 1.9],
+  ...Array.from({ length: 10 }, (_, i): Part => { const a = (i + 0.5) * Math.PI / 5; return ["ball", BRASS, [Math.cos(a) * 0.68, 0.9 + Math.sin(a) * 0.68, 0.335], [0.08, 0.08, 0.05], undefined, undefined, "metal"]; }),
+  ["tube", 0x3d2f6e, [0, 0.9, 0.34], [1.14, 0.07, 1.14], FLAT, undefined, "ceramic"], ...[0, 1, 2].map((i): Part => { const a = Math.PI / 2 + i * Math.PI * 2 / 3; return ["box", 0x5a4a96, [Math.cos(a) * 0.4, 0.9 + Math.sin(a) * 0.4, 0.385], [0.26, 0.13, 0.03], [0, 0, a], undefined, "metal"]; }),
+  // its window: a moon that's gone dark, with only its rim lit
+  ["ring", BRASS, [0, 0.9, 0.4], [0.6, 0.6, 0.6], FLAT, undefined, "metal"], ["tube", 0x0d0a1c, [0, 0.9, 0.385], [0.54, 0.03, 0.54], FLAT],
+  ["tube", 0xffe0b0, [-0.018, 0.918, 0.404], [0.37, 0.01, 0.37], FLAT, 1.5], ["tube", 0x1a1330, [0.012, 0.89, 0.412], [0.36, 0.01, 0.36], FLAT],
+  ...[[0.17, 0.17], [-0.19, -0.13], [0.2, -0.12]].map(([x, y]): Part => ["ball", 0xffffff, [x, 0.9 + y, 0.405], [0.022, 0.022, 0.01], undefined, 1.6]),
+  // two warning lights, and the lantern on its hook
+  ...pair((s) => ["tube", IRON, [s * 0.42, 1.68, -0.05], [0.13, 0.12, 0.13], undefined, undefined, "metal"]), ...pair((s) => ["ball", COLORS.pink, [s * 0.42, 1.77, -0.05], [0.12, 0.14, 0.12], undefined, 1.7]),
+  ["tube", IRON, [0.92, 0.75, 0.2], [0.05, 1.5, 0.05], undefined, undefined, "metal"], ["cone", IRON, [0.92, 0.06, 0.2], [0.34, 0.12, 0.34], undefined, undefined, "metal"], ["box", IRON, [0.92, 1.49, 0.32], [0.04, 0.04, 0.3], undefined, undefined, "metal"],
+  ["ring", BRASS, [0.92, 1.4, 0.44], [0.13, 0.3, 0.13], FLAT, undefined, "metal"], ["cone", BRASS, [0.92, 1.31, 0.44], [0.24, 0.1, 0.24], undefined, undefined, "metal"], ["tube", BRASS, [0.92, 0.99, 0.44], [0.24, 0.05, 0.24], undefined, undefined, "metal"],
+  ["tube", 0xffb45e, [0.92, 1.135, 0.44], [0.17, 0.25, 0.17], undefined, 1.6], ...[0, 1, 2, 3].map((i): Part => ["tube", BRASS, [0.92 + Math.cos(i * Math.PI / 2 + 0.6) * 0.1, 1.14, 0.44 + Math.sin(i * Math.PI / 2 + 0.6) * 0.1], [0.022, 0.27, 0.022], undefined, undefined, "metal"]),
+];
+
 /** An engine's glow, at the back of a ship. */
 const flame = (color: number, x: number, y: number, z: number, length: number, width: number): Part =>
   ["cone", color, [x - length / 2, y, z], [width, length, width], [0, 0, Math.PI / 2], 1.6];
@@ -279,7 +301,7 @@ const SKULL = deathskull(0.001);
 
 /** By the name of their sculpture. Those in `ROOM_SOFT` are creatures: their parts melt together. */
 export const ROOM_PROPS: Record<string, Part[]> = {
-  "room-barista": BARISTA, "room-expert": EXPERT, "room-grading": GRADING, "room-machine": MACHINE, "room-trash": TRASH, "room-robot": ROBOT_BODY, "room-lid": ROBOT_LID, "room-mat": ROBOT_MAT, "room-lesson": LESSON_SIGN, "room-tactics": TACTICS_SIGN, "room-cap": SCHOLAR_CAP, "room-table": TABLE, "room": ROOM,
+  "room-barista": BARISTA, "room-expert": EXPERT, "room-grading": GRADING, "room-machine": MACHINE, "room-trash": TRASH, "room-robot": ROBOT_BODY, "room-lid": ROBOT_LID, "room-mat": ROBOT_MAT, "room-airlock": AIRLOCK, "room-lesson": LESSON_SIGN, "room-tactics": TACTICS_SIGN, "room-cap": SCHOLAR_CAP, "room-table": TABLE, "room": ROOM,
   ...Object.fromEntries(SHIPS.map(({ hull }, i) => [`ship-${i}`, hull])),
   // what Deathskull in Space Wood brings along
   "swarm-head": SKULL.head, "swarm-jaw": SKULL.jaw, "swarm-skullet": skullet(), "swarm-tree-0": bareTree(-1), "swarm-tree-1": bareTree(1),

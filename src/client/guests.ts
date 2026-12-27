@@ -17,7 +17,7 @@ import { COLORS, label } from "./theme.js";
 /** Who is on a floor and what they do in every one of them: walking, sitting, talking and playing at tables. The café is in `lobby.ts`, the store and players' rooms in `home.ts`. */
 
 /** Something on a floor a guest can walk up to and use. */
-export type Target = { kind: "table"; table: number } | { kind: "cashier" } | { kind: "grader" } | { kind: "coffee" } | { kind: "bin" } | { kind: "lesson" } | { kind: "tactics" } | { kind: "lift" }
+export type Target = { kind: "table"; table: number } | { kind: "cashier" } | { kind: "grader" } | { kind: "coffee" } | { kind: "bin" } | { kind: "lesson" } | { kind: "tactics" } | { kind: "lift" } | { kind: "gate" }
   /** In rooms: a seat, a lamp of your own, and to stand up. In the store: something to buy, and the counter with the catalog. */
   | { kind: "seat"; piece: string } | { kind: "lamp"; piece: string } | { kind: "up" } | { kind: "ware"; piece: string } | { kind: "counter" };
 

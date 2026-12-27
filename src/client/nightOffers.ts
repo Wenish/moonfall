@@ -138,7 +138,7 @@ export function createNightOffers(art: CardArt) {
     }
 
     const details = new Container(), glow: ((on: string) => void)[] = [];
-    let explain: Text | null = null, blockedAt = 0, room = { w: inner - 20, h: 74 };
+    let explain: Text | null = null, blockedAt = 0, room = { w: inner - 20, h: 108 };
     if (row) {
       const w = narrow ? inner : cards ? 212 : 236;
       const tall = narrow ? 0 : cards ? (w / CARD_WIDTH) * CARD_HEIGHT : Math.max(...items.map((item) => 158 + wrapped(wordsOf(item), 16, w - 32).height)) + (items.some(({ tag }) => tag) ? 28 : 0);
@@ -172,7 +172,7 @@ export function createNightOffers(art: CardArt) {
         if (narrow) { y += height + 10; }
       });
       if (!narrow) { y += tall + (cards ? 22 : 16); }
-      if (cards) { explain = add(wrapped("", 16, inner - 20, { fill: COLORS.muted, align: "center" }), width / 2, y); explain.anchor.set(0.5, 0); y += 74; }
+      if (cards) { explain = add(wrapped("", 16, inner - 20, { fill: COLORS.muted, align: "center" }), width / 2, y); explain.anchor.set(0.5, 0); y += 108; }
     } else if (shelf) {
       // the one that's picked, large, and the others on shelves
       const large = narrow ? { w: 210, h: 292 } : { w: 236, h: 327 }, shelfX = narrow ? EDGE : EDGE + large.w + 26, shelfW = narrow ? inner : inner - large.w - 26, from = narrow ? y + large.h + 18 : y;
@@ -259,6 +259,8 @@ export function createNightOffers(art: CardArt) {
     isOpen: () => root.visible,
     /** Shows an offer. The same thing stays picked if it's still there. */
     show(next: Offer) {
+      // a second press that was meant for the last one doesn't decide this one, but nobody has to wait for it
+      if (next.title !== offer?.title) { sent = time - 0.35; }
       offer = next;
       if (!next.items?.some(({ key }) => key === chosen)) { chosen = next.shelves || (form !== "wide" && next.items?.some(({ card }) => card)) ? next.items?.[0]?.key ?? "" : ""; }
       root.visible = true;

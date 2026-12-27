@@ -49,7 +49,7 @@ export interface Profile {
   night: { level: number; beaten: number[]; wins: number; bonus: string };
 }
 /** What there is to do in the café, in the order a new guest is shown it. */
-export const STEPS = ["lesson", "starter", "match", "look", "booster", "deck", "grade", "coffee", "home", "tactics"] as const;
+export const STEPS = ["lesson", "starter", "match", "look", "booster", "deck", "grade", "night", "coffee", "home", "tactics"] as const;
 export type Step = typeof STEPS[number];
 export function finishStep(profile: Pick<Profile, "guide">, step: Step) {
   if (!profile.guide.done.includes(step)) { profile.guide.done.push(step); }

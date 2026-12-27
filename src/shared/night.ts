@@ -23,6 +23,8 @@ const DUST = { fight: 25, elite: 45, boss: 60 };
 /** Coins, for each stop. A whole run pays about 250. */
 export const NIGHT_COINS = { fight: [10, 10, 10], elite: [20, 20, 20], boss: [30, 45, 70], firstBoss: 60 };
 export const LEVELS = 10;
+/** How many are on the board of a daily run. */
+export const BOARD = 10;
 /** What each level adds, from 1 on. */
 export const LEVEL_RULES = [
   "Strong enemies take 1 point more.",

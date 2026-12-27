@@ -2,7 +2,7 @@ import { Container3D, FlatMaterial, Material3D, Mesh3D, PlaneGeometry, Vector3, 
 import { Graphics, Point, type Texture } from "pixi.js";
 import type { GuestState, LobbyState } from "../rooms/schema/LobbyState.js";
 import {
-  BIN, CAFE_LIFT, CAFE_PLACE, CASHIER, CHAIR, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GRADER, LESSON, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, TABLE_RADIUS, TACTICS_TABLE, atBin, atCafeLift, atCoffee, atGrader, atLesson, atTactics, chairSpot, clearSpot, distance, isBrewing, type Drink, type Spot,
+  BIN, CAFE_LIFT, CAFE_PLACE, CASHIER, CHAIR, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GATE, GRADER, LESSON, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, TABLE_RADIUS, TACTICS_TABLE, atBin, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, chairSpot, clearSpot, distance, isBrewing, type Drink, type Spot,
 } from "../shared/lobby.js";
 import { CARDS, PLANET_IDS } from "../shared/cards.js";
 import { buyPrice, type BoosterKind } from "../shared/collection.js";
@@ -149,6 +149,14 @@ export function createLobby(view: View3D, floorTexture: Texture) {
   root.addChild(lift, build([
     ["box", 0x2a1f3d, [landing, -0.115, CAFE_LIFT.z], [1.8, 0.2, 2.2]], ["box", COLORS.teal, [landing, -0.03, CAFE_LIFT.z + 1.11], [1.8, 0.05, 0.03], undefined, 1.6], ["box", COLORS.pink, [landing - 0.91, -0.03, CAFE_LIFT.z], [0.03, 0.05, 2.2], undefined, 1.4],
     ["box", 0x4a3a78, [landing, 0, CAFE_LIFT.z], [1.7, 0.03, 2.1]],
+  ]));
+  // and the airlock on another, across from it
+  const pier = GATE.x + 1.62, airlock = buildModel("room-airlock");
+  airlock.position.set(pier, 0, GATE.z - 0.35);
+  airlock.rotation.y = -0.75;
+  root.addChild(airlock, build([
+    ["box", 0x2a1f3d, [pier, -0.115, GATE.z], [1.8, 0.2, 2.2]], ["box", COLORS.teal, [pier, -0.03, GATE.z + 1.11], [1.8, 0.05, 0.03], undefined, 1.6], ["box", COLORS.pink, [pier + 0.91, -0.03, GATE.z], [0.03, 0.05, 2.2], undefined, 1.4],
+    ["box", 0x4a3a78, [pier, 0, GATE.z], [1.7, 0.03, 2.1]],
   ]));
   root.addChild(kettle, cashier, expert, grading, machine, trash, mat, robot);
 
@@ -332,7 +340,7 @@ export function createLobby(view: View3D, floorTexture: Texture) {
   const { guests, me, note, place, loud, self, seated } = people;
   const cashierNote = note(16, COLORS.lamp);
   const expertNote = note(16, COLORS.teal);
-  const coffeeNote = note(16, COLORS.lamp), liftNote = note(16, COLORS.teal);
+  const coffeeNote = note(16, COLORS.lamp), liftNote = note(16, COLORS.teal), gateNote = note(16, COLORS.lamp);
   const schoolNotes = school.map(({ kind }) => note(16, kind === "lesson" ? COLORS.teal : COLORS.pink));
   let remark = "", remarkTime = 0;
   const wareNote = note(17);
@@ -345,6 +353,7 @@ export function createLobby(view: View3D, floorTexture: Texture) {
   function near(): Target | null {
     if (!self() || seated()) { return null; }
     if (atCafeLift(me)) { return { kind: "lift" }; }
+    if (atGate(me)) { return { kind: "gate" }; }
     if (atCoffee(me)) { return { kind: "coffee" }; }
     if (atBin(me) && self().coffee === CUP_IN_HAND) { return { kind: "bin" }; }
     if (distance(me, CASHIER) < REACH) { return { kind: "cashier" }; }
@@ -440,6 +449,7 @@ export function createLobby(view: View3D, floorTexture: Texture) {
       if (target.kind === "lesson") { return clearSpot(LESSON); }
       if (target.kind === "tactics") { return clearSpot(TACTICS_TABLE); }
       if (target.kind === "lift") { return CAFE_LIFT; }
+      if (target.kind === "gate") { return GATE; }
       if (target.kind !== "table") { return clearSpot(me); }
       const t = TABLES[target.table];
       const d = Math.max(0.1, distance(me, t));
@@ -489,6 +499,7 @@ export function createLobby(view: View3D, floorTexture: Texture) {
       const table = TABLES.findIndex((t) => distance(t, top) < 0.95);
       if (table !== -1) { return { target: { kind: "table", table }, spot }; }
       if (top.x < CAFE_LIFT.x - 0.6 && Math.abs(top.z - CAFE_LIFT.z + 0.6) < 1.7) { return { target: { kind: "lift" }, spot }; }
+      if (top.x > GATE.x + 0.6 && Math.abs(top.z - GATE.z + 0.6) < 1.7) { return { target: { kind: "gate" }, spot }; }
       const lesson = school.find(({ at }) => distance(at, top) < 1.05);
       if (lesson) { return { target: { kind: lesson.kind }, spot }; }
       if (top.z < -2.5 && Math.abs(top.x - GRADER.x) < 1.4) { return { target: { kind: "grader" }, spot }; }
@@ -514,7 +525,7 @@ export function createLobby(view: View3D, floorTexture: Texture) {
       const target = near();
       usable.visible = target !== null;
       if (target) {
-        const at = target.kind === "table" ? TABLES[target.table] : target.kind === "lift" ? CAFE_LIFT : { x: target.kind === "grader" ? GRADER.x : target.kind === "coffee" ? COFFEE.x : target.kind === "bin" ? BIN.x : target.kind === "lesson" ? LESSON.x : target.kind === "tactics" ? TACTICS_TABLE.x : 0, z: -2.1 };
+        const at = target.kind === "table" ? TABLES[target.table] : target.kind === "lift" ? CAFE_LIFT : target.kind === "gate" ? GATE : { x: target.kind === "grader" ? GRADER.x : target.kind === "coffee" ? COFFEE.x : target.kind === "bin" ? BIN.x : target.kind === "lesson" ? LESSON.x : target.kind === "tactics" ? TACTICS_TABLE.x : 0, z: -2.1 };
         const size = target.kind === "table" ? 2.2 : 0.9;
         usable.position.set(at.x, 0.03, at.z);
         usable.scale.set(size, 1, size);
@@ -541,6 +552,8 @@ export function createLobby(view: View3D, floorTexture: Texture) {
       place(coffeeNote, COFFEE.x, 1.8, -3);
       liftNote.text = target?.kind === "lift" ? "" : "Lift: rooms and furniture";
       place(liftNote, landing + 0.2, 2.2, CAFE_LIFT.z - 0.35);
+      gateNote.text = target?.kind === "gate" ? "" : "The Long Night";
+      place(gateNote, pier - 0.2, 2.35, GATE.z - 0.35);
     },
 
     /** Follows your guest, and comes closer once you sit. */
@@ -548,8 +561,8 @@ export function createLobby(view: View3D, floorTexture: Texture) {
       const ease = 1 - Math.exp(-4 * dt);
       close += ((seated() ? 1 : 0) - close) * ease;
       const wide = Math.max(1, Math.min(1.6, 1.1 / aspect));
-      // as far as the lift on the left and the wall on the right: a narrow screen has to go further for that
-      const half = 2.6 * wide * aspect, x = Math.max(Math.min(0, half - 8.5), Math.min(Math.max(0, 8 - half), me.x)), z = Math.max(-0.9, Math.min(1.4, me.z));
+      // as far as the lift on the left and the airlock on the right: a narrow screen has to go further for that. The right has more room, as lists stand there
+      const half = 2.6 * wide * aspect, x = Math.max(Math.min(0, half - 8.5), Math.min(Math.max(0, 10.2 - half), me.x)), z = Math.max(-0.9, Math.min(1.4, me.z));
       focus.x += ((seated() ? TABLES[self().table].x : x) - focus.x) * ease;
       focus.z += ((seated() ? TABLES[self().table].z : z) - focus.z) * ease;
       const far = wide * (1 - close * 0.35);

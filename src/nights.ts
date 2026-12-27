@@ -1,8 +1,8 @@
 import { randomInt } from "node:crypto";
 import { updateProfile, updateProfiles } from "./profiles.js";
-import { isPlanet, type Profile } from "./shared/collection.js";
+import { finishStep, isPlanet, type Profile } from "./shared/collection.js";
 import { lookOf } from "./shared/grading.js";
-import { LENT, LEVELS, canBring, createRun, isRun, payNight, planetOfDay, scoreOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
+import { BOARD, LENT, LEVELS, canBring, createRun, isRun, payNight, planetOfDay, scoreOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
 import { atomically, db, type Db, type Saving } from "./storage.js";
 import type { PlanetId } from "./shared/cards.js";
 import type { Prisma } from "./generated/prisma/client.js";
@@ -20,7 +20,6 @@ export class GoesOnElsewhere extends Error {}
 export const today = () => new Date().toISOString().slice(0, 10);
 /** Scores are kept for this many days. */
 const KEEP_SCORES = 30;
-export const BOARD = 10;
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const json = (run: Run) => run as unknown as Prisma.InputJsonObject;
@@ -68,6 +67,7 @@ export function startNight(player: string, data: Start): Promise<{ day?: string;
       if (typeof own === "string") { return { reason: own }; }
       run = createRun({ seed: randomInt(2 ** 31 - 1), level: level as number, crew: [{ planet, own }] });
     }
+    finishStep(profile, "night");
     const what = { run: json(run), used: new Date() };
     await saving.db.night.upsert({ where: { player_day: { player, day } }, create: { player, day, ...what }, update: { ...what, step: { increment: 1 } } });
     return { day };

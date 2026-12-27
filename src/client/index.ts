@@ -11,7 +11,7 @@ import {
   type Action, type GameEvent, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
-import type { NightOrder, NightReward, RunView } from "../shared/night.js";
+import type { NightNews, NightOrder, NightReward, RunView } from "../shared/night.js";
 import { STAMPS, isCard, type BoosterKind, type OwnProfile, type Reward, type Step } from "../shared/collection.js";
 import { readLook, readWare } from "../shared/grading.js";
 import { lessonHint, type Hint } from "../shared/lesson.js";
@@ -41,6 +41,7 @@ import { createWardrobe } from "./wardrobe.js";
 import { createGuide } from "./guide.js";
 import { createHud } from "./hud.js";
 import { createNight } from "./night.js";
+import { createNightGate, type NightChoice } from "./nightGate.js";
 import { createDoors, createLiftPanel, type Stop } from "./liftPanel.js";
 import { createLoading } from "./loading.js";
 import type { Target } from "./guests.js";
@@ -88,7 +89,7 @@ function recall(): string | null {
 }
 
 /** What this browser keeps besides its key: the name in the café. Older versions kept two planets too. */
-interface Regular { name?: string; planets?: PlanetId[]; }
+interface Regular { name?: string; planets?: PlanetId[]; night?: NightChoice; }
 const REGULAR = "moonhold-regular";
 function loadRegular(): Regular {
   try { return JSON.parse(localStorage.getItem(REGULAR)) ?? {}; } catch { return {}; }
@@ -272,6 +273,12 @@ async function main() {
     sound: openSounds,
     begin: () => { dirty = true; if (match && canAct()) { say("Your turn", sideColor(true)); } },
   });
+  const gate = createNightGate(art, tooltip, regular.night, {
+    ask: () => floor?.send("night"),
+    go: goNight,
+    giveUp: (daily) => floor?.send("nightOver", { daily }),
+    remember: (choice) => { regular.night = choice; saveRegular(regular); },
+  });
   const saved = Array.isArray(regular.planets) ? regular.planets.filter((id) => PLANET_IDS.includes(id)).slice(0, 2) : [];
   const menu = createMenu(tooltip, saved, {
     act: () => use(usable()),
@@ -311,7 +318,7 @@ async function main() {
     stay: () => menu.root.visible,
   });
   /** Something else is open over the café or the match. */
-  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || riding;
+  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || gate.isOpen() || riding;
   /** Always there, but under the screens that cover everything it only shows while you write. */
   function placeChat() {
     if (chat.isOpen() && account.isOpen()) { chat.close(); }
@@ -583,6 +590,7 @@ async function main() {
     wardrobe.setProfile(next);
     furnish.setProfile(next);
     rebuild.setProfile(next);
+    gate.setProfile(next);
     // the server missed that it was opened
     if (turnedOver && next.unopened?.id === shownBooster) { floor?.send("opened", { id: shownBooster }); }
   }
@@ -605,7 +613,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, tradeAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -624,7 +632,7 @@ async function main() {
     grading.layout(size.width, size.height, scale);
     trade.layout(size.width, size.height, scale);
     for (const ask of [tradeAsk, bell]) { ask.place(size.width, size.height, scale); }
-    for (const each of [furnish, rebuild, lift, catalog, unpacking, inventory, wardrobe, settings]) { each.layout(size.width, size.height, scale); }
+    for (const each of [furnish, rebuild, lift, catalog, unpacking, inventory, wardrobe, settings, gate]) { each.layout(size.width, size.height, scale); }
     doors.layout(size.width, size.height);
     showdownPanel.root.position.set(16, size.width < 960 ? 192 + hud.below() : 112); // below the score on phones
     // the log goes between the buttons and the turn, the enemy's cards beside their name
@@ -648,6 +656,7 @@ async function main() {
     inventory.close();
     wardrobe.close();
     settings.close();
+    gate.close();
     bell.clear();
     tapped = asked = null;
     scene.lobby.sync(null, "");
@@ -728,6 +737,7 @@ async function main() {
       if (speaker) { chat.add(speaker.name, speaker.color, text); }
       scene.floor().say(id, text);
     });
+    joined.onMessage("night", (news: NightNews) => { if (current()) { gate.set(news); } });
     joined.onMessage("chatRefused", (reason: string) => say(reason, COLORS.danger));
     joined.onReconnect(() => {
       sendSteering();
@@ -865,6 +875,7 @@ async function main() {
     errand = null;
     leading = false;
     ticket++;
+    gate.close();
     if (keys.size) { halt(); }
     menu.showWaiting("Through the airlock…", "");
     floor.send("nightGo", { ticket, ...order });
@@ -1024,6 +1035,7 @@ async function main() {
     }
     if (target?.kind === "lesson") { return learn(); }
     if (target?.kind === "tactics") { return learn(true); }
+    if (target?.kind === "gate") { halt(); return gate.open(); }
     play(target?.kind === "table" ? target.table : null);
   }
   /** Leads to where one of the first steps happens. */
@@ -1034,7 +1046,7 @@ async function main() {
     if (here.to !== "cafe") { return void ride({ to: "cafe" }, undefined, () => followStep(step)); }
     if (step === "match") { return play(null); }
     if (step === "home") { return goTo({ kind: "lift" }); }
-    goTo({ kind: step === "lesson" || step === "tactics" ? step : step === "grade" ? "grader" : step === "coffee" ? "coffee" : "cashier" });
+    goTo({ kind: step === "lesson" || step === "tactics" ? step : step === "grade" ? "grader" : step === "coffee" ? "coffee" : step === "night" ? "gate" : "cashier" });
   }
 
   function walkTo(spot: { x: number; z: number }) {
@@ -1108,6 +1120,7 @@ async function main() {
     menu.serve(near?.kind === "coffee" && !cup ? "Cappuccino" : null, cup && !cup.brewing ? { sips: cup.drink === "cappuccino" ? cup.sips : null, keys: !touch } : null);
     if (cup?.brewing) { return menu.advise("Brewing…", `Your ${cup.drink} is on its way`); }
     if (near?.kind === "lift") { return menu.advise("Take the lift", "To the furniture store, your own rooms and those of other guests"); }
+    if (near?.kind === "gate") { return menu.advise("The Long Night", "Set out alone against what lives out there. Every run is different"); }
     if (near?.kind === "bin") { return menu.advise("Throw my cup away", cup?.sips ? "There's still coffee in it" : "Thanks for keeping the café tidy"); }
     if (near?.kind === "coffee") {
       return menu.advise(
@@ -1157,7 +1170,7 @@ async function main() {
     if (!key || e.ctrlKey || e.metaKey || e.altKey) { return; }
     e.preventDefault();
     if (e.repeat) { return; }
-    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || riding) { return; }
+    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || gate.isOpen() || riding) { return; }
     if (deckView.isOpen()) {
       if (key === "left" || key === "right") { deckView.turnPage(key === "left" ? -1 : 1); } else { deckView.turnGroup(key === "up" ? -1 : 1); }
       return;
@@ -1853,6 +1866,7 @@ async function main() {
       if (watching) { return leaveTable(); }
       if (acting) { acting = null; dirty = true; return; }
       if (night.isOpen()) { return night.escape(); }
+      if (gate.isOpen()) { return gate.escape(); }
       if (grading.isOpen()) { return grading.press(); }
       if (trade.isOpen()) { return trade.escape(); }
       if (menu.ordering() && !covered()) { return menu.showFloor(); }
@@ -1874,6 +1888,7 @@ async function main() {
     e.preventDefault();
     if (account.isOpen() || settings.isOpen() || riding) { return; }
     if (night.isOpen()) { return night.press(); }
+    if (gate.isOpen()) { return gate.press(); }
     if (lift.isOpen()) { return lift.press(); }
     if (rebuild.isOpen()) { return rebuild.press(); }
     if (unpacking.isOpen()) { return unpacking.press(); }
@@ -2234,9 +2249,10 @@ async function main() {
     if (verdict && (verdict.wait -= dt) <= 0) { hud.say(verdict.text, verdict.color); verdict = null; }
     hud.tick(dt);
     night.tick(dt);
+    gate.tick(dt);
     coach.place(size, ...hud.coachSpot());
     coach.tick(dt);
-    guide.root.visible = walking() && profile !== null && here.to === "cafe";
+    guide.root.visible = walking() && profile !== null && here.to === "cafe" && scene.lobby.near()?.kind !== "gate"; // it would cover the airlock
     guide.place(menu.guideArea());
     placeChat();
   });

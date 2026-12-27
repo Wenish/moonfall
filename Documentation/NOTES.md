@@ -18,6 +18,15 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - If they turn out too strong, first raise the energy cost of Dose of Insanity to 4, Deny to 2 and Deathskull in Space Wood to 7.
 - Booster odds and grading prices are tight: a test keeps a booster worth less than it costs.
 
+## The Long Night
+- Everything random in a run comes from `chance(run.seed, "<purpose>")`: the same seed gives the same run on every machine. A new purpose is a new string. Changing the order of draws changes today's daily run for whoever plays it later, so raise `RUN_VERSION` when saved runs can't be read any more: they're dropped then.
+- Clients get `viewOf(run)`, never the run: it has the seed, and with that everything that comes.
+- An enemy's `goal` is the player's Light, the player's is what the enemy takes. Use `side.goal`, not `WIN_SCORE`.
+- `step` in the table `Night` counts saves: whoever saves with an old one gets `GoesOnElsewhere`. A run and the coins of its fight are saved together in `saveNight()`.
+- A charm needs its text in `charms.ts`, what it does in `CHARM_EFFECTS` in `rules.ts` (or where Power and costs are counted), a sign in `charmIcons.ts` and a proof in `test/charms.test.ts`. The bot understands it by itself.
+- How long the late fights are decides far more about balance than how much Light there is: with later goals 2 points lower the bot won three times as often.
+- All its screens without a server: `node scripts/art/gallery/night.mjs <folder> [wide|tall|flat|all] [scenes]`.
+
 ## Server
 - All floors and matches run in one process, and `FloorRoom` reads the matches directly. It has what guests do on any floor. `LobbyRoom` adds the café, `HomeRoom` a player's room and `StoreRoom` the furniture store.
 - A player's room runs once at most: `openHomes` in `src/lift.ts` knows which are open. Its Colyseus id is public, so `HomeRoom` lets in only who has a pass from the lift.
