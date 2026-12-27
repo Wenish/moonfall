@@ -4,6 +4,7 @@ import {
 import { paint, sculpted } from "./artDirection.js";
 import { ROOM_PROPS } from "./cafeParts.js";
 import { fill, isCreature } from "./creatures.js";
+import { HOME_PROPS } from "./homeParts.js";
 import { unpackModels } from "./modelFile.js";
 import { PROPS, type Part } from "./parts.js";
 
@@ -33,7 +34,7 @@ export function build(parts: Part[]): Container3D {
   return model;
 }
 
-/** What stands on the table and in the café, made by `scripts/art/sculpt.ts`. Creatures are in `creatures.ts`. */
+/** What stands on the table, in the café and in rooms, made by `scripts/art/sculpt.ts`. Creatures are in `creatures.ts`. */
 const sculptures = new Map<string, Geometry3D>();
 
 /** Reads `models.bin`: await it before the first `buildModel`. Without it things are drawn from their bare parts. */
@@ -61,7 +62,7 @@ export function buildModel(card: string): Container3D & { ready?: Promise<void> 
     return model;
   }
   const geometry = sculptures.get(card);
-  if (!geometry) { return build(PROPS[card] ?? ROOM_PROPS[card]); }
+  if (!geometry) { return build(PROPS[card] ?? ROOM_PROPS[card] ?? HOME_PROPS[card]); }
   const model = new Container3D();
   model.addChild(new Mesh3D({ geometry, material: sculpted() }));
   return model;

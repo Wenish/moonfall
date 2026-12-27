@@ -1,5 +1,5 @@
 /**
- * Melts the parts of things on the table and in the café (src/client/parts.ts, cafeParts.ts) into one model each. Balls, cones,
+ * Melts the parts of things on the table, in the café and in rooms (src/client/parts.ts, cafeParts.ts, homeParts.ts) into one model each. Balls, cones,
  * tubes and big boxes become a signed distance field in which neighbours flow into each other; its surface is then meshed. Small,
  * hard and glowing parts are added on top as shapes of their own, so eyes and lamps stay crisp. The same comes out every time.
  * Creatures aren't made here but in scripts/creatures.
@@ -11,6 +11,7 @@ import { gzipSync } from "node:zlib";
 import { CREAM, INK, PROPS, type Part } from "../../src/client/parts.js";
 import { FINISHES, GLOW, PALETTE, grade, type MaterialKind } from "../../src/client/style.js";
 import { ROOM_PROPS, ROOM_SOFT } from "../../src/client/cafeParts.js";
+import { HOME_PROPS } from "../../src/client/homeParts.js";
 
 type V3 = [number, number, number];
 interface Sculpture { positions: number[]; normals: number[]; /** sRGB, then how open it is to the sky. */ colors: number[]; /** Glow / 4, roughness, metallic, rim / 2. */ finish: number[]; indices: number[]; }
@@ -182,6 +183,60 @@ function eye(part: Part, light: number, fine: number, out: Sculpture) {
   });
 }
 
+/** How many sides something round has on furniture for rooms, by how wide it is. There can be many of those, and each is seen small. */
+const sides = (wide: number) => Math.round(clamp(6 + wide * 20, 6, 26));
+/**
+ * A part of furniture: the same shapes with as few points as they need. A ring's section is round and as thick as it's high, cushions
+ * are softer, what's thinner than 0.02 is a plate that lies on something, and up to 0.01 only its upper side is there.
+ */
+function light(part: Part): { points: V3[]; normals: V3[]; indices: number[] } {
+  const [shape, , , [w, h, d], , , kind] = part, wide = Math.max(w, d), thin = Math.min(w, h, d), n = sides(wide), points: V3[] = [], normals: V3[] = [], indices: number[] = [];
+  if (shape === "ball") {
+    const less = thin < 0.06 ? 0.56 : kind === "cloth" ? (h > 0.22 && wide > 0.45 ? 0.72 : 0.8) : 1, rings = Math.max(4, Math.round(sides(h) * 0.55 * less));
+    return lathe(Array.from({ length: rings + 1 }, (_, i): [number, number] => { const a = Math.PI * (i / rings - 0.5); return [Math.cos(a) * 0.5, Math.sin(a) * 0.5]; }), Math.max(6, Math.round(n * less)));
+  }
+  if (shape === "tube") {
+    if (h < 0.02) { const plate = lathe([...(h > 0.01 ? [[0.5, -0.5]] : []), [0.5, 0.5], [0, 0.5]] as [number, number][], Math.round(n + wide * 8)); return { ...plate, normals: plate.normals.map((): V3 => [0, 1, 0]) }; }
+    const r = Math.min(0.12 * Math.min(w, d), 0.4 * h, 0.03), x = r / Math.min(w, d), y = r / h;
+    return lathe(wide < 0.06 ? [[0, -0.5], [0.5, -0.5 + y], [0.5, 0.5 - y], [0, 0.5]] : [[0, -0.5], [0.5 - x, -0.5], [0.5, -0.5 + y], [0.5, 0.5 - y], [0.5 - x, 0.5], [0, 0.5]], n);
+  }
+  if (shape === "cone") {
+    if (d <= 0.01) { return { points: [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0, 0.5, 0.5]], normals: Array.from({ length: 3 }, (): V3 => [0, 0, 1]), indices: [0, 1, 2] }; }
+    if (d < 0.02) { return { points: [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0, 0.5, 0.5], [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0, 0.5, -0.5]], normals: Array.from({ length: 6 }, (): V3 => [0, 0, 1]), indices: [0, 1, 2, 1, 4, 5, 1, 5, 2, 0, 2, 5, 0, 5, 3] }; }
+    return lathe([[0, -0.5], [0.47, -0.5], [0.5, -0.47], [0.31, 0], [0.14, 0.3], [0, 0.5]], n);
+  }
+  if (shape === "ring" || shape === "hoop") {
+    const tube = (shape === "ring" ? 0.07 : 0.012) * h, across = tube < 0.03 ? 5 : 11, long = Math.round(n * 1.25);
+    for (let i = 0; i < long; i++) { for (let j = 0; j < across; j++) {
+      const a = (i / long) * Math.PI * 2, b = (j / across) * Math.PI * 2, out = Math.cos(b), up = Math.sin(b), i2 = ((i + 1) % long) * across, k = i * across + j, l = i * across + ((j + 1) % across);
+      points.push([Math.sin(a) * (0.5 + (out * tube) / w), (up * tube) / h, Math.cos(a) * (0.5 + (out * tube) / d)]); normals.push([Math.sin(a) * out * w, up * h, Math.cos(a) * out * d]);
+      indices.push(k, i2 + j, i2 + ((j + 1) % across), k, i2 + ((j + 1) % across), l);
+    } }
+    return { points, normals, indices };
+  }
+  if (shape !== "box") { return solid(part, 1); }
+  // a box with cut edges: 4 points for each side, and the light runs smoothly from one side to the next
+  const size: V3 = [w, h, d], r = kind === "cloth" ? Math.min(0.36 * thin, 0.05) : Math.min(0.24 * thin, 0.022), at = (axis: number, x: number, y: number, z: number) => axis * 8 + (x > 0 ? 4 : 0) + (y > 0 ? 2 : 0) + (z > 0 ? 1 : 0);
+  for (let axis = 0; axis < 3; axis++) { for (const x of [-1, 1]) { for (const y of [-1, 1]) { for (const z of [-1, 1]) {
+    points.push([x, y, z].map((s, k) => s * (0.5 - (k === axis ? 0 : r / size[k]))) as V3); normals.push([x, y, z].map((s, k) => (k === axis ? s * size[k] : 0)) as V3);
+  } } } }
+  const face = (corners: number[], out: V3) => { // turned so that it's seen from outside
+    const [a, b, c] = corners.map((i) => points[i].map((x, k) => x * size[k])), u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]);
+    const front = (u[1] * v[2] - u[2] * v[1]) * out[0] + (u[2] * v[0] - u[0] * v[2]) * out[1] + (u[0] * v[1] - u[1] * v[0]) * out[2] > 0, list = front ? corners : [...corners].reverse();
+    for (let i = 2; i < list.length; i++) { indices.push(list[0], list[i - 1], list[i]); }
+  };
+  for (let axis = 0; axis < 3; axis++) {
+    const u = (axis + 1) % 3, v = (axis + 2) % 3, spot = (on: number, ...signs: [number, number][]) => { const p = [0, 0, 0]; for (const [k, s] of signs) { p[k] = s; } return at(on, p[0], p[1], p[2]); };
+    for (const s of [-1, 1]) {
+      const out: V3 = [0, 0, 0]; out[axis] = s;
+      face(([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]) => spot(axis, [axis, s], [u, a], [v, b])), out);
+      for (const t of [-1, 1]) { const edge: V3 = [0, 0, 0]; edge[u] = s; edge[v] = t; face([spot(u, [axis, -1], [u, s], [v, t]), spot(u, [axis, 1], [u, s], [v, t]), spot(v, [axis, 1], [u, s], [v, t]), spot(v, [axis, -1], [u, s], [v, t])], edge); }
+    }
+  }
+  for (const x of [-1, 1]) { for (const y of [-1, 1]) { for (const z of [-1, 1]) { face([at(0, x, y, z), at(1, x, y, z), at(2, x, y, z)], [x, y, z]); } } }
+  return { points, normals, indices };
+}
+
 /** A part as a smooth shape of its own, with rounded edges. */
 function solid(part: Part, fine: number) {
   const [shape, , , [w, h, d]] = part, long = Math.max(w, h, d), small = long < 0.12, around = Math.round((long < 0.05 ? 6 : small ? 10 : 16) * fine);
@@ -228,9 +283,10 @@ function solid(part: Part, fine: number) {
   return { points, normals, indices };
 }
 
+/** With `fine` 0 it's furniture for rooms. */
 function add(part: Part, fine: number, out: Sculpture) {
-  const [, , at, size, rotation] = part, m = matrix(rotation ?? [0, 0, 0]), shape = solid(part, fine), start = out.positions.length / 3, color = rgb(colorOf(part)), finish = finishOf(part);
-  const burns = part[5] && (part[0] === "cone" || part[0] === "ball") && size[1] > 1.6 * Math.min(size[0], size[2]) && size[1] > 0.16, root = rgb(grade(part[1])).map((c) => c * 0.8);
+  const [, , at, size, rotation] = part, m = matrix(rotation ?? [0, 0, 0]), shape = fine ? solid(part, fine) : light(part), start = out.positions.length / 3, color = rgb(colorOf(part)), finish = finishOf(part);
+  const burns = fine && part[5] && (part[0] === "cone" || part[0] === "ball") && size[1] > 1.6 * Math.min(size[0], size[2]) && size[1] > 0.16, root = rgb(grade(part[1])).map((c) => c * 0.8);
   shape.points.forEach((p, i) => {
     const q = turn(m, [p[0] * size[0], p[1] * size[1], p[2] * size[2]]), k = shape.normals[i], g = turn(m, [k[0] / size[0], k[1] / size[1], k[2] / size[2]]), long = Math.hypot(...g) || 1;
     out.positions.push(q[0] + at[0], q[1] + at[1], q[2] + at[2]); out.normals.push(g[0] / long, g[1] / long, g[2] / long);
@@ -301,10 +357,10 @@ function refine(parts: Part[]): Part[] {
 }
 
 function sculpt(id: string, source: Part[], cells: number, fine: number): Sculpture {
-  const parts = refine(source);
+  const home = id in HOME_PROPS, parts = home ? source : refine(source);
   const out: Sculpture = { positions: [], normals: [], colors: [], finish: [], indices: [] };
   // furniture is built, not grown: its parts stay apart
-  const grown = !(id in ROOM_PROPS) || ROOM_SOFT.includes(id), soft = grown ? parts.filter(melts) : [], field = melt(id, soft.map(lump), cells, out);
+  const grown = !home && !(id in ROOM_PROPS) || ROOM_SOFT.includes(id), soft = grown ? parts.filter(melts) : [], field = melt(id, soft.map(lump), cells, out);
   for (const part of pull(parts.filter((p) => !grown || !melts(p)), out)) { if (isEye(part)) { eye(part, GLOW.cafe, fine, out); } else { add(part, fine, out); } }
   // how open each point is: to the parts around it, and to the light from above
   const hard = parts.filter((p) => !p[5] && Math.min(...p[3]) > 0.05 && p[0] !== "ring" && p[0] !== "hoop").map((p) => lump(p[0] === "gem" ? ["ball", ...p.slice(1)] as unknown as Part : p));
@@ -346,6 +402,6 @@ function pack(models: Record<string, Sculpture>): Buffer {
   return gzipSync(Buffer.concat([size, text, ...chunks]), { level: 9 });
 }
 
-const models = Object.fromEntries([...Object.entries(PROPS).map(([id, parts]) => [id, sculpt(id, parts, 46, 2)]), ...Object.entries(ROOM_PROPS).map(([id, parts]) => [id, sculpt(id, parts, 36, 1.1)])]), data = pack(models);
+const models = Object.fromEntries([...Object.entries(PROPS).map(([id, parts]) => [id, sculpt(id, parts, 46, 2)]), ...Object.entries(ROOM_PROPS).map(([id, parts]) => [id, sculpt(id, parts, 36, 1.1)]), ...Object.entries(HOME_PROPS).map(([id, parts]) => [id, sculpt(id, parts, 36, 0)])]), data = pack(models);
 writeFileSync("public/assets/models.bin", data);
 console.log(`${Object.keys(models).length} models, ${Math.round(data.length / 1024)} KB`);
