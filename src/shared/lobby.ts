@@ -41,6 +41,9 @@ export function cleanChat(text: unknown): string {
 /** Where a guest can stand. The counter is just past the far side. */
 export const FLOOR = { x: 6.7, back: -2.2, front: 4 };
 export const TABLES = [-0.4, 2.4].flatMap((z) => [-2, 2, -5, 5].map((x) => ({ x, z })));
+/** The lift, on a landing left of the floor: it goes to the furniture store and the players' rooms. */
+export const CAFE_LIFT = { x: -FLOOR.x, z: 1 };
+export const atCafeLift = ({ x, z }: Spot) => x < CAFE_LIFT.x + 0.7 && Math.abs(z - CAFE_LIFT.z) < 0.9;
 /** Where you order. */
 export const CASHIER = { x: 0, z: FLOOR.back };
 /** Where cards get graded: the counter on the left. */

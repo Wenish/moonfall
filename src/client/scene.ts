@@ -12,6 +12,7 @@ import { cardBack } from "./booster.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
 import { createDenial } from "./denial.js";
 import { MATCH, light } from "./lights.js";
+import { createHome } from "./home.js";
 import { createLobby } from "./lobby.js";
 import { build, bareTree, buildModel, loadModels, paint, skullet, type Part } from "./models.js";
 import { createSevering } from "./severing.js";
@@ -143,7 +144,13 @@ export async function createScene() {
   });
   app.stage.addChild(view);
   const world = new Container3D({ parent: view.root, visible: false });
-  const lobby = createLobby(view, baked.floor);
+  const lobby = createLobby(view, baked.floor), home = createHome(view);
+  /** The floor you're on: the café, or else a player's room or the store. */
+  let inCafe = true;
+  const floor = () => (inCafe ? lobby : home);
+  function showFloor() {
+    for (const each of [lobby, home]) { each.root.visible = each.labels.visible = mode === "lobby" && each === floor(); }
+  }
 
   light(world, MATCH);
 
@@ -230,7 +237,7 @@ export async function createScene() {
   const screen = new Point();
   view.camera.fov = 40;
   view.camera.near = 0.2;
-  view.camera.far = 40;
+  view.camera.far = 60;
 
   /** Far enough back that the whole table fits, whatever the window's shape. */
   function matchCamera() {
@@ -413,6 +420,15 @@ export async function createScene() {
     view,
     pieces,
     lobby,
+    home,
+    floor,
+    /** Goes to the café, or to the store and the players' rooms. */
+    goTo(cafe: boolean) {
+      if (inCafe !== cafe) { ships.clear(); settling = 2; }
+      inCafe = cafe;
+      cut = true;
+      showFloor();
+    },
     layBacks,
 
     setMode(next: "lobby" | "match") {
@@ -425,7 +441,7 @@ export async function createScene() {
       if ((mode === "lobby") !== (next === "lobby")) { ships.clear(); settling = 2; }
       mode = next;
       world.visible = next === "match";
-      lobby.root.visible = lobby.labels.visible = next === "lobby";
+      showFloor();
       finisher = null;
       for (const { moon } of moons) { moon.visible = true; }
     },
@@ -763,7 +779,7 @@ export async function createScene() {
       const next = mode === "finisher" || entrance > 0 || settling > 0 ? null : ambience.tick(dt);
       if (next === "spaceship") {
         const { width, height } = app.screen;
-        const { side, volume, delay } = ships.launch(OUTLOOK[mode === "lobby" ? "lobby" : "match"], width, height);
+        const { side, volume, delay } = ships.launch(mode !== "lobby" ? OUTLOOK.match : inCafe ? OUTLOOK.lobby : home.outlook(), width, height);
         audio.play(next, { volume, delay, pan: [-side * 0.6, side * 0.6] });
       } else if (next) {
         const place = Math.random() * 1.2 - 0.6;
@@ -771,7 +787,7 @@ export async function createScene() {
       }
       ships.update(dt, app.screen.width, app.screen.height);
       planet.children[0].rotation.y = time * 0.03;
-      if (mode === "lobby") { planet.position.set(-4.5, -1, -14); lobby.update(dt); } else { planet.position.set(-1.9, -1.0, -8); }
+      if (mode === "lobby") { planet.position.set(-4.5, -1, -14); floor().update(dt); } else { planet.position.set(-1.9, -1.0, -8); }
 
       if (finisher) {
         finisher.time += dt;
@@ -787,7 +803,7 @@ export async function createScene() {
         }
         if (finisher.time > 2.2) { cameraGoal.set(focus.x * 0.4, 1.3, 3.6); lookGoal.set(0, 0.3, -0.4); }
       } else if (mode === "lobby") {
-        lobby.frame(cameraGoal, lookGoal, app.screen.width / app.screen.height, dt);
+        floor().frame(cameraGoal, lookGoal, app.screen.width / app.screen.height, dt);
       } else {
         matchCamera();
       }
@@ -826,7 +842,7 @@ function buildRoom(world: Container3D, { arena, color, glow }: Baked) {
   });
 }
 
-/** Where ships pass, outside the café's window and behind the arena. */
+/** Where ships pass, outside the café's window and behind the arena. Rooms have an `outlook()` of their own. */
 const OUTLOOK: Record<"lobby" | "match", Outlook> = {
   lobby: { sill: new Vector3(0, 0.74, -4.4), top: new Vector3(0, 2.87, -4.4), near: -7, far: -11, shelf: new Vector3(2.82, 2.14, -4.1) },
   match: { sill: new Vector3(0, -0.88, -2.7), near: -4.2, far: -6 },

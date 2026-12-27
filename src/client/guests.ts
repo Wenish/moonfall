@@ -12,7 +12,9 @@ import { COLORS, label } from "./theme.js";
 /** Who is on a floor and what they do in every one of them: walking, sitting, talking and playing at tables. The café is in `lobby.ts`, the store and players' rooms in `home.ts`. */
 
 /** Something on a floor a guest can walk up to and use. */
-export type Target = { kind: "table"; table: number } | { kind: "cashier" } | { kind: "grader" } | { kind: "coffee" } | { kind: "bin" } | { kind: "lesson" } | { kind: "tactics" };
+export type Target = { kind: "table"; table: number } | { kind: "cashier" } | { kind: "grader" } | { kind: "coffee" } | { kind: "bin" } | { kind: "lesson" } | { kind: "tactics" } | { kind: "lift" }
+  /** In rooms: a seat, a lamp of your own, and to stand up. In the store: something to buy, and the counter with the catalog. */
+  | { kind: "seat"; piece: string } | { kind: "lamp"; piece: string } | { kind: "up" } | { kind: "ware"; piece: string } | { kind: "counter" };
 
 /** Where someone sits, and which way they look. */
 export interface Chair extends Spot { heading: number; }
@@ -456,10 +458,12 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     place(guest.name, at.x, at.y, at.z);
   }
 
+  /** A table that's being moved right now. */
+  let hiddenTable = -1;
   function updateTables(dt: number) {
     tables.forEach((entry, i) => {
       const { bot, text, model } = entry, table = state?.tables[i], at = ground.table(i);
-      model.visible = at !== null;
+      model.visible = at !== null && i !== hiddenTable;
       if (entry.shown !== (table?.preview ?? "")) {
         entry.shown = table?.preview ?? "";
         entry.preview?.destroy({ children: true });
@@ -571,6 +575,10 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
 
   return {
     shared, guests, me, note, place, hoop, loud, self, seated, nearestTable,
+    /** Doesn't draw this table, or all with -1. */
+    hideTable(index: number) { hiddenTable = index; },
+    /** What tables are made of, and which one it belongs to. */
+    tableMeshes: () => tables.flatMap(({ model }, i) => (model.visible ? model.children.map((mesh) => [mesh, i] as const) : [])),
     /** Once cards can be drawn, others see which boosters are opened. */
     setPictures(next: Pictures) { pictures = next; },
     /** Shows this state from now on. Null while there's no connection. */

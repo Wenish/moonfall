@@ -19,7 +19,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Booster odds and grading prices are tight: a test keeps a booster worth less than it costs.
 
 ## Server
-- All café floors and matches run in one process, and `LobbyRoom` reads the matches directly.
+- All floors and matches run in one process, and `FloorRoom` reads the matches directly. It has what guests do on any floor. `LobbyRoom` adds the café, `HomeRoom` a player's room and `StoreRoom` the furniture store.
+- A player's room runs once at most: `openHomes` in `src/lift.ts` knows which are open. Its Colyseus id is public, so `HomeRoom` lets in only who has a pass from the lift.
+- Colyseus disconnects whoever sends a message a room has no handler for. Coffee, the cashier and grading have theirs only in the café, so `index.ts` asks where you are (`here`) before it sends them.
 - Don't add `.view()` to `CafeState`: spectators see what's public, and hands are messages to their owner.
 - `/health/live` is for the host and must never ask the database, `/health` is for people and does: see `src/health.ts`.
 - `railway config apply` restarts the server when a setting changed, and does nothing when none did. In Git Bash on Windows it says that the CLI is too old: it asks the program in `$_` for its version, so use PowerShell.
@@ -47,6 +49,8 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - While spectating (`watching`), `seat` is only who's shown at the bottom. Check it for new texts and inputs.
 - Put cards on screen with `art.view(id)`.
 - On rares the set's symbol is printed in white, only as a mask: `emblem()` in `foil.ts` gives it its color. Where it is, for both, is `SIGN` in `setSymbol.ts`.
+- `index.ts` joins the next floor before it leaves the old one. Messages and states of the old one can still come: its handlers check `current()`.
+- Text fields are HTML and always above the canvas. Close what has one before something else opens over it.
 - After rendering into a texture with mipmaps, call `source.updateMipmaps()`, or it's blank.
 
 - Inside Discord the page can only reach Discord, which passes `/server` on to the game server and everything else to GitHub Pages. Scripts
@@ -63,6 +67,8 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - With a small `pace`, a phase can be over before the client sees it. In tests, wait for what stays, like the winner.
 - If the dev server restores a broken room, stop it and delete `.devmode.json`.
 - Without a graphics card a frame takes a second or more: give browser scripts long waits.
+- `server.ssrLoadModule()` in a script loads a copy of the module, so `storage.ts` from there is another database than the server's. Change profiles through a room that runs, like `states.mjs`.
+- Drawing a card with a grade below 10 (`wear.ts`) froze Chrome on Windows for over a minute while Direct3D compiled the shader. SwiftShader, which the smoke test uses, doesn't show it.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - `public/assets/` is close to its limit of 20 MB, which a test checks. Make room before adding something large.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

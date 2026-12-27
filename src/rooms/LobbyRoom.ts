@@ -9,7 +9,7 @@ import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, 
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { opened, restock, stock } from "../shop.js";
 import { CARDS } from "../shared/cards.js";
-import { CAFE_PLACE, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, clearSpot, distance, isBrewing, step, type Drink, type Walker } from "../shared/lobby.js";
+import { CAFE_LIFT, CAFE_PLACE, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, clearSpot, distance, isBrewing, step, type Drink, type Walker } from "../shared/lobby.js";
 
 /** What pages from before cards had a condition are told when they trade. */
 const OLD_PAGE = "Cards have grades now! Reload the page to trade";
@@ -212,7 +212,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
 
   async onJoin(client: Client, options: any) {
     const player = await playerOf(options?.key);
-    const guest = await this.welcome(client, player, options, { x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4 });
+    const guest = await this.welcome(client, player, options, options?.lift ? { x: CAFE_LIFT.x + 0.2 + Math.random() * 0.4, z: CAFE_LIFT.z + Math.random() * 0.6 - 0.3 } : { x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4 });
     if (typeof options?.match === "string") { this.returnToTable(client.sessionId, guest, options.match, player); }
   }
 

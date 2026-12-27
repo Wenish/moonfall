@@ -2,6 +2,7 @@ import { ColyseusSDK, type Room } from "@colyseus/sdk";
 import { Container, Graphics, Point, Rectangle, Sprite, type Text } from "pixi.js";
 import type { default as server } from "../app.config.js";
 import type { CafeState } from "../rooms/schema/CafeState.js";
+import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { LobbyState } from "../rooms/schema/LobbyState.js";
 import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, type PlanetId } from "../shared/cards.js";
 import { MOONS } from "../shared/constants.js";
@@ -13,7 +14,10 @@ import { STAMPS, isCard, type BoosterKind, type OwnProfile, type Reward, type St
 import { readLook, readWare } from "../shared/grading.js";
 import { lessonHint, type Hint } from "../shared/lesson.js";
 import { TACTICS, tacticHint } from "../shared/tactics.js";
+import { FURNITURE } from "../shared/furniture.js";
+import { RING_SECONDS } from "../shared/home.js";
 import { GUEST_NAMES, SIPS, type Drink } from "../shared/lobby.js";
+import type { LiftView } from "../lift.js";
 import { createAccount } from "./account.js";
 import { createActionPanel } from "./actions.js";
 import { createBooster } from "./booster.js";
@@ -25,9 +29,12 @@ import { createCoach } from "./coach.js";
 import { endpoint, inDiscord, markConnected } from "./endpoint.js";
 import { preload } from "./creatures.js";
 import { createDeckView } from "./deckView.js";
+import { createFurnish, createRoomSettings } from "./furnish.js";
+import { createFurniturePictures } from "./furnitureTiles.js";
 import { createGrading, type Graded } from "./grading.js";
 import { createGuide } from "./guide.js";
 import { createHud } from "./hud.js";
+import { createDoors, createLiftPanel, type Stop } from "./liftPanel.js";
 import { createLoading } from "./loading.js";
 import type { Target } from "./guests.js";
 import { createMenu } from "./menu.js";
@@ -38,6 +45,7 @@ import { createScene } from "./scene.js";
 import { audio } from "./sound.js";
 import { THEIRS, TIMER_SECONDS } from "./soundConfig.js";
 import { createSoundPanel } from "./soundPanel.js";
+import { createCatalog } from "./store.js";
 import { createShowdownPanel } from "./showdown.js";
 import { castOf, spellIn } from "./spellLooks.js";
 import { ALARM_SECONDS, COLORS, frame, label, sideColor, explainGear, explainText, loadFont, termTags } from "./theme.js";
@@ -166,8 +174,13 @@ async function main() {
   let watching = false;
   /** At the tutorial table: the next step. */
   let hint: Hint | null = null;
-  /** The café floor. It stays connected during a match, so others see who sits where. */
-  let floor: Room<any, LobbyState> | null = null;
+  /** The floor you're on: the café, the furniture store or a player's room. It stays connected during a match, so others see who sits where. */
+  let floor: Room<any, LobbyState | HomeState> | null = null;
+  let here: Stop = { to: "cafe" };
+  /** In the lift, and what to do once you're out of it. */
+  let riding = false, afterRide: (() => void) | null = null;
+  /** Counts what the lift was asked for, like `ticket`. */
+  let rideTicket = 0;
   /** Counts requests for a seat, so the answer to a cancelled one is recognized. */
   let ticket = 0;
   /** A table, null for whichever is free, while waiting for the floor to be connected. */
@@ -245,7 +258,7 @@ async function main() {
   const saved = Array.isArray(regular.planets) ? regular.planets.filter((id) => PLANET_IDS.includes(id)).slice(0, 2) : [];
   const menu = createMenu(tooltip, saved, {
     act: () => use(usable()),
-    cappuccino: () => order("cappuccino"),
+    second: () => (here.to === "cafe" ? order("cappuccino") : startFurnishing()),
     sip: () => floor?.send("sip"),
     drop: () => floor?.send("drop"),
     browse: () => browse(null),
@@ -278,7 +291,7 @@ async function main() {
     stay: () => menu.root.visible,
   });
   /** Something else is open over the café or the match. */
-  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen();
+  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || settings.isOpen() || riding;
   /** Always there, but under the screens that cover everything it only shows while you write. */
   function placeChat() {
     if (chat.isOpen() && account.isOpen()) { chat.close(); }
@@ -290,7 +303,7 @@ async function main() {
       return chat.show(true);
     }
     const left = 16 * scale, width = Math.min(app.screen.width - left * 2, playing ? Math.max(170, 212 * scale) : Math.max(240, 320 * scale));
-    const bottom = playing ? hud.chatBottom(size.height) : menu.chatBottom((left + width) / scale);
+    const bottom = playing ? hud.chatBottom(size.height) : furnish.isOn() ? furnish.height() + 12 : menu.chatBottom((left + width) / scale);
     chat.place({
       left, width,
       bottom: touch && chat.isOpen() ? null : bottom * scale,
@@ -305,7 +318,7 @@ async function main() {
       const { left, right, top, bottom } = card.getBounds();
       return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
     });
-    chat.show(chat.isOpen() || (!covered() && !behind));
+    chat.show(!riding && (chat.isOpen() || (!covered() && !behind)));
   }
   /** In the units of the interface. */
   const chatArea = () => {
@@ -363,9 +376,9 @@ async function main() {
   let tapped: string | null = null, asked: { guest: string; until: number } | null = null;
   const tradeButton = new Button("", 178, 44, "primary", () => askToTrade());
   tradeButton.visible = false;
-  const partner = () => (tapped && scene.lobby.free(tapped) ? tapped : scene.lobby.neighbor());
+  const partner = () => (tapped && scene.floor().free(tapped) ? tapped : scene.floor().neighbor());
   function askToTrade() {
-    const guest = walking() && scene.lobby.free() ? partner() : null;
+    const guest = walking() && scene.floor().free() ? partner() : null;
     if (!guest || asked) { return; }
     if (!profile?.starter) { return say("Get your free cards from the cashier first", COLORS.lamp); }
     asked = { guest, until: time + TRADE_ASK_SECONDS };
@@ -373,8 +386,8 @@ async function main() {
   }
   /** The button over the head of someone you could trade with. */
   function placeTradeButton() {
-    if (asked && time > asked.until) { say(`${scene.lobby.speaker(asked.guest)?.name ?? "They"} didn't answer`, COLORS.muted); asked = null; }
-    const guest = walking() && scene.lobby.free() ? asked?.guest ?? partner() : null, at = guest && scene.lobby.overHead(guest);
+    if (asked && time > asked.until) { say(`${scene.floor().speaker(asked.guest)?.name ?? "They"} didn't answer`, COLORS.muted); asked = null; }
+    const guest = walking() && scene.floor().free() ? asked?.guest ?? partner() : null, at = guest && scene.floor().overHead(guest);
     tradeButton.visible = !!at;
     if (!at) { return; }
     tradeButton.set(asked ? "Asked them…" : touch ? "Trade cards" : "Trade cards (F)", !asked);
@@ -392,7 +405,7 @@ async function main() {
   function showUnopened() {
     const next = profile?.unopened;
     if (!next || next.id === shownBooster || !floor || room || connecting || loading.isOpen()) { return; }
-    if (deckView.isOpen() || account.isOpen() || trade.isOpen() || (booster.isOpen() && !turnedOver)) { return; }
+    if (deckView.isOpen() || account.isOpen() || trade.isOpen() || furnish.isOn() || riding || (booster.isOpen() && !turnedOver)) { return; }
     if (booster.isOpen() && !opening) { return; } // bought elsewhere: it comes after "Done"
     if (!next.pulls.every(({ card }) => isCard(card))) { return; } // this page is older than the card
     halt();
@@ -404,6 +417,49 @@ async function main() {
     shownBooster = next.id;
     floor.send("holdPack", { id: next.id }); // so the others can watch
     booster.show(next.planet, next.pulls, profile.cards, menu.canOpen(next.planet));
+  }
+  const pictures = createFurniturePictures(app);
+  /** The lift goes where you like, and opens a panel for that. */
+  const lift = createLiftPanel({
+    ask: (search, page) => floor?.send("lift", { search, page }),
+    go(stop) {
+      if (stop.to === "home") { floor?.send("ride", { home: stop.home, ticket: ++rideTicket }); return; }
+      ride(stop);
+    },
+    make: (layout, name) => floor?.send("newHome", { layout, name, ticket: ++rideTicket }),
+    stopRinging: () => { rideTicket++; floor?.send("stopRinging"); },
+  });
+  const doors = createDoors();
+  const catalog = createCatalog(pictures, (kind) => {
+    floor?.send("buyPiece", { kind });
+    audio.play("register");
+    scene.home.remark(`${FURNITURE[kind].name}, enjoy!`);
+  });
+  const furnish = createFurnish(scene.home.grid, pictures, {
+    send: (type, data) => floor?.send(type, data),
+    say: (text, color) => say(text, color),
+    settings() { const { name, access } = floor?.state as HomeState ?? {}; if (name) { settings.open(name, access); } },
+    done: () => stopFurnishing(),
+  });
+  const settings = createRoomSettings({
+    change: (data) => floor?.send("changeHome", data),
+    remove: () => floor?.send("deleteHome"),
+  });
+  /** Someone rings at your room. */
+  const bell = createTradeAsk({ answer: (ring, yes) => floor?.send("letIn", { ring, yes }) }, { asks: "is at the door", yes: "Let them in", no: "Not now", seconds: RING_SECONDS });
+  function startFurnishing() {
+    if (furnish.isOn() || !isHost()) { return; }
+    halt();
+    errand = null;
+    tooltip.hide();
+    menu.showNothing();
+    furnish.start(touch);
+  }
+  function stopFurnishing() {
+    if (!furnish.isOn()) { return; }
+    settings.close();
+    furnish.stop();
+    if (!room && !connecting) { menu.showFloor(); }
   }
   const account = createAccount((type, data) => {
     // who plays can't change during a match
@@ -441,6 +497,9 @@ async function main() {
     deckView.setProfile(next);
     trade.setProfile(next);
     account.set(next);
+    lift.setProfile(next);
+    catalog.setProfile(next);
+    furnish.setProfile(next);
     // the server missed that it was opened
     if (turnedOver && next.unopened?.id === shownBooster) { floor?.send("opened", { id: shownBooster }); }
   }
@@ -459,10 +518,11 @@ async function main() {
     deckView.setStatus(`${mine ? "Your move" : "Their move"}, ${room.state.seconds}s`, room.state.seconds < ALARM_SECONDS ? COLORS.danger : sideColor(mine));
   }
   scene.lobby.furnish(art);
+  scene.home.setPictures(scene.lobby.pictures);
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, tradeButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, tradeAsk.root, over);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, settings.root, tradeAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -473,12 +533,15 @@ async function main() {
     app.stage.hitArea = new Rectangle(0, 0, width, height);
     menu.layout(size.width, size.height, scale);
     scene.lobby.layout(size.width, size.height, scale);
+    scene.home.layout(size.width, size.height, scale);
     hud.layout(size.width, size.height);
     deckView.layout(size.width, size.height, scale);
     booster.layout(size.width, size.height, scale);
     grading.layout(size.width, size.height, scale);
     trade.layout(size.width, size.height, scale);
-    tradeAsk.place(size.width, size.height, scale);
+    for (const ask of [tradeAsk, bell]) { ask.place(size.width, size.height, scale); }
+    for (const each of [furnish, lift, catalog, settings]) { each.layout(size.width, size.height, scale); }
+    doors.layout(size.width, size.height);
     showdownPanel.root.position.set(16, size.width < 960 ? 192 : 112); // below the score on phones
     // the log goes between the buttons and the turn, the enemy's cards beside their name
     const zoom = touchZoom(size.width, size.height, scale), narrow = size.width < 960, spot = hud.handSpot(size.width), top = narrow ? spot.y + 70 : size.width < 1160 ? 122 : 74;
@@ -491,92 +554,141 @@ async function main() {
 
   // ---------------------------------------------------------------- connection
 
-  /** Joins the café floor, and again whenever the connection is lost for good. */
+  /** What's open on a floor goes when you leave it. */
+  function leaveFloor() {
+    stopFurnishing();
+    lift.done();
+    catalog.close();
+    settings.close();
+    bell.clear();
+    tapped = asked = null;
+    scene.lobby.sync(null, "");
+    scene.home.sync(null, "");
+  }
+
+  /** From now on you're there. */
+  function arrive(joined: Room<any, any>, stop: Stop) {
+    const old = floor;
+    floor = joined;
+    if (old) { trade.close(); tradeAsk.clear(); leaveFloor(); old.leave(); }
+    here = stop;
+    scene.goTo(stop.to === "cafe");
+    if (stop.to === "cafe") { menu.setTitle("Moonfall"); }
+    const current = () => floor === joined;
+    joined.reconnection.minUptime = 0;
+    joined.onStateChange((state: LobbyState | HomeState) => {
+      if (!current()) { return; }
+      account.offerDiscord(state.discord);
+      if ("pieces" in state) {
+        scene.home.sync(state, joined.sessionId);
+        menu.setTitle(state.name);
+        if (here.to === "home") { here = { to: "home", home: state.id }; }
+      } else {
+        scene.lobby.sync(state, joined.sessionId);
+        showStock(state);
+      }
+      const { name } = state.guests.get(joined.sessionId) ?? {};
+      if (GUEST_NAMES.includes(name) && name !== regular.name) { regular.name = name; saveRegular(regular); }
+    });
+    joined.onMessage("profile", (next: OwnProfile) => { if (current()) { setProfile(next); } });
+    joined.onMessage("denied", (reason: string) => { opening = false; furnish.denied(); if (!room) { say(reason, COLORS.danger); } });
+    joined.onMessage("graded", (graded: Graded) => { if (!room && !connecting) { grading.show(graded); } });
+    joined.onMessage("tradeAsk", ({ guest, name }: { guest: string; name: string }) => { if (!room && !connecting) { tradeAsk.add(guest, name); } });
+    joined.onMessage("tradeAskOver", ({ guest }: { guest: string }) => tradeAsk.remove(guest));
+    joined.onMessage("tradeRefused", ({ guest, reason }: { guest: string; reason: string }) => {
+      if (asked?.guest === guest) { asked = null; }
+      tradeAsk.remove(guest);
+      if (!room) { say(reason, COLORS.lamp); }
+    });
+    joined.onMessage("trade", (view: TradeView) => {
+      asked = null;
+      tapped = null;
+      tradeAsk.clear();
+      if (room || connecting) { joined.send("tradeLeave"); return; }
+      if (!trade.isOpen()) { stopFurnishing(); lift.close(); catalog.close(); halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
+      trade.show(view);
+    });
+    joined.onMessage("tradeEnd", (end: TradeEnd) => { const reason = trade.end(end); if (reason && !room) { say(reason, COLORS.lamp); } });
+    joined.onDrop(() => { trade.close(); tradeAsk.clear(); asked = null; }); // the server ends it too
+    joined.onMessage("account", (answer: { key?: string | null; profile?: OwnProfile; error?: string }) => {
+      const text = account.answer(answer);
+      signingIn = false;
+      if (!text) {
+        if (!account.isOpen() && !room) { say(answer.error, COLORS.danger); }
+        return;
+      }
+      setProfile(answer.profile);
+      if (!room) { say(text, COLORS.teal); }
+    });
+    joined.send("profile");
+    joined.onMessage("seat", async (seat: { ticket: number; reservation: any }) => {
+      try {
+        const match = await client.consumeSeatReservation<CafeState>(seat.reservation);
+        if (seat.ticket !== ticket || !connecting) { match.leave(); return; }
+        connecting = false;
+        enter(match);
+      } catch (e) {
+        console.warn(e);
+        if (seat.ticket === ticket && connecting) { turnedAway("Couldn't sit down. Try again"); }
+      }
+    });
+    joined.onMessage("refused", (refusal: { ticket: number; reason: string }) => {
+      if (refusal.ticket === ticket && connecting) { turnedAway(refusal.reason); }
+    });
+    joined.onMessage("chat", ({ id, text }: { id: string; text: string }) => {
+      const speaker = scene.floor().speaker(id);
+      if (speaker) { chat.add(speaker.name, speaker.color, text); }
+      scene.floor().say(id, text);
+    });
+    joined.onMessage("chatRefused", (reason: string) => say(reason, COLORS.danger));
+    joined.onReconnect(() => {
+      sendSteering();
+      // an answer may have been lost
+      opening = false;
+      joined.send("profile");
+    });
+    joined.onMessage("lift", (view: LiftView) => { if (current()) { lift.set(view); } });
+    joined.onMessage("ride", ({ ticket: asked, reservation, reason, ringing }: { ticket: number; reservation?: any; reason?: string; ringing?: string }) => {
+      if (asked !== rideTicket || !current()) { return; }
+      if (ringing) { return lift.ring(ringing); }
+      if (reservation) { return void ride({ to: "home", home: "" }, () => client.consumeSeatReservation(reservation)); }
+      if (reason) { audio.play("error"); say(reason, COLORS.danger); }
+      lift.refused();
+    });
+    // also while you wait at your table: it may be who you wait for
+    joined.onMessage("ring", ({ ring, name }: { ring: string; name: string }) => {
+      if (!current()) { return; }
+      // their text fields would lie over it
+      lift.close();
+      settings.close();
+      bell.add(ring, name);
+    });
+    joined.onMessage("ringOver", ({ ring }: { ring: string }) => bell.remove(ring));
+    joined.onMessage("homeGone", () => { if (current()) { say(isHost() ? "Your furniture is in your inventory again" : "This room was given up. You're back in the café", COLORS.lamp); } });
+    joined.onLeave(() => {
+      if (!current()) { return; }
+      floor = null;
+      opening = false;
+      trade.close();
+      tradeAsk.clear();
+      asked = null;
+      if (account.giveUp()) { signInDue = inDiscord; }
+      leaveFloor();
+      if (connecting) { turnedAway("Connection lost"); }
+      // while the lift is on its way, `ride()` sees to it
+      if (!riding || leaving >= 0) { joinFloor(watching ? undefined : room?.roomId); }
+    });
+    sendSteering();
+    if (wanted) { requestSeat(); }
+  }
+
+  /** Joins the café floor, and again whenever the connection to a floor is lost for good. */
   async function joinFloor(matchId?: string) {
     for (;;) {
       try {
         const joined = await client.joinOrCreate("lobby", { name: regular.name, match: matchId, key: account.key() }) as Room<any, any>;
-        floor = joined;
         if (loading.isOpen()) { loading.step("Saving you a seat…", 0.9); }
-        joined.reconnection.minUptime = 0;
-        joined.onStateChange((state: LobbyState) => {
-          account.offerDiscord(state.discord);
-          scene.lobby.sync(state, joined.sessionId);
-          showStock(state);
-          const { name } = state.guests.get(joined.sessionId) ?? {};
-          if (GUEST_NAMES.includes(name) && name !== regular.name) { regular.name = name; saveRegular(regular); }
-        });
-        joined.onMessage("profile", setProfile);
-        joined.onMessage("denied", (reason: string) => { opening = false; if (!room) { say(reason, COLORS.danger); } });
-        joined.onMessage("graded", (graded: Graded) => { if (!room && !connecting) { grading.show(graded); } });
-        joined.onMessage("tradeAsk", ({ guest, name }: { guest: string; name: string }) => { if (!room && !connecting) { tradeAsk.add(guest, name); } });
-        joined.onMessage("tradeAskOver", ({ guest }: { guest: string }) => tradeAsk.remove(guest));
-        joined.onMessage("tradeRefused", ({ guest, reason }: { guest: string; reason: string }) => {
-          if (asked?.guest === guest) { asked = null; }
-          tradeAsk.remove(guest);
-          if (!room) { say(reason, COLORS.lamp); }
-        });
-        joined.onMessage("trade", (view: TradeView) => {
-          asked = null;
-          tapped = null;
-          tradeAsk.clear();
-          if (room || connecting) { joined.send("tradeLeave"); return; }
-          if (!trade.isOpen()) { halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
-          trade.show(view);
-        });
-        joined.onMessage("tradeEnd", (end: TradeEnd) => { const reason = trade.end(end); if (reason && !room) { say(reason, COLORS.lamp); } });
-        joined.onDrop(() => { trade.close(); tradeAsk.clear(); asked = null; }); // the server ends it too
-        joined.onMessage("account", (answer: { key?: string | null; profile?: OwnProfile; error?: string }) => {
-          const text = account.answer(answer);
-          signingIn = false;
-          if (!text) {
-            if (!account.isOpen() && !room) { say(answer.error, COLORS.danger); }
-            return;
-          }
-          setProfile(answer.profile);
-          if (!room) { say(text, COLORS.teal); }
-        });
-        joined.send("profile");
-        joined.onMessage("seat", async (seat: { ticket: number; reservation: any }) => {
-          try {
-            const match = await client.consumeSeatReservation<CafeState>(seat.reservation);
-            if (seat.ticket !== ticket || !connecting) { match.leave(); return; }
-            connecting = false;
-            enter(match);
-          } catch (e) {
-            console.warn(e);
-            if (seat.ticket === ticket && connecting) { turnedAway("Couldn't sit down. Try again"); }
-          }
-        });
-        joined.onMessage("refused", (refusal: { ticket: number; reason: string }) => {
-          if (refusal.ticket === ticket && connecting) { turnedAway(refusal.reason); }
-        });
-        joined.onMessage("chat", ({ id, text }: { id: string; text: string }) => {
-          const speaker = scene.lobby.speaker(id);
-          if (speaker) { chat.add(speaker.name, speaker.color, text); }
-          scene.lobby.say(id, text);
-        });
-        joined.onMessage("chatRefused", (reason: string) => say(reason, COLORS.danger));
-        joined.onReconnect(() => {
-          sendSteering();
-          // an answer may have been lost
-          opening = false;
-          joined.send("profile");
-        });
-        joined.onLeave(() => {
-          floor = null;
-          opening = false;
-          trade.close();
-          tradeAsk.clear();
-          asked = null;
-          if (account.giveUp()) { signInDue = inDiscord; }
-          scene.lobby.sync(null, "");
-          if (connecting) { turnedAway("Connection lost"); }
-          joinFloor(watching ? undefined : room?.roomId);
-        });
-        sendSteering();
-        if (wanted) { requestSeat(); }
-        return;
+        return arrive(joined, { to: "cafe" });
       } catch (e) {
         console.warn(e);
         if (loading.isOpen()) { loading.say("The café is closed. Trying again…"); }
@@ -584,6 +696,44 @@ async function main() {
         await new Promise((resolve) => setTimeout(resolve, 3000));
       }
     }
+  }
+
+  /** Takes the lift: its doors close here and open there. `then` is what to do on getting out. */
+  async function ride(stop: Stop, join?: () => Promise<Room<any, any>>, then?: () => void) {
+    if (riding || connecting || room) { return; }
+    const enter = join ?? (() => client.joinOrCreate(stop.to === "store" ? "store" : "lobby", { name: regular.name, key: account.key(), lift: true }) as Promise<Room<any, any>>);
+    riding = true;
+    afterRide = null;
+    halt();
+    errand = null;
+    tooltip.hide();
+    stopFurnishing();
+    lift.done();
+    chat.close();
+    await doors.shut();
+    try {
+      arrive(await enter(), stop);
+      afterRide = then ?? null;
+    } catch (e) {
+      console.warn(e);
+      say("The lift is stuck. Try again", COLORS.danger);
+    }
+    // the way back was lost meanwhile
+    if (!floor) { joinFloor(); }
+    leaving = 0;
+  }
+  /** Seconds since the lift arrived, or -1. Its doors open once there's something to see. */
+  let leaving = -1;
+  function updateRide(dt: number) {
+    if (leaving < 0) { return; }
+    leaving += dt;
+    if (leaving < 0.15 || (!scene.floor().joined() && leaving < 8)) { return; }
+    leaving = -1;
+    doors.open();
+    riding = false;
+    const then = afterRide;
+    afterRide = null;
+    then?.();
   }
 
   /** Sits down at a table, or at whichever is free. */
@@ -710,6 +860,7 @@ async function main() {
     played.clear();
     playLog.clear();
     enemyHand.clear();
+    enemyHand.root.visible = false;
     hud.root.visible = false;
     menu.root.visible = true;
     menu.showFloor();
@@ -723,7 +874,7 @@ async function main() {
 
   /** What the primary button is about. */
   function usable(): Target | null {
-    const near = scene.lobby.near();
+    const near = scene.floor().near();
     if (near?.kind !== "cashier" && near?.kind !== "grader") { ordered = false; }
     return ordered ? null : near;
   }
@@ -733,9 +884,21 @@ async function main() {
     if (!scene.lobby.cup()) { floor?.send("coffee", { drink }); }
   }
 
+  const isHost = () => here.to === "home" && !!floor?.state?.guests?.get(floor.sessionId)?.host;
+
   /** Does what the primary button says: sit down here, order here, or find any table. */
   function use(target: Target | null) {
     errand = null;
+    if (target?.kind === "lift" || (!target && here.to !== "cafe" && !isHost())) { halt(); return lift.open(here); }
+    if (!target && here.to !== "cafe") { return startFurnishing(); }
+    if (target?.kind === "seat") { floor?.send("rest", { piece: target.piece }); return; }
+    if (target?.kind === "lamp") { audio.play("click"); floor?.send("switchLamp", { id: target.piece }); return; }
+    if (target?.kind === "up") { return walkTo(scene.floor().approach(target)); }
+    if (target?.kind === "ware" || target?.kind === "counter") {
+      halt();
+      return catalog.open(target.kind === "ware" ? scene.home.piece(target.piece)?.kind ?? null : null);
+    }
+    if (here.to !== "cafe") { if (target?.kind === "table") { play(target.table); } return; }
     if (target?.kind === "coffee" || scene.lobby.cup()?.brewing) { return order("espresso"); }
     if (target?.kind === "bin") { floor?.send("drop"); return; }
     if (target?.kind === "cashier") {
@@ -749,22 +912,24 @@ async function main() {
     }
     if (target?.kind === "lesson") { return learn(); }
     if (target?.kind === "tactics") { return learn(true); }
-    play(target?.table ?? null);
+    play(target?.kind === "table" ? target.table : null);
   }
   /** Leads to where one of the first steps happens. */
   function followStep(step: Step) {
     if (!walking()) { return; }
-    if (step === "match") { return play(null); }
     if (step === "deck") { return browse(null); }
+    if (here.to !== "cafe") { return void ride({ to: "cafe" }, undefined, () => followStep(step)); }
+    if (step === "match") { return play(null); }
+    if (step === "home") { return goTo({ kind: "lift" }); }
     goTo({ kind: step === "lesson" || step === "tactics" ? step : step === "grade" ? "grader" : step === "coffee" ? "coffee" : "cashier" });
   }
 
   function walkTo(spot: { x: number; z: number }) {
     hasWalked = true;
-    floor?.send("walk", scene.lobby.walkTo(spot));
+    floor?.send("walk", scene.floor().walkTo(spot));
   }
   function goTo(target: Target) {
-    walkTo(scene.lobby.approach(target));
+    walkTo(scene.floor().approach(target));
     errand = target;
   }
   const direction = () => ({
@@ -773,7 +938,7 @@ async function main() {
   });
   function sendSteering() {
     const { dx, dz } = direction();
-    scene.lobby.steer(dx, dz);
+    scene.floor().steer(dx, dz);
     floor?.send("walk", { dx, dz });
   }
   function halt() {
@@ -783,27 +948,53 @@ async function main() {
   }
 
   function lead() {
-    const found = scene.lobby.under(pointer);
+    const found = scene.floor().under(pointer);
     if (found) { errand = null; ledAt = time; walkTo(found.spot); }
   }
 
+  /** The same in the furniture store and in players' rooms. */
+  function updateRoom() {
+    const { home } = scene;
+    if (errand && home.arrived()) {
+      const target = errand;
+      errand = null;
+      if (home.reaches(target)) { return use(target); }
+    }
+    const near = usable(), host = isHost(), piece = near && "piece" in near ? home.piece(near.piece) : null, kind = piece && FURNITURE[piece.kind], walk = touch ? "Tap where you want to go" : "Walk with WASD, the arrow keys or a click";
+    const sitter = near?.kind === "table" && home.sitter(near.table), eye = !near && home.watchable() !== -1, pieces = (floor?.state as HomeState)?.pieces?.size ?? 0;
+    menu.serve(host && near ? "Furnish" : null, null);
+    const [action, text] = near?.kind === "lift" ? ["Take the lift", "To the café, the furniture store and all other rooms"]
+      : near?.kind === "table" ? (sitter ? [`Play ${sitter}`, `${sitter} is waiting for an opponent`] : ["Sit here", "Sit down and someone can join you, or a bot"])
+      : near?.kind === "seat" ? ["Sit down", kind.name]
+      : near?.kind === "up" ? ["Get up", "Or just walk off"]
+      : near?.kind === "lamp" ? [piece.on ? "Switch off" : "Switch on", kind.name]
+      : near?.kind === "ware" ? ["Buy this", `${kind.name}, ${kind.price} coins\n${kind.about}`]
+      : near?.kind === "counter" ? ["Catalog", "Everything we sell on one page"]
+      : host ? ["Furnish", pieces ? "Your room. Set it up the way you like it" : "Your room is empty. The lift takes you to the furniture store"]
+      : ["Take the lift", eye ? `${touch ? "Tap" : "Click"} the eye to watch this match` : here.to === "store" ? `Walk up to what you like, or ask at the counter for the catalog\n${walk}` : `You're a guest here. ${walk}`];
+    menu.advise(action, text);
+  }
+
   function updateFloor() {
+    if (furnish.isOn() && !isHost()) { stopFurnishing(); }
     if (!walking()) { return; }
-    const { lobby } = scene;
     if (leading && time - ledAt > 0.15) { lead(); }
+    if (here.to !== "cafe") { return updateRoom(); }
+    const { lobby } = scene;
     if (errand) { ordered = false; }
     const near = usable();
     if (errand && lobby.arrived()) {
       const target = errand;
       errand = null;
       // at the coffee machine there's a choice to make first
-      if (near?.kind === target.kind && near.kind !== "coffee" && (near.kind !== "table" || near.table === (target as typeof near).table)) { return use(near); }
+      if (near?.kind === target.kind && near.kind !== "coffee" && (near.kind !== "table" || (target.kind === "table" && near.table === target.table))) { return use(near); }
     }
     const sitter = near?.kind === "table" && lobby.sitter(near.table);
     const eye = !near && lobby.watchable() !== -1;
     const cup = lobby.cup();
-    menu.serve(near?.kind === "coffee" && !cup, cup && !cup.brewing ? { sips: cup.drink === "cappuccino" ? cup.sips : null, keys: !touch } : null);
+    menu.serve(near?.kind === "coffee" && !cup ? "Cappuccino" : null, cup && !cup.brewing ? { sips: cup.drink === "cappuccino" ? cup.sips : null, keys: !touch } : null);
     if (cup?.brewing) { return menu.advise("Brewing…", `Your ${cup.drink} is on its way`); }
+    if (near?.kind === "lift") { return menu.advise("Take the lift", "To the furniture store, your own rooms and those of other guests"); }
     if (near?.kind === "bin") { return menu.advise("Throw my cup away", cup?.sips ? "There's still coffee in it" : "Thanks for keeping the café tidy"); }
     if (near?.kind === "coffee") {
       return menu.advise(
@@ -841,7 +1032,7 @@ async function main() {
       return chat.open();
     }
     if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && walking()) { return askToTrade(); }
-    if ((e.code === "KeyE" || e.code === "KeyQ") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && walking()) {
+    if ((e.code === "KeyE" || e.code === "KeyQ") && here.to === "cafe" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && walking()) {
       if (e.code === "KeyQ") { floor?.send("drop"); } else if (scene.lobby.cup()) { floor?.send("sip"); } else if (usable()?.kind === "coffee") { order("cappuccino"); }
       return;
     }
@@ -849,7 +1040,7 @@ async function main() {
     if (!key || e.ctrlKey || e.metaKey || e.altKey) { return; }
     e.preventDefault();
     if (e.repeat) { return; }
-    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen()) { return; }
+    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || settings.isOpen() || riding) { return; }
     if (deckView.isOpen()) {
       if (key === "left" || key === "right") { deckView.turnPage(key === "left" ? -1 : 1); } else { deckView.turnGroup(key === "up" ? -1 : 1); }
       return;
@@ -1377,6 +1568,7 @@ async function main() {
   app.stage.on("globalpointermove", (e) => {
     if (!e.isPrimary) { return; }
     pointer.copyFrom(e.global);
+    if (furnish.isOn() && !covered()) { furnish.move(pointer, e.buttons > 0); }
     if (!match || deckView.isOpen()) { return; }
     if (e.pointerType === "touch") { return slide(); }
     touch = false;
@@ -1406,13 +1598,14 @@ async function main() {
     pointer.copyFrom(e.global);
     touch = e.pointerType === "touch";
     if (!match) {
+      if (furnish.isOn() && !covered()) { return furnish.down(pointer, touch); }
       if (!walking()) { return; }
-      const eye = scene.lobby.eyeUnder(pointer);
+      const eye = scene.floor().eyeUnder(pointer);
       if (eye !== -1) { return watch(eye); }
-      const someone = scene.lobby.guestUnder(pointer);
+      const someone = scene.floor().guestUnder(pointer);
       if (someone) { tapped = someone; return; }
       tapped = null;
-      const target = scene.lobby.under(pointer)?.target;
+      const target = scene.floor().under(pointer)?.target;
       if (target) { goTo(target); } else { leading = true; lead(); }
       return;
     }
@@ -1474,6 +1667,7 @@ async function main() {
   };
   const release = (e: { isPrimary: boolean }) => {
     if (!e.isPrimary) { return; }
+    if (furnish.isOn()) { furnish.up(); }
     drop();
     letGo();
     const start = clicked;
@@ -1524,11 +1718,22 @@ async function main() {
       if (grading.isOpen()) { return grading.press(); }
       if (trade.isOpen()) { return trade.escape(); }
       if (menu.ordering() && !covered()) { return menu.showFloor(); }
+      if (settings.isOpen()) { return settings.close(); }
+      if (lift.isOpen()) { return lift.close(); }
+      if (catalog.isOpen()) { return catalog.close(); }
+      if (furnish.isOn() && !covered()) { if (!furnish.escape()) { stopFurnishing(); } return; }
       if (account.isOpen()) { account.close(); } else { deckView.leave(); }
+    }
+    if (furnish.isOn() && !covered() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.code === "KeyR") { return furnish.turn(); }
+      if (e.code === "KeyX" || e.code === "Delete") { return furnish.packUp(); }
     }
     if (e.repeat || e.code !== "Space") { return; }
     e.preventDefault();
-    if (account.isOpen()) { return; }
+    if (account.isOpen() || settings.isOpen() || riding) { return; }
+    if (lift.isOpen()) { return lift.press(); }
+    if (catalog.isOpen()) { return catalog.press(); }
+    if (furnish.isOn()) { return; }
     if (grading.isOpen()) { grading.press(); }
     else if (trade.isOpen()) { trade.press(); }
     else if (booster.isOpen()) { booster.press(); }
@@ -1792,7 +1997,7 @@ async function main() {
 
   /** In a room with everything it shows: the match, or the café with your guest in it and what you own. */
   const arrived = () => match !== null
-    || (!connecting && (!signingIn || room) && scene.lobby.joined() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
+    || (!connecting && (!signingIn || room) && scene.floor().joined() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
   /** The first frames are slow, so they pass behind the loading screen. */
   let framesLeft = 3;
   let lastHovered: HandSprite | undefined;
@@ -1810,17 +2015,18 @@ async function main() {
     for (const [id, until] of pendingCards) { if (time > until) { pendingCards.delete(id); dirty = true; } }
     for (const move of pendingMoves.values()) { if (time > move.until) { dirty = true; } }
     if (dirty && room) { dirty = false; refresh(); }
-    if (signInDue && floor && scene.lobby.joined() && !room && !connecting) { signInAlone(); }
+    if (signInDue && floor && scene.floor().joined() && !room && !connecting) { signInAlone(); }
     showUnopened();
     updateFloor();
+    updateRide(dt);
 
     const held = drag?.kind === "monster" ? drag.id : null;
     if (hovered.card !== lastHovered) { lastHovered = hovered.card; if (lastHovered) { audio.play("cardHover"); } }
     if (held !== null) { scene.hold(held, pointer); }
     scene.update(dt, held);
     app.canvas.style.cursor = drag ? "grabbing" : "";
-    const ware = scene.lobby.wareUnder(walking() && !touch ? pointer : null);
-    app.stage.cursor = ware || (walking() && (scene.lobby.eyeUnder(pointer) !== -1 || scene.lobby.guestUnder(pointer) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined ? "grab" : "default";
+    const ware = scene.floor().wareUnder(walking() && !touch ? pointer : null);
+    app.stage.cursor = ware || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined ? "grab" : "default";
 
     const user = acting && !acting.aiming && match ? scene.pieceOnScreen(acting.monster, 0.6) : null;
     actionPanel.root.visible = user !== null;
@@ -1851,6 +2057,11 @@ async function main() {
     grading.tick(dt);
     trade.tick(dt);
     tradeAsk.tick(dt);
+    bell.tick(dt);
+    furnish.tick(dt);
+    lift.tick(dt);
+    settings.tick();
+    doors.tick(dt);
     placeTradeButton();
     drawFinisher();
     placePreview();
@@ -1871,7 +2082,7 @@ async function main() {
     hud.tick(dt);
     coach.place(size, ...hud.coachSpot());
     coach.tick(dt);
-    guide.root.visible = walking() && profile !== null;
+    guide.root.visible = walking() && profile !== null && here.to === "cafe";
     guide.place(menu.guideArea());
     placeChat();
   });

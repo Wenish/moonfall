@@ -42,6 +42,7 @@ Moonfall is a multiplayer card game in the browser. The repo is `Wenish/moonfall
   - What touches two profiles, or a profile and the cashier's stock, happens in one `atomically()` (`src/storage.ts`), as `updateProfile()` does. Inside it use only the `saving.db` it gives you. Cards go from one player to another only with `swapCards()` in `src/profiles.ts`: never with two saves, or a crash in between doubles or loses cards. `src/trades.ts` is the server's side of a trade, `src/shared/trading.ts` its rules.
   - Each copy of a card has a condition (`profile.copies`, rules in `src/shared/grading.ts`). `profile.cards` is how many there are: change both with `addCopy()` and `takeCopy()`.
   - Decks are `profile.decks`, up to 6. A copy of a card can be in one of them only: `freeFor()` is what a deck can have, `sellable()` what no deck has. Change them with `putDeck()`, and read the one to play with `deckToPlay()`.
+  - A piece of furniture is in `profile.furniture` (how many are in the inventory) or stands in one room (`homes.pieces`). Move it only with the functions in `src/homes.ts`, inside `updateProfile()`: never with two saves. A new kind goes in `src/shared/furniture.ts` with a model in `homeParts.ts`, and the store has to show it (`STORE_PIECES`). A kind that players own can't be taken out again.
   - The cashier's stock of single cards is in `src/shop.ts`, counted by card and condition (`wareKey`). `src/client/lobby.ts` puts it on the shelf.
   - What a new guest is shown in the café is `STEPS` in `src/shared/collection.ts`. A new feature there can be one more step: call `finishStep()` where it happens, and name it in `src/client/guide.ts`.
   - `public/privacy.html` says what is saved, where and for how long, `public/terms.html` has the rules. When that changes, change them and their date too.
@@ -58,7 +59,8 @@ Where things are in `src/client/`:
 | What | Files |
 |---|---|
 | Start, room connection, dragging | `index.ts`, `endpoint.ts` (server address), `loading.ts` (loading screen, drawn in `index.html`) |
-| Café | `lobby.ts`, `cafeParts.ts`, `ships.ts` (outside the window), `guide.ts` (first steps). Layout and walking: `src/shared/lobby.ts` |
+| Café | `lobby.ts`, `guests.ts` (guests and tables on any floor), `cafeParts.ts`, `ships.ts` (outside the window), `guide.ts` (first steps). Layout and walking: `src/shared/lobby.ts` |
+| Players' rooms, furniture store | `home.ts` (draws both), `homeParts.ts` (furniture models), `furnish.ts` (setting it up, room settings), `liftPanel.ts` (where to, new room), `store.ts` (catalog), `furnitureTiles.ts`, `sheet.ts` (the panel they share). Furniture and prices: `src/shared/furniture.ts`. Floor plans, grid and walking: `src/shared/home.ts` |
 | Match table | `scene.ts` (table and camera), `parts.ts`, `hud.ts`, `showdown.ts`, `actions.ts`, `played.ts` (the enemy's cards), `enemyHand.ts`, `playLog.ts`, `choice.ts` (pick a card) |
 | Creatures and look | `creatures.ts` (loads them), `creatureList.ts`, `modelFile.ts`, `models.ts` (shows them), `style.ts` (palette), `artDirection.ts` (shaders), `lights.ts` |
 | Cards | `cardArt.ts`, `foil.ts` and `foilSeventh.ts` (rares), `setSymbol.ts` (one per century), `wear.ts` (condition) |
@@ -81,7 +83,7 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
 - Every creature is a file in `scripts/creatures/roster/`, every object on a Trick, Gear or energy card one in `scripts/creatures/objects/`: read `Documentation/CreatureArt/README.md`.
   Then `npm run creatures <id>` (Blender, and the Python and npm packages from `3D_ASSET_PIPELINE.md` there, which stay out of `package.json`) and `npm run creatures:check`. Models are in `public/assets/creatures/`, loaded by `src/client/creatures.ts`. Every new card needs a painting:
   `npm run art:cards <id>` (Blender, and Python with numpy, scipy and pillow). `npm test` fails while one is missing. `npm run art:look` takes
-  pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]` pictures of the real game with several players. `npm run art:models` rebuilds what stands on the table and in the café.
+  pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match]` pictures of the real game with several players. `npm run art:models` rebuilds what stands on the table and in the café.
 - Any source is fine: existing models and textures, procedural ones made in code, or your own made and
   baked in Blender. Pick what fits the direction.
 - **Existing art** needs a license that allows redistribution (CC0 is simplest). Add each source to

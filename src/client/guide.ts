@@ -13,6 +13,7 @@ const NAMES: Record<Step, [name: string, about: string]> = {
   grade: ["Have a card graded", "The owl on the left tells how well a card is kept. With a high grade it's worth much more."],
   tactics: ["Take the advanced lessons", "Five situations at the table with the exclamation mark, each won by one good idea. Best once you've played a few matches."],
   coffee: ["Get a free coffee", "The machine is left of the cashier. It does nothing for your matches, but it's hot."],
+  home: ["Get a room of your own", "Take the lift on the left. Your first room is free, and the furniture store has everything to put in it."],
 };
 const WIDTH = 264, ROW = 33, TOP = 44;
 

@@ -93,7 +93,7 @@ export function awayFrom(layout: Layout, piece: Where, spot: Spot): number {
   return Math.hypot(Math.max(0, Math.abs(spot.x - middle.x) - (across * TILE) / 2), Math.max(0, Math.abs(spot.z - middle.z) - (deep * TILE) / 2));
 }
 /** How close someone has to be to use a piece. */
-export const PIECE_REACH = 0.8;
+export const PIECE_REACH = 1.2;
 
 const covers = (piece: Where, x: number, z: number) => { const [across, deep] = sizeOf(piece); return x >= piece.x && x < piece.x + across && z >= piece.z && z < piece.z + deep; };
 /** The piece on a tile: what stands there, or else the rug. */

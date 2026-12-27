@@ -150,6 +150,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       await this.change(client, async (profile, saving) => {
         const home = await createHome(saving, player, profile, host, data ?? {});
         if (typeof home === "string") { return home; }
+        finishStep(profile, "home");
         saving.afterwards(() => { made = home.id; });
       });
       if (made) { this.inTurn(client, () => this.ride(client, made, ticket)); } else { client.send("ride", { ticket, reason: "" }); }

@@ -48,6 +48,15 @@ export const CAFE: LightPreset = {
   ],
 };
 
+/** The store and the players' rooms: the café's light, spread over a floor that reaches this far from its middle. */
+export const roomLight = (x: number, z: number): LightPreset => ({
+  view: CAFE.view, sun: { ...CAFE.sun, across: Math.max(x, z) * 2 + 3 },
+  neon: [
+    { color: PALETTE.amber, intensity: 13, range: 7, at: { x: 0, y: 2.4, z: -z * 0.35 } }, { color: PALETTE.pink, intensity: 15, range: 8, at: { x: -x + 0.4, y: 1.6, z: z * 0.2 } },
+    { color: PALETTE.cyan, intensity: 14, range: 8, at: { x: x - 0.4, y: 1.6, z: z * 0.35 } },
+  ],
+});
+
 export function light(root: Container3D, { key, sun, front, neon }: LightPreset) {
   if (key) {
     const lamp = new SpotLight({ color: key.color, intensity: key.intensity, range: key.range, coneAngle: key.cone, penumbra: 0.7, castShadow: true });

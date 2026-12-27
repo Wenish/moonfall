@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +19,8 @@ const server = await createServer({ server: { port: 0, hmr: false }, logLevel: "
 await server.listen();
 const { port } = server.httpServer.address();
 const { CARDS } = await server.ssrLoadModule("/src/shared/cards.ts");
+const { CAFE_LIFT } = await server.ssrLoadModule("/src/shared/lobby.ts");
+const { STORE, doorOf } = await server.ssrLoadModule("/src/shared/home.ts");
 const { freshProfile, starterDeck, addCopy, putDeck } = await server.ssrLoadModule("/src/shared/collection.ts");
 
 /** A guest with a starter deck, coins, and one or two of most cards, some of them worn and some graded. */
@@ -37,10 +39,10 @@ async function guest(session, planets, change = () => {}) {
   await room.change(room.clients.getById(session), (own) => { Object.assign(own, profile); });
 }
 
-const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", "--use-angle=metal", "--mute-audio"] });
+const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", ...(process.platform === "darwin" ? ["--use-angle=metal"] : []), "--mute-audio"] });
 const problems = [];
 async function open(n, planets, change, phone) {
-  const key = String(n).repeat(48);
+  const key = String(n).repeat(48).slice(0, 48);
   const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: WIDTH, height: HEIGHT } });
   await context.addInitScript((guest) => localStorage.setItem("moonhold-key", JSON.stringify({ guest })), key);
   const page = await context.newPage();
@@ -224,6 +226,63 @@ try {
         await frames(phone, "grade-phone", [[60, "ripped"], [4000, "done"]]);
       })(),
     ]);
+  }
+  if (wants("home")) {
+    // the lift, the furniture store, and a room that's furnished and visited
+    const furniture = { sofa: 2, armchair: 1, "game-table": 1, "floor-lamp": 2, bookshelf: 2, "round-rug": 1, "moon-tree": 1, aquarium: 1, "side-table": 1 };
+    const own = (profile) => { profile.furniture = { ...furniture }; };
+    const page = await open(10, ["vitrix", "cindra"], own), phone = await open(11, ["mosshara", "cindra"], own, true), both = [[page, ""], [phone, "-phone"]];
+    const room = (name) => matchMaker.getLocalRoomById([...matchMaker.driver.rooms ?? []].findLast((each) => each.name === name)?.roomId);
+    const each = async (name, wait) => { await page.waitForTimeout(wait); for (const [one, end] of both) { await shot(one, `${name}${end}`); } };
+    floor().stand([CAFE_LIFT.x, CAFE_LIFT.z], [CAFE_LIFT.x, CAFE_LIFT.z + 0.6]);
+    await each("cafe-lift", 1500);
+    for (const [one] of both) { await one.keyboard.press("Space"); }
+    await each("lift", 900);
+    await page.mouse.click(526, 130);
+    await phone.touchscreen.tap(270, 166);
+    await each("store", 2800);
+    await page.mouse.click(640, 520);
+    await phone.touchscreen.tap(200, 600);
+    await page.waitForTimeout(2600);
+    await Promise.all(both.map(([one]) => one.keyboard.press("Space")));
+    await each("store-catalog", 900);
+    // back out, and a room for each
+    const store = room("store"), door = doorOf(STORE);
+    for (const [id, walker] of store.walkers) { for (const spot of [walker, store.state.guests.get(id)]) { Object.assign(spot, door); } }
+    await page.waitForTimeout(800);
+    for (const [one] of both) { await one.keyboard.press("Escape"); await one.keyboard.press("Space"); }
+    await page.waitForTimeout(900);
+    await page.mouse.click(420, 243);
+    await phone.touchscreen.tap(200, 245);
+    await each("lift-new", 500);
+    await page.mouse.click(710, 608);
+    await page.waitForTimeout(2600);
+    const home = room("home"), [client] = home.clients;
+    await page.keyboard.press("KeyS");
+    await page.mouse.click(745, 663);
+    await page.waitForTimeout(1000);
+    await shot(page, "home-empty");
+    for (const [kind, x, z, turn = 0] of [["bookshelf", 3, 0], ["bookshelf", 4, 0], ["aquarium", 5, 0], ["sofa", 0, 3, 1], ["round-rug", 1, 3], ["side-table", 2, 3], ["armchair", 3, 3, 3], ["floor-lamp", 0, 2], ["floor-lamp", 7, 1], ["game-table", 5, 4], ["moon-tree", 7, 2]]) {
+      home.messages.placePiece.call(home, client, { kind, x, z, turn });
+      await page.waitForTimeout(150);
+    }
+    await page.mouse.click(200, 650);
+    await page.waitForTimeout(200);
+    await page.mouse.move(700, 400, { steps: 3 });
+    await page.waitForTimeout(500);
+    await shot(page, "home-furnish");
+    home.messages.changeHome.call(home, client, { access: "bell" });
+    await phone.keyboard.press("Escape");
+    await phone.keyboard.press("Space");
+    await phone.waitForTimeout(900);
+    await phone.touchscreen.tap(200, 394);
+    await phone.waitForTimeout(900);
+    await shot(page, "home-ring");
+    await shot(phone, "home-ring-phone");
+    await page.mouse.click(568, 163);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await each("home", 2800);
   }
   if (wants("match")) {
     const pages = [await open(2, ["vitrix", "cindra"]), await open(3, ["mosshara", "nocthra"])];

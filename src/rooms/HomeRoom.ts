@@ -118,13 +118,13 @@ export class HomeRoom extends FloorRoom<HomeState> {
 
   /** Someone rings: see `ringAt`. */
   ring({ name, player }: { name: string; player: string }, answer: (reason: string | null) => void): string | (() => void) {
-    const listening = this.owners().filter(({ sessionId }) => { const { table, away } = this.state.guests.get(sessionId); return table === -1 && !away; });
-    if (!listening.length) { return this.owners().length ? "The owner is in a match right now" : "Nobody is home to open the door"; }
+    const owners = this.owners(); // also at a table: it can be the friend they're waiting for
+    if (!owners.length) { return "Nobody is home to open the door"; }
     if ((this.refused.get(player) ?? 0) > Date.now()) { return "The owner doesn't want visitors right now"; }
     if (this.isFull(player)) { return "This room is full"; }
     const ring = randomUUID();
     this.visitors.set(ring, { player, answer });
-    for (const client of listening) { client.send("ring", { ring, name }); }
+    for (const client of owners) { client.send("ring", { ring, name }); }
     this.clock.setTimeout(() => this.answer(ring, "Nobody opened the door"), this.ringSeconds * 1000);
     return () => { this.visitors.delete(ring); this.ringOver(ring); };
   }

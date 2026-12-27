@@ -404,14 +404,14 @@ export function createTrade(art: CardArt, actions: { offer(cards: Offered[]): vo
   };
 }
 
-/** Someone asks to trade: a note at the top of the screen with a yes, a no, and how long there's time. */
-export function createTradeAsk(actions: { answer(guest: string, yes: boolean): void }) {
+/** Someone asks for something, to trade unless `question` says what else: a note at the top of the screen with a yes, a no, and how long there's time. */
+export function createTradeAsk(actions: { answer(guest: string, yes: boolean): void }, { asks: question, yes: agree, no: refuse, seconds } = { asks: "wants to trade cards", yes: "Trade", no: "Not now", seconds: TRADE_ASK_SECONDS }) {
   const root = new Container({ visible: false, eventMode: "static" });
   root.on("pointerdown", (e) => e.stopPropagation());
   const back = new Graphics(), left = new Graphics();
   const text = label("", 21, { fontWeight: "800" });
   text.anchor.set(0.5);
-  const yes = new Button("Trade", 170, 52, "primary", () => reply(true)), no = new Button("Not now", 130, 52, "quiet", () => reply(false));
+  const yes = new Button(agree, 170, 52, "primary", () => reply(true)), no = new Button(refuse, 130, 52, "quiet", () => reply(false));
   root.addChild(back, left, text, yes, no);
   const WIDTH = 380;
   frame(back, 0, 0, WIDTH, 132, 20, { alpha: 0.97, line: COLORS.lamp });
@@ -423,13 +423,13 @@ export function createTradeAsk(actions: { answer(guest: string, yes: boolean): v
   function show() {
     root.visible = asks.length > 0;
     if (!asks.length) { return; }
-    text.text = `${asks[0].name} wants to trade cards`;
+    text.text = `${asks[0].name} ${question}`;
     text.scale.set(1);
     text.scale.set(Math.min(1, (WIDTH - 36) / text.width));
   }
   return {
     root,
-    add(guest: string, name: string) { asks = [...asks.filter((ask) => ask.guest !== guest), { guest, name, time: TRADE_ASK_SECONDS }]; audio.play("revealUncommon"); show(); },
+    add(guest: string, name: string) { asks = [...asks.filter((ask) => ask.guest !== guest), { guest, name, time: seconds }]; audio.play("revealUncommon"); show(); },
     /** They took it back, or left. */
     remove(guest: string) { asks = asks.filter((ask) => ask.guest !== guest); show(); },
     clear() { asks = []; show(); },
@@ -442,7 +442,7 @@ export function createTradeAsk(actions: { answer(guest: string, yes: boolean): v
       if (!asks.length) { return; }
       for (const ask of asks) { ask.time -= dt; }
       if (asks.some(({ time }) => time <= 0)) { asks = asks.filter(({ time }) => time > 0); show(); }
-      if (asks.length) { left.clear().roundRect(20, 118, Math.max(6, (WIDTH - 40) * (asks[0].time / TRADE_ASK_SECONDS)), 5, 2.5).fill(COLORS.lamp); }
+      if (asks.length) { left.clear().roundRect(20, 118, Math.max(6, (WIDTH - 40) * (asks[0].time / seconds)), 5, 2.5).fill(COLORS.lamp); }
     },
   };
 }

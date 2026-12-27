@@ -4,7 +4,7 @@ interface Options { id: string; type: string; most: number; hint: string; about:
  * A text field over the canvas. Like the chat it's a real page element, so phone keyboards and other alphabets work.
  * `changed` gets what's typed, every time it changes, and `left` is called when you stop writing.
  */
-function createField({ id, type, most, hint, about, escaped, entered }: Options, changed: (text: string) => void, left: () => void) {
+export function createField({ id, type, most, hint, about, escaped, entered }: Options, changed: (text: string) => void, left: () => void) {
   const input = document.createElement("input");
   input.id = id;
   input.className = "field";

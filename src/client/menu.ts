@@ -39,8 +39,8 @@ export function drawPlanet(g: Graphics, id: PlanetId, x: number, y: number, r: n
 export interface MenuActions {
   /** The primary button on the café floor. */
   act(): void;
-  /** The second button at the coffee machine. */
-  cappuccino(): void;
+  /** The second button, where there are two things to do. */
+  second(): void;
   sip(): void;
   /** Lets go of the cup. */
   drop(): void;
@@ -75,12 +75,12 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   const act = new Button("Play", 300, 66, "primary", actions.act);
   const deck = new Button("My Collection", 250, 46, "quiet", actions.browse);
   tooltip.attach(deck, () => ({ title: "My Collection", text: "Build up to 6 decks from the cards you own, and see which ones are still out there." }));
-  // the other coffee, next to the main button, and what to do with the cup in your hand
-  const cappuccino = new Button("Cappuccino", 200, 66, "primary", actions.cappuccino);
+  // the other coffee or to furnish your room, next to the main button, and what to do with the cup in your hand
+  const second = new Button("Cappuccino", 200, 66, "primary", actions.second);
   const sip = new Button("", 146, 46, "quiet", actions.sip);
   const drop = new Button("", 96, 46, "quiet", actions.drop);
-  for (const button of [cappuccino, sip, drop]) { button.visible = false; }
-  floor.addChild(act, deck, cappuccino, sip, drop);
+  for (const button of [second, sip, drop]) { button.visible = false; }
+  floor.addChild(act, deck, second, sip, drop);
 
   // --- coins, stamps and account ---
   const wallet = new Container();
@@ -275,6 +275,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     return node;
   }
   waiting.addChild(table, status, detail, prompt, decks, countdown, patience, cancel);
+  const nothing = new Container({ visible: false });
   root.addChild(floor, picker, waiting, wallet, account, sound);
   /** Without the zoom on phones, that `floor` and the rest of what's touched have. */
   let size = { width: 1280, height: 720 }, zoom = 1;
@@ -309,6 +310,15 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       return right + 12 > (size.width * zoom) / 2 - half ? top : 24;
     },
     showFloor: () => show(floor),
+    /** Nothing but what lies over it, while you furnish your room. */
+    showNothing: () => { show(nothing); wallet.visible = false; },
+    /** What's written at the top left: the game's name in the café, else where you are. */
+    setTitle(text: string) {
+      title.text = text;
+      title.scale.set(1);
+      title.scale.set(Math.min(1, 400 / title.width));
+      if (roomy()) { title.x = 24 + title.width / 2; }
+    },
     /** Where the list of first steps goes: over the buttons at the right, or under the ones at the top on phones. */
     guideArea: () => ({ width: size.width, right: roomy() ? size.width - 20 : size.width / 2 + 260, bottom: size.height - (drop.visible ? 142 : 86), top: roomy() ? null : 84 / zoom + 58, zoom, narrow: !roomy() || zoom > 1 }),
     showPicker: () => show(picker),
@@ -335,13 +345,14 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       act.set(action);
       if (hint.text !== text) { hint.text = text; }
     },
-    /** Whether there are two coffees to choose from, and the cup in your hand: `sips` is null for one you don't drink yourself. */
-    serve(choosing: boolean, cup: { sips: number | null; keys: boolean } | null) {
+    /** The second button beside the main one, if there's another thing to do, and the cup in your hand: `sips` is null for one you don't drink yourself. */
+    serve(other: string | null, cup: { sips: number | null; keys: boolean } | null) {
       const { width: w, height: h } = size;
-      cappuccino.visible = choosing;
-      act.resize(choosing ? 200 : 300);
-      act.x = w / 2 - (choosing ? 206 : 150);
-      cappuccino.position.set(w / 2 + 6, h - 90);
+      second.visible = other !== null;
+      if (other) { second.set(other); }
+      act.resize(other ? 200 : 300);
+      act.x = w / 2 - (other ? 206 : 150);
+      second.position.set(w / 2 + 6, h - 90);
       drop.visible = cup !== null;
       sip.visible = cup !== null && cup.sips !== null;
       if (!cup) { return; }

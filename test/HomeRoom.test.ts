@@ -10,7 +10,7 @@ import type { LobbyRoom } from "../src/rooms/LobbyRoom.js";
 import type { OwnProfile } from "../src/shared/collection.js";
 import { FURNITURE } from "../src/shared/furniture.js";
 import { LAYOUTS, STORE, STORE_PIECES, awayFrom, chairOn, doorOf, inRoom, seatOn, whyNotPlace } from "../src/shared/home.js";
-import { distance, type Spot } from "../src/shared/lobby.js";
+import { atCafeLift, distance, type Spot } from "../src/shared/lobby.js";
 import { savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
 
@@ -86,6 +86,7 @@ describe("the lift and players' rooms", () => {
     const room = await ana.make();
     assert.deepStrictEqual([room.state.name, room.state.layout, ana.self.host], ["Den", "studio", true]);
     assert.ok(distance(ana.self, doorOf(studio)) < 0.5, "they come out of the lift");
+    assert.ok((await loadProfile(ana.player)).guide.done.includes("home"), "one of the first steps is done");
     await ben.ride(room.home.id);
     assert.deepStrictEqual([ben.self.host, room.state.guests.size], [false, 2]);
     const chair = await ana.place("chair", 4, 3), lamp = await ana.place("floor-lamp", 6, 3);
@@ -112,6 +113,14 @@ describe("the lift and players' rooms", () => {
     const rooms = await Promise.all(others.map((each) => each.ride(id)));
     assert.strictEqual(new Set(rooms.map(({ roomId }) => roomId)).size, 1);
     assert.deepStrictEqual([...rooms[0].state.pieces.values()].map(({ kind, x, z, turn }) => [kind, x, z, turn]), [["sofa", 4, 4, 1]]);
+  });
+
+  it("take you back to the lift in the café", async () => {
+    await colyseus.createRoom("lobby", {});
+    const back = await colyseus.sdk.joinOrCreate<any>("lobby", { key: "someone-out-of-the-lift-0123", lift: true });
+    back.onMessage("*", () => {});
+    await until("they're in the café", () => back.state?.guests?.has(back.sessionId));
+    assert.ok(atCafeLift(back.state.guests.get(back.sessionId)));
   });
 
   it("show rooms in the lift: your own, then those with guests, and never a closed one", async () => {
@@ -205,8 +214,9 @@ describe("the lift and players' rooms", () => {
     const ana = await guest({ furniture: { "game-table": 1 } }), [ben, cleo] = [await guest(), await guest()];
     const room = await ana.make();
     const table = await ana.place("game-table", 3, 3, 1), at = { kind: "game-table", x: 3, z: 3, turn: 1 };
-    await ben.ride(room.home.id);
     await cleo.ride(room.home.id);
+    ana.floor.send("changeHome", { access: "bell" });
+    await until("there's a bell", () => room.state.access === "bell");
     const match = await ana.sit(0);
     const listed = matchMaker.getLocalRoomById(match.roomId) as unknown as CafeRoom;
     listed.pace = 0.01;
@@ -219,6 +229,11 @@ describe("the lift and players' rooms", () => {
     const stranger = await colyseus.sdk.joinOrCreate("cafe", {});
     for (const type of ["hand", "events", "deck"]) { stranger.onMessage(type, () => {}); }
     assert.notStrictEqual(stranger.roomId, match.roomId, "nobody from outside is sent there");
+    // the friend she waits for rings, and she lets them in from her chair
+    ben.floor.send("ride", { home: room.home.id });
+    await until("it rings", () => ana.rings.length === 1);
+    ana.floor.send("letIn", { ring: ana.rings[0].ring, yes: true });
+    await ben.arrive();
     const other = await ben.sit(0);
     assert.strictEqual(other.roomId, match.roomId);
     await until("they play", () => listed.match !== null && room.state.tables[0].status === "playing");
