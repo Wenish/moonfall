@@ -170,7 +170,7 @@ def order(m):
 
 def pack(item: Item, path: str, name: str):
     from .fit import measures
-    fits = {k: round(x * SCALE, 4) for k, x in measures(name.split("/")[0], item).items() if x > 0.0005}
+    fits = {k: round(x if k.endswith("Up") else x * SCALE, 4) for k, x in measures(name.split("/")[0], item).items() if abs(x) > 0.0005}
     head, data, notes = {"hides": [REGIONS.index(r) for r in item.hides], **fits, **item.about, "meshes": {}}, b"", []
     for key, pieces in item.meshes.items():
         m = order(build(pieces, item.around))

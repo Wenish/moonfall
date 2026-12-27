@@ -11,4 +11,4 @@ def build():
     moons = Piece(pair(moon), "accent", "vinyl", 260, head_only, voxel=0.0030, name="moons")
     full = fuse(cups, pair(yoke), headband(0.038, 0.031, start=28), k=0.008)
     return Item({"full": [Piece(full, "primary", "vinyl", 720, head_only, voxel=0.0040, name="band"), Piece(fuse(cushions, pair(pad)), "secondary", "cloth", 510, head_only, voxel=0.0040, name="cushions"), moons],
-                 "hat": [Piece(cups, "primary", "vinyl", 600, head_only, voxel=0.0040, name="cups"), Piece(cushions, "secondary", "cloth", 400, head_only, voxel=0.0040, name="cushions"), moons]}, around=[])
+                 "hat": [Piece(cups, "primary", "vinyl", 600, head_only, voxel=0.0040, name="cups"), Piece(cushions, "secondary", "cloth", 400, head_only, voxel=0.0040, name="cushions"), moons]}, around=[], about={"band": True})

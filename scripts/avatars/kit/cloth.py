@@ -231,15 +231,10 @@ def sole(flat, low, high, r=0.006):
     return move(plate(flat, high - low, r), SHOE + v(0, (low + high) / 2, 0), turn(x=90))
 
 
-def shoe(upper_high=0.108, toe_long=0.0, shaft=0.052):
-    """The upper of a shoe, left: a round toe that rises to a collar."""
+def shoe(upper_high=0.108, toe_long=0.0, shaft=0.055):
+    """The upper of a shoe, left: a round toe that rises to a collar around the bare shin. It's closed on top, so nobody looks into it."""
     x = float(SHOE[0])
-    return fuse(pillow((x, 0.046, 0.072 + toe_long), (0.063, 0.046, 0.076), 2.4), leg_tube([(0.030, 0.058, 0.066, -0.004, 0.007), (upper_high - 0.035, shaft + 0.003, shaft + 0.007, -0.008, 0.005), (upper_high, shaft, shaft + 0.002, -0.010, 0.004)], 2.3, 0.012), k=0.040)
-
-
-def shoe_hole(upper_high=0.108, r=0.038):
-    """The dark opening on top."""
-    return leg_tube([(upper_high - 0.010, r, r + 0.002, -0.010, 0.004), (upper_high + 0.03, r + 0.004, r + 0.006, -0.010, 0.004)], 2.2, 0.004)
+    return fuse(pillow((x, 0.046, 0.072 + toe_long), (0.063, 0.046, 0.076), 2.4), leg_tube([(0.030, 0.058, 0.066, -0.004, 0.007), (upper_high - 0.035, shaft + 0.003, shaft + 0.007, -0.004, 0.004), (upper_high, shaft, shaft + 0.002, -0.002, 0.002)], 2.3, 0.012), k=0.040)
 
 
 def shoe_bar(upper, z, wide=0.032, thick=0.0100, raised=0.0075):

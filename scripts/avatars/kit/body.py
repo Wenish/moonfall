@@ -50,6 +50,14 @@ _n = np.array([0, np.cos(np.radians(HAT_TILT)), -np.sin(np.radians(HAT_TILT))], 
 over_hat_line = lambda p: (p - v(0, HAT_Y, 0)) @ _n
 
 
+def pressed(hair, by=0.8):
+    """What a hat does to thick hair: the same locks, flat on the head. Only cut off at the band, they'd leave a ledge below it."""
+    def f(p):
+        q = p - HEAD
+        return hair(p + q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6) * np.clip(head(p), 0, 0.2)[:, None] * F(by)) / F(1 + by * 0.6)
+    return Field(f, hair.low, hair.high)
+
+
 def under_hat(hair, room=0.010):
     """What's left of hair under a closed hat: flat on the head above the band, all of it a little below."""
     def f(p):

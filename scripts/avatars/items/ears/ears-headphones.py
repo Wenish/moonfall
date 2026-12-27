@@ -8,4 +8,4 @@ def build():
     yoke = strand([EAR + v(0.046, 0.030, 0), EAR + v(0.042, 0.080, 0), on_head(90, 26, 0.036)], [0.028, 0.026, 0.030], [0.014, 0.016, 0.024], out=[(1, 0, 0)] * 3, steps=14)
     full = fuse(cups, pair(yoke), headband(0.031, 0.024, start=26), k=0.008)
     return Item({"full": [Piece(full, "primary", "vinyl", 1000, head_only, voxel=0.0038, name="band"), soft],
-                 "hat": [Piece(cups, "primary", "vinyl", 700, head_only, voxel=0.0038, name="cups"), soft]}, around=[])
+                 "hat": [Piece(cups, "primary", "vinyl", 700, head_only, voxel=0.0038, name="cups"), soft]}, around=[], about={"band": True})

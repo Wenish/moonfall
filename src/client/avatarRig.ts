@@ -19,6 +19,7 @@ export const BONES: readonly (readonly [name: string, parent: number, at: readon
   ["eyeR", 2, [-0.0837, 0.6538, 0.186]],
   ["tail", 2, [0, 0.744, -0.1767]],
   ["back", 1, [0, 0.465, -0.1116]],
+  ["hem", 0, [0, 0.2511, 0]],
 ];
 /** The way an arm hangs, down from its shoulder, on the side of +x. */
 export const ARM = [0.4842, -0.8735, 0.0499] as const;

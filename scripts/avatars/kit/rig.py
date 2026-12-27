@@ -34,6 +34,7 @@ BONES = [
         (f"eye{n}", "head", flip(EYE, s)))],
     ("tail", "head", (0, 0.80, -0.19)),   # long hair and ponytails
     ("back", "chest", (0, 0.50, -0.12)),  # backpacks
+    ("hem", "hips", (0, 0.27, 0)),        # the lower half of tops: it lies over the thighs when they sit and swings out when they walk
 ]
 INDEX = {name: i for i, (name, _, _) in enumerate(BONES)}
 
@@ -57,11 +58,11 @@ def body_weights(p):
 
 
 def trunk_weights(p):
-    """For tops: they hang from the chest and never follow the legs."""
+    """For tops: they hang from the chest, and below that follow the hem, never the legs."""
     y = p[:, 1]
     w = np.zeros((len(p), len(BONES)), F)
     head, chest = smooth(NECK - 0.01, NECK + 0.04, y) * 0.5, smooth(0.28, 0.42, y)
-    w[:, INDEX["hips"]], w[:, INDEX["chest"]], w[:, INDEX["head"]] = (1 - chest), chest * (1 - head), chest * head
+    w[:, INDEX["hem"]], w[:, INDEX["chest"]], w[:, INDEX["head"]] = (1 - chest), chest * (1 - head), chest * head
     return w
 
 

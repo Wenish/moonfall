@@ -14,10 +14,14 @@ export interface AvatarFile {
   hides: number[];
   /** For headwear: closed ones need the hair's "hat" shape, others sit on top of it. */
   fit?: "closed" | "top" | "all";
-  /** For hair and hats: how high they stand over the bare head, and how far out over the ears. `hatEar` is what's left of hair there under a hat. */
-  lift?: number; ear?: number; hatEar?: number;
-  /** For hair: how far off the bare head a clip lies on it. */
-  clip?: number;
+  /** For hair and hats: how high they stand over the bare head, and how far out over the ears. `lobe` is the same where earrings hang, `hat…` what's left of hair there under a hat. */
+  lift?: number; ear?: number; hatEar?: number; lobe?: number; hatLobe?: number;
+  /** For hair: how far out a clip lies on it, and how many degrees further up than it's modeled. */
+  clip?: number; clipUp?: number;
+  /** Headphones, whose band goes over the head. Without it things hang from the lobes. */
+  band?: boolean;
+  /** Things on the neck that stay flat in front, like a bow tie. */
+  flat?: boolean;
   /** For tops: how far they stand off the bare body at the neck, in front, behind, on the shoulders and at the wrist. */
   collar?: number; front?: number; back?: number; shoulder?: number; cuff?: number;
   /** For hoods and backpacks: how far they push long hair back. */

@@ -66,8 +66,10 @@ function skeletonOf(feminine: boolean): Skeleton {
 
 /** Which way clips lie on the head, from its middle: `CLIP` in scripts/avatars/kit/fit.py. */
 const CLIP = [38, 33].map((degrees) => (degrees * Math.PI) / 180), CLIP_WAY = [Math.sin(CLIP[0]) * Math.cos(CLIP[1]), Math.sin(CLIP[1]), Math.cos(CLIP[0]) * Math.cos(CLIP[1])] as const;
+/** How high the middle of the head is: HEAD in rig.py. */
+const HEAD_Y = 0.785 * 0.93;
 /** Moves a point: it's the first of three numbers in `at`. */
-type Move = (at: Float32Array, i: number) => void;
+type Move = (at: Float32Array, i: number, normals: Float32Array) => void;
 interface Layer { mesh: AvatarMesh; colors: number[]; move?: Move; }
 
 /** Things that go over others are modeled on the bare body. This moves them out by what's below: `measures()` in scripts/avatars/kit/fit.py. */
@@ -75,13 +77,29 @@ function fitted(slot: Slot, file: AvatarFile, things: ReadonlyMap<Slot, AvatarFi
   const hair = things.get("hair"), hat = things.get("headwear"), top = things.get("top"), closed = hat?.fit === "closed";
   if (slot === "hair" && push) { return (at, i) => { at[i + 2] -= push * smooth(0.66, 0.5, at[i + 1]) * smooth(0.02, -0.06, at[i + 2]); }; }
   if (slot === "headwear" && file.fit === "top") { const up = hair?.lift ?? 0; return (at, i) => { at[i + 1] += up; }; }
-  if (slot === "clip") { const out = hair?.clip ?? 0; return (at, i) => { for (let k = 0; k < 3; k++) { at[i + k] += CLIP_WAY[k] * out; } }; }
+  if (slot === "clip") {
+    // up around the head's middle, away from the face, then out onto the hair
+    const { clip = 0, clipUp = 0 } = hair ?? {}, angle = (clipUp * Math.PI) / 180, [wx, wy, wz] = CLIP_WAY, flat = Math.hypot(wx, wz), ax = wx / flat, az = wz / flat;
+    const turn = (x: number, y: number, z: number) => { const f = x * ax + z * az, side = x * az - z * ax, g = f * Math.cos(angle) - y * Math.sin(angle); return [g * ax + side * az, f * Math.sin(angle) + y * Math.cos(angle), g * az - side * ax] as const; };
+    const [ox, oy, oz] = turn(wx, wy, wz);
+    return (at, i, normals) => {
+      const [x, y, z] = turn(at[i], at[i + 1] - HEAD_Y, at[i + 2]);
+      at[i] = x + ox * clip; at[i + 1] = y + HEAD_Y + oy * clip; at[i + 2] = z + oz * clip;
+      normals.set(turn(normals[i], normals[i + 1], normals[i + 2]), i);
+    };
+  }
   if (slot === "ears") {
-    const out = Math.max((closed ? hair?.hatEar : hair?.ear) ?? 0, closed ? hat.ear ?? 0 : 0), up = closed ? 0 : hair?.lift ?? 0;
-    return (at, i) => { at[i] += Math.sign(at[i]) * out * smooth(0.02, 0.12, Math.abs(at[i])); at[i + 1] += up * smooth(0.76, 0.92, at[i + 1]); };
+    if (!file.band) {
+      const out = (closed ? hair?.hatLobe : hair?.lobe) ?? 0;
+      return (at, i) => { at[i] += Math.sign(at[i]) * out; };
+    }
+    // a headband sinks into very thick hair a little
+    const out = Math.min(0.075, Math.max((closed ? hair?.hatEar : hair?.ear) ?? 0, closed ? hat.ear ?? 0 : 0)), up = closed ? 0 : Math.min(0.105, hair?.lift ?? 0);
+    return (at, i) => { at[i] += Math.sign(at[i]) * out * smooth(0, 0.22, Math.abs(at[i])); at[i + 1] += up * smooth(0.7, 0.92, at[i + 1]); };
   }
   if (slot === "neck" && top) {
     const { collar = 0, front = 0 } = top;
+    if (file.flat) { return (at, i) => { at[i + 2] += Math.max(front, collar); }; }
     return (at, i) => { const x = at[i], z = at[i + 2], r = Math.hypot(x, z) || 1, high = smooth(0.46, 0.5, at[i + 1]), out = collar * high; at[i] += (x / r) * out; at[i + 2] += (z / r) * out + (z > 0 ? front * (1 - high) : 0); };
   }
   if (slot === "back" && top) {
@@ -107,7 +125,7 @@ function merge(layers: Layer[], feminine: boolean, hidden: ReadonlySet<number>):
     normals.set(mesh.normals, base * 3);
     for (let i = 0; i < mesh.points; i++) {
       const at = base + i, x = at * 3;
-      move?.(positions, x);
+      move?.(positions, x, normals);
       if (feminine && mesh.joints[i * 2] !== HEAD) { positions[x] = slimmer(positions[x], positions[x + 1]); }
       bones[at * 4] = mesh.joints[i * 2]; bones[at * 4 + 1] = mesh.joints[i * 2 + 1];
       weights[at * 4] = mesh.share[i]; weights[at * 4 + 1] = 255 - mesh.share[i];
@@ -151,7 +169,9 @@ async function dress(look: Look): Promise<Geometry3D> {
   slots.forEach((slot, i) => { if (worn[i]) { things.set(slot, worn[i]); } });
   if (!body) { throw new Error("no body"); }
   const hat = things.get("headwear"), hair = things.get("hair"), closed = hat?.fit === "closed", hidden = new Set([...things.values()].flatMap(({ hides }) => hides));
-  const push = Math.max(0, ...[...things.values()].map((thing) => thing.push ?? 0));
+  const pack = things.get("back"), top = things.get("top");
+  // long hair goes behind a hood, or behind what's on their back
+  const push = Math.max(top?.push ?? 0, pack?.push ? pack.push + (top?.back ?? 0) : 0);
   const layers: Layer[] = [{ mesh: body.meshes.full, colors: paletteOf(look.skin, []) }];
   for (const [slot, file] of things) {
     // hair can't stay in a helmet, and clips have nothing to hold on to

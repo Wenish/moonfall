@@ -62,7 +62,7 @@ def grooves(field, at, deep=0.012, wide=5.0, top=0.97, full=0.78, tips=0.0):
 def hair_item(pieces, hat=None, hides=(), **about):
     """`pieces` as worn, `hat` what's left under a closed hat: by itself it's cut from the pieces that have hair's own paint."""
     if hat is None:
-        hat = [Piece(under_hat(p.field), p.paint, p.finish, max(160, int(p.tris * 0.8)), p.weights, p.shade, voxel=p.voxel, name=p.name) for p in pieces]
+        hat = [Piece(under_hat(pressed(p.field)), p.paint, p.finish, max(160, int(p.tris * 0.8)), p.weights, p.shade, voxel=p.voxel, name=p.name) for p in pieces]
     for p in pieces + hat:
         p.voxel = max(p.voxel, 0.005)
     return Item({"full": pieces, "hat": hat}, hides=list(hides), around=[head], about=about)

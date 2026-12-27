@@ -30,7 +30,7 @@ export interface Moment {
 }
 
 const at = Object.fromEntries(BONES.map(([name], i) => [name, i])) as Record<string, number>;
-const { hips, chest, head, armL, foreL, handL, armR, foreR, handR, thighL, shinL, footL, thighR, shinR, footR, eyeL, eyeR, tail, back } = at;
+const { hips, chest, head, armL, foreL, handL, armR, foreR, handR, thighL, shinL, footL, thighR, shinR, footR, eyeL, eyeR, tail, back, hem } = at;
 export const BONE = at;
 /** How far arms hang down from where they're modeled. */
 const ARMS_DOWN = 0.03;
@@ -44,8 +44,8 @@ const during = (t: number, long: number, edge = 0.25) => ease(t / edge) * ease((
 const hash = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
 /** Three turns for each bone, and more for a few. */
-export interface Pose { turns: Float32Array; /** How far the hips and the whole guest are moved. */ hips: [number, number, number]; /** How open the eyes are. */ eyes: number; breath: number; /** How much longer the arms are, left and right. */ stretch: [number, number]; }
-export const createPose = (): Pose => ({ turns: new Float32Array(BONES.length * 3), hips: [0, 0, 0], eyes: 1, breath: 0, stretch: [1, 1] });
+export interface Pose { turns: Float32Array; /** How far the hips and the whole guest are moved. */ hips: [number, number, number]; /** How open the eyes are. */ eyes: number; breath: number; /** How far a top's hem swings out in front and behind, and lifts. */ hem: [wide: number, up: number]; /** How much longer the arms are, left and right. */ stretch: [number, number]; }
+export const createPose = (): Pose => ({ turns: new Float32Array(BONES.length * 3), hips: [0, 0, 0], eyes: 1, breath: 0, hem: [1, 0], stretch: [1, 1] });
 
 /** Whether they blink right now: every few seconds, sometimes twice. */
 function eyesAt(time: number, seed: number): number {
@@ -61,6 +61,7 @@ export function poseAt(m: Moment, pose: Pose): Pose {
   const { turns: r } = pose, { time, seed, gait, stride, sit } = m, quiet = m.calm ? 0.25 : 1;
   r.fill(0);
   pose.hips = [0, 0, 0]; pose.stretch = [1, 1];
+  pose.hem = [1 + 0.3 * gait * Math.abs(Math.sin(stride)) + 0.12 * sit, 0.03 * sit];
   const set = (bone: number, x: number, y = 0, z = 0) => { r[bone * 3] += x; r[bone * 3 + 1] += y; r[bone * 3 + 2] += z; };
   const stand = 1 - sit, beat = time * 1.9 + seed * 6.3, breath = Math.sin(beat);
   pose.breath = breath * quiet;
@@ -101,6 +102,7 @@ export function poseAt(m: Moment, pose: Pose): Pose {
     set(thighL, -1.46 * sit, 0.10 * sit); set(thighR, -1.46 * sit, -0.10 * sit);
     set(shinL, (1.30 + swingL) * sit); set(shinR, (1.30 + swingR) * sit);
     set(footL, 0.12 * sit); set(footR, 0.12 * sit);
+    set(hem, -0.2 * sit);
     set(armL, -0.42 * sit, 0, -0.10 * sit); set(armR, -0.42 * sit, 0, 0.10 * sit);
     set(foreL, -0.65 * sit); set(foreR, -0.65 * sit);
     pose.hips[1] += (SEATED - BONES[hips][2][1]) * sit;
@@ -176,7 +178,7 @@ function reachFor(to: { x: number; y: number; z: number }, amount: number, pose:
 /** Anything a skeleton's arrays can take. */
 export interface Bones { localPosition: Float32Array; localRotation: Float32Array; localScale: Float32Array; dirty: boolean; }
 /** Gives the bones their turns. `rest` is `restOf()` of the body. */
-export function applyPose({ turns, hips: moved, eyes, breath, stretch }: Pose, bones: Bones, rest: readonly (readonly [number, number, number])[]) {
+export function applyPose({ turns, hips: moved, eyes, breath, hem: [wide, up], stretch }: Pose, bones: Bones, rest: readonly (readonly [number, number, number])[]) {
   const { localPosition: p, localRotation: q, localScale: s } = bones;
   for (let i = 0; i < rest.length; i++) {
     const longer = i === foreL || i === handL ? stretch[0] : i === foreR || i === handR ? stretch[1] : 1;
@@ -186,6 +188,7 @@ export function applyPose({ turns, hips: moved, eyes, breath, stretch }: Pose, b
     q[i * 4] = cy * sx * cz + sy * cx * sz; q[i * 4 + 1] = sy * cx * cz - cy * sx * sz; q[i * 4 + 2] = cy * cx * sz - sy * sx * cz; q[i * 4 + 3] = cy * cx * cz + sy * sx * sz;
   }
   for (const eye of [eyeL, eyeR]) { s[eye * 3 + 1] = eyes; }
+  s[hem * 3] = 1 + (wide - 1) * 0.3; s[hem * 3 + 2] = wide; p[hem * 3 + 1] += up;
   s[chest * 3] = 1 + breath * 0.006; s[chest * 3 + 2] = 1 + breath * 0.014;
   // the head and arms don't breathe along
   for (const bone of [head, armL, armR]) { s[bone * 3] = 1 / s[chest * 3]; s[bone * 3 + 2] = 1 / s[chest * 3 + 2]; }
