@@ -1,4 +1,4 @@
-import { schema, t, type SchemaType } from "@colyseus/schema";
+import { schema, t, type ArraySchema, type MapSchema, type SchemaType } from "@colyseus/schema";
 import type { BoosterKind } from "../../shared/collection.js";
 import { ROBOT, TABLES, type Drink } from "../../shared/lobby.js";
 
@@ -60,6 +60,9 @@ export const TableState = schema({
   preview: t.string().default(""),
 }, "TableState");
 export type TableState = SchemaType<typeof TableState>;
+
+/** What every place guests walk around in has. */
+export interface FloorState { guests: MapSchema<GuestState>; tables: ArraySchema<TableState>; }
 
 export const LobbyState = schema({
   guests: t.map(GuestState),
