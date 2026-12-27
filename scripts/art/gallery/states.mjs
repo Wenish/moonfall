@@ -228,12 +228,15 @@ try {
     ]);
   }
   if (wants("home")) {
-    // the lift, the furniture store, and a room that's furnished and visited
+    // the inventory, the lift, the furniture store, and a room that's furnished and visited
     const furniture = { sofa: 2, armchair: 1, "game-table": 1, "floor-lamp": 2, bookshelf: 2, "round-rug": 1, "moon-tree": 1, aquarium: 1, "side-table": 1 };
     const own = (profile) => { profile.furniture = { ...furniture }; };
     const page = await open(10, ["vitrix", "cindra"], own), phone = await open(11, ["mosshara", "cindra"], own, true), both = [[page, ""], [phone, "-phone"]];
     const room = (name) => matchMaker.getLocalRoomById([...matchMaker.driver.rooms ?? []].findLast((each) => each.name === name)?.roomId);
     const each = async (name, wait) => { await page.waitForTimeout(wait); for (const [one, end] of both) { await shot(one, `${name}${end}`); } };
+    for (const [one] of both) { await one.keyboard.press("KeyI"); }
+    await each("inventory", 900);
+    for (const [one] of both) { await one.keyboard.press("Escape"); }
     floor().stand([CAFE_LIFT.x, CAFE_LIFT.z], [CAFE_LIFT.x, CAFE_LIFT.z + 0.6]);
     await each("cafe-lift", 1500);
     for (const [one] of both) { await one.keyboard.press("Space"); }

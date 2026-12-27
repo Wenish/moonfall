@@ -2,6 +2,7 @@ import { Container, FillGradient, Graphics, Rectangle } from "pixi.js";
 import { CARDS, PLANETS, PLANET_IDS, keywordName, keywordTerm, type PlanetId } from "../shared/cards.js";
 import { BOOSTER_PRICE, COINS, ENERGY_BOOSTER_PRICE, STAMPS, boosterPrice, freshProfile, currentDeck, deckToPlay, isEnergy, isFree, planetsOf, playable, type BoosterKind, type Deck, type OwnProfile } from "../shared/collection.js";
 import { drawPack } from "./booster.js";
+import { drawSofa } from "./furnitureTiles.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { audio } from "./sound.js";
 import { PALETTE, mixColor } from "./style.js";
@@ -46,6 +47,8 @@ export interface MenuActions {
   drop(): void;
   /** Opens the deck browser. */
   browse(): void;
+  /** Opens the furniture you have. */
+  inventory(): void;
   /** Opens the cashier's single cards: those for sale, or your own to sell. */
   trade(view: "shop" | "own"): void;
   /** Takes the free starter deck. */
@@ -73,14 +76,17 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   // --- walking around ---
   const floor = new Container();
   const act = new Button("Play", 300, 66, "primary", actions.act);
-  const deck = new Button("My Collection", 250, 46, "quiet", actions.browse);
+  const deck = new Button("My Collection", 196, 46, "quiet", actions.browse);
   tooltip.attach(deck, () => ({ title: "My Collection", text: "Build up to 6 decks from the cards you own, and see which ones are still out there." }));
+  const furniture = new Button("", 46, 46, "quiet", actions.inventory);
+  furniture.addChild(drawSofa(new Graphics({ x: 23, y: 23 })));
+  tooltip.attach(furniture, () => ({ title: "Furniture inventory (I)", text: "The furniture you have that doesn't stand in a room." }));
   // the other coffee or to furnish your room, next to the main button, and what to do with the cup in your hand
   const second = new Button("Cappuccino", 200, 66, "primary", actions.second);
   const sip = new Button("", 146, 46, "quiet", actions.sip);
   const drop = new Button("", 96, 46, "quiet", actions.drop);
   for (const button of [second, sip, drop]) { button.visible = false; }
-  floor.addChild(act, deck, second, sip, drop);
+  floor.addChild(act, deck, furniture, second, sip, drop);
 
   // --- coins, stamps and account ---
   const wallet = new Container();
@@ -379,6 +385,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       place(floor, 0, 0);
       act.position.set(w / 2 - 150, h - 90);
       deck.position.set(roomy() ? w - 270 : w / 2 - 125, roomy() ? h - 72 : h - 148);
+      furniture.position.set(deck.x + 204, deck.y);
       place(hint, w / 2, roomy() ? h - 100 : h - 160);
       if (stacked !== (shape === "tall")) { stacked = shape === "tall"; redraw(); }
       const fit = shape === "wide" ? Math.min(1, (fullWidth - 24) / width) : Math.min(1 / scale, (fullWidth - 16) / width, (fullHeight - 132) / tall);

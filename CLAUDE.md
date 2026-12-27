@@ -60,7 +60,7 @@ Where things are in `src/client/`:
 |---|---|
 | Start, room connection, dragging | `index.ts`, `endpoint.ts` (server address), `loading.ts` (loading screen, drawn in `index.html`) |
 | Café | `lobby.ts`, `guests.ts` (guests and tables on any floor), `cafeParts.ts`, `ships.ts` (outside the window), `guide.ts` (first steps). Layout and walking: `src/shared/lobby.ts` |
-| Players' rooms, furniture store | `home.ts` (draws both), `homeParts.ts` (furniture models), `furnish.ts` (setting it up, room settings), `liftPanel.ts` (where to, new room), `store.ts` (catalog), `furnitureTiles.ts`, `sheet.ts` (the panel they share). Furniture and prices: `src/shared/furniture.ts`. Floor plans, grid and walking: `src/shared/home.ts` |
+| Players' rooms, furniture store | `home.ts` (draws both), `homeParts.ts` (furniture models), `furnish.ts` (setting it up, room settings), `liftPanel.ts` (where to, new room), `store.ts` (catalog), `inventory.ts` (what you have, apart from the cards), `furnitureTiles.ts`, `sheet.ts` (the panel they share). Furniture and prices: `src/shared/furniture.ts`. Floor plans, grid and walking: `src/shared/home.ts` |
 | Match table | `scene.ts` (table and camera), `parts.ts`, `hud.ts`, `showdown.ts`, `actions.ts`, `played.ts` (the enemy's cards), `enemyHand.ts`, `playLog.ts`, `choice.ts` (pick a card) |
 | Creatures and look | `creatures.ts` (loads them), `creatureList.ts`, `modelFile.ts`, `models.ts` (shows them), `style.ts` (palette), `artDirection.ts` (shaders), `lights.ts` |
 | Cards | `cardArt.ts`, `foil.ts` and `foilSeventh.ts` (rares), `setSymbol.ts` (one per century), `wear.ts` (condition) |

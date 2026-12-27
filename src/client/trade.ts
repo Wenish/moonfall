@@ -5,7 +5,7 @@ import { FURNITURE } from "../shared/furniture.js";
 import { gradeName } from "../shared/grading.js";
 import { TRADE_ASK_SECONDS, TRADE_MAX, TRADE_PAUSE_MS, type Offer, type Offered, type TradeCard, type TradeEnd, type TradeView } from "../shared/trading.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
-import type { FurniturePictures } from "./furnitureTiles.js";
+import { drawSofa, type FurniturePictures } from "./furnitureTiles.js";
 import { drawPlanet } from "./menu.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { audio } from "./sound.js";
@@ -74,7 +74,7 @@ export function createTrade(art: CardArt, pictures: FurniturePictures, actions: 
     let hovered = false;
     if (id === null) { for (const [x, y] of [[-9, -9], [1, -9], [-9, 1], [1, 1]]) { picture.roundRect(x, y, 8, 8, 2).fill(COLORS.lamp); } }
     else if (id === "other") { picture.circle(7, 1, 5).stroke({ width: 3, color: COLORS.text }).roundRect(-9, -7, 16, 16, 4).fill(COLORS.text).ellipse(-1, -5, 6, 2).fill(0x4a2a1c); }
-    else if (id === "furniture") { picture.roundRect(-10, -9, 20, 12, 4).fill(COLORS.pink).roundRect(-13, -3, 26, 9, 3).fill(COLORS.pink).rect(-10, 6, 3, 3).rect(7, 6, 3, 3).fill(COLORS.text); }
+    else if (id === "furniture") { drawSofa(picture); }
     else { drawPlanet(picture, id, 0, 0, 10, 1.5); }
     const redraw = (w = node.hitArea ? (node.hitArea as Rectangle).width : 48, h = 40) => {
       node.hitArea = new Rectangle(0, 0, w, h);

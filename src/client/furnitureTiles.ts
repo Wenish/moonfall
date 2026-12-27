@@ -47,6 +47,9 @@ export type FurniturePictures = ReturnType<typeof createFurniturePictures>;
 /** How high the tall ones are. */
 const TALL: Record<string, number> = { bookshelf: 1.5, cabinet: 1.25, "coffee-bar": 1.15, "floor-lamp": 1.3, "neon-sign": 1.2, aquarium: 1.3, "moon-tree": 1.35, fern: 0.95, mushrooms: 0.85, "moon-lamp": 1.05 };
 
+/** The sign for furniture, its middle at 0. */
+export const drawSofa = (g: Graphics) => g.roundRect(-10, -9, 20, 12, 4).fill(COLORS.pink).roundRect(-13, -3, 26, 9, 3).fill(COLORS.pink).rect(-10, 6, 3, 3).rect(7, 6, 3, 3).fill(COLORS.text);
+
 /** A coin and what something costs, its middle at 0. */
 export function priceTag(price: number, short: boolean): Container {
   const node = new Container(), text = label(String(price), 17, { fontWeight: "900", fill: short ? COLORS.muted : COLORS.lamp }), x = -text.width / 2 - 3;

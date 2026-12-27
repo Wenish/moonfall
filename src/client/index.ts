@@ -32,6 +32,7 @@ import { createDeckView } from "./deckView.js";
 import { createFurnish, createRoomSettings } from "./furnish.js";
 import { createFurniturePictures } from "./furnitureTiles.js";
 import { createGrading, type Graded } from "./grading.js";
+import { createInventory } from "./inventory.js";
 import { createGuide } from "./guide.js";
 import { createHud } from "./hud.js";
 import { createDoors, createLiftPanel, type Stop } from "./liftPanel.js";
@@ -262,6 +263,7 @@ async function main() {
     sip: () => floor?.send("sip"),
     drop: () => floor?.send("drop"),
     browse: () => browse(null),
+    inventory: () => openInventory(),
     trade: (view) => browse(null, "trade", view),
     starter: (planets) => {
       floor?.send("starter", { planets });
@@ -291,7 +293,7 @@ async function main() {
     stay: () => menu.root.visible,
   });
   /** Something else is open over the café or the match. */
-  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || settings.isOpen() || riding;
+  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || inventory.isOpen() || settings.isOpen() || riding;
   /** Always there, but under the screens that cover everything it only shows while you write. */
   function placeChat() {
     if (chat.isOpen() && account.isOpen()) { chat.close(); }
@@ -454,6 +456,7 @@ async function main() {
     audio.play("register");
     scene.home.remark(`${FURNITURE[kind].name}, enjoy!`);
   });
+  const inventory = createInventory(pictures, (kind) => { startFurnishing(); if (furnish.isOn()) { furnish.take(kind); } });
   const furnish = createFurnish(scene.home.grid, pictures, {
     send: (type, data) => floor?.send(type, data),
     say: (text, color) => say(text, color),
@@ -473,6 +476,12 @@ async function main() {
     tooltip.hide();
     menu.showNothing();
     furnish.start(touch);
+  }
+  function openInventory() {
+    halt();
+    errand = null;
+    tooltip.hide();
+    inventory.open(isHost());
   }
   function stopFurnishing() {
     if (!furnish.isOn()) { return; }
@@ -518,6 +527,7 @@ async function main() {
     account.set(next);
     lift.setProfile(next);
     catalog.setProfile(next);
+    inventory.setProfile(next);
     furnish.setProfile(next);
     // the server missed that it was opened
     if (turnedOver && next.unopened?.id === shownBooster) { floor?.send("opened", { id: shownBooster }); }
@@ -541,7 +551,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, settings.root, tradeAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, inventory.root, settings.root, tradeAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -559,7 +569,7 @@ async function main() {
     grading.layout(size.width, size.height, scale);
     trade.layout(size.width, size.height, scale);
     for (const ask of [tradeAsk, bell]) { ask.place(size.width, size.height, scale); }
-    for (const each of [furnish, lift, catalog, settings]) { each.layout(size.width, size.height, scale); }
+    for (const each of [furnish, lift, catalog, inventory, settings]) { each.layout(size.width, size.height, scale); }
     doors.layout(size.width, size.height);
     showdownPanel.root.position.set(16, size.width < 960 ? 192 : 112); // below the score on phones
     // the log goes between the buttons and the turn, the enemy's cards beside their name
@@ -578,6 +588,7 @@ async function main() {
     stopFurnishing();
     lift.done();
     catalog.close();
+    inventory.close();
     settings.close();
     bell.clear();
     tapped = asked = null;
@@ -624,7 +635,7 @@ async function main() {
       tapped = null;
       tradeAsk.clear();
       if (room || connecting) { joined.send("tradeLeave"); return; }
-      if (!trade.isOpen()) { stopFurnishing(); lift.close(); catalog.close(); halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
+      if (!trade.isOpen()) { stopFurnishing(); lift.close(); catalog.close(); inventory.close(); halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
       trade.show(view);
     });
     joined.onMessage("tradeEnd", (end: TradeEnd) => { const reason = trade.end(end); if (reason && !room) { say(reason, COLORS.lamp); } });
@@ -1052,6 +1063,7 @@ async function main() {
       return chat.open();
     }
     if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && walking()) { return askToTrade(); }
+    if (e.code === "KeyI" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (inventory.isOpen() || walking())) { if (inventory.isOpen()) { inventory.close(); } else { openInventory(); } return; }
     if ((e.code === "KeyE" || e.code === "KeyQ") && here.to === "cafe" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && walking()) {
       if (e.code === "KeyQ") { floor?.send("drop"); } else if (scene.lobby.cup()) { floor?.send("sip"); } else if (usable()?.kind === "coffee") { order("cappuccino"); }
       return;
@@ -1060,7 +1072,7 @@ async function main() {
     if (!key || e.ctrlKey || e.metaKey || e.altKey) { return; }
     e.preventDefault();
     if (e.repeat) { return; }
-    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || settings.isOpen() || riding) { return; }
+    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || inventory.isOpen() || settings.isOpen() || riding) { return; }
     if (deckView.isOpen()) {
       if (key === "left" || key === "right") { deckView.turnPage(key === "left" ? -1 : 1); } else { deckView.turnGroup(key === "up" ? -1 : 1); }
       return;
@@ -1741,6 +1753,7 @@ async function main() {
       if (settings.isOpen()) { return settings.close(); }
       if (lift.isOpen()) { return lift.close(); }
       if (catalog.isOpen()) { return catalog.close(); }
+      if (inventory.isOpen()) { return inventory.close(); }
       if (furnish.isOn() && !covered()) { if (!furnish.escape()) { stopFurnishing(); } return; }
       if (account.isOpen()) { account.close(); } else { deckView.leave(); }
     }
@@ -1753,6 +1766,7 @@ async function main() {
     if (account.isOpen() || settings.isOpen() || riding) { return; }
     if (lift.isOpen()) { return lift.press(); }
     if (catalog.isOpen()) { return catalog.press(); }
+    if (inventory.isOpen()) { return inventory.press(); }
     if (furnish.isOn()) { return; }
     if (grading.isOpen()) { grading.press(); }
     else if (trade.isOpen()) { trade.press(); }

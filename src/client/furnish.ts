@@ -188,7 +188,7 @@ export function createFurnish(grid: HomeFloor["grid"], pictures: FurniturePictur
     },
     /** The server said no: what was sent isn't going to show. */
     denied() { pending = null; if (open) { show(); } },
-    turn: rotate, packUp, cancel,
+    turn: rotate, take, packUp, cancel,
     /** Lets go of what's in your hand, or returns that there was nothing. */
     escape(): boolean { if (!held && !selected) { return false; } cancel(); return true; },
 
