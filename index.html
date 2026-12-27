@@ -10,13 +10,15 @@
     <style>
       body { margin: 0; overflow: hidden; background: #11111f; color: #f6efff; font: 600 22px/1.4 "Alegreya Sans", "Trebuchet MS", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       #game canvas { display: block; touch-action: none; }
+      /* The same as frame() in theme.ts: a violet edge, a faint line inside and light along the top. */
+      #chat .log, #chat input, #account form, #account button { border: 1.5px solid #5a4580; outline: 1px solid #5a458047; outline-offset: -4px; box-shadow: inset 0 1px #ffffff2b; }
       #chat { position: fixed; display: flex; flex-direction: column; gap: 6px; pointer-events: none; font: 700 16px/1.35 "Alegreya Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
-      #chat .log { box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; padding: 8px 12px; border-radius: 16px; background: #151024a6; scrollbar-width: thin; scrollbar-color: #5a4580 transparent; }
+      #chat .log { box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; pointer-events: auto; padding: 8px 14px; border-radius: 14px; background: #151024d9; scrollbar-width: thin; scrollbar-color: #5a4580 transparent; }
       #chat .log[hidden] { display: none; }
       #chat p { margin: 0 0 3px; overflow-wrap: anywhere; }
       #chat b { font-weight: 900; }
-      #chat input { box-sizing: border-box; width: 100%; padding: 0.4em 14px; border: 1.5px solid #5a4580; border-radius: 16px; outline: none; background: #151024d9; color: #f6efff; font: inherit; font-size: max(16px, 1em); cursor: pointer; pointer-events: auto; -webkit-user-select: text; user-select: text; }
-      #chat.faint .log, #chat.faint input { background: #15102466; text-shadow: 0 0 4px #11111f, 0 0 4px #11111f; }
+      #chat input { box-sizing: border-box; width: 100%; padding: 0.45em 14px; border-radius: 10px; background: #151024e0; color: #f6efff; font: inherit; font-size: max(16px, 1em); cursor: pointer; pointer-events: auto; -webkit-user-select: text; user-select: text; }
+      #chat.faint .log, #chat.faint input { border-color: #5a458099; background: #15102466; text-shadow: 0 0 4px #11111f, 0 0 4px #11111f; }
       #chat.faint .log:hover, #chat.open .log, #chat.open input { background: #151024f2; }
       #chat.open input { border-color: #ffb45e; cursor: text; }
       #chat input::placeholder { color: #b5a8cc; opacity: 1; }
@@ -26,22 +28,29 @@
       .field::placeholder { color: #b5a8cc; opacity: 1; }
       #account { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; background: #11111fc7; font: 700 17px/1.4 "Alegreya Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
       #account[hidden], #account [hidden] { display: none; }
-      #account form { box-sizing: border-box; width: min(420px, calc(100vw - 24px)); margin: 12px; padding: 24px 28px; border: 1.5px solid #5a4580; border-radius: 16px; background: #151024; }
+      #account form { box-sizing: border-box; width: min(420px, calc(100vw - 24px)); margin: 12px; padding: 24px 28px; border-radius: 17px; background: #151024; }
       #account h2 { margin: 0 0 6px; font-size: 28px; font-weight: 900; overflow-wrap: anywhere; }
       #account p { margin: 0 0 14px; color: #b5a8cc; font-size: 15px; }
       #account p.error { min-height: 21px; margin: 0 0 8px; color: #ff6f7d; }
       #account label { display: block; margin-bottom: 12px; }
-      #account input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 10px 14px; border: 1.5px solid #5a4580; border-radius: 14px; outline: none; background: #221839; color: #f6efff; font: inherit; -webkit-user-select: text; user-select: text; }
+      #account input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 10px 14px; border: 1.5px solid #5a4580; border-radius: 11px; outline: none; background: #221839; color: #f6efff; font: inherit; -webkit-user-select: text; user-select: text; }
       #account input:focus { border-color: #ffb45e; }
-      #account button { padding: 10px 16px; border: 1.5px solid #5a4580; border-radius: 12px; background: none; color: #f6efff; font: inherit; font-weight: 800; cursor: pointer; }
-      #account button:focus-visible { outline: 3px solid #40e5d0; outline-offset: 2px; }
-      #account .primary { width: 100%; padding: 13px; border: 0; border-bottom: 3px solid #9c5a2a; background: linear-gradient(#ffcb8f, #ffb45e 45%); box-shadow: 0 0 18px #ffb45e40; color: #1f111d; font-size: 21px; }
-      #account .primary:disabled { opacity: 0.6; cursor: default; }
-      #account .discord { width: 100%; margin-top: 12px; }
-      #account .discord:disabled { opacity: 0.6; cursor: default; }
+      /* The same as Button in widgets.ts: quiet ones are a frame, the primary one is a lamp that's on. */
+      #account button { position: relative; min-height: 46px; padding: 6px 16px; border-radius: 9px; background: #151024; color: #f6efff; font: inherit; font-size: 19px; font-weight: 800; line-height: 1.2; cursor: pointer; }
+      #account button:disabled { color: #b5a8cc; cursor: default; }
+      #account .primary, #account .discord { display: block; width: 100%; }
+      #account .primary { min-height: 54px; font-size: 25px; }
+      #account .primary:enabled { isolation: isolate; border: 0; border-radius: 15px; outline: none; background: #ffb45e; box-shadow: 0 3px #9c5a2a, 0 2px 0 2px #ffb45e29, 0 2px 0 5px #ffb45e17, 0 2px 0 9px #ffb45e0d; color: #1f111d; }
+      #account .primary:enabled::before { content: ""; position: absolute; z-index: -1; inset: 2px 2px auto; height: 42%; border-radius: 13px; background: #ffffff29; }
+      @media (hover: hover) {
+        #account button:enabled:hover { border-color: #a66bff; background: #33254f; }
+        #account .primary:enabled:hover { background: #ffcb8f; box-shadow: 0 3px #9c5a2a, 0 2px 0 2px #ffb45e4a, 0 2px 0 5px #ffb45e29, 0 2px 0 9px #ffb45e17; }
+      }
+      #account button:enabled:focus-visible { outline: 3px solid #40e5d0; outline-offset: 2px; }
+      #account .discord { margin-top: 15px; }
       #account p.note { margin: 6px 0 0; font-size: 14px; text-align: center; }
-      #account .row { display: flex; justify-content: space-between; margin-top: 14px; }
-      #account .close { margin-left: auto; }
+      #account .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 15px; }
+      #account .row button { flex: 1 1 auto; }
       #sound { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; background: #11111f99; font: 700 17px/1.4 "Alegreya Sans", "Trebuchet MS", "Segoe UI", system-ui, sans-serif; }
       #sound[hidden] { display: none; }
       #sound form { box-sizing: border-box; width: min(400px, calc(100vw - 24px)); margin: 12px; padding: 20px 26px 24px; border: 1.5px solid #5a4580; border-radius: 16px; background: #151024; }

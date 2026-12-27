@@ -76,6 +76,8 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - If the dev server restores a broken room, stop it and delete `.devmode.json`.
 - Without a graphics card a frame takes a second or more: give browser scripts long waits.
 - `server.ssrLoadModule()` in a script loads a copy of the module, so `storage.ts` from there is another database than the server's. Change profiles through a room that runs, like `states.mjs`.
+- After `fill()` or `stroke()`, a `Graphics` starts its next path at the last point, so an `arc()` right after one draws a line from there. Call `moveTo()` to the start of the arc first.
+- The account form and the chat are page elements, so their CSS in `index.html` copies `frame()` and `Button`: change them together.
 - Direct3D, so Chrome on Windows, takes far longer for a shader twice as long: `wear.ts` in one piece froze the page for minutes, and in layers each takes about a second. `prepareWear()` starts them all while the game loads (`KHR_parallel_shader_compile`), and Pixi gets them from the browser's cache. SwiftShader, which the smoke test uses, doesn't show any of this: time a long new shader in a real Chrome on Windows.
 - `npm run smoke` empties its folder first. `SMOKE_DIR=.smoke/run` gives it another one, so other pictures in `.smoke/` stay.
 - `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.

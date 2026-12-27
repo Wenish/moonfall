@@ -92,7 +92,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   tooltip.attach(wardrobe, () => ({ title: "Wardrobe (C)", text: "Your hair, your clothes and their colors." }));
   // what you can say without words: a small panel over its button
   const smile = new Button("", 46, 46, "quiet", () => { emotes.visible = !emotes.visible; tooltip.hide(); }), emotes = new Container({ visible: false, eventMode: "static" }), EMOTE = { width: 92, height: 42, gap: 8, edge: 12 };
-  smile.addChild(new Graphics({ x: 23, y: 23 }).circle(0, 0, 12).fill(COLORS.lamp).ellipse(-4.2, -2.5, 1.7, 2.8).ellipse(4.2, -2.5, 1.7, 2.8).fill(COLORS.ink).arc(0, 1.5, 5.5, 0.35, Math.PI - 0.35).stroke({ width: 2.2, color: COLORS.ink, cap: "round" }));
+  smile.addChild(new Graphics({ x: 23, y: 23 }).circle(0, 0, 12).fill(COLORS.lamp).ellipse(-4.2, -2.5, 1.7, 2.8).ellipse(4.2, -2.5, 1.7, 2.8).fill(COLORS.ink).moveTo(5.5 * Math.cos(0.35), 1.5 + 5.5 * Math.sin(0.35)).arc(0, 1.5, 5.5, 0.35, Math.PI - 0.35).stroke({ width: 2.2, color: COLORS.ink, cap: "round" }));
   tooltip.attach(smile, () => (emotes.visible ? null : { title: "Say it without words", text: "Wave, cheer, laugh, dance, clap or nod. The keys 1 to 6 do the same." }));
   emotes.on("pointerdown", (e) => e.stopPropagation());
   emotes.addChild(panel(EMOTE.edge * 2 + EMOTE.width * 3 + EMOTE.gap * 2, EMOTE.edge * 2 + EMOTE.height * 2 + EMOTE.gap), ...Object.keys(EMOTES).map((emote, i) => {

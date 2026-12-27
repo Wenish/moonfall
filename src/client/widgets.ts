@@ -127,7 +127,7 @@ export class Button extends Container {
 export function soundButton(size: number, onPress: () => void): Button {
   const button = new Button("", size, size, "quiet", onPress);
   button.addChild(new Graphics({ x: size / 2 - 2, y: size / 2 }).poly([-11, -4, -6, -4, 0, -10, 0, 10, -6, 4, -11, 4]).fill(COLORS.text)
-    .arc(1, 0, 6, -0.9, 0.9).stroke({ width: 2.5, color: COLORS.text, cap: "round" })
+    .moveTo(1 + 6 * Math.cos(0.9), -6 * Math.sin(0.9)).arc(1, 0, 6, -0.9, 0.9).stroke({ width: 2.5, color: COLORS.text, cap: "round" })
     .moveTo(1 + 11 * Math.cos(0.9), -11 * Math.sin(0.9)).arc(1, 0, 11, -0.9, 0.9).stroke({ width: 2.5, color: COLORS.text, cap: "round" }));
   return button;
 }
