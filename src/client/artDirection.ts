@@ -238,6 +238,36 @@ let sculptureMaterial: Material3D | null = null;
 export const sculpted = () => sculptureMaterial ??= new Material3D({ baseColor: 0xffffff, roughness: 0.5, emissive: { color: 0, strength: 0 }, extraBits: [sculptBit] });
 
 /**
+ * For guests: soft vinyl and cloth, smooth where the rest of this world is cut and brushed, so people stand out from things. Color, openness and
+ * finish come with each point, like a sculpture's. It has no noise and no place on the thing: bones move the points, and strokes would swim.
+ */
+const vinylBit: ShaderBit = {
+  name: "cosmicVinyl",
+  attributes: { aColor: "float32x4", aColor1: "float32x4" },
+  interStage: { vTint: "vec4<f32>", vFinish: "vec4<f32>" },
+  gl: {
+    header: HEADER,
+    vertex: { beforeTransform: "vTint = aColor; vFinish = aColor1;" },
+    fragment: {
+      material: `{
+        vec3 tint = pow(max(vTint.rgb, 0.0), vec3(2.2));
+        // where little light gets in it turns plum, never gray
+        float open = smoothstep(0.0, 0.95, vTint.a);
+        albedo = mix(tint * vec3(0.42, 0.28, 0.5), tint, open);
+        roughness = vFinish.y; metallic = vFinish.z;
+        occlusion = mix(0.4, 1.0, open);
+        // light goes a little way into soft things, so the dark side keeps its color
+        emissive = tint * (0.055 * open + vFinish.x * 4.0);
+      }`,
+      lobePostLighting: `{ finalColor += mirrored(normal, viewDir, albedo) * vFinish.z * vTint.a; finalColor += edgeLight(normal, viewDir, albedo, vFinish.w * mix(0.3, 1.0, vTint.a) * 1.25); }`,
+    },
+  },
+};
+let vinylMaterial: Material3D | null = null;
+/** What every guest is drawn with. */
+export const vinyl = () => vinylMaterial ??= new Material3D({ baseColor: 0xffffff, roughness: 0.6, emissive: { color: 0, strength: 0 }, extraBits: [vinylBit] });
+
+/**
  * How creatures move by themselves. Each point has (`aColor`) how much it follows, a phase, and a way of moving: 0 trails behind like
  * a tentacle or a feather, 0.5 circles around the creature, 1 hovers. It's part of the shape, so shadows move along.
  */
