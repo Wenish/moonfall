@@ -36,6 +36,7 @@ The timing was tuned in play and didn't change with the new look. Keep to it:
 - **Hit:** a hit stop, then sparks away from the blow, a wave, a white flash on the monster's skin.
 - **Defeat:** it swells and flickers, then bursts: 14 sparks plus 24 per unit of height, and one wave.
 - **Booster:** the wrapper holds still for 0.11 s as the cut goes through. A flip takes 0.52, 0.68 or 1 second by rarity. **Walkout:** 8.9 seconds, its times are at the top of `walkout.ts`, and the sounds in `bake.py` have the same.
+- **Parcel:** falls in within 0.42 s, holds still for 0.1 s as it's cut, and what's in it lands 1.05 to 2.25 s later, the dearer the later: `SCHEDULES` in `parcels.ts`. The sounds in `bake.py` have the same times.
 - **Finisher:** 3 seconds. **Swarm:** 3 seconds, at 0.55 the skull rises, at 1.55 the first bite.
 - Shaking is much weaker for people whose system asks for less motion.
 

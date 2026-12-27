@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2026-12-27 parcels: Furniture arrives in a parcel you cut open
 - [done] 2026-12-27 avatars: Modular characters, 90 cosmetics and a wardrobe (branch `avatars`, not merged yet)
 - [done] 2026-12-27 homes-more: Worn cards on Windows, room colors, sending guests out, trading furniture
 - [done] 2026-12-27 homes: Rooms of your own, a furniture store and a lift between them

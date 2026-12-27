@@ -79,8 +79,10 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - After `fill()` or `stroke()`, a `Graphics` starts its next path at the last point, so an `arc()` right after one draws a line from there. Call `moveTo()` to the start of the arc first.
 - The account form and the chat are page elements, so their CSS in `index.html` copies `frame()` and `Button`: change them together.
 - Direct3D, so Chrome on Windows, takes far longer for a shader twice as long: `wear.ts` in one piece froze the page for minutes, and in layers each takes about a second. `prepareWear()` starts them all while the game loads (`KHR_parallel_shader_compile`), and Pixi gets them from the browser's cache. SwiftShader, which the smoke test uses, doesn't show any of this: time a long new shader in a real Chrome on Windows.
+- A new `View3D` has its own lights, so every material's shader is made again the first time it's drawn there: the first parcel froze the page for 300 ms. `prepare()` in `unpacking.ts` draws each kind of parcel once while the catalog is open.
 - `npm run smoke` empties its folder first. `SMOKE_DIR=.smoke/run` gives it another one, so other pictures in `.smoke/` stay.
 - `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.
+- `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - `public/assets/` is close to its limit of 23 MB, which a test checks. Make room before adding something large.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

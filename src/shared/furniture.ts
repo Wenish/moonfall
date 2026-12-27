@@ -71,6 +71,10 @@ export const GROUPS: [Group, Furniture[]][] = [
 export const FURNITURE: Record<string, Furniture> = Object.fromEntries(GROUPS.flatMap(([, pieces]) => pieces).map((piece) => [piece.id, piece]));
 export const isFurniture = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(FURNITURE, id);
 
+/** What a new piece is wrapped in, from plain to precious: cardboard, a box with a ribbon, dark lacquer, and a vault of stone and light. */
+export type Wrap = "plain" | "ribbon" | "lacquer" | "vault";
+export const wrapOf = (price: number): Wrap => (price <= 50 ? "plain" : price <= 110 ? "ribbon" : price <= 180 ? "lacquer" : "vault");
+
 /** The café's table is a little too wide for two tiles. */
 export const GAME_TABLE_SCALE = 0.92;
 

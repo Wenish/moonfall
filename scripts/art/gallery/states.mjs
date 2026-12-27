@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -394,8 +394,8 @@ try {
     await each("store", 2800);
     await page.mouse.click(640, 520);
     await phone.touchscreen.tap(200, 600);
-    await page.waitForTimeout(2600);
-    await Promise.all(both.map(([one]) => one.keyboard.press("Space")));
+    await page.waitForTimeout(2600); // they walk there, and a click opens the catalog by itself. A finger only walks
+    await phone.keyboard.press("Space");
     await each("store-catalog", 900);
     // back out, and a room for each
     const store = room("store"), door = doorOf(STORE);
@@ -442,6 +442,65 @@ try {
       (FURNITURE[piece.kind].seats ?? []).forEach((_, spot) => { const { x, z } = seatOn(home.layout ?? LAYOUTS[0], piece, spot); home.state.guests.set(`sitting-${n}`, Object.assign(new Guest(), { name: `Guest ${n + 1}`, x, z, seat: id, spot, look: packLook(STARTERS[n++ % STARTERS.length]) })); });
     }
     await each("home-seats", 1800);
+  }
+  if (wants("parcels")) {
+    // furniture is bought and unpacked: with Space, a swipe and a finger, and nothing is ever bought twice or for nothing
+    const check = (what, right) => { console.log(right ? "  yes " : "  NO  ", what); if (!right) { problems.push(`parcels: ${what}`); } };
+    const page = await open(12, ["vitrix", "cindra"], (profile) => { profile.coins = 1000; }), phone = await open(13, ["mosshara", "cindra"], (profile) => { profile.coins = 1000; }, true), both = [page, phone];
+    floor().stand([CAFE_LIFT.x, CAFE_LIFT.z], [CAFE_LIFT.x, CAFE_LIFT.z + 0.6]);
+    await page.waitForTimeout(1200);
+    for (const one of both) { await one.keyboard.press("Space"); }
+    await page.waitForTimeout(800);
+    await page.mouse.click(526, 130);
+    await phone.touchscreen.tap(270, 166);
+    await page.waitForTimeout(2800);
+    const store = matchMaker.getLocalRoomById([...matchMaker.driver.rooms ?? []].find(({ name }) => name === "store")?.roomId), [mine, theirs] = store.clients;
+    const has = async (client) => { let all; await store.change(client, ({ coins, furniture }) => { all = { coins, count: Object.values(furniture).reduce((a, b) => a + b, 0) }; }); return all; };
+    await page.mouse.click(640, 520);
+    await phone.touchscreen.tap(200, 600);
+    await page.waitForTimeout(3200); // they walk there, and a click opens the catalog by itself. A finger only walks
+    await phone.keyboard.press("Space");
+    check("nothing is bought by looking", (await has(mine)).count === 0);
+    await page.evaluate(() => { let last = performance.now(); globalThis.slowest = 0; const next = (now) => { globalThis.slowest = Math.max(globalThis.slowest, now - last); last = now; requestAnimationFrame(next); }; requestAnimationFrame(next); });
+    // as fast as anyone can press
+    await page.evaluate(() => { for (let i = 0; i < 4; i++) { dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " " })); } });
+    await page.waitForTimeout(1300);
+    console.log(`  the slowest frame while the first parcel came: ${Math.round(await page.evaluate(() => globalThis.slowest))} ms`);
+    const first = await has(mine);
+    check("Space four times buys one", first.count === 1 && first.coins < 1000);
+    await shot(page, "parcel-shut");
+    await drag(page, [480, 420], [800, 300]);
+    await page.waitForTimeout(500);
+    await shot(page, "parcel-open");
+    await page.waitForTimeout(3200);
+    await shot(page, "parcel-shown");
+    await page.mouse.click(500, HEIGHT - 42); // Buy another
+    await page.waitForTimeout(1300);
+    await shot(page, "parcel-another");
+    check("Buy another buys one more", (await has(mine)).count === 2);
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(500);
+    await page.keyboard.press("Space"); // see it at once
+    await page.waitForTimeout(300);
+    await shot(page, "parcel-skipped");
+    await page.keyboard.press("Space"); // done
+    await page.waitForTimeout(400);
+    await shot(page, "parcel-catalog");
+    check("opening and closing buys nothing", (await has(mine)).count === 2);
+    const { change } = store;
+    store.change = async (client) => { client.send("denied", "Not enough coins"); };
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(900);
+    store.change = change;
+    await shot(page, "parcel-denied");
+    check("what's refused costs nothing", (await has(mine)).count === 2);
+    await phone.keyboard.press("Space");
+    await phone.waitForTimeout(1300);
+    await shot(phone, "parcel-shut-phone");
+    await phone.touchscreen.tap(195, 400);
+    await phone.waitForTimeout(4200);
+    await shot(phone, "parcel-shown-phone");
+    check("a finger opens it too", (await has(theirs)).count === 1);
   }
   if (wants("match")) {
     const pages = [await open(2, ["vitrix", "cindra"]), await open(3, ["mosshara", "nocthra"])];

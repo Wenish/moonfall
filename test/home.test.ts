@@ -1,6 +1,6 @@
 import assert from "assert";
 
-import { FURNITURE, GROUPS, TILE, addFurniture, takeFurniture, type Inventory } from "../src/shared/furniture.js";
+import { FURNITURE, GROUPS, TILE, addFurniture, takeFurniture, wrapOf, type Inventory } from "../src/shared/furniture.js";
 import {
   LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
 } from "../src/shared/home.js";
@@ -95,6 +95,12 @@ describe("furniture", () => {
   it("reads only real places from a message", () => {
     assert.deepStrictEqual(readWhere({ kind: "sofa", x: 1, z: 2, turn: 3, on: "x" }), { kind: "sofa", x: 1, z: 2, turn: 3 });
     for (const bad of [null, 3, {}, { kind: "throne", x: 1, z: 2, turn: 0 }, { kind: "constructor", x: 1, z: 2, turn: 0 }, { kind: "sofa", x: 1.5, z: 2, turn: 0 }, { kind: "sofa", x: 1, z: 2, turn: 4 }, { kind: "sofa", x: "1", z: 2, turn: 0 }]) { assert.strictEqual(readWhere(bad), null); }
+  });
+
+  it("comes in a fancier parcel the more it costs, and every kind of parcel is used", () => {
+    const kinds = ["plain", "ribbon", "lacquer", "vault"], wraps = Object.values(FURNITURE).sort((a, b) => a.price - b.price).map(({ price }) => kinds.indexOf(wrapOf(price)));
+    assert.deepStrictEqual(wraps, [...wraps].sort());
+    assert.deepStrictEqual([...new Set(wraps)], [0, 1, 2, 3]);
   });
 
   it("is all shown in the store, with a way to each piece", () => {

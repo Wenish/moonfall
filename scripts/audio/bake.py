@@ -249,6 +249,15 @@ SOUNDS = {
     "stamp": lambda: mix((level(rec("rpg", "bookPlace1", 1600)), 0, 1), (level(rec("sfx1", "paper_01", 4500)), 0.02, 0.2)),
     "scan": lambda: mix((level(air(1.3, 500, 1500, 0.5)), 0, 0.5), (level(pad([60, 67], 1.3)), 0, 0.5)),
     "slab-click": lambda: mix((level(rec("home", "Plastic_08", 5000, 200)), 0, 0.5), (level(rec("sfx2", "sfx100v2_switch_02", 5500, 200)), 0.09, 1)),
+    # furniture is unpacked: the parcel falls in, is cut, opens in one of four ways (the times are in SCHEDULES in parcels.ts), and what's in it lands
+    "parcel-drop": lambda: mix((level(rec("rpg", "bookPlace3", 1200)), 0, 1), (level(mallet(33, 0.6)), 0, 0.7), (level(rec("sfx1", "paper_01", 3500, seconds=0.2)), 0.03, 0.2), (level(rec("rpg", "bookPlace2", 900)), 0.17, 0.3)),
+    "parcel-cut": lambda: mix((level(air(0.22, 700, 3600, 0.3)), 0, 0.5), (level(rec("paper", "Paper Ripped - 1", 5000, 200, seconds=0.45)), 0.03, 0.9)),
+    "parcel-open": lambda: mix((level(rec("rpg", "bookFlip2", 3000, 100)), 0.08, 0.8), (level(rec("rpg", "bookFlip3", 2600, 100)), 0.2, 0.7), (level(rec("rpg", "bookPlace2", 1100)), 0.64, 0.9), (level(rec("rpg", "bookPlace1", 1000)), 0.7, 0.5)),
+    "parcel-ribbon": lambda: mix((level(rec("rpg", "cloth1", 3500, 150)), 0, 0.6), (level(air(0.6, 300, 1900, 0.4)), 0.2, 0.5), (level(chimes([79, 84, 91], 0.07, 0.8, [0.6, 0.5, 0.4])), 0.24, 0.35), (level(rec("rpg", "bookPlace2", 1100)), 0.78, 0.8)),
+    "parcel-lacquer": lambda: mix((level(rec("rpg", "metalLatch", 3000)), 0.02, 0.6), (level(rec("rpg", "creak3", 1300)), 0.34, 0.3), (level(pad([48, 55, 64, 71], 1.7)), 0.34, 0.55), (level(chimes([76, 83, 88], 0.09, 1.0, [0.6, 0.5, 0.4])), 0.45, 0.3), (level(rec("rpg", "bookPlace3", 1000)), 0.99, 0.9)),
+    "parcel-vault": lambda: mix((level(rec("rpg", "metalLatch", 2200)), 0.02, 0.5), (level(rec("rpg", "metalLatch", 2600)), 0.33, 0.6), (level(rise(0.85, 43, 55)), 0, 0.5), (level(mallet(28, 1.2)), 0.8, 1),
+                                (level(noise(0.8, 50, 320) * np.sin(np.pi * times(0.8) / 0.8)), 0.8, 0.4), (level(pad([36, 48, 55, 60, 67], 1.8, 1900)), 0.8, 0.7), (level(chimes([72, 79, 84, 91], 0.1, 1.2, [0.6, 0.6, 0.5, 0.4])), 0.9, 0.35), (level(rec("rpg", "bookPlace3", 800)), 1.58, 0.9)),
+    "parcel-land": lambda: mix((level(rec("rpg", "bookPlace1", 1300)), 0, 0.9), (level(mallet(43, 0.7)), 0, 0.7), (level(rec("rpg", "cloth1", 1400)), 0.02, 0.3)),
     # the match
     "card-hover": lambda: rec("casino", "card-place-2", 2600, 150, seconds=0.12),
     **{f"card-draw-{i + 1}": (lambda n=n: rec("casino", n, 5000, 150)) for i, n in enumerate(["card-slide-7", "card-shove-1", "card-shove-3"])},

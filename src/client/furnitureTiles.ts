@@ -1,4 +1,4 @@
-import { Vector3, View3D, type Container3D } from "@pixi/3d";
+import { Container3D, Vector3, View3D } from "@pixi/3d";
 import { Container, Graphics, RenderTexture, Sprite, Texture, type Application, type Point } from "pixi.js";
 import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
 import { LAMP_LIGHTS } from "./homeParts.js";
@@ -9,6 +9,15 @@ import { COLORS, label } from "./theme.js";
 import { tile as surface } from "./widgets.js";
 
 const PIXELS = 224;
+
+/** A piece of furniture as it stands in a room, and what shines on it if it's a lamp, to switch. */
+export function buildPiece(kind: string): { node: Container3D; model: Container3D; lamp: Container3D | null } {
+  const node = new Container3D(), { table } = FURNITURE[kind], model = buildModel(table ? "room-table" : `home-${kind}`), lamp = LAMP_LIGHTS[kind] ? build(LAMP_LIGHTS[kind]) : null;
+  if (table) { model.scale.set(GAME_TABLE_SCALE, GAME_TABLE_SCALE, GAME_TABLE_SCALE); }
+  node.addChild(model);
+  if (lamp) { node.addChild(lamp); }
+  return { node, model, lamp };
+}
 
 /** Pictures of the furniture, taken of the real models the first time each is needed. */
 export function createFurniturePictures(app: Application) {
@@ -23,10 +32,7 @@ export function createFurniturePictures(app: Application) {
       holder.addChild(view);
       studio = { view, holder };
     }
-    const { view, holder } = studio, { size: [across, deep], flat, table } = FURNITURE[kind];
-    const model: Container3D = buildModel(table ? "room-table" : `home-${kind}`);
-    if (table) { model.scale.set(GAME_TABLE_SCALE, GAME_TABLE_SCALE, GAME_TABLE_SCALE); }
-    if (LAMP_LIGHTS[kind]) { model.addChild(build(LAMP_LIGHTS[kind])); }
+    const { view, holder } = studio, { size: [across, deep], flat } = FURNITURE[kind], { node: model } = buildPiece(kind);
     model.rotation.y = flat ? 0 : -0.45;
     view.root.addChild(model);
     const wide = Math.max(across, deep) * TILE, tall = flat ? 0.05 : TALL[kind] ?? 0.75, middle = tall * 0.45, pitch = flat ? 0.95 : 0.5;

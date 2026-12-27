@@ -8,8 +8,8 @@ import {
 } from "../shared/home.js";
 import { distance, type Spot } from "../shared/lobby.js";
 import { halo } from "./artDirection.js";
+import { buildPiece } from "./furnitureTiles.js";
 import { createGuests, type Target } from "./guests.js";
-import { LAMP_LIGHTS } from "./homeParts.js";
 import { light, roomLight } from "./lights.js";
 import { build, buildModel, pair, type Part } from "./models.js";
 import type { Pictures } from "./packShow.js";
@@ -190,17 +190,14 @@ export function createHome(view: View3D) {
   const lean = (from: Vector3, x: number, y: number, z: number, k: number) => from.set(from.x + (x - from.x) * k, from.y + (y - from.y) * k, from.z + (z - from.z) * k);
 
   function modelOf(kind: string): { node: Container3D; lamp: Container3D | null } {
-    const node = new Container3D(), model = buildModel(FURNITURE[kind].table ? "room-table" : `home-${kind}`);
-    if (FURNITURE[kind].table) { model.scale.set(GAME_TABLE_SCALE, GAME_TABLE_SCALE, GAME_TABLE_SCALE); }
-    node.addChild(model);
-    if (!LAMP_LIGHTS[kind]) { return { node, lamp: null }; }
-    const lamp = build(LAMP_LIGHTS[kind]), [color, wide, alpha] = POOLS[kind];
+    const { node, lamp } = buildPiece(kind);
+    if (!lamp) { return { node, lamp }; }
+    const [color, wide, alpha] = POOLS[kind];
     const pool = new Mesh3D({ geometry: SQUARE, material: halo(color, alpha, 0), parent: lamp });
     pool.rotation.x = -Math.PI / 2;
     pool.position.y = 0.028;
     pool.scale.set(wide, wide, 1);
     for (const mesh of lamp.children as Mesh3D[]) { mesh.castShadow = false; }
-    node.addChild(lamp);
     return { node, lamp };
   }
   function drop(id: string) {

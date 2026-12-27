@@ -61,6 +61,9 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - **Giving a room up** brings all its furniture back to the inventory, and everyone in it to the café. What the room cost isn't paid back.
 
 **The furniture store** is a room of its own with one of each piece on show: 24 of them for 20 to 400 coins, in `src/shared/furniture.ts`. Walk up to one, or ask at the counter for the catalog with all of them on a page. Furniture is only sold here and can't be sold back, but you can trade it with other guests.
+- **What you buy comes in a parcel** that you cut open with a swipe, a tap or Space, and out it jumps. The parcel is as large as the piece: tall for a floor lamp, long and slim for a rug, which rolls out. It's in your inventory from the moment you pay, so nothing is lost if you leave before opening it, and only you see it.
+- **The dearer, the fancier** (`wrapOf()` in `src/shared/furniture.ts`): cardboard with tape up to 50 coins, a box with a ribbon up to 110, dark lacquer with brass and a moon seal up to 180, and above that a vault whose lock turns while neon runs up its edges.
+- Then "Buy another" gets you one more of the same, and "Done" leads back to the catalog. Space never buys there, only closes. With reduced motion the piece neither jumps nor whirls, and nothing shakes.
 
 **Sound**: cozy and soft, always in the background. The speaker button at the top, in the café and in matches, opens the volumes: everything, music, café, sounds and buttons, and a mute. The browser remembers them. Every sound with its files and volume is in `src/client/soundConfig.ts`.
 - **Music**: three lo-fi tracks take turns, from a random one on. Each fades out before the next fades in. In a match the music and the café get quieter, the café more, and they fade over when you sit down or get up. The music steps back a little for rare cards, blows and the end of a match. Nothing plays while the page is in the background.

@@ -16,11 +16,14 @@
  *   ?view=lobby     the café without guests
  *   ?view=booster   opening a booster with `ids` in it, from `kind`. Space is pressed at each of the seconds in `press` (it opens the pack, then
  *                   turns the next card), and the picture is taken `after` that many seconds. `forward()` in the page goes on from there
+ *   ?view=parcel    unpacking a piece of furniture, `kind`, with `press` and `after` like the booster. Space is pressed at 1 second if `press` isn't given
  * `ids=monsters`, `gear` or `all` stands for all of them. Without `view` it's the table.
  */
 import { Container3D, FlatMaterial, Material3D, Vector3, View3D, type Mesh3D } from "@pixi/3d";
 import { BloomEffect } from "@pixi/3d/extras";
 import { Graphics } from "pixi.js";
+import { FURNITURE } from "../../../src/shared/furniture.js";
+import { createUnpacking } from "../../../src/client/unpacking.js";
 import { CARDS, CENTURIES } from "../../../src/shared/cards.js";
 import type { Match, Monster } from "../../../src/shared/rules.js";
 import { createBooster } from "../../../src/client/booster.js";
@@ -80,27 +83,29 @@ if (view === "cards") {
       y += size * 0.6 + 50;
     }
   });
-} else if (view === "booster") {
+} else if (view === "booster" || view === "parcel") {
   scene.setMode("lobby");
   scene.arrive();
-  const booster = createBooster(art, { again: () => {}, turned: () => {}, done: () => {} });
+  const show = view === "booster" ? createBooster(art, { again: () => {}, turned: () => {}, done: () => {} }) : createUnpacking(app, { again: () => {}, done: () => {} });
   const { width, height } = app.screen, scale = Math.max(0.5, Math.min(1.7, Math.min(width / 1180, height / 720)));
-  booster.root.scale.set(scale);
-  app.stage.addChild(booster.root);
-  booster.layout(width / scale, height / scale, scale);
-  booster.show((query.get("kind") ?? "cindra") as BoosterKind, ids.map((card, i) => ({ card, copy: { id: i, grade: 9, graded: false } })), Object.fromEntries(ids.map((id, i) => [id, 1 + (i % 2)])), true);
-  let presses = (query.get("press") ?? "").split(",").filter(Boolean).map(Number), at = 0;
-  /** Lets the booster go on for so many seconds, in even steps, whatever this computer can draw. */
+  show.root.scale.set(scale);
+  app.stage.addChild(show.root);
+  show.layout(width / scale, height / scale, scale);
+  if ("ready" in show) { const kind = query.get("kind") ?? "sofa"; show.show(FURNITURE[kind] ? kind : "sofa", 1, 1000); } else { show.show((query.get("kind") ?? "cindra") as BoosterKind, ids.map((card, i) => ({ card, copy: { id: i, grade: 9, graded: false } })), Object.fromEntries(ids.map((id, i) => [id, 1 + (i % 2)])), true); }
+  let presses = (query.get("press") ?? (view === "parcel" ? "1" : "")).split(",").filter(Boolean).map(Number), at = 0;
+  /** Lets it go on for so many seconds, in even steps, whatever this computer can draw. */
   const forward = (seconds: number, press = false) => {
-    if (press) { booster.press(); }
+    if (press) { show.press(); }
     for (let left = Math.round(seconds * 60); left > 0; left--) {
       at += 1 / 60;
-      if (presses.length && at >= presses[0]) { presses = presses.slice(1); booster.press(); }
-      booster.tick(1 / 60);
+      if (presses.length && at >= presses[0]) { presses = presses.slice(1); show.press(); }
+      show.tick(1 / 60);
     }
   };
+  /** Another piece of furniture, from the start. */
+  const unpack = (kind: string) => { if ("ready" in show) { presses = [1]; at = 0; show.show(kind, 1, 1000); } };
   forward(Number(query.get("after") ?? 0.5));
-  Object.assign(globalThis, { forward, app });
+  Object.assign(globalThis, { forward, unpack, app });
 } else if (view === "table" || view === "spell") {
   scene.setMode("match");
   const cast = ids.length ? ids : ["vitrix-heron", "cindra-m1", "vitrix-m4", "mosshara-m4", "nocthra-m4", "cindra-m6"];

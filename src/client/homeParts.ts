@@ -21,7 +21,7 @@ const cup = (x: number, y: number, z: number, color: number, side = 1, size = 1)
   ["ring", color, [x + side * 0.055 * size, y + 0.055 * size, z], [0.055 * size, 0.2 * size, 0.055 * size], FLAT, undefined, "ceramic"],
 ];
 /** A crescent in the plane of x and y, open to the right: long links that swell towards its middle and lie over each other. */
-const crescent = (color: number, x: number, y: number, z: number, size: number, count: number, thick = 0.05, glow?: number): Part[] => Array.from({ length: count }, (_, i): Part => {
+export const crescent = (color: number, x: number, y: number, z: number, size: number, count: number, thick = 0.05, glow?: number): Part[] => Array.from({ length: count }, (_, i): Part => {
   const t = i / (count - 1), a = 0.85 + t * 4.6, wide = size * (0.07 + 0.25 * Math.sin(t * Math.PI)), out = size * (0.47 - 0.4 * wide / size);
   return ["ball", color, [x + Math.cos(a) * out, y + Math.sin(a) * out, z], [wide, size * 0.46, thick], [0, 0, a], glow];
 });

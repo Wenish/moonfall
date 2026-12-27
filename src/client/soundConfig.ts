@@ -82,6 +82,17 @@ export const SOUNDS = {
   gradeScan: { files: ["scan"], channel: "sfx", volume: 0.35 },
   gradeCase: { files: ["slab-click"], channel: "sfx", volume: 0.6 },
 
+  // ---- unpacking furniture ----
+  /** A parcel falls in, its tape or ribbon is cut, and what's in it lands. Large ones sound deeper. */
+  parcelDrop: { files: ["parcel-drop"], channel: "sfx", volume: 0.65 },
+  parcelCut: { files: ["parcel-cut"], channel: "sfx", volume: 0.55, vary: 0.05, duck: { to: 0.6, seconds: 2 } },
+  parcelLand: { files: ["parcel-land"], channel: "sfx", volume: 0.6 },
+  /** How each kind of parcel opens, as long as in `SCHEDULES` in `parcels.ts`. */
+  parcelOpen: { files: ["parcel-open"], channel: "sfx", volume: 0.5 },
+  parcelRibbon: { files: ["parcel-ribbon"], channel: "sfx", volume: 0.5 },
+  parcelLacquer: { files: ["parcel-lacquer"], channel: "sfx", volume: 0.55 },
+  parcelVault: { files: ["parcel-vault"], channel: "sfx", volume: 0.6 },
+
   // ---- the match ----
   cardHover: { files: ["card-hover"], channel: "sfx", volume: 0.15, vary: 0.08, gap: 0.08 },
   cardDraw: { files: ["card-draw-1", "card-draw-2", "card-draw-3"], channel: "sfx", volume: 0.4, vary: 0.07 },
