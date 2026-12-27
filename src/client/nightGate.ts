@@ -203,10 +203,10 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
       const name = write(left, `Level ${level}`, 18, 98, y + 23, { anchor: 0.5 });
       tooltip.attach(name, () => level ? { title: `Level ${level}`, text: LEVEL_RULES.slice(0, level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : { title: "Level 0", text: "The night as it is." }, true);
       const beaten = profile?.night.beaten.includes(level);
-      const about = write(left, `${level ? LEVEL_RULES[level - 1] : "The night as it is"}${beaten ? "" : "\nThe first win brings a free booster"}`, 14, 210, y + 4, { wrap: COLUMN - 210, fill: COLORS.muted });
+      const about = write(left, `${level ? LEVEL_RULES[level - 1] : "The night as it is"}${beaten ? "" : "\nThe first win brings an extra free booster"}`, 14, 210, y + 4, { wrap: COLUMN - 210, fill: COLORS.muted });
       about.scale.set(Math.min(1, 46 / about.height));
     } else {
-      write(left, "The first run you win brings a free booster and opens level 1: a darker night, with a rule of its own.", 14, 0, y + 4, { wrap: COLUMN, fill: COLORS.muted });
+      write(left, "Each boss brings a free booster. Your first win brings an extra one and opens level 1.", 14, 0, y + 4, { wrap: COLUMN, fill: COLORS.muted });
     }
     y += 58;
     return y;

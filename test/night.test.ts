@@ -117,8 +117,8 @@ describe("The Long Night", () => {
     }
     assert.strictEqual(places.size, 7);
     const mean = coins.reduce((sum, n) => sum + n, 0) / coins.length;
-    assert.ok(mean > 230 && mean < 265, `a won run pays about 250 coins, not ${mean}`);
-    assert.ok(Math.min(...coins) >= 175 && Math.max(...coins) <= 340, `${Math.min(...coins)} to ${Math.max(...coins)}`);
+    assert.ok(mean > 395 && mean < 465, `a won run pays about 430 coins, not ${mean}`);
+    assert.ok(Math.min(...coins) >= 255 && Math.max(...coins) <= 550, `${Math.min(...coins)} to ${Math.max(...coins)}`);
   });
 
   it("is the same for the same seed, and another for another", () => {
@@ -311,23 +311,23 @@ describe("The Long Night", () => {
     assert.strictEqual(endFight(close, true, START_LIGHT), null, "nobody walks on without Light");
   });
 
-  it("pays for each fight, for the first boss of a day and with a booster for each new level", () => {
+  it("pays for each fight, for the first boss of a day, and with a booster for every boss and each new level", () => {
     const profile = freshProfile(), { coins, packs } = profile;
     const pay = (foe: string, stop: number, day: string, level = 0, daily = "") => {
       const run = Object.assign(fighting(foe, { stop, level }), { day: daily });
       return payNight(profile, run, endFight(run, true, 1), day);
     };
-    assert.deepStrictEqual(pay("nest", 0, "2026-12-27"), { coins: 10, firstBoss: 0, booster: false });
-    assert.deepStrictEqual(pay("siege", 0, "2026-12-27"), { coins: 20, firstBoss: 0, booster: false });
-    assert.deepStrictEqual(pay("enkai", 0, "2026-12-27"), { coins: 30, firstBoss: NIGHT_COINS.firstBoss, booster: false });
-    assert.deepStrictEqual(pay("enkai", 1, "2026-12-27"), { coins: 45, firstBoss: 0, booster: false });
-    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28", 0, "2026-12-28"), { coins: 70, firstBoss: NIGHT_COINS.firstBoss, booster: false }, "a daily run opens no level");
-    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 70, firstBoss: 0, booster: true });
-    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 70, firstBoss: 0, booster: false });
+    assert.deepStrictEqual(pay("nest", 0, "2026-12-27"), { coins: 15, firstBoss: 0, boosters: 0 });
+    assert.deepStrictEqual(pay("siege", 0, "2026-12-27"), { coins: 25, firstBoss: 0, boosters: 0 });
+    assert.deepStrictEqual(pay("enkai", 0, "2026-12-27"), { coins: 40, firstBoss: NIGHT_COINS.firstBoss, boosters: 1 });
+    assert.deepStrictEqual(pay("enkai", 1, "2026-12-27"), { coins: 60, firstBoss: 0, boosters: 1 });
+    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28", 0, "2026-12-28"), { coins: 90, firstBoss: NIGHT_COINS.firstBoss, boosters: 1 }, "a daily run gives the boss booster and opens no level");
+    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 90, firstBoss: 0, boosters: 2 });
+    assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 90, firstBoss: 0, boosters: 1 });
     assert.deepStrictEqual(profile.night, { level: 1, beaten: [0], wins: 3, bonus: "2026-12-28" });
-    assert.strictEqual(pay("deathskull", 2, "2026-12-28", LEVELS).booster, true);
+    assert.strictEqual(pay("deathskull", 2, "2026-12-28", LEVELS).boosters, 2);
     assert.strictEqual(profile.night.level, LEVELS, "there's no level after the last");
-    assert.deepStrictEqual([profile.coins - coins, profile.packs - packs], [10 + 20 + 90 + 45 + 130 + 70 + 70 + 70, 2]);
+    assert.deepStrictEqual([profile.coins - coins, profile.packs - packs], [15 + 25 + 100 + 60 + 150 + 90 + 90 + 90, 8]);
   });
 
   it("scores who gets further higher, and takes some for beginning a fight again", () => {

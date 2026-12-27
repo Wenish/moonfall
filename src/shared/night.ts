@@ -20,8 +20,8 @@ export const DARK = 10;
 /** The points an enemy takes at each stop, and at the very first place. */
 const GOALS = { first: 3, fight: [4, 6, 8], elite: [5, 7, 8], boss: [7, 9, 10] };
 const DUST = { fight: 25, elite: 45, boss: 60 };
-/** Coins, for each stop. A whole run pays about 250. */
-export const NIGHT_COINS = { fight: [10, 10, 10], elite: [20, 20, 20], boss: [30, 45, 70], firstBoss: 60 };
+/** Coins, for each stop. A whole run pays about 430. */
+export const NIGHT_COINS = { fight: [15, 20, 30], elite: [25, 35, 50], boss: [40, 60, 90], firstBoss: 60 };
 export const LEVELS = 10;
 /** Two who want to go different ways have this long to agree. */
 export const VOTE_SECONDS = 15;
@@ -467,8 +467,8 @@ const coinsFor = (run: Run, kind: Foe["kind"]) => NIGHT_COINS[kind][run.stop];
 
 /** A fight that was won, until it's paid. */
 export interface Won { coins: number; boss: boolean; /** It was the last one. */ last: boolean; }
-/** What a won fight brings in coins, and what's first of the day or of its level. */
-export interface NightReward { coins: number; firstBoss: number; booster: boolean; }
+/** What a won fight brings in coins and free boosters, and what's first of the day. */
+export interface NightReward { coins: number; firstBoss: number; boosters: number; }
 
 /**
  * After a fight: takes the Light the enemy scored, and gives stardust and rewards. Returns what it's worth, or null when it's lost.
@@ -512,18 +512,18 @@ export function payNight(profile: Pick<Profile, "coins" | "packs" | "night">, ru
   const firstBoss = boss && night.bonus !== today ? NIGHT_COINS.firstBoss : 0;
   if (firstBoss) { night.bonus = today; }
   profile.coins += coins + firstBoss;
-  let booster = false;
+  let boosters = boss ? 1 : 0;
   if (last) {
     night.wins++;
-    // each level opens the next one, and gives a booster the first time
+    // each level opens the next one, and gives an extra booster the first time
     if (!run.day && !night.beaten.includes(run.level)) {
       night.beaten.push(run.level);
       night.level = Math.max(night.level, Math.min(LEVELS, run.level + 1));
-      profile.packs++;
-      booster = true;
+      boosters++;
     }
   }
-  return { coins, firstBoss, booster };
+  profile.packs += boosters;
+  return { coins, firstBoss, boosters };
 }
 
 /** The score of a daily run: how far it went, what it beat on the way, and the Light that's left at the end. */

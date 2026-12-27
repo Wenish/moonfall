@@ -48,9 +48,9 @@ describe("runs of The Long Night, saved", () => {
     await assert.rejects(saveNight([{ player, step: first.step }], "Mochi", first.run, [endFight(first.run, true, 0)]), GoesOnElsewhere);
     assert.strictEqual((await loadProfile(player)).coins, 0);
     const won = endFight(second.run, true, 0);
-    assert.deepStrictEqual(await saveNight([{ player, step: second.step }], "Mochi", second.run, [won]), [[{ coins: 10, firstBoss: 0, booster: false }]]);
+    assert.deepStrictEqual(await saveNight([{ player, step: second.step }], "Mochi", second.run, [won]), [[{ coins: 15, firstBoss: 0, boosters: 0 }]]);
     await assert.rejects(saveNight([{ player, step: second.step }], "Mochi", second.run, [won]), GoesOnElsewhere, "the same save twice");
-    assert.strictEqual((await loadProfile(player)).coins, 10);
+    assert.strictEqual((await loadProfile(player)).coins, 15);
   });
 
   it("are the same for everyone on a day, and the first try counts for the board", async () => {
@@ -106,7 +106,7 @@ describe("runs of The Long Night, saved", () => {
         const again = await openLocal(dir);
         const { rows: [{ data, run: saved }] } = await again.query<{ data: Profile; run: Run }>("SELECT data, run FROM players, nights");
         await again.close();
-        assert.deepStrictEqual([data.coins, saved.foe === "", saved.light], when === "after" ? [15, true, START_LIGHT - 2] : [5, false, START_LIGHT], when);
+        assert.deepStrictEqual([data.coins, saved.foe === "", saved.light], when === "after" ? [20, true, START_LIGHT - 2] : [5, false, START_LIGHT], when);
       } finally { rmSync(dir, { recursive: true, force: true }); }
     }));
   }).timeout(60_000);
@@ -201,8 +201,8 @@ describe("NightRoom", () => {
     const { seconds } = joined.state;
     await finish(room, joined);
     await until("the coins are there", () => got.paid.length === 1);
-    assert.deepStrictEqual(got.paid[0].rewards, [{ coins: 10, firstBoss: 0, booster: false }]);
-    assert.strictEqual(got.paid[0].profile.coins, 200 + 10);
+    assert.deepStrictEqual(got.paid[0].rewards, [{ coins: 15, firstBoss: 0, boosters: 0 }]);
+    assert.strictEqual(got.paid[0].profile.coins, 200 + 15);
     assert.strictEqual(joined.state.seconds, seconds, "nobody is in a hurry");
     await until("the map is back", () => joined.state.phase === "travelling" && got.run.task?.kind === "cards");
     const [, card] = (got.run.task as unknown as { cards: string[] }).cards;
@@ -331,7 +331,7 @@ describe("NightRoom", () => {
     await until("the hands are there", () => ben.got.hand.cards.length >= 6 && ana.got.hand.cards.length >= 6);
     await finish(room, ben.joined);
     await until("both are paid", () => ana.got.paid.length === 1 && ben.got.paid.length === 1);
-    for (const { got } of [ana, ben]) { assert.deepStrictEqual([got.paid[0].rewards[0].coins, got.paid[0].profile.coins], [10, 210]); }
+    for (const { got } of [ana, ben]) { assert.deepStrictEqual([got.paid[0].rewards[0].coins, got.paid[0].profile.coins], [15, 215]); }
     await until("both pick a card", () => ana.got.run.task?.kind === "cards" && ben.got.run.task?.kind === "cards");
     assert.notDeepStrictEqual(ana.got.run.task, ben.got.run.task);
     ana.joined.send("decide", { pick: 0 });
