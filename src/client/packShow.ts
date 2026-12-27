@@ -27,6 +27,8 @@ const SHELF = 1.52;
 /** The camera looks down at them. */
 const LEAN = -0.62;
 const SPARKS = 10;
+/** Where the booster is, in front of a guest's belly. */
+const HANDS = { y: 0.33, z: 0.27 };
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -50,7 +52,7 @@ export function createPackShow(world: Container3D, body: Container3D, pictures: 
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** In their hands, and what's above them, which always faces the camera. */
   const hands = new Container3D({ parent: body }), above = new Container3D({ parent: world });
-  hands.position.set(0, 0.32, 0.3);
+  hands.position.set(0, HANDS.y, HANDS.z);
   hands.rotation.x = -0.45;
   let kind: BoosterKind | "" = "", ripped = false, tearing = 0, time = Math.random() * 9, joy = 0;
   let halves: { node: Container3D; material: FlatMaterial; side: number }[] = [];
@@ -128,6 +130,8 @@ export function createPackShow(world: Container3D, body: Container3D, pictures: 
   return {
     /** Holding, or holding up, something: they stand and face the room. */
     busy: () => kind !== "" || prize !== null,
+    /** Whether the booster is still in their hands. */
+    holds: () => kind !== "" && !ripped && halves.length > 0,
     /** The card they hold up, for its name. */
     prize: () => prize?.card ?? null,
     /** `loud` is how well you hear them, `own` whether it's you, who has the real booster on the screen. Returns how high they jump, and how they lean and turn. */
@@ -178,7 +182,7 @@ export function createPackShow(world: Container3D, body: Container3D, pictures: 
       } else if (!calm) {
         const shiver = Math.max(0, Math.sin(time * 1.7)) ** 6;
         hands.rotation.z = Math.sin(time * 34) * 0.05 * shiver + Math.sin(time * 1.3) * 0.06;
-        hands.position.y = 0.32 + Math.sin(time * 2.2) * 0.012;
+        hands.position.y = HANDS.y + Math.sin(time * 2.2) * 0.012;
       }
 
       // --- over the head ---

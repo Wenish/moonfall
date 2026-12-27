@@ -87,7 +87,7 @@ export const STARTERS: readonly Look[] = [
   outfit("masculine", 0xf3b994, "hair-messy", "face-relaxed", ["top-tee", { primary: 0xf2b544, secondary: 0xf2b544 }], "pants-jeans", ["shoes-sneakers", { primary: 0x3f78e0 }], "hat-beanie"),
   outfit("feminine", 0x8d5338, ["hair-curls", { primary: 0x26222b }], "face-friendly", ["top-striped", { primary: 0xa274dc }], ["pants-joggers", { primary: 0x5a5566 }], "shoes-slip-on", "ears-headphones"),
   outfit("feminine", 0xffe0c8, ["hair-bob-bangs", { primary: 0xa8452f }], "face-curious", ["top-sweater", { primary: 0x4e9d5b, secondary: 0x4e9d5b }], ["pants-wide", { primary: 0xb08760 }], ["shoes-high-top", { primary: 0x353141 }]),
-  outfit("masculine", 0xe0a070, ["hair-swept", { primary: 0x36b3b0 }], "face-playful", ["top-hoodie", { primary: 0x353141, secondary: 0x36b3b0 }], ["pants-shorts", { primary: 0x2c3563 }], ["shoes-sneakers", { primary: 0xe58a3c }], "hat-sprout"),
+  outfit("masculine", 0xe0a070, ["hair-swept", { primary: 0x36b3b0 }], "face-playful", ["top-hoodie", { primary: 0x353141, secondary: 0x3fc6b4 }], ["pants-shorts", { primary: 0x2c3563 }], ["shoes-sneakers", { primary: 0xe58a3c }], "hat-sprout"),
 ];
 
 /** A look put together by chance from what someone owns. `random` gives 0 to 1. */

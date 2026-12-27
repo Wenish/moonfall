@@ -2031,7 +2031,7 @@ async function main() {
 
   /** In a room with everything it shows: the match, or the café with your guest in it and what you own. */
   const arrived = () => match !== null
-    || (!connecting && (!signingIn || room) && scene.floor().joined() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
+    || (!connecting && (!signingIn || room) && scene.floor().joined() && scene.floor().dressed() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
   /** The first frames are slow, so they pass behind the loading screen. */
   let framesLeft = 3;
   let lastHovered: HandSprite | undefined;

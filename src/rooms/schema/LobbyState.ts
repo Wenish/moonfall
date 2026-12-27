@@ -1,5 +1,6 @@
 import { schema, t, type ArraySchema, type MapSchema, type SchemaType } from "@colyseus/schema";
 import type { BoosterKind } from "../../shared/collection.js";
+import type { Emote } from "../../shared/emotes.js";
 import { ROBOT, TABLES, type Drink } from "../../shared/lobby.js";
 
 export const GuestState = schema({
@@ -31,6 +32,11 @@ export const GuestState = schema({
   pulled: t.array("string"),
   /** The super rare they just pulled and hold up, as in `pulled`. "" for none. */
   prize: t.string().default(""),
+  /** What they look like, as a short text: see `packLook`. */
+  look: t.string().default(""),
+  /** What they're doing to say something without words, "" for nothing, and how many times they did something: it starts again when that changes. */
+  emote: t.string<Emote | "">().default(""),
+  emotes: t.uint8().default(0),
 }, "GuestState");
 export type GuestState = SchemaType<typeof GuestState>;
 

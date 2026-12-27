@@ -1,15 +1,18 @@
 import { Room, matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { GuestState, type FloorState } from "./schema/LobbyState.js";
+import { buyWear, wearLook } from "../closet.js";
 import { createHome, loadHome } from "../homes.js";
 import { LiftError, liftFor, rideTo, ringAt, whyKeptOut } from "../lift.js";
-import { AccountError, discordName, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
+import { AccountError, discordName, loadLook, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, putDeck, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { loadStock } from "../shop.js";
 import { settled, whatFailed, type Saving } from "../storage.js";
 import { Trades } from "../trades.js";
 import { CARDS } from "../shared/cards.js";
 import { PLANET_PILE } from "../shared/constants.js";
+import { EMOTES, isEmote } from "../shared/emotes.js";
+import { packLook } from "../shared/look.js";
 import { activeSeat } from "../shared/rules.js";
 import { GUEST_NAMES, PRIZE_SECONDS, cleanChat, isNameOf, showPull, uniqueName, writePreview, type Place, type Spot, type Walker } from "../shared/lobby.js";
 
@@ -20,6 +23,8 @@ const RECONNECT_SECONDS = 20;
 const PREVIEW_MS = 2000;
 /** A guest can say one thing this often, and a few at once after a pause. */
 const CHAT_MS = 1500, CHAT_BURST = 4;
+/** They can wave and dance this often. */
+const EMOTE_MS = 800;
 
 export const isNumber = (value: unknown): value is number => Number.isFinite(value);
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
@@ -46,6 +51,8 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   private atDoor = new Set<string>();
   /** Until when each guest has used up what they may say. */
   private chatted = new Map<string, number>();
+  /** When each guest can do the next emote. */
+  private emoted = new Map<string, number>();
   /** The CafeRoom at each table, "" when free. */
   protected matches: string[] = [];
   /** Until when guests hold up the super rare they pulled. */
@@ -74,10 +81,11 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       const walker = this.walkers.get(client.sessionId);
       if (!walker) { return; }
       if (isNumber(data?.dx) && isNumber(data.dz)) {
-        if (data.dx || data.dz) { this.getUp(client.sessionId); }
+        if (data.dx || data.dz) { this.getUp(client.sessionId); this.stopEmote(client.sessionId); }
         Object.assign(walker, { dx: Math.sign(data.dx), dz: Math.sign(data.dz), goal: null });
       } else if (isNumber(data?.x) && isNumber(data.z)) {
         this.getUp(client.sessionId);
+        this.stopEmote(client.sessionId);
         Object.assign(walker, { dx: 0, dz: 0, goal: this.place.clear({ x: data.x, z: data.z }) });
       }
     },
@@ -130,6 +138,23 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       const guest = this.state.guests.get(client.sessionId);
       if (guest) { guest.typing = on === true; }
     },
+    /** Waves, dances and so on. It stops when they walk away. */
+    emote: (client: Client, data: any) => {
+      const guest = this.state.guests.get(client.sessionId), now = Date.now();
+      if (!guest || !isEmote(data) || guest.table !== -1 || guest.away || now < (this.emoted.get(client.sessionId) ?? 0)) { return; }
+      this.emoted.set(client.sessionId, now + EMOTE_MS);
+      const count = guest.emotes = (guest.emotes + 1) % 256;
+      guest.emote = data;
+      this.clock.setTimeout(() => { if (guest.emotes === count) { guest.emote = ""; } }, EMOTES[data] * 1000);
+    },
+    /** Puts on a look, and answers with their profile like everything that changes it. */
+    look: (client: Client, data: any) => this.change(client, (profile, saving) => {
+      const reason = wearLook(profile, data);
+      if (!reason) { saving.afterwards(() => this.showLook(client.sessionId, packLook(profile.look))); }
+      return reason;
+    }),
+    /** Buys clothes: `ids`, all or none. They're worn once a look with them is put on. */
+    buyWear: (client: Client, data: any) => this.change(client, (profile) => buyWear(profile, data?.ids)),
     stand: (client: Client) => this.enqueue(client, () => { this.stand(client.sessionId); return this.rename(client.sessionId); }),
 
     /** What the lift goes to: their own rooms and a page of others', by `search`. Answers "lift". */
@@ -259,6 +284,16 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   /** A match for someone who just wants to play when all tables are taken. */
   protected async playElsewhere(_guest: GuestState, _options: object): Promise<unknown> { throw new Error("no table"); }
 
+  private stopEmote(sessionId: string) {
+    const guest = this.state.guests.get(sessionId);
+    if (guest?.emote) { guest.emote = ""; }
+  }
+
+  private showLook(sessionId: string, look: string) {
+    const guest = this.state.guests.get(sessionId);
+    if (guest) { guest.look = look; }
+  }
+
   private stopRinging(sessionId: string) {
     this.rings.get(sessionId)?.();
     this.rings.delete(sessionId);
@@ -296,9 +331,9 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
 
   /** Lets someone in, once it's clear who they are. */
   protected async welcome(client: Client, player: string, options: any, at: Spot): Promise<GuestState> {
-    const own = await discordName(player);
+    const [own, look] = await Promise.all([discordName(player), loadLook(player)]);
     if (GUEST_NAMES.includes(options?.name)) { this.desserts.set(client.sessionId, options.name); }
-    const guest = new GuestState({ name: this.nameFor(client.sessionId, own, this.names()), ...at });
+    const guest = new GuestState({ name: this.nameFor(client.sessionId, own, this.names()), look: packLook(look), ...at });
     this.walkers.set(client.sessionId, { ...at, dx: 0, dz: 0, goal: null });
     this.state.guests.set(client.sessionId, guest);
     this.players.set(client.sessionId, player);
@@ -347,6 +382,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     this.prizes.delete(client.sessionId);
     this.walkers.delete(client.sessionId);
     this.chatted.delete(client.sessionId);
+    this.emoted.delete(client.sessionId);
     this.players.delete(client.sessionId);
     this.desserts.delete(client.sessionId);
     this.state.guests.delete(client.sessionId);
@@ -435,7 +471,8 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     await this.trades.leave(id);
     try {
       const { player, key, claimed } = await enter();
-      if (this.players.has(id)) { this.players.set(id, player); this.isNow(id, player); }
+      const look = await loadLook(player);
+      if (this.players.has(id)) { this.players.set(id, player); this.isNow(id, player); this.showLook(id, packLook(look)); }
       await this.rename(id);
       client.send("account", { key, claimed, profile: await loadProfile(player) });
     } catch (e) {
@@ -471,6 +508,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   protected takeChair(guest: GuestState, table: number) {
     guest.chair = this.sitters(table).some((g) => g.chair === 0) ? 1 : 0;
     guest.table = table;
+    guest.emote = "";
     Object.assign(guest, this.chairAt(table, guest.chair));
   }
 

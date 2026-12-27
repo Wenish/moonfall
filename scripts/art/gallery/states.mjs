@@ -13,7 +13,8 @@ mkdirSync(out, { recursive: true });
 Object.assign(process.env, { DATABASE_URL: "", STATE_DIRECTORY: "" }); // never the real one
 
 const BROWSER = { channel: "chrome" };
-const WIDTH = 1280, HEIGHT = 720;
+/** SHARP=2 for a close look. */
+const WIDTH = 1280, HEIGHT = 720, SHARP = Number(process.env.SHARP ?? 1);
 
 const server = await createServer({ server: { port: 0, hmr: false }, logLevel: "error" });
 await server.listen();
@@ -43,7 +44,7 @@ const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swif
 const problems = [];
 async function open(n, planets, change, phone) {
   const key = String(n).repeat(48).slice(0, 48);
-  const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: WIDTH, height: HEIGHT } });
+  const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SHARP });
   await context.addInitScript((guest) => localStorage.setItem("moonhold-key", JSON.stringify({ guest })), key);
   const page = await context.newPage();
   page.on("pageerror", (err) => problems.push(`${n}: ${err.message}`));
@@ -60,6 +61,22 @@ const floor = () => {
   const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms ?? []].find(({ name }) => name === "lobby")?.roomId);
   return { room, stand(...places) { room.clients.forEach(({ sessionId }, i) => { if (places[i]) { const [x, z] = places[i]; Object.assign(room.walkers.get(sessionId), { x, z }); Object.assign(room.state.guests.get(sessionId), { x, z }); } }); } };
 };
+/** More guests on the café's floor, in its own looks and then in ones put together by chance. The first six sit. */
+async function crowd(room, count) {
+  const { STARTERS, packLook, randomLook } = await server.ssrLoadModule("/src/shared/look.ts"), { WARDROBE } = await server.ssrLoadModule("/src/shared/wardrobe.ts");
+  const { TABLES, chairSpot } = await server.ssrLoadModule("/src/shared/lobby.ts"), near = TABLES.map(({ x, z }, i) => ({ i, far: Math.hypot(x, z - 2.5) })).sort((a, b) => a.far - b.far);
+  const [first] = room.state.guests.values(), looks = [];
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < count; i++) {
+    const one = new first.constructor(), n = i - 6;
+    Object.assign(one, { name: `Guest ${i + 1}`, x: -1.6 + (n % 4) * 1.05, z: 0.5 + Math.floor(n / 4) * 1.35, look: packLook(i < STARTERS.length ? STARTERS[i] : randomLook(Object.keys(WARDROBE), random)) });
+    if (i < 6) { Object.assign(one, { table: near[i >> 1].i, chair: i % 2, ...chairSpot(near[i >> 1].i, i % 2) }); }
+    room.state.guests.set(`crowd-${i}`, one);
+    looks.push(one);
+  }
+  return looks;
+}
 const hold = async (page, key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); await page.waitForTimeout(400); };
 const drag = async (page, from, to) => {
   await page.mouse.move(...from);
@@ -107,6 +124,33 @@ try {
     await page.waitForTimeout(2500);
     await shot(page, "booster-open");
     await page.close();
+  }
+  if (wants("avatars")) {
+    // guests in every situation: they drink, sit, walk, open boosters and say things without words
+    const page = await open(12, ["vitrix", "cindra"]), { room } = floor(), me = room.state.guests.get([...room.clients].at(-1).sessionId);
+    const looks = await crowd(room, 14), close = async (name) => { await page.screenshot({ path: join(out, `avatars-${name}.png`), clip: { x: 190, y: 190, width: 800, height: 420 } }); console.log("Saved", name); };
+    floor().stand([0.25, 3.9]);
+    await page.waitForTimeout(1200);
+    await shot(page, "avatars-cafe");
+    // a walk is only seen while they move
+    const walkers = looks.filter(({ table }) => table === -1), from = walkers.map(({ x }) => x);
+    for (let i = 0; i < 22; i++) { walkers.forEach((one, n) => { one.x = from[n] + (n % 2 ? -1 : 1) * i * 0.11; }); await page.waitForTimeout(33); }
+    await close("walk");
+    walkers.forEach((one, n) => { one.x = from[n]; });
+    Object.assign(me, { coffee: 3, drink: "cappuccino", sips: 3 });
+    looks.forEach((one, i) => { if (i % 2) { Object.assign(one, { coffee: 3, drink: i % 4 === 1 ? "espresso" : "cappuccino", sips: 2 }); } else if (one.table === -1) { one.pack = "vitrix"; } });
+    await page.waitForTimeout(1500);
+    await close("coffee");
+    for (const one of [me, ...looks]) { if (one.coffee) { one.sips--; } }
+    await page.waitForTimeout(600);
+    await close("sip");
+    for (const one of [me, ...looks]) { Object.assign(one, { coffee: 0, pack: "" }); }
+    for (const emote of ["wave", "cheer", "laugh", "dance", "clap", "nod"]) {
+      for (const one of [me, ...looks]) { Object.assign(one, { emote, emotes: one.emotes + 1 }); }
+      await page.waitForTimeout(650);
+      await close(emote);
+    }
+    for (const one of looks) { one.emote = ""; }
   }
   if (wants("decks")) {
     const more = (profile) => {

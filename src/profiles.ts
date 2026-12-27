@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
 import { newCopy, type Copy } from "./shared/grading.js";
+import { STARTERS, cleanLook, type Look } from "./shared/look.js";
 import { whoIs } from "./discord.js";
 import { cleanName } from "./shared/lobby.js";
 import { addFurniture, takeFurniture } from "./shared/furniture.js";
@@ -31,11 +32,17 @@ function oldCopy(player: string, card: string, i: number): Copy {
   return newCopy(() => hash.readUInt32LE(4 * at++) / 2 ** 32);
 }
 
+/** The look of someone who hasn't chosen one: always the same for them. */
+function firstLook(player: string): Look {
+  return STARTERS[createHash("sha256").update(`${player}/look`).digest().readUInt32LE(0) % STARTERS.length];
+}
+
 async function readProfile(player: string, from?: Db): Promise<Profile> {
   // everyone had one deck before there were several
   const { deck: only, energy, ...saved } = await loadPlayer<Partial<Profile> & { deck?: string[]; energy?: string[] }>(player, from) ?? {};
   const profile: Profile = { ...freshProfile(), ...saved };
   if (!saved.decks && only?.length) { Object.assign(profile, { decks: [{ id: 1, name: "My deck", cards: only, energy: energy ?? [] }], current: 1 }); }
+  profile.look = cleanLook(saved.look, firstLook(player));
   // regulars from before there was a list of first steps know their way around
   if (saved.starter && !saved.guide) { profile.guide = { done: ["starter"], hidden: true }; }
   for (const [card, count] of Object.entries(profile.cards)) {
@@ -52,6 +59,11 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
 export async function loadProfile(player: string): Promise<OwnProfile> {
   const [profile, account, discord] = await Promise.all([readProfile(player), db.account.findUnique({ where: { player } }), discordName(player)]);
   return { ...profile, account: account?.name ?? null, discord };
+}
+
+/** What someone looks like, without the rest of their profile. */
+export async function loadLook(player: string): Promise<Look> {
+  return cleanLook((await loadPlayer<Partial<Profile>>(player))?.look, firstLook(player));
 }
 
 /** The Discord name of who signed in with it, which everyone in the café sees. */

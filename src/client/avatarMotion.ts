@@ -21,6 +21,10 @@ export interface Moment {
   hand?: { x: number; y: number; z: number } | null; reach?: number;
   /** Both hands hold something up in front, 0 to 1. */
   hold?: number;
+  /** How far they lean forward, or back below 0, in radians. */
+  lean?: number;
+  /** How far the head tilts back, for a camera that looks down at them. */
+  up?: number;
   /** Less of everything that isn't needed, for who asked for that. */
   calm?: boolean;
 }
@@ -136,6 +140,10 @@ export function poseAt(m: Moment, pose: Pose): Pose {
       set(head, (0.05 + n * 0.14) * on); set(chest, (0.03 + n * 0.03) * on); set(tail, -n * 0.1 * on);
     }
   }
+
+  if (m.up) { set(head, -m.up); }
+  const lean = m.lean ?? 0;
+  if (lean) { set(chest, lean); set(head, lean < 0 ? lean : -lean * 0.45); }
 
   // --- things in their hands ---
   const hold = m.hold ?? 0;

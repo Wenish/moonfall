@@ -7,7 +7,8 @@ import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright-core";
 
 const SERVER_PORT = Number(process.env.TEST_PORT) || 2567;
-const OUT = ".smoke";
+/** It is emptied first. SMOKE_DIR=.smoke/run keeps what else is in there. */
+const OUT = process.env.SMOKE_DIR ?? ".smoke";
 const VITE = "node_modules/vite/bin/vite.js"; // npm itself can't be spawned on Windows without a shell
 const BROWSER = { channel: "chrome" };
 const TYPES = {

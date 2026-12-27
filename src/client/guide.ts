@@ -8,6 +8,7 @@ const NAMES: Record<Step, [name: string, about: string]> = {
   lesson: ["Learn to play", "A short round with Barista Bot, who explains as you go. It takes about 2 minutes, and you can stop at any time."],
   starter: ["Get your starter deck", "20 cards of the two planets you like best, for free. The cashier has them."],
   match: ["Play a match", "Against whoever sits down with you, or a bot. Every match brings coins and a stamp, won or lost."],
+  look: ["Choose your look", "The button with the T-shirt at the bottom opens your wardrobe. A lot of it is free, and the rest costs coins from your matches."],
   booster: ["Open a booster", `New cards from the cashier. You start with ${START_COINS} coins, and a booster costs ${BOOSTER_PRICE}.`],
   deck: ["Build a deck", "Put your new cards in one, or start another. A deck has 20 to 25 cards of up to two planets, and you can have 6."],
   grade: ["Have a card graded", "The owl on the left tells how well a card is kept. With a high grade it's worth much more."],

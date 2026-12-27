@@ -1,12 +1,17 @@
 import { Container3D, FlatMaterial, Mesh3D, Vector3, type View3D } from "@pixi/3d";
 import { Container, Graphics, Point, type Text } from "pixi.js";
 import type { FloorState, GuestState, TableState } from "../rooms/schema/LobbyState.js";
-import { GUEST_NAMES, distance, readPreview, type Place, type Preview, type Spot, type Walker } from "../shared/lobby.js";
+import { distance, readPreview, type Place, type Preview, type Spot, type Walker } from "../shared/lobby.js";
 import { CARDS, PLANETS, PLANET_IDS } from "../shared/cards.js";
-import { build, buildModel, eyes, pair, type Part } from "./models.js";
+import { isEmote } from "../shared/emotes.js";
+import { colorOf, readLook } from "../shared/look.js";
+import { applyPose, createPose, ease as soft, poseAt, type Moment, type Pose } from "./avatarMotion.js";
+import { createAvatar, restOf, type Avatar } from "./avatars.js";
+import { build, buildModel, pair, type Part } from "./models.js";
 import { createPackShow, type PackShow, type Pictures } from "./packShow.js";
 import { audio } from "./sound.js";
 import { EARSHOT, OTHERS_STEPS } from "./soundConfig.js";
+import { mixColor } from "./style.js";
 import { COLORS, label } from "./theme.js";
 
 /** Who is on a floor and what they do in every one of them: walking, sitting, talking and playing at tables. The café is in `lobby.ts`, the store and players' rooms in `home.ts`. */
@@ -38,61 +43,19 @@ export interface Ground {
   /** Draws what else they have with them. */
   dress?(guest: Guest, s: GuestState, time: number): void;
 }
-/** How high the café's stools are, less the air under a guest who sits. */
-const CHAIR_HEIGHT = 0.2;
+/** How high the café's stools are, and the barista on one: it has no legs that hang down. */
+const STOOL = 0.285, CHAIR_HEIGHT = 0.2;
 
 export const INK = 0x1a1326, CREAM = 0xe9dff2;
 const DARK = 0x2a1f3d;
-const HOODIES = [0xd0503e, 0x3a78d8, 0x3f9f5c, 0x7a50dc, 0xd8903c, 0xd0588e, 0x2f9c9a];
-const SKINS = [0xf2c8a4, 0x9adcb0, 0xc0a4f4, 0xf0a488, 0x9accf4];
 
-/** What a guest wears on its head. */
-const HATS: ((color: number, skin: number) => Part[])[] = [
-  (color) => [ // a beanie with a bobble
-    ["ball", color, [0, 0.8, -0.02], [0.44, 0.28, 0.42]],
-    ["ball", CREAM, [0, 0.97, -0.02], [0.14, 0.14, 0.14]],
-  ],
-  (_, skin) => pair((s) => ["cone", skin, [s * 0.14, 0.92, 0], [0.17, 0.26, 0.1], [0, 0, -s * 0.25]]), // cat ears
-  (_, skin) => [ // antennae with lights
-    ...pair((s) => ["tube", skin, [s * 0.1, 0.92, 0], [0.03, 0.24, 0.03], [0, 0, -s * 0.3]]),
-    ...pair((s) => ["ball", COLORS.lamp, [s * 0.14, 1.05, 0], [0.1, 0.1, 0.1], undefined, 1.5]),
-  ],
-  () => [ // a sprout
-    ["tube", 0x3f8f4a, [0, 0.9, 0], [0.04, 0.14, 0.04]],
-    ...pair((s) => ["ball", 0x5fd068, [s * 0.11, 0.98, 0], [0.24, 0.07, 0.13], [0, 0, s * 0.5]]),
-  ],
-  () => [ // headphones
-    ["ring", INK, [0, 0.68, 0], [0.5, 0.7, 0.5], [Math.PI / 2, 0, 0]],
-    ...pair((s) => ["tube", COLORS.pink, [s * 0.24, 0.66, 0], [0.18, 0.1, 0.18], [0, 0, Math.PI / 2], 0.5]),
-  ],
-];
-
-/** Every name has its own look, so a guest is recognized from match to match. */
-function lookOf(name: string): number {
-  const i = GUEST_NAMES.indexOf(name);
-  return i !== -1 ? i : [...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 9973, 7);
+/** A number of their own for everyone, so they don't breathe or blink in step. */
+const seedOf = (name: string) => ([...name].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 9973, 7) % 97) / 9.7;
+/** What they wear on top gives their words a color, light enough to read on the dark panels. */
+function voiceOf({ look }: Avatar): number {
+  const color = colorOf(look.wear.top, "primary"), light = (0.3 * (color >> 16) + 0.59 * ((color >> 8) & 255) + 0.11 * (color & 255)) / 255;
+  return light < 0.5 ? mixColor(color, 0xffffff, Math.min(0.55, (0.5 - light) * 1.4)) : color;
 }
-const hoodieOf = (name: string) => HOODIES[lookOf(name) % HOODIES.length];
-function guestParts(name: string): Part[] {
-  const i = lookOf(name);
-  const hoodie = hoodieOf(name), skin = SKINS[(i + Math.floor(i / 5)) % SKINS.length];
-  return [
-    ["tube", hoodie, [0, 0.26, 0], [0.34, 0.3, 0.3], undefined, undefined, "cloth"],
-    ["ball", hoodie, [0, 0.4, 0], [0.36, 0.2, 0.32], undefined, undefined, "cloth"],
-    // the hood in the neck, and a seam of light around the hem
-    ["ring", hoodie, [0, 0.49, -0.01], [0.33, 0.6, 0.31], undefined, undefined, "cloth"],
-    ["hoop", COLORS.teal, [0, 0.13, 0], [0.35, 1, 0.31], undefined, 1.1],
-    ["box", CREAM, [0, 0.24, 0.15], [0.16, 0.09, 0.02]],
-    ["ball", hoodie, [-0.2, 0.3, 0.03], [0.12, 0.26, 0.14], [0, 0, -0.35], undefined, "cloth"],
-    ["ball", skin, [0, 0.66, 0], [0.44, 0.4, 0.4], undefined, undefined, "skin"],
-    ...eyes(0.66, 0.18, 0.1, 0.075),
-    ...HATS[i % HATS.length](hoodie, skin),
-  ];
-}
-/** The arm that holds a cup, hanging from its shoulder. */
-const ARM = (name: string): Part[] => [["ball", hoodieOf(name), [0, -0.1, 0], [0.12, 0.26, 0.14], undefined, undefined, "cloth"]];
-export const SHOULDER = { x: 0.166, y: 0.394, z: 0.03 }, ARM_LENGTH = 0.2, ARM_REST = 0.35;
-const FEET = (side: number): Part[] => [["ball", 0x3a2c50, [side * 0.09, 0.06, 0.03], [0.14, 0.12, 0.2], undefined, undefined, "metal"]];
 
 /** The colors of the two chairs' mugs, which stand for their sides. */
 const CHAIR_COLORS = [COLORS.pink, COLORS.teal];
@@ -168,17 +131,24 @@ export interface Guest {
   talk: number;
   mood: Mood;
   node: Container3D;
+  /** Moves inside `node`: hops and whirls. The character is in it. */
   body: Container3D;
-  feet: Container3D[];
-  arm: Container3D;
+  avatar: Avatar;
+  /** What they wear, as it is in the state. */
+  worn: string;
+  moment: Moment;
+  pose: Pose;
+  /** How far they lean forward for a moment, set by whatever they do. */
+  bow: number;
+  /** How high what they sit on is. */
+  seat: number;
+  /** Counts up with each thing they said without words. */
+  emotes: number;
   name: Text;
-  look: string;
+  called: string;
   turn: number;
   /** The booster they're opening, once they did that here. */
   show: PackShow | null;
-  /** 0 to 1, how much it's walking, and where in its stride. */
-  gait: number;
-  stride: number;
 }
 
 export function createGuests(view: View3D, root: Container3D, ground: Ground, tableCount: number) {
@@ -232,7 +202,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
   /** Seconds since my guest last moved by itself. */
   let still = 0;
   let time = 0;
-  const scratch = new Vector3(), screen = new Point();
+  const scratch = new Vector3(), screen = new Point(), fewMoves = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const self = () => state?.guests.get(myId);
   const seated = () => (self()?.table ?? -1) !== -1;
@@ -283,24 +253,21 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     if (p) { labels.toLocal(p, undefined, text.position); }
   }
 
-  function addGuest(name: string, at: Spot): Guest {
+  function addGuest(name: string, look: string, emotes: number, at: Spot): Guest {
     const node = new Container3D({ parent: root });
-    const body = build(guestParts(name));
-    const feet = [-1, 1].map((side) => build(FEET(side)));
-    const arm = build(ARM(name));
-    arm.position.copyFrom(SHOULDER);
-    arm.rotation.z = ARM_REST;
-    body.addChild(arm);
-    node.addChild(body, ...feet);
+    const body = new Container3D({ parent: node }), avatar = createAvatar(readLook(look));
+    body.addChild(avatar.node);
     node.position.set(at.x, 0, at.z);
     const speech = new Container(), tail = new Graphics();
     tails.addChild(tail);
     speeches.addChild(speech);
-    return { speech, tail, bubbles: [], dots: null, lift: 0, talk: 0, node, body, feet, arm, mood: calm(), name: note(16), look: name, turn: 0, show: null, gait: 0, stride: 0 };
+    return { speech, tail, bubbles: [], dots: null, lift: 0, talk: 0, node, body, avatar, worn: look, pose: createPose(), bow: 0, seat: 0, emotes, mood: calm(), name: note(16), called: name, turn: 0, show: null,
+      moment: { time: 0, seed: seedOf(name), gait: 0, stride: 0, sit: 0, turning: 0, emote: null, since: 1, hand: null, reach: 0, hold: 0, up: 0.12, calm: fewMoves } };
   }
   function removeGuest(id: string) {
     const guest = guests.get(id);
     guest.show?.destroy();
+    guest.avatar.destroy();
     guest.node.destroy({ children: true });
     guest.name.destroy();
     guest.speech.destroy({ children: true });
@@ -308,7 +275,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     guests.delete(id);
   }
 
-  const speechColor = (id: string, guest: Guest) => (id === myId ? COLORS.teal : hoodieOf(guest.look));
+  const speechColor = (id: string, guest: Guest) => (id === myId ? COLORS.teal : voiceOf(guest.avatar));
 
   function addBubble(guest: Guest, content: Container, color: number, until: number): Bubble {
     const width = Math.max(44, content.width + 28), height = content.height + 16;
@@ -411,50 +378,64 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
 
   function animate(id: string, guest: Guest, dt: number) {
     const s = state.guests.get(id);
-    const { node, body, feet } = guest;
+    const { node, body, avatar, moment, mood } = guest;
     const chair = s.table === -1 ? null : ground.chair(s.table, s.chair), sofa = chair ? null : ground.seat?.(s) ?? null;
-    const sitting = chair !== null || sofa !== null, high = sofa ? sofa.height - 0.1 : chair ? CHAIR_HEIGHT : 0;
+    const sitting = chair !== null || sofa !== null, high = sofa ? sofa.height : chair ? STOOL : 0;
     const spot = id === myId ? me : s;
     const from = { x: node.position.x, z: node.position.z };
     const ease = id === myId || distance(spot, from) > 2 || sitting ? 1 : 1 - Math.exp(-14 * dt);
     const dx = (spot.x - from.x) * ease, dz = (spot.z - from.z) * ease;
     const speed = sitting || ease === 1 && id !== myId ? 0 : Math.hypot(dx, dz) / Math.max(dt, 0.001);
-    node.position.set(from.x + dx, high, from.z + dz);
+    moment.sit += Math.sign(Number(sitting) - moment.sit) * Math.min(Math.abs(Number(sitting) - moment.sit), dt * 3.4);
+    guest.seat += (high - guest.seat) * (sitting ? 1 : 1 - Math.exp(-14 * dt));
+    node.position.set(from.x + dx, guest.seat * soft(moment.sit), from.z + dz);
     let heading = guest.turn;
     if (chair ?? sofa) { heading = (chair ?? sofa).heading; } else if (ground.held?.(s)) { heading = Math.PI; } else if (speed > 0.4) { heading = Math.atan2(dx, dz); }
     else if (ground.faces?.(guest) || guest.show?.busy()) { heading = 0; }
     const turn = Math.atan2(Math.sin(heading - guest.turn), Math.cos(heading - guest.turn));
-    guest.turn += turn * (1 - Math.exp(-12 * dt));
+    const turned = turn * (1 - Math.exp(-12 * dt));
+    guest.turn += turned;
     node.rotation.y = guest.turn;
-    guest.gait += ((speed > 0.4 ? 1 : 0) - guest.gait) * (1 - Math.exp(-12 * dt));
-    const before = guest.stride;
-    guest.stride += dt * 13;
+    moment.turning += (turned / Math.max(dt, 0.001) - moment.turning) * (1 - Math.exp(-10 * dt));
+    moment.gait += ((speed > 0.4 ? 1 : 0) - moment.gait) * (1 - Math.exp(-12 * dt));
+    const before = moment.stride;
+    moment.stride += dt * 13;
     // a foot comes down twice per stride
-    if (guest.gait > 0.5 && !sitting && Math.floor(before / Math.PI) !== Math.floor(guest.stride / Math.PI)) { audio.play("step", { volume: loud(node.position) * (id === myId ? 1 : OTHERS_STEPS) }); }
-    const swing = Math.sin(guest.stride) * guest.gait;
-    body.position.y = Math.abs(Math.cos(guest.stride)) * guest.gait * 0.06 + 0.04;
-    body.rotation.z = swing * 0.07;
-    if (sitting) { sit(body, guest.mood, !!chair && state.tables[s.table]?.turn === s.chair, 0.04, dt); } else { body.rotation.x = 0; }
+    if (moment.gait > 0.5 && !sitting && Math.floor(before / Math.PI) !== Math.floor(moment.stride / Math.PI)) { audio.play("step", { volume: loud(node.position) * (id === myId ? 1 : OTHERS_STEPS) }); }
+
+    if (guest.worn !== s.look) { guest.worn = s.look; avatar.wear(readLook(s.look)); }
+    if (guest.emotes !== s.emotes) { guest.emotes = s.emotes; moment.since = 0; } else { moment.since += dt; }
+    moment.emote = isEmote(s.emote) ? s.emote : null;
+    // while it's their move they lean in, with a hop as it starts
+    const active = !!chair && state.tables[s.table]?.turn === s.chair;
+    if (active && !mood.active) { mood.hop = 1; }
+    mood.active = active;
+    mood.hop = Math.max(0, mood.hop - dt * 2.5);
+    mood.lean += ((active ? 1 : 0) - mood.lean) * (1 - Math.exp(-6 * dt));
     guest.talk = Math.max(0, guest.talk - dt * 3);
-    body.position.y += Math.sin(guest.talk * Math.PI) * 0.12;
-    body.scale.y = 1 + Math.sin(time * 2.4 + guest.look.length) * 0.015;
-    feet.forEach((foot, i) => {
-      const side = i ? 1 : -1;
-      foot.position.set(0, Math.max(0, swing * side) * 0.08, sitting ? 0.12 : swing * side * 0.12);
-    });
+    guest.bow = mood.lean * (0.16 + Math.sin(time * 3.2) * 0.04);
+    moment.reach = 0;
     ground.dress?.(guest, s, time);
     if (pictures && !guest.show && (s.pack || s.prize)) { guest.show = createPackShow(root, body, pictures); }
-    body.rotation.y = 0;
+    body.position.y = (Math.sin(mood.hop * Math.PI) + Math.sin(guest.talk * Math.PI)) * 0.1;
+    body.rotation.set(0, 0, 0);
     if (guest.show) {
       const { up, roll, spin } = guest.show.update(s, node.position, dt, labels.visible ? loud(node.position) : 0, id === myId);
       node.position.y += up;
-      body.rotation.z += roll;
+      body.rotation.z = roll;
       body.rotation.y = spin;
+      // arms up with a super rare
+      if (guest.show.prize()) { moment.emote = "cheer"; moment.since = 0.5; }
     }
+    moment.hold += ((guest.show?.holds() ? 1 : 0) - moment.hold) * (1 - Math.exp(-12 * dt));
+    moment.time = time;
+    moment.lean = guest.bow;
+    avatar.express(moment.emote === "laugh" || moment.emote === "cheer" ? "face-happy" : null);
+    applyPose(poseAt(moment, guest.pose), avatar.skeleton, restOf(avatar.feminine));
     const prize = guest.show?.prize();
     guest.name.text = s.away ? `${s.name}\nin a match` : prize ? `${s.name} pulled\n${CARDS[prize].name}!` : s.pack ? `${s.name}\nopens a booster` : s.trading ? `${s.name}\ntrades cards` : s.name;
     guest.name.style.fill = id === myId ? COLORS.teal : COLORS.text;
-    const at = ground.nameAt?.(guest, s) ?? { x: node.position.x, y: 1.18 + high * 1.1, z: node.position.z };
+    const at = ground.nameAt?.(guest, s) ?? { x: node.position.x, y: node.position.y + guest.pose.hips[1] + Math.max(1.12, avatar.tall + 0.09), z: node.position.z };
     place(guest.name, at.x, at.y, at.z);
   }
 
@@ -498,6 +479,8 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     labels,
     /** Whether your guest is there. */
     joined: () => self() !== undefined,
+    /** Whether it can be seen: what it wears has loaded. */
+    dressed: () => guests.get(myId)?.avatar.settled ?? false,
 
     /** The direction held on the keyboard. */
     steer(dx: number, dz: number) { Object.assign(me, { dx, dz }); if (dx || dz) { me.goal = null; } },
@@ -556,7 +539,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     /** Who said something, for the chat's log. */
     speaker(id: string): { name: string; color: number } | null {
       const guest = guests.get(id);
-      return guest ? { name: guest.look, color: speechColor(id, guest) } : null;
+      return guest ? { name: guest.called, color: speechColor(id, guest) } : null;
     },
 
     /** Puts what a guest said in a bubble over their head. */
@@ -587,9 +570,9 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
       const known = myId === id && guests.has(id);
       myId = id;
       for (const key of guests.keys()) {
-        if (!state?.guests.has(key) || state.guests.get(key).name !== guests.get(key).look) { removeGuest(key); }
+        if (!state?.guests.has(key) || state.guests.get(key).name !== guests.get(key).called) { removeGuest(key); }
       }
-      state?.guests.forEach((s, key) => { if (!guests.has(key)) { guests.set(key, addGuest(s.name, s)); } });
+      state?.guests.forEach((s, key) => { if (!guests.has(key)) { guests.set(key, addGuest(s.name, s.look, s.emotes, s)); } });
       const s = self();
       if (s && !known) { Object.assign(me, { x: s.x, z: s.z, goal: null }); }
     },

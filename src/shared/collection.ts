@@ -2,6 +2,7 @@ import { CARDS, PLANETS, PLANET_IDS, baseOf, totalCost, type Card, type PlanetId
 import { PLANET_PILE } from "./constants.js";
 import type { Inventory } from "./furniture.js";
 import { GRADE_WORTH, lookOf, newCopy, type Copy } from "./grading.js";
+import { STARTERS, type Look } from "./look.js";
 
 /** A deck someone built and saved. One with fewer than `DECK_MIN` cards can be saved, but not played. */
 export interface Deck {
@@ -40,9 +41,13 @@ export interface Profile {
   tactics: number;
   /** Furniture that doesn't stand in a room, by kind. What does is in the room, see `src/homes.ts`. */
   furniture: Inventory;
+  /** What they look like. Who hasn't chosen yet has one of the café's own looks: `readProfile` picks it. */
+  look: Look;
+  /** Clothes they bought. What's free isn't in here: ask `owns` in `wardrobe.ts`. */
+  wardrobe: string[];
 }
 /** What there is to do in the café, in the order a new guest is shown it. */
-export const STEPS = ["lesson", "starter", "match", "booster", "deck", "grade", "coffee", "home", "tactics"] as const;
+export const STEPS = ["lesson", "starter", "match", "look", "booster", "deck", "grade", "coffee", "home", "tactics"] as const;
 export type Step = typeof STEPS[number];
 export function finishStep(profile: Pick<Profile, "guide">, step: Step) {
   if (!profile.guide.done.includes(step)) { profile.guide.done.push(step); }
@@ -92,7 +97,7 @@ export const ENERGY_UPGRADES: { common: [Rarity, number][]; uncommon: [Rarity, n
 
 export const NAME_LENGTH = { min: 3, max: 20 }, PASSWORD_LENGTH = { min: 8, max: 100 };
 
-export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {} });
+export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [] });
 
 const all = Object.values(CARDS);
 export const isCard = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(CARDS, id);

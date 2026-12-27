@@ -10,7 +10,7 @@ import { PRIZED, TOP_GRADE, gradeName, readWare } from "../shared/grading.js";
 import { ROBOT_HINGE, SHELVES } from "./cafeParts.js";
 import { drawPack } from "./booster.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
-import { ARM_LENGTH, ARM_REST, CREAM, SHOULDER, createGuests, type Guest, type Target } from "./guests.js";
+import { CREAM, createGuests, type Guest, type Target } from "./guests.js";
 import { CAFE, light } from "./lights.js";
 import { build, buildModel, pair, type Part } from "./models.js";
 import type { Pictures } from "./packShow.js";
@@ -25,6 +25,8 @@ const GLASS = new FlatMaterial({ baseColor: 0xffe8d0, alphaMode: "blend", alpha:
 const DUSTY_GLASS = new FlatMaterial({ baseColor: 0xd8c4c8, alphaMode: "blend", alpha: 0.5 });
 const STEAM = new FlatMaterial({ baseColor: CREAM, alphaMode: "blend", alpha: 0.4 });
 const CUP_HEIGHT = 0.18;
+/** Where guests drink. */
+const MOUTH = { y: 0.655, z: 0.2 };
 /** How large the cup of each drink is. */
 const CUP_SIZE: Record<Drink, number> = { espresso: 0.9, cappuccino: 1.3 };
 /** An empty glass cup, standing on its origin. */
@@ -356,7 +358,7 @@ export function createLobby(view: View3D, floorTexture: Texture) {
   /** The cup under the spout, then in the guest's hand, and the sips. Runs on the clock, so it's in time on slow devices too. */
   function updateCoffee(guest: Guest, { coffee, drink, sips }: GuestState) {
     const { full, taken } = COFFEE_TIMES;
-    const { node, body, arm } = guest;
+    const { node, moment } = guest;
     const now = performance.now();
     if (!coffees.has(guest)) { coffees.set(guest, { cup: null, coffee: 0, sips: 0, orderedAt: 0, sipAt: 0, heard: true }); }
     const own = coffees.get(guest);
@@ -367,8 +369,6 @@ export function createLobby(view: View3D, floorTexture: Texture) {
         own.cup = coffee ? createCup(node, drink) : null;
         own.sips = sips;
         own.sipAt = 0;
-        arm.rotation.set(0, 0, ARM_REST);
-        arm.scale.y = 1;
       }
       if (!coffee && atBin(node.position)) {
         const thrown = emptyCup(drink, DUSTY_GLASS);
@@ -395,9 +395,9 @@ export function createLobby(view: View3D, floorTexture: Texture) {
     }
     cup.show(isBrewing(coffee) ? ramp(0, 1, t / full) : level, isBrewing(coffee) && t > 0.25 && t < full - 0.1, ramp(1, full, t) * level, time);
 
-    // in the hand, or at the mouth
-    const bob = body.position.y;
-    const at = { x: mix(0.2, 0.03, raised), y: mix(0.27, 0.5, raised) + bob, z: mix(0.27, 0.31, raised) };
+    // in the hand, or at the mouth, which is lower when they sit
+    const low = guest.pose.hips[1], size = CUP_SIZE[drink];
+    const at = { x: mix(0.17, 0.015, raised), y: mix(0.3, MOUTH.y - CUP_HEIGHT * size * 0.72, raised) + low, z: mix(0.24, MOUTH.z + CUP_HEIGHT * size * 0.42, raised) };
     const held = isBrewing(coffee) || t < taken ? ramp(full, taken, t) : 1;
     if (held < 1) {
       const dx = COFFEE.x + SPOUTS[isBrewing(coffee) ? coffee - 1 : node.position.x < COFFEE.x ? 0 : 1] - node.position.x, dz = TRAY.z - node.position.z;
@@ -408,14 +408,9 @@ export function createLobby(view: View3D, floorTexture: Texture) {
     }
     cup.node.position.copyFrom(at);
     cup.node.rotation.set(-0.75 * raised, held < 1 ? -guest.turn * (1 - held) : 0, 0);
-    body.rotation.x -= raised * 0.12;
-
-    // the arm points at the cup, and stretches a little to get there
-    const reach = ramp(full - 0.35, full, t);
-    const dx = at.x + 0.03 - SHOULDER.x, dy = at.y + 0.07 - bob - SHOULDER.y, dz = at.z - 0.06 - SHOULDER.z;
-    const length = Math.hypot(dx, dy, dz);
-    arm.rotation.set(reach * Math.atan2(-dz, -dy), 0, mix(ARM_REST, Math.asin(dx / length), reach));
-    arm.scale.y = mix(1, Math.min(2.2, length / ARM_LENGTH), reach);
+    // the hand holds it at the side, and the arm stretches a little to get there
+    moment.reach = ramp(full - 0.35, full, t);
+    moment.hand = { x: at.x + 0.055 * size, y: at.y + CUP_HEIGHT * size * 0.45, z: at.z - 0.03 };
   }
 
   return {

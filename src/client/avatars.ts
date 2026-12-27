@@ -129,11 +129,12 @@ const HEAD = labels.indexOf("head"), ARM_L = labels.indexOf("armL");
 /** What each paint is on someone: the skin and a thing's own colors, then the fixed ones. */
 const paletteOf = (skin: number, own: (number | undefined)[], brow = FIXED.brow) => PAINTS.map((name, i) => (i === 0 ? skin : i <= CHANNELS.length ? own[i - 1] ?? 0xffffff : name === "brow" ? brow : FIXED[name] ?? 0xff00ff));
 
-interface Shape { geometry: Geometry3D; users: number; }
+interface Shape { geometry: Geometry3D; tall: number; users: number; }
+const heightOf = ({ positions }: Geometry3D) => { let top = 0; for (let i = 1; i < positions.length; i += 3) { top = Math.max(top, positions[i]); } return top; };
 const shapes = new Map<string, Promise<Shape>>();
 /** Keeps a shape as long as someone has it. */
 function borrow(key: string, make: () => Promise<Geometry3D>): Promise<Shape> {
-  if (!shapes.has(key)) { shapes.set(key, make().then((geometry) => ({ geometry, users: 0 }))); }
+  if (!shapes.has(key)) { shapes.set(key, make().then((geometry) => ({ geometry, tall: heightOf(geometry), users: 0 }))); }
   return shapes.get(key).then((shape) => { shape.users++; return shape; });
 }
 function giveBack(key: string, shape: Shape) {
@@ -176,7 +177,7 @@ export type Avatar = ReturnType<typeof createAvatar>;
 export function createAvatar(first: Look) {
   const node = new Container3D();
   let look = first, shown: { key: string; shape: Shape; mesh: Mesh3D } | null = null, face: typeof shown = null, wantedFace = look.wear.face.id, skeleton = skeletonOf(look.body === "feminine"), dead = false;
-  let ready: Promise<void> = Promise.resolve();
+  let ready: Promise<void> = Promise.resolve(), settled = false;
 
   async function put(kind: "body" | "face", key: string, make: () => Promise<Geometry3D>, skeleton: Skeleton) {
     const shape = await borrow(key, make), old = kind === "body" ? shown : face, late = dead || (kind === "body" ? wanted !== key : wantedKey !== key);
@@ -204,11 +205,15 @@ export function createAvatar(first: Look) {
     const jobs: Promise<void>[] = [];
     if (key !== wanted) { wanted = key; jobs.push(put("body", key, () => dress(next), skeleton)); }
     jobs.push(showFace(next.wear.face.id));
-    ready = Promise.all(jobs).then(() => {}).catch((err) => { console.warn(`guest: ${err}`); wanted = wantedKey = ""; });
+    ready = Promise.all(jobs).then(() => {}).catch((err) => { console.warn(`guest: ${err}`); wanted = wantedKey = ""; }).then(() => { settled = true; });
   }
   wear(first);
   return {
     node,
+    /** Whether the first look is on, or can't be loaded. */
+    get settled() { return settled; },
+    /** How high they are with what's on their head. */
+    get tall() { return shown?.shape.tall ?? 1; },
     /** Once everything it was asked to wear is on. */
     get ready() { return ready; },
     get look() { return look; },
