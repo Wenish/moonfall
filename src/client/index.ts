@@ -29,7 +29,7 @@ import { createGrading, type Graded } from "./grading.js";
 import { createGuide } from "./guide.js";
 import { createHud } from "./hud.js";
 import { createLoading } from "./loading.js";
-import type { Target } from "./lobby.js";
+import type { Target } from "./guests.js";
 import { createMenu } from "./menu.js";
 import { createPlayedCards, type Spot } from "./played.js";
 import { createPlayLog } from "./playLog.js";

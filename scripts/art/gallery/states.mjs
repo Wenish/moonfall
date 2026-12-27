@@ -1,7 +1,6 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
 // Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [match]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
-import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -21,10 +20,9 @@ await server.listen();
 const { port } = server.httpServer.address();
 const { CARDS } = await server.ssrLoadModule("/src/shared/cards.ts");
 const { freshProfile, starterDeck, addCopy, putDeck } = await server.ssrLoadModule("/src/shared/collection.ts");
-const { savePlayer } = await server.ssrLoadModule("/src/storage.ts");
 
 /** A guest with a starter deck, coins, and one or two of most cards, some of them worn and some graded. */
-async function guest(key, planets, change = () => {}) {
+async function guest(session, planets, change = () => {}) {
   const profile = { ...freshProfile(), starter: true, coins: 5000, packs: 2, stamps: 3 };
   Object.keys(CARDS).forEach((id, i) => {
     if (i % 5 === 4) { return; }
@@ -34,14 +32,15 @@ async function guest(key, planets, change = () => {}) {
   putDeck(profile, { id: 1, name: "Starter deck", cards, energy: [] });
   for (const id of cards) { while ((profile.cards[id] ?? 0) < 2) { addCopy(profile, id, { id: 9000 + Math.floor(Math.random() * 1000), grade: 8, graded: false }); } }
   change(profile);
-  await savePlayer(createHash("sha256").update(key).digest("hex"), profile);
+  // through the room they're in: the server has its own copy of every module, so also of the database
+  const { room } = floor();
+  await room.change(room.clients.getById(session), (own) => { Object.assign(own, profile); });
 }
 
 const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", "--use-angle=metal", "--mute-audio"] });
 const problems = [];
 async function open(n, planets, change, phone) {
   const key = String(n).repeat(48);
-  await guest(key, planets, change);
   const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: WIDTH, height: HEIGHT } });
   await context.addInitScript((guest) => localStorage.setItem("moonhold-key", JSON.stringify({ guest })), key);
   const page = await context.newPage();
@@ -49,6 +48,7 @@ async function open(n, planets, change, phone) {
   page.on("console", (msg) => { if (msg.type() === "error" && !msg.location().url.includes("favicon")) { problems.push(`${n}: ${msg.text()} ${msg.location().url}`); } });
   await page.goto(`http://localhost:${port}/`);
   await page.waitForSelector("html[data-ready=true]", { state: "attached", timeout: 120_000 });
+  await guest([...floor().room.clients].at(-1).sessionId, planets, change);
   await page.waitForTimeout(1500);
   return page;
 }
