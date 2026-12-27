@@ -1,0 +1,87 @@
+/**
+ * The screens of The Long Night without a server. `node scripts/art/gallery/night.mjs` takes the pictures: `stage(name)` in the page shows
+ * one of `SCENES`, each a run brought to that moment.
+ */
+import { Container, Graphics } from "pixi.js";
+import { createCardArt } from "../../../src/client/cardArt.js";
+import { charmBadge } from "../../../src/client/charmIcons.js";
+import { createNight } from "../../../src/client/night.js";
+import { drawPlace } from "../../../src/client/nightMap.js";
+import { createScene } from "../../../src/client/scene.js";
+import { COLORS, label, loadFont } from "../../../src/client/theme.js";
+import { createTooltip } from "../../../src/client/widgets.js";
+import { CHARMS } from "../../../src/shared/charms.js";
+import { ENCOUNTERS } from "../../../src/shared/encounters.js";
+import { createRun, decide, endFight, roads, travel, viewOf, type Run, type Task } from "../../../src/shared/night.js";
+
+await loadFont();
+const scene = await createScene(), { app } = scene, art = createCardArt(app), ui = new Container(), over = new Container();
+scene.layBacks(art);
+scene.setMode("match");
+const size = { width: 1280, height: 720 }, tooltip = createTooltip(over, () => size);
+const night = createNight(art, tooltip, { travel() {}, decide() {}, leave() {}, sound() {}, begin() {} }), sheet = new Container();
+ui.addChild(night.root, sheet, over);
+app.stage.addChild(ui);
+const scale = Math.max(0.5, Math.min(1.7, Math.min(app.screen.width / 1180, app.screen.height / 720)));
+ui.scale.set(scale);
+Object.assign(size, { width: app.screen.width / scale, height: app.screen.height / scale });
+night.layout(size.width, size.height, scale);
+app.ticker.add(({ deltaMS }) => { night.tick(deltaMS / 1000); scene.update(deltaMS / 1000, null); });
+
+const start = (level = 0, seed = 5) => createRun({ seed, level, crew: [{ planet: "nocthra", own: { card: "nocthra-m2", look: "7g/2" } }] });
+/** Walks on and wins every fight, until `until` says stop. */
+function walk(run: Run, until: (run: Run) => boolean): Run {
+  for (let i = 0; i < 200 && !until(run); i++) {
+    const [task] = run.crew[0].tasks;
+    if (task) { if (decide(run, 0, { pick: task.kind === "trader" ? -1 : task.kind === "encounter" ? ENCOUNTERS[task.id].choices.length - 1 : 0 })) { decide(run, 0, { pick: -1 }); } } else if (run.foe) { endFight(run, true, 2); if (run.light < 9) { run.light = 14; } } else { travel(run, roads(run).at(-1)); }
+  }
+  return run;
+}
+const facing = (task: Task, run = walk(start(), (run) => run.way.length === 3 && !run.foe && !run.crew[0].tasks.length)) => { run.crew[0].tasks = [task]; return run; };
+const free = (run: Run) => !run.foe && !run.crew[0].tasks.length;
+let before: Run | null = null;
+const SCENES: Record<string, () => Run | void> = {
+  begin: () => start(),
+  map: () => walk(start(3), (run) => run.way.length === 0 && free(run)),
+  middle: () => walk(start(), (run) => run.way.length === 3 && free(run)),
+  far: () => walk(start(7), (run) => run.stop === 2 && run.way.length === 1 && free(run)),
+  reward() { const run = walk(start(), (run) => run.way.length === 2 && !!run.foe); before = structuredClone(run); endFight(run, true, 2); return run; },
+  rares() { const run = walk(start(), (run) => run.way.length === 7 && !!run.foe); before = structuredClone(run); endFight(run, true, 3); return run; },
+  charm: () => facing({ kind: "charm", charms: ["crown", "hourglass", "greenhouse"] }),
+  found: () => facing({ kind: "charm", charms: ["umbrella"] }),
+  planet: () => facing({ kind: "planet", planets: ["cindra", "vitrix", "mosshara"] }),
+  campfire: () => facing({ kind: "campfire" }),
+  polish: () => { const run = walk(start(), (run) => run.stop === 1 && run.way.length === 4 && free(run)); run.crew[0].polished = ["nocthra-m1", "cafe-m5"]; return facing({ kind: "deck", what: "polish" }, run); },
+  trader: () => { const run = walk(start(), (run) => run.crew[0].tasks[0]?.kind === "trader"); run.crew[0].dust = 120; return run; },
+  encounter: () => facing({ kind: "encounter", id: "wreck" }),
+  after: () => facing({ kind: "encounter", id: "fox", after: "“Good? Well. A night, anyway.”" }),
+  foe: () => walk(start(), (run) => run.way.length === 1 && !!run.foe),
+  boss: () => { const run = walk(start(10), (run) => run.stop === 2 && run.way.length === 7 && !!run.foe); run.foe = "afterhours"; return run; },
+  won: () => walk(start(), (run) => !!run.over),
+  lost() { const run = walk(start(), (run) => run.won.fight >= 6 && !!run.foe); before = structuredClone(run); endFight(run, false, 30); return run; },
+  signs() {
+    const g = new Graphics().rect(0, 0, size.width, size.height).fill(COLORS.panel);
+    sheet.addChild(g);
+    Object.keys(CHARMS).forEach((id, i) => {
+      const badge = charmBadge(id, 74), small = charmBadge(id, 34), name = label(CHARMS[id].name, 12, { fontWeight: "700" });
+      const x = 62 + (i % 10) * 124, y = 58 + Math.floor(i / 10) * 122;
+      badge.position.set(x, y); small.position.set(x + 58, y + 18); name.anchor.set(0.5, 0); name.position.set(x + 10, y + 42);
+      sheet.addChild(badge, small, name);
+    });
+    (["fight", "elite", "boss", "trader", "campfire", "encounter", "treasure"] as const).forEach((kind, i) => { const sign = drawPlace(new Graphics(), kind); sign.position.set(80 + i * 110, size.height - 50); sign.scale.set(2); sheet.addChild(sign); });
+  },
+};
+Object.assign(window, {
+  scenes: Object.keys(SCENES),
+  stage(name: string) {
+    for (const child of sheet.removeChildren()) { child.destroy({ children: true }); }
+    night.clear();
+    before = null;
+    const run = SCENES[name]();
+    if (!run) { return; }
+    if (before) { night.set(viewOf(before, 0)); }
+    night.set(viewOf(run, 0));
+    night.show(!!run.foe && !run.over);
+  },
+});
+document.documentElement.dataset.ready = "true";

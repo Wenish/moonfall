@@ -1,6 +1,9 @@
 import { Container, Graphics } from "pixi.js";
 import { PLANETS } from "../shared/cards.js";
-import { HOLD_CAP, LAST_ROUND, PLANET_PILE, SHOWDOWN_SECONDS, TURN_SECONDS, WIN_SCORE } from "../shared/constants.js";
+import { CHARMS } from "../shared/charms.js";
+import { LAST_ROUND, PLANET_PILE, SHOWDOWN_SECONDS, TURN_SECONDS, WIN_SCORE } from "../shared/constants.js";
+import { charmBadge } from "./charmIcons.js";
+import { charmTip, drawLight } from "./night.js";
 import { activeSeat, flippedOf, glowing, planetAt, type Match, type Side } from "../shared/rules.js";
 import { ALARM_SECONDS, COLORS, frame, label, sideColor } from "./theme.js";
 import { Button, panel, soundButton, type Tooltip } from "./widgets.js";
@@ -22,15 +25,17 @@ export interface Seating {
   tactic: { number: number; of: number; name: string; learned: string; missed: string } | null;
   /** Picking one of the cards from Stacked Coffee. */
   choosing: boolean;
+  /** In The Long Night: the most Light there can be. What the enemy scores is taken from it. */
+  night: { most: number } | null;
 }
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const HOW_TO = [
-  `The first to ${WIN_SCORE} points wins. Points come from the two moons.`,
+const howTo = (goal: number, night: boolean) => [
+  night ? `Score ${goal} points to win. Points come from the two moons. Each point the enemy scores takes 1 Light from you.` : `The first to ${goal} points wins. Points come from the two moons.`,
   "Drag a monster card from your hand onto the table. It rests first and can move on your next turn.",
   "Drag a ready monster (glowing base) onto a moon. End your turn alone there to capture it: +1 point.",
-  `Each moon you still hold gives +1 as your next turn starts, but only up to ${HOLD_CAP}. The last point must come from a capture.`,
+  `Each moon you still hold gives +1 as your next turn starts, but only up to ${goal - 1}. The last point must come from a capture.`,
   "Moving onto a moon with enemies starts a showdown. Drag in more monsters to attack together, then pass. When you both pass, total Power clashes with total Power and the stronger side stays.",
   "In a showdown you both can play Showdown Tricks, the ones with a bright bolt in their corner. Tricks with a clock are for your own turn.",
   "Cards cost energy, the number in their top left corner. 2 more energy cards flip into planets each turn, and every planet gives 1 energy per turn.",
@@ -60,10 +65,22 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   const dash = label("–", 30, { fill: COLORS.muted });
   dash.anchor.set(0.5);
   dash.position.set(270, 32);
-  score.addChild(panel(540, 66), pips, ...numbers, ...names, dash);
-  tooltip.attach(score, () => ({
-    title: `First to ${WIN_SCORE} points`,
-    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, but only up to ${HOLD_CAP}: the last point must be a capture.\nAfter round ${LAST_ROUND} the leader wins. Ties go to more Power on the moons, then to the next capture.`,
+  /** The charms of both sides, below the score. */
+  const charms = new Container();
+  let charmsShown = "";
+  const jolts = new Map<Container, number>();
+  /** Your Light, in the place of their points. */
+  const light = new Graphics();
+  light.position.set(356, 33);
+  const scoreBoard = new Container();
+  scoreBoard.addChild(panel(540, 66), pips, ...numbers, ...names, dash, light);
+  score.addChild(scoreBoard, charms);
+  tooltip.attach(scoreBoard, () => night ? {
+    title: `Score ${goals[0]} points to win`,
+    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, but only up to ${goals[0] - 1}: the last point must be a capture.\nEach point they score takes 1 Light from you, and it stays gone after the fight. From round ${dark} on, the dark takes Light too.`,
+  } : ({
+    title: `First to ${goals[0]} points`,
+    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, but only up to ${goals[0] - 1}: the last point must be a capture.\nAfter round ${LAST_ROUND} the leader wins. Ties go to more Power on the moons, then to the next capture.`,
   }), true);
 
   // --- turn, right side ---
@@ -82,11 +99,14 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   const round = label("", 15, { fill: COLORS.muted, stroke: { color: COLORS.space, width: 5 } });
   round.anchor.set(0.5);
   round.position.set(92, 178);
+  tooltip.attach(round, () => night ? { title: "The dark", text: `From round ${dark} on, the dark takes 1 Light at the start of your turn, then 2, then 3. So don't wait too long. There's no last round.` } : null, true);
   const advice = label("", 18, { align: "center", wordWrap: true, wordWrapWidth: 190, lineHeight: 23, stroke: { color: COLORS.space, width: 6 } });
   advice.anchor.set(0.5, 1);
   advice.position.set(92, -14);
   turn.addChild(advice, endTurn, timer, round);
   let inShowdown = false, watching = false;
+  /** The points that win, for you and them. */
+  let goals = [WIN_SCORE, WIN_SCORE], night: Seating["night"] = null, dark = 0;
   tooltip.attach(endTurn, () => watching ? { title: "Stop watching (Escape)", text: "Back to the café. The match goes on without you." } : inShowdown
     ? { title: "Pass (Space)", text: "Do nothing more for now. If they pass too, the next Trick happens, or the monsters clash when none is waiting." }
     : { title: "End turn (Space)", text: "You capture every moon you stand on. Energy you kept can pay for Tricks in showdowns on their turn." });
@@ -107,15 +127,16 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
 
   // --- corner buttons ---
   const help = new Button("?", 44, 44, "quiet", () => {});
-  tooltip.attach(help, () => ({ title: "How to play", text: HOW_TO, width: 560 }), true);
+  tooltip.attach(help, () => ({ title: "How to play", text: howTo(goals[0], night !== null), width: 560 }), true);
   const cards = new Button("Deck", 80, 44, "quiet", actions.browse);
-  tooltip.attach(cards, () => ({ title: "Your deck", text: "Look through your deck and your collection. The turn's clock keeps running." }));
+  tooltip.attach(cards, () => ({ title: "Your deck", text: night ? "The cards you have in this run." : "Look through your deck and your collection. The turn's clock keeps running." }));
   const sound = soundButton(44, actions.sound);
   tooltip.attach(sound, () => ({ title: "Sound", text: "Volumes and mute." }));
   let leaveArmed = 0;
   const leave = new Button("Leave", 92, 44, "quiet", () => {
     if (leaveArmed > 0) { leaveArmed = 0; leave.set("Leave"); actions.leave(); } else { leaveArmed = 3; leave.set("Sure?"); }
   });
+  tooltip.attach(leave, () => night ? { title: "Leave", text: "Back to the café. Your run waits for you at the airlock, but this fight begins again." } : null);
   const theirs = label("", 15, { fill: COLORS.muted, lineHeight: 21, stroke: { color: COLORS.space, width: 5 } });
   const theirPips = new Graphics();
   /** A dot per planet: bright with a halo while it glows, an empty ring once it's spent. */
@@ -128,6 +149,25 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       else if (up.includes(n)) { g.circle(at, y, r * 0.85).fill(COLORS.inset).stroke({ width: 1.5, color, alpha: 0.6 }); }
       else { g.circle(at, y, r * 0.4).fill(COLORS.off); }
     }
+  }
+
+  /** Yours from the middle to the left, the enemy's to the right. */
+  function showCharms(both: string[][]) {
+    const now = both.join("/");
+    if (now === charmsShown) { return; }
+    charmsShown = now;
+    jolts.clear();
+    for (const child of charms.removeChildren()) { child.destroy({ children: true }); }
+    both.forEach((ids, side) => {
+      const step = Math.min(38, 240 / Math.max(1, ids.length - 1));
+      ids.forEach((id, i) => {
+        const badge = charmBadge(id, 33);
+        badge.label = `${side} ${id}`;
+        badge.position.set(side === 0 ? 246 - i * step : 294 + i * step, 88);
+        tooltip.attach(badge, () => charmTip(id), true);
+        charms.addChild(badge);
+      });
+    });
   }
 
   // --- messages ---
@@ -189,23 +229,36 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       const over = info.phase === "finisher" || info.phase === "over";
 
       numbers[0].text = String(mine.score);
-      numbers[1].text = String(them.score);
+      goals = [mine.goal, them.goal];
+      dark = match.dark;
+      const left = Math.max(0, them.goal - them.score);
+      numbers[1].text = String(night ? left : them.score);
+      numbers[1].style.fill = night ? (left / night.most > 0.3 ? COLORS.lamp : COLORS.danger) : sideColor(false);
       names[0].text = watching ? info.names[seat] : "You";
-      names[1].text = info.names[1 - seat];
-      round.text = match.sudden ? "Tied: next capture wins" : `Round ${match.round} of ${LAST_ROUND}`;
+      names[1].text = night ? "Light" : info.names[1 - seat];
+      names[1].x = night ? 382 : 336;
+      light.visible = night !== null;
+      if (night) { drawLight(light, left, night.most, 124); }
+      dash.visible = night === null;
+      round.text = night ? (match.round < dark ? `Round ${match.round}, dark from ${dark}` : `Dark: -${match.round - dark + 1} Light a turn`) : match.sudden ? "Tied: next capture wins" : `Round ${match.round} of ${LAST_ROUND}`;
+      round.style.fill = night && match.round >= dark ? COLORS.danger : COLORS.muted;
+      round.y = night ? 82 : 178;
+      showCharms(night ? [mine.charms, them.charms].map((ids) => ids.filter((id) => id in CHARMS)) : [[], []]);
       pips.clear();
-      [mine, them].forEach((side, i) => {
-        for (let n = 0; n < WIN_SCORE; n++) {
-          const x = i === 0 ? 198 - n * 22 : 342 + n * 22;
-          const last = n === WIN_SCORE - 1;
-          if (last) { pips.star(x, 47, 5, 10, 5); } else { pips.circle(x, 47, 7); }
+      (night ? [mine] : [mine, them]).forEach((side, i) => {
+        const step = Math.min(22, 154 / (side.goal - 1)), r = Math.min(7, step * 0.42);
+        for (let n = 0; n < side.goal; n++) {
+          const x = i === 0 ? 198 - n * step : 342 + n * step;
+          const last = n === side.goal - 1;
+          if (last) { pips.star(x, 47, 5, r + 3, r * 0.72); } else { pips.circle(x, 47, r); }
           pips.fill(n < side.score ? sideColor(i === 0) : COLORS.off);
           if (last && n >= side.score) { pips.stroke({ width: 1.5, color: COLORS.lamp }); }
         }
       });
 
       turn.visible = energy.visible = deck.visible = !over;
-      timer.visible = round.visible = !info.lesson;
+      timer.visible = !info.lesson && !night;
+      round.visible = !info.lesson;
       cards.visible = !over && !watching && !info.lesson;
       leave.visible = !watching && !info.lesson; // the coach has a button for it
       help.x = leave.x + (leave.visible ? -52 : 48);
@@ -213,7 +266,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
         : showdown ? (!myTurn ? "Waiting…" : info.lesson ? "Pass" : showdown.chain.length > 0 ? "Pass priority" : "Pass focus")
         : myTurn ? "End turn" : "Their turn", myTurn && !info.choosing); }
       const running = info.phase === "playing";
-      urgent = running && info.seconds < ALARM_SECONDS;
+      urgent = running && !night && info.seconds < ALARM_SECONDS;
       if (info.seconds !== shownSeconds) { shownSeconds = info.seconds; sinceSecond = 0; }
       const timeColor = urgent ? COLORS.text : sideColor(activeSeat(match) === seat);
       timer.alpha = running ? 1 : 0.5;
@@ -270,10 +323,23 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       banner.style.fill = color;
       bannerTime = 1.5;
     },
+    /** Above the score of a run are other things than in a match, and below it its charms. Says whether that changed, so everything finds its place. */
+    setNight(next: Seating["night"]) {
+      const changed = (night !== null) !== (next !== null);
+      night = next;
+      return changed;
+    },
+    /** How far below the score its charms reach. */
+    below: () => (night ? 44 * score.scale.y : 0),
+    /** A charm did something: it jumps. */
+    jolt(mine: boolean, id: string) {
+      const badge = charms.children.find((child) => child.label === `${mine ? 0 : 1} ${id}`);
+      if (badge) { jolts.set(badge as Container, 1); }
+    },
     /** The main button on screen, and where the coach fits: above it, or under the score. */
     endBounds: () => endTurn.getBounds(),
     /** Between what's said about the enemy and the score, or below the score where that's narrow. */
-    handSpot: (w: number) => (w < 960 ? { x: w * 0.52, y: score.y + 66 * score.scale.y + 78 } : { x: (Math.max(150, theirs.x + theirs.width) + 10 + score.x) / 2 - 8, y: 44 }),
+    handSpot: (w: number) => (w < 960 ? { x: w * 0.52, y: score.y + (night ? 110 : 66) * score.scale.y + 78 } : { x: (Math.max(150, theirs.x + theirs.width) + 10 + score.x) / 2 - 8, y: 44 }),
     coachSpot: () => [turn.y, score.y + 66 * score.scale.y] as const,
     /** How far from the bottom the chat goes: above the energy, or beside or above the result. */
     chatBottom(h: number) {
@@ -290,6 +356,10 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       bannerTime = Math.max(0, bannerTime - dt);
       banner.alpha = Math.min(1, bannerTime * 3);
       banner.scale.set(1 + Math.max(0, bannerTime - 1.3) * 1.5);
+      for (const [badge, left] of jolts) {
+        badge.scale.set(1 + (CALM ? 0 : 0.55 * Math.max(0, left) ** 2));
+        if (left <= 0) { jolts.delete(badge); } else { jolts.set(badge, left - dt * 1.6); }
+      }
       refusalTime = Math.max(0, refusalTime - dt);
       refusal.alpha = Math.min(1, refusalTime * 3);
       if (leaveArmed > 0) { leaveArmed -= dt; if (leaveArmed <= 0) { leave.set("Leave"); } }

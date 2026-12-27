@@ -10,6 +10,8 @@ import {
   DOCK, at, movesLeft, powerOf, totalPower, activeSeat, actionOf, usesOf, whyNot, whyNotCard, whyNotUse, costOf,
   type Action, type GameEvent, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
+import { CHARMS } from "../shared/charms.js";
+import type { NightOrder, NightReward, RunView } from "../shared/night.js";
 import { STAMPS, isCard, type BoosterKind, type OwnProfile, type Reward, type Step } from "../shared/collection.js";
 import { readLook, readWare } from "../shared/grading.js";
 import { lessonHint, type Hint } from "../shared/lesson.js";
@@ -38,6 +40,7 @@ import { EMOTES } from "../shared/emotes.js";
 import { createWardrobe } from "./wardrobe.js";
 import { createGuide } from "./guide.js";
 import { createHud } from "./hud.js";
+import { createNight } from "./night.js";
 import { createDoors, createLiftPanel, type Stop } from "./liftPanel.js";
 import { createLoading } from "./loading.js";
 import type { Target } from "./guests.js";
@@ -257,9 +260,17 @@ async function main() {
     rematch: () => room?.send("rematch"),
     browse: () => {
       if (!match) { return; }
+      if (room.state.night) { drag = null; hovered = {}; tooltip.hide(); return night.browse(match.sides[seat].deck.length); }
       browse({ deck: matchDeck, left: match.sides[seat].deck.length, energy: match.sides[seat].energies });
       showTurn();
     },
+  });
+  const night = createNight(art, tooltip, {
+    travel: (lane) => room?.send("travel", { lane }),
+    decide: (pick, what) => room?.send("decide", { pick, what }),
+    leave: leaveTable,
+    sound: openSounds,
+    begin: () => { dirty = true; if (match && canAct()) { say("Your turn", sideColor(true)); } },
   });
   const saved = Array.isArray(regular.planets) ? regular.planets.filter((id) => PLANET_IDS.includes(id)).slice(0, 2) : [];
   const menu = createMenu(tooltip, saved, {
@@ -300,7 +311,7 @@ async function main() {
     stay: () => menu.root.visible,
   });
   /** Something else is open over the café or the match. */
-  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || riding;
+  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || riding;
   /** Always there, but under the screens that cover everything it only shows while you write. */
   function placeChat() {
     if (chat.isOpen() && account.isOpen()) { chat.close(); }
@@ -594,7 +605,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, tradeAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, tradeAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -607,6 +618,7 @@ async function main() {
     scene.lobby.layout(size.width, size.height, scale);
     scene.home.layout(size.width, size.height, scale);
     hud.layout(size.width, size.height);
+    night.layout(size.width, size.height, scale);
     deckView.layout(size.width, size.height, scale);
     booster.layout(size.width, size.height, scale);
     grading.layout(size.width, size.height, scale);
@@ -614,7 +626,7 @@ async function main() {
     for (const ask of [tradeAsk, bell]) { ask.place(size.width, size.height, scale); }
     for (const each of [furnish, rebuild, lift, catalog, unpacking, inventory, wardrobe, settings]) { each.layout(size.width, size.height, scale); }
     doors.layout(size.width, size.height);
-    showdownPanel.root.position.set(16, size.width < 960 ? 192 : 112); // below the score on phones
+    showdownPanel.root.position.set(16, size.width < 960 ? 192 + hud.below() : 112); // below the score on phones
     // the log goes between the buttons and the turn, the enemy's cards beside their name
     const zoom = touchZoom(size.width, size.height, scale), narrow = size.width < 960, spot = hud.handSpot(size.width), top = narrow ? spot.y + 70 : size.width < 1160 ? 122 : 74;
     playLog.layout(size.width - 20, top, (narrow ? size.height * 0.56 : size.height * 0.5) - 106 - top, zoom, size.width, size.height);
@@ -846,6 +858,17 @@ async function main() {
     menu.showWaiting("Taking a seat…", "");
     floor.send("learn", { ticket, advanced });
   }
+  /** Through the airlock: a new run, the daily one, or the one you're on. */
+  function goNight(order: NightOrder) {
+    if (connecting || room || !floor) { return; }
+    connecting = true;
+    errand = null;
+    leading = false;
+    ticket++;
+    if (keys.size) { halt(); }
+    menu.showWaiting("Through the airlock…", "");
+    floor.send("nightGo", { ticket, ...order });
+  }
   function requestSeat() {
     floor.send("sit", { ...wanted, ticket });
     wanted = null;
@@ -875,12 +898,17 @@ async function main() {
       hud.setReward(`+${coins + firstWin} coins${firstWin ? `, ${firstWin} of them for today's first win` : ""}\n${booster ? "Stamp card full: a free booster!" : `Stamp ${stamps} of ${STAMPS} for a free booster`}`);
     });
     joined.onMessage("events", (events: GameEvent[]) => { if (current()) { showSpells(events); showSevering(showDenial(showSwarm(events))).forEach(showEvent); showCauses(events); showClashResult(events); } });
+    joined.onMessage("run", (view: RunView) => { if (current()) { night.set(view); preload(view.crew.flatMap(({ deck }) => deck)); dirty = true; } });
+    joined.onMessage("paid", ({ rewards, profile }: { rewards: NightReward[]; profile: OwnProfile }) => {
+      setProfile(profile);
+      if (current()) { night.paid(rewards); }
+    });
+    joined.onMessage("elsewhere", () => { if (current()) { leaveTable(); say("Your run goes on in another window", COLORS.lamp); } });
     joined.onMessage("refused", (reason: string) => {
-      audio.play("error");
       pendingCards.clear();
       pendingMoves.clear();
       picked = false;
-      hud.refuse(reason);
+      if (hud.root.visible) { audio.play("error"); hud.refuse(reason); } else { say(reason, COLORS.danger); }
       dirty = true;
     });
     joined.onStateChange(() => { dirty = true; markConnected(); });
@@ -907,6 +935,18 @@ async function main() {
     connecting = false;
     watching = false;
     wanted = null;
+    clearTable();
+    night.clear();
+    remember(null);
+    scene.setMode("lobby");
+    menu.root.visible = true;
+    menu.showFloor();
+    halt();
+    tooltip.hide();
+  }
+
+  /** Takes everything of a match off the screen. */
+  function clearTable() {
     match = null;
     hint = null;
     aim.clear(); // only drawn again in a match
@@ -922,9 +962,7 @@ async function main() {
     verdict = null;
     lastPhase = "";
     lastTurn = -1;
-    remember(null);
     scene.clear();
-    scene.setMode("lobby");
     for (const { root } of powers.values()) { root.destroy({ children: true }); }
     powers.clear();
     for (const { root } of moonLabels) { root.visible = false; }
@@ -938,11 +976,8 @@ async function main() {
     playLog.clear();
     enemyHand.clear();
     enemyHand.root.visible = false;
+    showdownPanel.show(null, seat, "", "");
     hud.root.visible = false;
-    menu.root.visible = true;
-    menu.showFloor();
-    halt();
-    tooltip.hide();
   }
 
   // ---------------------------------------------------------------- the café floor
@@ -1122,7 +1157,7 @@ async function main() {
     if (!key || e.ctrlKey || e.metaKey || e.altKey) { return; }
     e.preventDefault();
     if (e.repeat) { return; }
-    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || riding) { return; }
+    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || riding) { return; }
     if (deckView.isOpen()) {
       if (key === "left" || key === "right") { deckView.turnPage(key === "left" ? -1 : 1); } else { deckView.turnGroup(key === "up" ? -1 : 1); }
       return;
@@ -1141,13 +1176,25 @@ async function main() {
   // ---------------------------------------------------------------- state
 
   const nameOf = (seat: number) => room.state.sides[seat].name;
-  const canAct = () => !watching && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat;
+  const canAct = () => !watching && !night.isOpen() && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat;
 
   const movable = (m: Monster) => canAct() && m.owner === seat
     && [DOCK, 0, 1].some((to) => whyNot(match, seat, { type: "move", monster: m.id, to }) === null);
 
   /** Stacked Coffee is waiting for a pick: nothing else can be done. */
   const choosing = () => canAct() && looking.length > 0;
+
+  /** In The Long Night, between two fights or at its end. */
+  function refreshNight() {
+    const { phase } = room.state;
+    if (phase !== lastPhase) {
+      if (match && lastPhase === "finisher") { audio.play(match.winner === seat ? "victory" : "defeat"); }
+      if (match || !lastPhase) { clearTable(); scene.setMode("match"); audio.setScene("match"); tooltip.hide(); }
+      menu.root.visible = false;
+      lastPhase = phase;
+    }
+    night.show(false);
+  }
 
   function refresh() {
     const { state } = room;
@@ -1162,6 +1209,7 @@ async function main() {
       if (state.seconds !== lastSeconds) { lastSeconds = state.seconds; audio.play("timer"); }
       return;
     }
+    if (state.night && (state.phase === "travelling" || state.phase === "over")) { return refreshNight(); }
     // someone who plays a bot is the one to follow
     if (watching && !match) { seat = state.sides[0].bot && !state.sides[1].bot ? 1 : 0; }
     if (match?.showdown && state.showdown.moon === -1) { showdownEnd = time; }
@@ -1176,17 +1224,19 @@ async function main() {
       if (match.monsters.some((m) => !zones.has(m.id))) { audio.play("creatureSpawn", { delay: 0.12 }); }
       if (match.monsters.some((m) => zones.has(m.id) && zones.get(m.id) !== m.zone)) { audio.play("creatureMove"); }
     }
-    if (menu.root.visible) {
+    if (hud.setNight(state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null)) { layout(); }
+    if (!hud.root.visible) {
       menu.root.visible = false;
       hud.root.visible = true;
       scene.setMode("match");
       audio.setScene("match");
       tooltip.hide();
     }
+    if (state.night) { night.show(true); }
     if (state.phase !== lastPhase || state.turn !== lastTurn) {
       if (state.phase === "playing") {
         if (lastPhase === "over") { scene.clear(); scene.setMode("match"); }
-        if (state.turn !== lastTurn || lastPhase === "over") {
+        if ((state.turn !== lastTurn || lastPhase === "over") && !night.isOpen()) {
           say(state.turn === seat && !watching ? "Your turn" : `${nameOf(state.turn)}'s turn`, sideColor(state.turn === seat));
           audio.play("turn", { volume: state.turn === seat ? 1 : THEIRS });
         }
@@ -1210,7 +1260,7 @@ async function main() {
     hud.update(match, {
       seat, names: [...state.sides].map((side) => side.name), seconds: state.seconds, phase: state.phase,
       connected: [...state.sides].map((side) => side.connected), hands: [...state.sides].map((side) => side.hand),
-      choosing: choosing(), watching, lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
+      choosing: choosing(), watching, night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
     }, state.lesson ? "" : advise(options));
     // the hand comes a moment after the state
     if (state.lesson && state.phase === "playing" && (hand.length > 0 || state.sides[seat].hand === 0)) { hint = (tactic ? tacticHint(tactic, match) : lessonHint(match, seat)) ?? hint; }
@@ -1475,6 +1525,11 @@ async function main() {
       float("Captured +1", scene.moonOnScreen(event.moon), sideColor(event.seat === seat));
     } else if (event.type === "hold") {
       float("Held +1", scene.moonOnScreen(event.moon), sideColor(event.seat === seat), 28);
+    } else if (event.type === "charm") {
+      hud.jolt(event.seat === seat, event.charm);
+      if (event.monster !== undefined) { float(CHARMS[event.charm].name, scene.pieceOnScreen(event.monster, 1.6), sideColor(event.seat === seat), 22); }
+    } else if (event.type === "dark") {
+      hud.say(`The dark takes ${event.amount} Light`, COLORS.danger);
     }
   }
 
@@ -1797,6 +1852,7 @@ async function main() {
     if (e.code === "Escape") {
       if (watching) { return leaveTable(); }
       if (acting) { acting = null; dirty = true; return; }
+      if (night.isOpen()) { return night.escape(); }
       if (grading.isOpen()) { return grading.press(); }
       if (trade.isOpen()) { return trade.escape(); }
       if (menu.ordering() && !covered()) { return menu.showFloor(); }
@@ -1817,6 +1873,7 @@ async function main() {
     if (e.repeat || e.code !== "Space") { return; }
     e.preventDefault();
     if (account.isOpen() || settings.isOpen() || riding) { return; }
+    if (night.isOpen()) { return night.press(); }
     if (lift.isOpen()) { return lift.press(); }
     if (rebuild.isOpen()) { return rebuild.press(); }
     if (unpacking.isOpen()) { return unpacking.press(); }
@@ -2086,7 +2143,7 @@ async function main() {
   }
 
   /** In a room with everything it shows: the match, or the café with your guest in it and what you own. */
-  const arrived = () => match !== null
+  const arrived = () => match !== null || (room !== null && night.isOpen())
     || (!connecting && (!signingIn || room) && scene.floor().joined() && scene.floor().dressed() && profile !== null && (!room || room.state?.phase === "waiting" || room.state?.phase === "choosing"));
   /** The first frames are slow, so they pass behind the loading screen. */
   let framesLeft = 3;
@@ -2176,6 +2233,7 @@ async function main() {
     notice.position.set(size.width / 2, size.height * 0.34);
     if (verdict && (verdict.wait -= dt) <= 0) { hud.say(verdict.text, verdict.color); verdict = null; }
     hud.tick(dt);
+    night.tick(dt);
     coach.place(size, ...hud.coachSpot());
     coach.tick(dt);
     guide.root.visible = walking() && profile !== null && here.to === "cafe";

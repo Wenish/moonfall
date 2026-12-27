@@ -509,6 +509,8 @@ export function viewOf(run: Run, seat: number): RunView {
   };
 }
 
+/** What someone asks for at the airlock: a new run with their planet and a card of their own, today's daily run, or to go on with one. */
+export type NightOrder = { planet: PlanetId; card: string; copy: number; level: number } | { daily: true } | { goOn: true; daily?: boolean };
 /** A run that waits at the airlock. */
 export interface Going { level: number; stop: number; light: number; most: number; planets: PlanetId[]; charms: number; }
 /** One line of the board of a daily run. */

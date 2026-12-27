@@ -1,0 +1,256 @@
+import { Container, Graphics } from "pixi.js";
+import { CARDS, PLANETS, baseOf, effectText } from "../shared/cards.js";
+import { CHARMS } from "../shared/charms.js";
+import { ENCOUNTERS, effectWords, type Effect } from "../shared/encounters.js";
+import { FOES } from "../shared/foes.js";
+import { LEAST_CARDS, LEVEL_RULES, campfireLight, canPolish, goalOf, rulesOf, whyNotChoice, type NightReward, type Run, type RunView, type Task } from "../shared/night.js";
+import type { CardArt } from "./cardArt.js";
+import { charmBadge, drawFlame, drawLantern, plane } from "./charmIcons.js";
+import { drawPlanet } from "./menu.js";
+import { createNightMap, foePortrait } from "./nightMap.js";
+import { createNightOffers, type Form, type Item, type Offer } from "./nightOffers.js";
+import { shapeOf, touchZoom } from "./screen.js";
+import { COLORS, label } from "./theme.js";
+import { Button, soundButton, type Tooltip } from "./widgets.js";
+
+export interface NightActions {
+  travel(lane: number): void;
+  decide(pick: number, what?: string): void;
+  leave(): void;
+  sound(): void;
+  /** The fight begins, or goes on after a look at the deck. */
+  begin(): void;
+}
+
+const plain = (id: string) => effectText(CHARMS[id].text);
+/** For the tooltip of a charm, anywhere. */
+export const charmTip = (id: string) => ({ title: CHARMS[id].name, text: plain(id) });
+
+/** A bar of Light with a lantern before it, or without a width only the lantern. Around the lantern's middle at (0, 0). */
+export function drawLight(g: Graphics, light: number, most: number, width: number): Graphics {
+  g.clear();
+  const part = Math.max(0, Math.min(1, light / most));
+  g.circle(0, 0, 24).fill({ color: COLORS.lamp, alpha: 0.05 + 0.16 * part }).circle(0, 0, 17).fill({ color: COLORS.lamp, alpha: 0.05 + 0.18 * part });
+  drawLantern(g, part > 0.3 ? [0xffe2b0, 0xffb45e, 0xb4643a] : part > 0 ? [0xffb29a, 0xb4643a, 0x5a3440] : [0x7d74a6, 0x463f68, 0x2a2440]);
+  if (!width) { return g; }
+  g.roundRect(24, 8, width, 8, 4).fill(COLORS.off);
+  if (part > 0) { g.roundRect(24, 8, Math.max(8, width * part), 8, 4).fill(part > 0.3 ? COLORS.lamp : COLORS.danger); }
+  return g;
+}
+export const drawDust = (g: Graphics, x: number, y: number, r: number) => g.star(x, y, 4, r * 1.35, r * 0.5).fill(0xfff1cf).star(x + r * 0.9, y - r * 0.8, 4, r * 0.55, r * 0.2).fill(COLORS.violet);
+
+const TOP = 66, TOP_TALL = 116;
+
+/** The Long Night between its fights: the map, what there is to decide, and the end. In a fight only the enemy is introduced. */
+export function createNight(art: CardArt, tooltip: Tooltip, actions: NightActions) {
+  const root = new Container({ visible: false }), dark = new Graphics({ eventMode: "static" }), strip = new Container(), stripBack = new Graphics(), lantern = new Graphics(), signs = new Graphics(), charms = new Container();
+  const map = createNightMap(art, tooltip, actions.travel), offers = createNightOffers(art);
+  const light = label("", 21, { fontWeight: "900", fill: COLORS.lamp }), dust = label("", 21, { fontWeight: "900" }), level = label("", 16, { fill: COLORS.muted });
+  const lightSpot = new Container(), dustSpot = new Container();
+  for (const [spot, w] of [[lightSpot, 150], [dustSpot, 76]] as const) { spot.addChild(new Graphics().rect(0, -26, w, 52).fill({ color: 0xffffff, alpha: 0.001 })); }
+  tooltip.attach(lightSpot, () => ({ title: "Light", text: "Every point an enemy scores takes 1 Light from you. It doesn't come back by itself: rest at campfires. When it's gone, the run is over." }), true);
+  tooltip.attach(dustSpot, () => ({ title: "Stardust", text: "Enemies leave it behind. Traders take it for cards and charms. It's only good for this run." }), true);
+  tooltip.attach(level, () => view?.level ? { title: `Level ${view.level}`, text: LEVEL_RULES.slice(0, view.level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : null, true);
+  const deck = new Button("Deck", 96, 42, "quiet", () => { looking = !looking; arrange(); });
+  const sound = soundButton(42, actions.sound);
+  let armed = 0;
+  const leave = new Button("Leave", 88, 42, "quiet", () => { if (armed > 0) { armed = 0; actions.leave(); } else { armed = 3; leave.set("Sure?"); } });
+  tooltip.attach(leave, () => ({ title: "Leave", text: "Back to the café. Your run waits for you at the airlock, right where you are." }));
+  strip.addChild(stripBack, lantern, signs, light, dust, level, lightSpot, dustSpot, charms, deck, sound, leave);
+  root.addChild(dark, map.root, offers.root, strip);
+
+  let view: RunView | null = null, fighting = false, met = "", form: Form = "wide", size = { width: 1280, height: 720 }, charmsShown = "";
+  /** Looking through the deck, taking a card out at the trader's, and what the last fight brought. */
+  let looking = false, removing = false, news: { title: string; note: string } | null = null, beaten = "", dustBefore = 0;
+  /** `show()` was asked for. The run can come a moment later. */
+  let shown = false;
+  /** What's special about the coins of the last fight, and how many cards are still in the deck during one. */
+  let bonus = "", inDeck = 0;
+
+  const me = () => view.crew[Math.max(0, view.seat)];
+  /** The cards of the deck, each once. `pick` is told the place of one of them. */
+  function deckItems(take: string, pick: (index: number) => void, blocked: (card: string) => string | null = () => null): Item[] {
+    const { deck, own, polished } = me(), order = ["monster", "trick", "gear"];
+    return [...new Set(deck)].sort((a, b) => order.indexOf(CARDS[a].type) - order.indexOf(CARDS[b].type) || CARDS[a].cost - CARDS[b].cost || a.localeCompare(b)).map((card) => {
+      const count = deck.filter((other) => other === card).length;
+      return { key: card, card, look: own?.card === card ? own.look : "", polished: polished.includes(baseOf(card)), tag: count > 1 ? `×${count}` : " ", blocked: blocked(card), take, pick: () => pick(deck.indexOf(card)) };
+    });
+  }
+  const cannotPolish = (card: string) => (canPolish(me(), card) ? null : me().polished.includes(baseOf(card)) ? "Polished already" : "Can't get any cheaper");
+  const none = (text: string) => ({ text, press: () => actions.decide(-1) });
+
+  function offerFor(task: Task): Offer {
+    const fresh = news ?? { title: "", note: "" };
+    if (task.kind === "cards") {
+      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note} Pick a card for your deck.` : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none("None of them") };
+    }
+    if (task.kind === "charm") {
+      if (task.charms.length === 1) { const [id] = task.charms; return { title: "You found a charm", picture: { make: () => charmBadge(id, 96), height: 96 }, story: `${CHARMS[id].name}\n${plain(id)}`, main: { text: "Take it", press: () => actions.decide(0) } }; }
+      const first = !view.way.length && !view.stop && !view.won.fight;
+      return { title: first ? "Take a charm along" : "Pick a charm", note: first ? "It works all night, in every fight." : "It lasts until the night is over.", items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" } };
+    }
+    if (task.kind === "planet") {
+      return { title: "A second planet", note: "From now on you find its cards, too. Your deck keeps the one it has.", items: task.planets.map((planet, i) => ({ key: planet, planet, text: PLANETS[planet].style, take: `Pick ${PLANETS[planet].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a planet" } };
+    }
+    if (task.kind === "deck") {
+      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", "Monsters get +1 Power, Tricks and Gear cost 1 energy less. All copies of it shine.", "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
+      return { title: words[0], note: words[1], shelves: true, items: deckItems(words[2], (index) => actions.decide(index), task.what === "polish" ? cannotPolish : task.what === "remove" && me().deck.length <= LEAST_CARDS ? () => `A deck keeps at least ${LEAST_CARDS} cards` : undefined), none: none("Not now") };
+    }
+    if (task.kind === "campfire") {
+      const back = Math.min(view.most - view.light, Math.ceil(campfireLight(view as unknown as Run) / view.crew.length)), flame = (paint: (g: Graphics) => void) => () => { const g = new Graphics(), node = new Container(); paint(g); g.scale.set(2.6); node.addChild(g); return node; };
+      return { title: "A campfire", note: "Time for one thing before you go on.", items: [
+        { key: "rest", title: "Rest", text: back ? `Get ${back} Light back.` : "Your lantern is full already.", sign: flame((g) => { drawFlame(g, [0xffe2b0, 0xffb45e, 0xff5a3c], 0, 0, 1.05); }), take: back ? `Rest for ${back} Light` : "Rest anyway", pick: () => actions.decide(0) },
+        { key: "polish", title: "Polish a card", text: "+1 Power for a monster, 1 energy less for a Trick or Gear. For good.", sign: flame((g) => { plane(g, 0x7d74a6, -9, -12, 9, -12, 9, 13, -9, 13); plane(g, 0xb9b0dc, -9, -12, 1, -12, -3, 13, -9, 13); g.star(2, 0, 4, 11, 3.6).fill(0xfff1cf); }), take: "Polish a card", blocked: me().deck.some((card) => canPolish(me(), card)) ? null : "Everything shines already", pick: () => actions.decide(1) },
+      ], main: { text: "Pick one" } };
+    }
+    if (task.kind === "encounter") {
+      const { name, text, choices } = ENCOUNTERS[task.id];
+      if (task.after !== undefined) { return { title: name, story: task.after, main: { text: "Go on", press: () => actions.decide(0) } }; }
+      const words = (does: Effect) => effectWords(does) || "nothing";
+      return { title: name, story: text, choices: choices.map((choice, i) => ({
+        text: choice.label, pick: () => actions.decide(i), blocked: whyNotChoice(view, me().dust, choice.does) ?? (choice.else ? whyNotChoice(view, me().dust, choice.else) : null),
+        note: choice.chance ? `${Math.round(choice.chance * 100)}%: ${words(choice.does)}, else ${words(choice.else)}` : effectWords(choice.does),
+      })) };
+    }
+    if (removing) {
+      return { title: "Take a card out", note: `For ${task.remove} stardust. It's gone for the rest of the run.`, shelves: true, items: deckItems(`Take it out for ${task.remove}`, (index) => { removing = false; actions.decide(index, "remove"); }), none: { text: "Back", press: () => { removing = false; arrange(); } } };
+    }
+    const ware = ({ id, price, sold }: { id: string; price: number; sold: boolean }, i: number, what: "cards" | "charms"): Item[] => (sold ? [] : [{
+      key: `${what} ${id}`, ...(what === "cards" ? { card: id } : { charm: id }), tag: String(price), take: `Buy for ${price} stardust`, pick: () => actions.decide(i, what),
+      blocked: what === "charms" && view.charms.includes(id) ? "You have that already" : me().dust < price ? `${price - me().dust} stardust short` : null,
+    }]);
+    const small = me().deck.length <= LEAST_CARDS;
+    return { title: "The trader", note: `“Everything's fresh. Well. Everything's here.” You have ${me().dust} stardust.`, shelves: true, items: [
+      ...task.cards.flatMap((one, i) => ware(one, i, "cards")), ...task.charms.flatMap((one, i) => ware(one, i, "charms")),
+      ...(task.removed ? [] : [{ key: "remove", title: "Take a card out", text: "A smaller deck brings its best cards sooner.", tag: String(task.remove), sign: scissors, take: `Pick one, for ${task.remove} stardust`, blocked: small ? `A deck keeps at least ${LEAST_CARDS} cards` : me().dust < task.remove ? `${task.remove - me().dust} stardust short` : null, pick: () => { removing = true; arrange(); } }]),
+    ], none: none("Go on"), main: { text: "Nothing left" } };
+  }
+  function scissors() {
+    const node = new Container(), g = new Graphics();
+    g.poly([-22, -30, 14, -30, 14, 26, -22, 26]).fill(0x463f68).stroke({ width: 3, color: 0xb9b0dc });
+    g.circle(20, 18, 19).fill(COLORS.panel).circle(20, 18, 16).fill(COLORS.danger).roundRect(11, 15, 18, 6, 2).fill(0xffffff);
+    node.addChild(g);
+    return node;
+  }
+
+  function foeOffer(): Offer {
+    const foe = FOES[view.foe], run = view as unknown as Run, goal = goalOf(run);
+    return {
+      title: foe.name, note: `“${foe.line}”`, picture: { make: () => foePortrait(art, foe.id, 74), height: 148 },
+      rows: rulesOf(run, foe).map((id) => ({ badge: () => charmBadge(id, 44), title: CHARMS[id].name, text: plain(id) })),
+      story: `Score ${goal} points to win. Each point they score takes 1 of your ${view.light} Light.`,
+      main: { text: "Fight", press: () => { met = key(); arrange(); actions.begin(); } },
+    };
+  }
+  function endOffer(): Offer {
+    const { won, over, coins, day, score } = view, count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+    const list = [...count(won.fight, "fight", "fights"), ...count(won.elite, "strong enemy", "strong enemies"), ...count(won.boss, "boss", "bosses")];
+    const beat = list.length ? `You won ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]}` : "Not a single fight won this time";
+    return {
+      title: over === "won" ? "It's morning" : "Your light went out", picture: { make: () => { const g = new Graphics(); drawLight(g, over === "won" ? 1 : 0, 1, 0); g.scale.set(3); const node = new Container(); node.addChild(g); return node; }, height: 110 },
+      note: over === "won" ? "The moons are back, and so are you." : beaten && FOES[beaten] ? `${FOES[beaten].name} was the last one you met.` : undefined,
+      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\nYour score: ${score}` : ""}${news?.note && over === "won" ? `\n${news.note}` : ""}`,
+      main: { text: "Back to the café", press: actions.leave }, none: { text: "Your deck", press: () => { looking = true; arrange(); } },
+    };
+  }
+  const key = () => `${view.stop}/${view.way.join("")}/${view.restarts}`;
+
+  function drawStrip() {
+    if (!view) { return; }
+    const tall = form === "tall", { width } = size, { dust: have, planets, deck: cards } = me();
+    stripBack.clear().rect(0, 0, width, tall ? TOP_TALL : TOP).fill({ color: COLORS.panel, alpha: 0.94 }).rect(0, (tall ? TOP_TALL : TOP) - 1.5, width, 1.5).fill(COLORS.line);
+    drawLight(lantern, view.light, view.most, 92);
+    lantern.position.set(34, 34);
+    light.text = `${view.light} / ${view.most}`;
+    light.style.fill = view.light / view.most > 0.3 ? COLORS.lamp : COLORS.danger;
+    light.position.set(58, 11);
+    lightSpot.position.set(12, 33);
+    signs.clear();
+    drawDust(signs, 180, 33, 10);
+    dust.text = String(have);
+    dust.position.set(198, 20);
+    dustSpot.position.set(166, 33);
+    planets.forEach((id, i) => drawPlanet(signs, id, (tall ? 30 : 272) + i * 34, tall ? 88 : 33, 11, 1.6));
+    const from = (tall ? 30 : 272) + planets.length * 34 + 6;
+    level.text = view.day ? "Daily run" : view.level ? `Level ${view.level}` : "";
+    level.position.set(from - 8, tall ? 77 : 22);
+    const start = from + (level.text ? level.width + 14 : 4), end = tall ? width - 12 : width - 262, step = Math.min(40, (end - start - 30) / Math.max(1, view.charms.length - 1));
+    if (charmsShown !== view.charms.join()) {
+      charmsShown = view.charms.join();
+      for (const child of charms.removeChildren()) { child.destroy({ children: true }); }
+      for (const id of view.charms) { const badge = charmBadge(id, 35); tooltip.attach(badge, () => charmTip(id), true); charms.addChild(badge); }
+    }
+    charms.children.forEach((badge, i) => badge.position.set(start + 16 + i * step, tall ? 88 : 33));
+    deck.set(looking ? "Close" : `Deck ${cards.length}`);
+    deck.position.set(width - 244, 12);
+    sound.position.set(width - 142, 12);
+    leave.position.set(width - 94, 12);
+  }
+
+  function arrange() {
+    if (!view) { return; }
+    root.visible = true;
+    const intro = fighting && !!view.foe && met !== key(), task = view.task, close = () => { looking = false; arrange(); if (fighting) { actions.begin(); } };
+    strip.visible = map.root.visible = !fighting;
+    offers.layout(size.width, size.height, fighting ? 0 : form === "tall" ? TOP_TALL : TOP, form);
+    dark.visible = !fighting;
+    if (!fighting) { drawStrip(); map.set(view); }
+    if (intro) { offers.show(foeOffer()); }
+    else if (looking) { offers.show({ title: "Your deck", note: `${me().deck.length} cards${fighting ? `, ${inDeck} still to draw` : ""}`, shelves: true, items: deckItems("Close", close), none: undefined }); }
+    else if (fighting) { offers.hide(); root.visible = false; }
+    else if (view.over) { offers.show(endOffer()); }
+    else if (task) { offers.show(offerFor(task)); }
+    else { offers.hide(); }
+  }
+
+  return {
+    root,
+    isOpen: () => root.visible,
+    /** How the run stands. */
+    set(next: RunView) {
+      // what a fight brought is seen from what changed
+      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[Math.max(0, next.seat)].dust - dustBefore)} stardust.${bonus}` }; bonus = ""; }
+      else if (view && next.way.length !== view.way.length) { news = null; }
+      if (next.foe) { beaten = next.foe; }
+      dustBefore = next.crew[Math.max(0, next.seat)].dust;
+      if (view && JSON.stringify(view.task) !== JSON.stringify(next.task)) { looking = false; if (next.task?.kind !== "trader") { removing = false; } }
+      view = next;
+      if (shown) { arrange(); }
+    },
+    view: () => view,
+    /** Between fights, or in one. */
+    show(inFight: boolean) { if (shown && fighting === inFight) { return; } shown = true; fighting = inFight; looking = removing = false; arrange(); },
+    /** Looks through the deck during a fight, with so many cards still in it. */
+    browse(left: number) { inDeck = left; looking = true; arrange(); },
+    /** Coins came, with what's special about them. */
+    paid(rewards: NightReward[]) {
+      const first = rewards.find(({ firstBoss }) => firstBoss)?.firstBoss, booster = rewards.some(({ booster }) => booster);
+      const more = `${first ? ` +${first} coins for your first boss today.` : ""}${booster ? " A free booster waits at the cashier." : ""}`;
+      // it's saved while the end of the fight is still shown
+      if (!more) { return; }
+      if (news) { news.note += more; if (shown) { arrange(); } } else { bonus = more; }
+    },
+    clear() { view = null; news = null; met = ""; shown = fighting = looking = removing = false; bonus = ""; charmsShown = "?"; root.visible = false; offers.hide(); },
+    /** The main thing to do, for Space. */
+    press() { if (offers.isOpen()) { offers.press(); } else { map.press(); } },
+    escape() { if (looking || removing) { looking = removing = false; arrange(); if (fighting) { actions.begin(); } } },
+    layout(width: number, height: number, scale: number) {
+      const zoom = touchZoom(width, height, scale);
+      form = shapeOf(width, height, scale);
+      size = { width: width / zoom, height: height / zoom };
+      root.scale.set(zoom);
+      const top = form === "tall" ? TOP_TALL : TOP;
+      dark.clear().rect(0, 0, size.width, size.height).fill({ color: COLORS.space, alpha: 0.93 });
+      map.root.position.y = top;
+      map.layout(size.width, size.height - top, form === "tall");
+      offers.layout(size.width, size.height, fighting ? 0 : top, form);
+      drawStrip();
+    },
+    tick(dt: number) {
+      if (armed > 0) { armed -= dt; if (armed <= 0) { leave.set("Leave"); } }
+      if (!root.visible) { return; }
+      map.tick(dt);
+      offers.tick(dt);
+    },
+  };
+}
