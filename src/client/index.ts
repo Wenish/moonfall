@@ -1,7 +1,7 @@
 import { ColyseusSDK, type Room } from "@colyseus/sdk";
 import { Container, Graphics, Point, Rectangle, Sprite, type Text } from "pixi.js";
 import type { default as server } from "../app.config.js";
-import type { CafeState } from "../rooms/schema/CafeState.js";
+import type { CafeState, SideState } from "../rooms/schema/CafeState.js";
 import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { LobbyState } from "../rooms/schema/LobbyState.js";
 import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, type PlanetId } from "../shared/cards.js";
@@ -99,11 +99,13 @@ function saveRegular(regular: Regular) {
 }
 
 /** The shared rules work on plain data: this is the match as this player may see it. */
-function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: HandCard[]): Match {
+/** `waits` is for one of two in The Long Night while the other plays: at the bottom are always their own cards and energy, with the points of both. */
+function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: HandCard[], waits = false): Match {
+  const own = ({ planets, energies, pile, energy, deck, spent, tricks, brewed, echo }: SideState) => ({ planets, energies, pile, energy, deck, spent, tricks, brewed, echo });
   return {
     round: state.round, turn: state.turn, first: state.first, sudden: state.sudden,
-    winner: state.winner, winMoon: state.winMoon, cast: state.cast, dark: state.dark, nextId: 0,
-    sides: [...state.sides].map((side, i) => ({
+    winner: state.winner, winMoon: state.winMoon, cast: state.cast, dark: state.dark, nextId: 0, partner: null, lead: 0,
+    sides: [...state.sides].map((side, i) => (waits && i === seat ? { ...own(state.partner), score: side.score, goal: side.goal, lost: side.lost, charms: side.charms, polished: side.polished } : side)).map((side, i) => ({
       planets: [...side.planets] as PlanetId[],
       deck: Array.from({ length: side.deck }, () => ""),
       hand: i === seat ? hand : [],
@@ -276,8 +278,10 @@ async function main() {
   const gate = createNightGate(art, tooltip, regular.night, {
     ask: () => floor?.send("night"),
     go: goNight,
+    seek: (start) => floor?.send("nightSeek", start ?? { stop: true }),
+    join: (partner, start) => goNight({ ...start, partner } as NightOrder, "nightJoin"),
     watch: (id) => follow("nightWatch", { id }),
-    giveUp: (daily) => floor?.send("nightOver", { daily }),
+    giveUp: (which) => floor?.send("nightOver", { [which]: true }),
     remember: (choice) => { regular.night = choice; saveRegular(regular); },
   });
   const saved = Array.isArray(regular.planets) ? regular.planets.filter((id) => PLANET_IDS.includes(id)).slice(0, 2) : [];
@@ -649,6 +653,13 @@ async function main() {
 
   /** What's open on a floor goes when you leave it. */
   function leaveFloor() {
+    leaveOpen();
+    bell.clear();
+    tapped = asked = null;
+    scene.lobby.sync(null, "");
+    scene.home.sync(null, "");
+  }
+  function leaveOpen() {
     stopFurnishing();
     lift.done();
     endOrder();
@@ -658,10 +669,23 @@ async function main() {
     wardrobe.close();
     settings.close();
     gate.close();
-    bell.clear();
-    tapped = asked = null;
-    scene.lobby.sync(null, "");
-    scene.home.sync(null, "");
+  }
+
+  /** Everything over the café goes, for something that can't wait. */
+  function closeAll() {
+    halt();
+    errand = null;
+    leading = false;
+    tooltip.hide();
+    leaveOpen();
+    trade.close();
+    tradeAsk.clear();
+    rebuild.close();
+    deckView.hide();
+    if (booster.isOpen()) { booster.hide(); }
+    grading.hide();
+    account.close();
+    sounds.close();
   }
 
   /** From now on you're there. */
@@ -685,6 +709,7 @@ async function main() {
         scene.lobby.sync(state, joined.sessionId);
         showStock(state);
         gate.setUnderway([...state.nights?.entries() ?? []].map(([id, { name, level, daily, stop, light, most, foe }]) => ({ id, name, level, daily, stop, light, most, foe })));
+        gate.setSeekers([...state.seekers?.entries() ?? []].map(([id, { name, planet, level }]) => ({ id, name, planet, level, own: id === joined.sessionId })));
       }
       const { name } = state.guests.get(joined.sessionId) ?? {};
       if (GUEST_NAMES.includes(name) && name !== regular.name) { regular.name = name; saveRegular(regular); }
@@ -729,6 +754,24 @@ async function main() {
       } catch (e) {
         console.warn(e);
         if (seat.ticket === ticket && connecting) { turnedAway("Couldn't sit down. Try again"); }
+      }
+    });
+    // someone wants to come along into The Long Night
+    joined.onMessage("nightSeat", async ({ reservation }: { reservation: any }) => {
+      if (!current() || room || connecting || riding) { return void joined.send("stand"); }
+      connecting = true;
+      const own = ++ticket;
+      closeAll();
+      say("You have a partner!", COLORS.teal);
+      menu.showWaiting("Through the airlock…", "");
+      try {
+        const match = await client.consumeSeatReservation<CafeState>(reservation);
+        if (own !== ticket || !connecting) { match.leave(); return; }
+        connecting = false;
+        enter(match);
+      } catch (e) {
+        console.warn(e);
+        if (own === ticket && connecting) { turnedAway("The airlock is stuck. Try again"); }
       }
     });
     joined.onMessage("refused", (refusal: { ticket: number; reason: string }) => {
@@ -873,7 +916,7 @@ async function main() {
     floor.send("learn", { ticket, advanced });
   }
   /** Through the airlock: a new run, the daily one, or the one you're on. */
-  function goNight(order: NightOrder) {
+  function goNight(order: NightOrder, how = "nightGo") {
     if (connecting || room || !floor) { return; }
     connecting = true;
     errand = null;
@@ -882,7 +925,7 @@ async function main() {
     gate.close();
     if (keys.size) { halt(); }
     menu.showWaiting("Through the airlock…", "");
-    floor.send("nightGo", { ticket, ...order });
+    floor.send(how, { ticket, ...order });
   }
   function requestSeat() {
     floor.send("sit", { ...wanted, ticket });
@@ -918,6 +961,7 @@ async function main() {
       setProfile(profile);
       if (current()) { night.paid(rewards); }
     });
+    joined.onMessage("parted", (name: string) => { if (current()) { say(watching ? `${name} went back to the café` : `${name} left. You go on alone`, COLORS.lamp); dirty = true; } });
     joined.onMessage("elsewhere", () => { if (current()) { leaveTable(); say("Your run goes on in another window", COLORS.lamp); } });
     joined.onMessage("refused", (reason: string) => {
       pendingCards.clear();
@@ -1124,7 +1168,10 @@ async function main() {
     menu.serve(near?.kind === "coffee" && !cup ? "Cappuccino" : null, cup && !cup.brewing ? { sips: cup.drink === "cappuccino" ? cup.sips : null, keys: !touch } : null);
     if (cup?.brewing) { return menu.advise("Brewing…", `Your ${cup.drink} is on its way`); }
     if (near?.kind === "lift") { return menu.advise("Take the lift", "To the furniture store, your own rooms and those of other guests"); }
-    if (near?.kind === "gate") { return menu.advise("The Long Night", "Set out alone against what lives out there. Every run is different"); }
+    if (near?.kind === "gate") {
+      const seeker = [...(floor?.state as LobbyState)?.seekers?.entries() ?? []].find(([id]) => id !== floor.sessionId)?.[1];
+      return menu.advise("The Long Night", seeker ? `${seeker.name} looks for a partner. Set out together, or alone` : "Set out against what lives out there. Every run is different");
+    }
     if (near?.kind === "bin") { return menu.advise("Throw my cup away", cup?.sips ? "There's still coffee in it" : "Thanks for keeping the café tidy"); }
     if (near?.kind === "coffee") {
       return menu.advise(
@@ -1193,7 +1240,9 @@ async function main() {
   // ---------------------------------------------------------------- state
 
   const nameOf = (seat: number) => room.state.sides[seat].name;
-  const canAct = () => !watching && !night.isOpen() && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat;
+  /** For two in The Long Night: the other one plays, and what's at the bottom of the screen waits for its turn. */
+  const waits = () => !watching && !!room?.state.night && !!room.state.partner.name && (night.view()?.seat ?? 0) !== room.state.lead;
+  const canAct = () => !watching && !waits() && !night.isOpen() && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat;
 
   const movable = (m: Monster) => canAct() && m.owner === seat
     && [DOCK, 0, 1].some((to) => whyNot(match, seat, { type: "move", monster: m.id, to }) === null);
@@ -1206,10 +1255,11 @@ async function main() {
     const { phase } = room.state;
     if (phase !== lastPhase) {
       if (match && lastPhase === "finisher") { audio.play(match.winner === seat ? "victory" : "defeat"); }
-      if (match || !lastPhase) { clearTable(); scene.setMode("match"); audio.setScene("match"); tooltip.hide(); }
+      if (match || !lastPhase) { hand = []; clearTable(); scene.setMode("match"); audio.setScene("match"); tooltip.hide(); }
       menu.root.visible = false;
       lastPhase = phase;
     }
+    night.countdown(room.state.seconds);
     night.show(false);
   }
 
@@ -1231,7 +1281,7 @@ async function main() {
     if (watching && !match) { seat = state.sides[0].bot && !state.sides[1].bot ? 1 : 0; }
     if (match?.showdown && state.showdown.moon === -1) { showdownEnd = time; }
     const before = match;
-    match = readMatch(state, seat, hand, looking);
+    match = readMatch(state, seat, hand, looking, waits());
     for (const [id, move] of pendingMoves) {
       const m = match.monsters.find((m) => m.id === id);
       if (!m || m.zone !== move.from || time > move.until) { pendingMoves.delete(id); } else { m.zone = move.to; m.order = 60_000; m.used++; }
@@ -1254,7 +1304,7 @@ async function main() {
       if (state.phase === "playing") {
         if (lastPhase === "over") { scene.clear(); scene.setMode("match"); }
         if ((state.turn !== lastTurn || lastPhase === "over") && !night.isOpen()) {
-          say(state.turn === seat && !watching ? "Your turn" : `${nameOf(state.turn)}'s turn`, sideColor(state.turn === seat));
+          say(state.turn === seat && !watching && !waits() ? "Your turn" : `${nameOf(state.turn)}'s turn`, sideColor(state.turn === seat));
           audio.play("turn", { volume: state.turn === seat ? 1 : THEIRS });
         }
       }
@@ -1262,7 +1312,7 @@ async function main() {
       if (state.phase !== "playing") { drag = null; press = null; if (touch) { hovered = {}; } }
     }
     scene.sync(match, seat, movable);
-    showdownPanel.show(state.phase === "finisher" || state.phase === "over" ? null : match.showdown, seat, watching ? nameOf(seat) : "You", nameOf(1 - seat));
+    showdownPanel.show(state.phase === "finisher" || state.phase === "over" ? null : match.showdown, seat, watching || waits() ? nameOf(seat) : "You", nameOf(1 - seat));
     if (state.phase === "finisher" && lastPhase !== "finisher") { scene.startFinisher(match); }
     lastPhase = state.phase;
     lastTurn = state.turn;
@@ -1277,7 +1327,7 @@ async function main() {
     hud.update(match, {
       seat, names: [...state.sides].map((side) => side.name), seconds: state.seconds, phase: state.phase,
       connected: [...state.sides].map((side) => side.connected), hands: [...state.sides].map((side) => side.hand),
-      choosing: choosing(), watching, night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
+      choosing: choosing(), watching, night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, pair: pairInfo(), lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
     }, state.lesson ? "" : advise(options));
     // the hand comes a moment after the state
     if (state.lesson && state.phase === "playing" && (hand.length > 0 || state.sides[seat].hand === 0)) { hint = (tactic ? tacticHint(tactic, match) : lessonHint(match, seat)) ?? hint; }
@@ -1292,8 +1342,15 @@ async function main() {
     enemyHand.root.visible = running;
     playLog.root.visible = running && !state.lesson; // the coach is there
     enemyHand.set(state.sides[1 - seat].hand, local(-1.74, 0.15, -1), local(0, 0.3, -1.02));
-    playLog.set([...state.plays ?? []], seat, [...state.sides].map((side) => side.name), watching);
+    playLog.set([...state.plays ?? []], seat, [...state.sides].map((side) => side.name), watching, night.view()?.names[night.view().seat] ?? "");
     if (!running) { playLog.close(); }
+  }
+
+  /** What the HUD says about the other one of two, or about both to a spectator. */
+  function pairInfo() {
+    const { state } = room, waiting = waits(), other = waiting ? state.sides[0] : state.partner;
+    if (!state.night || !state.partner.name) { return null; }
+    return { name: other.name, both: night.view()?.names.join(" & ") ?? "", waits: waiting, cards: other.hand, energy: other.energy, planets: other.energies.length - other.pile.length, connected: other.connected };
   }
 
   const usesOfBoth = (m: Monster) => [false, true].flatMap((gear) => usesOf(match, seat, m, gear));
@@ -1321,6 +1378,7 @@ async function main() {
   /** One short line about what to do next. */
   function advise({ cards, moves, uses }: { cards: boolean; moves: boolean; uses: boolean }): string {
     if (watching) { return room.state.phase === "playing" ? `${nameOf(activeSeat(match))}'s move` : ""; }
+    if (waits() && room.state.phase === "playing" && !match.showdown) { return match.turn === seat ? "You're next, after the enemy" : "It's your turn next"; }
     if (!canAct() || choosing()) { return ""; }
     if (acting?.aiming) { return "Pick a target for the Action"; }
     if (match.showdown) {
@@ -1553,7 +1611,7 @@ async function main() {
   /** Shows the enemy's cards behind these events: what they played, and monsters whose effect went off. */
   function showCauses(events: GameEvent[]) {
     if (!match) { return; }
-    const theirs = (who: number) => who !== seat || watching;
+    const theirs = (who: number) => who !== seat || watching || waits();
     const show = (event: { seat: number; card: string; look?: string; monster?: number; moon?: number }, caption: string) => {
       const { monster, moon } = event;
       const spot: Spot | null = monster === undefined && moon === undefined ? null
@@ -1800,7 +1858,7 @@ async function main() {
       drag = { kind: "monster", id: m.id };
     }
   }
-  const waitReason = () => !match.showdown ? "Wait for your turn" : match.showdown.done ? "The clash is starting" : "Wait for them to respond or pass";
+  const waitReason = () => waits() ? (match.turn === seat ? `It's ${nameOf(seat)}'s turn` : "Wait for your turn") : !match.showdown ? "Wait for your turn" : match.showdown.done ? "The clash is starting" : "Wait for them to respond or pass";
   const drop = () => {
     if (!drag || !match) { return; }
     const dropped = drag;
@@ -1867,9 +1925,9 @@ async function main() {
     if (loading.isOpen()) { return; }
     if (sounds.isOpen()) { if (e.code === "Escape") { sounds.close(); } return; }
     if (e.code === "Escape") {
-      if (watching) { return leaveTable(); }
+      if (watching) { if (!night.escape()) { leaveTable(); } return; }
       if (acting) { acting = null; dirty = true; return; }
-      if (night.isOpen()) { return night.escape(); }
+      if (night.isOpen()) { night.escape(); return; }
       if (gate.isOpen()) { return gate.escape(); }
       if (grading.isOpen()) { return grading.press(); }
       if (trade.isOpen()) { return trade.escape(); }

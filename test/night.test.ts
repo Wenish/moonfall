@@ -7,10 +7,10 @@ import { ENCOUNTERS, effectWords } from "../src/shared/encounters.js";
 import { FOES, foesOf } from "../src/shared/foes.js";
 import {
   CAMPFIRE, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, START_LIGHT, LENT, campfireLight, canBring, canPolish, createRun, dealFight, decide, endFight, firstCards,
-  goalOf, isRun, payNight, placeOf, planetOfDay, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
+  goalOf, isRun, leaveRun, payNight, placeOf, planetOfDay, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
 } from "../src/shared/night.js";
 import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
-import { startTurn } from "../src/shared/rules.js";
+import { finishTurn, leavePartner, startTurn, type Match } from "../src/shared/rules.js";
 
 const OWN = { card: "cafe-m3", look: "" };
 const start = (seed: number, level = 0, planet = PLANET_IDS[seed % 4]) => createRun({ seed, level, crew: [{ planet, own: OWN }] });
@@ -333,5 +333,82 @@ describe("the airlock", () => {
       assert.ok(atGate(guest), `not from ${JSON.stringify(from)}`);
     }
     for (const at of [atCafeLift, atLesson, atTactics, atCoffee, atGrader]) { assert.ok(!at(GATE)); }
+  });
+});
+
+describe("The Long Night for two", () => {
+  const pair = (seed = 5) => createRun({ seed, crew: [{ planet: "cindra", own: OWN }, { planet: "vitrix", own: { card: "vitrix-m2", look: "7g/5" } }] });
+  /** Both stand in their first fight. */
+  function fighting(change: (run: Run) => void = () => {}) {
+    const run = pair();
+    settle(run);
+    change(run);
+    travel(run, roads(run)[0]);
+    return { run, match: dealFight(run) };
+  }
+  const cardsOf = (match: Match, who: number) => { const side = match.lead === who ? match.sides[0] : match.partner; return [...side.hand.map(({ card }) => card), ...side.deck].sort(); };
+
+  it("takes turns: one, the enemy, the other, the enemy, and both draw and flip energy each time", () => {
+    const { run, match } = fighting((run) => { run.charms = []; }), decks = run.crew.map(({ deck }) => [...deck].sort());
+    assert.strictEqual(goalOf(run), 4, "it takes a point more");
+    const seen: number[][] = [];
+    for (let turn = 0; turn < 8; turn++) {
+      startTurn(match);
+      seen.push([match.turn, match.lead, match.sides[0].hand.length, match.partner.hand.length, match.sides[0].energy, match.partner.energy]);
+      for (const who of [0, 1]) { assert.deepStrictEqual(cardsOf(match, who), decks[who], "everyone keeps their own cards"); }
+      finishTurn(match);
+    }
+    assert.deepStrictEqual(seen.filter(([turn]) => turn === 0).map(([, ...rest]) => rest), [[0, 5, 5, 4, 4], [1, 6, 6, 6, 6], [0, 7, 7, 8, 8], [1, 8, 8, 10, 10]]);
+    const ids = [match.sides[0], match.partner, match.sides[1]].flatMap(({ hand }) => hand.map(({ id }) => id));
+    assert.strictEqual(new Set(ids).size, ids.length);
+  });
+
+  it("shares points, charms and polish, and gives both what's drawn or flipped as a fight begins", () => {
+    const { match } = fighting((run) => { run.charms = ["cup", "battery", "key", "seed"]; });
+    startTurn(match);
+    assert.deepStrictEqual([match.sides[0].hand.length, match.partner.hand.length, match.sides[0].energy, match.partner.energy], [7, 7, 5, 5]);
+    assert.deepStrictEqual([match.sides[0].score, match.monsters.length], [1, 1], "the point and the monster come once");
+    match.sides[0].score = 2;
+    match.sides[0].lost = "cafe-m3";
+    finishTurn(match);
+    startTurn(match);
+    finishTurn(match);
+    startTurn(match);
+    assert.deepStrictEqual([match.lead, match.sides[0].score, match.sides[0].lost, match.sides[0].charms.length], [1, 2, "cafe-m3", 4]);
+
+    const run = pair();
+    settle(run);
+    run.crew[1].tasks = [{ kind: "deck", what: "polish" }];
+    assert.strictEqual(decide(run, 1, { pick: run.crew[1].deck.indexOf("cafe-m5") }), undefined);
+    assert.deepStrictEqual(run.crew.map(({ polished }) => polished), [["cafe-m5"], ["cafe-m5"]]);
+  });
+
+  it("goes on when either of them leaves, also in the middle of a fight", () => {
+    for (const leaver of [0, 1]) {
+      for (const turns of [1, 2, 3]) {
+        const { run, match } = fighting(), own = [...run.crew[1 - leaver].deck].sort();
+        for (let i = 0; i < turns; i++) { startTurn(match); if (i < turns - 1) { finishTurn(match); } }
+        match.sides[0].score = 2;
+        leavePartner(match, leaver);
+        leaveRun(run, leaver);
+        assert.deepStrictEqual([match.partner, match.lead, match.sides[0].score, run.crew.length], [null, 0, 2, 1]);
+        assert.deepStrictEqual(cardsOf(match, 0), own);
+        assert.strictEqual(goalOf(run), 3);
+        for (let i = 0; i < 60 && match.winner === -1; i++) { playTurn(match); if (match.winner === -1) { startTurn(match); } }
+        assert.notStrictEqual(match.winner, -1);
+      }
+    }
+    const run = pair();
+    leaveRun(run, 0);
+    assert.strictEqual(run.crew[0].tasks[0].kind, "charm", "what was to decide for both comes to who's left");
+  });
+
+  it("can be won, gives each of them cards and stardust, and one of them each charm", () => {
+    let charms = [0, 0];
+    const run = walk(pair(9), (step, ways) => step % ways.length, ({ crew }) => { crew.forEach(({ tasks }, i) => { charms[i] += tasks.filter(({ kind }) => kind === "charm").length; }); });
+    assert.deepStrictEqual([run.over, run.pair, run.crew.length], ["won", true, 2]);
+    for (const { planets, dust, deck } of run.crew) { assert.ok(planets.length === 2 && dust > 200 && deck.length > 20); }
+    const view = viewOf(run, 1, ["Mochi", "Churro"], [2, -1]);
+    assert.deepStrictEqual([view.who, view.seat, view.names, view.votes], [1, 1, ["Mochi", "Churro"], [2, -1]]);
   });
 });

@@ -23,6 +23,8 @@ const DUST = { fight: 25, elite: 45, boss: 60 };
 /** Coins, for each stop. A whole run pays about 250. */
 export const NIGHT_COINS = { fight: [10, 10, 10], elite: [20, 20, 20], boss: [30, 45, 70], firstBoss: 60 };
 export const LEVELS = 10;
+/** Two who want to go different ways have this long to agree. */
+export const VOTE_SECONDS = 15;
 /** How many are on the board of a daily run. */
 export const BOARD = 10;
 /** What each level adds, from 1 on. */
@@ -85,7 +87,12 @@ export interface Run {
   light: number;
   most: number;
   charms: string[];
+  /** One or two who travel together. */
   crew: Traveller[];
+  /** Began as a run for two. Such a run has a place of its own at the airlock, also once one of them goes on alone. */
+  pair?: boolean;
+  /** Only in a saved run for two: whose copy this is. Each has one, so both can go on if they part. */
+  self?: number;
   stops: Stop[];
   stop: number;
   /** The lanes walked at this stop, a step each. */
@@ -102,6 +109,10 @@ export interface Run {
   over: "" | "won" | "lost";
 }
 export const RUN_VERSION = 1;
+/** What's written in place of the day for runs for two. */
+export const PAIR = "two";
+/** Where a run is saved: each player has one for each of these. */
+export const slotOf = (run: Run) => (run.pair ? PAIR : run.day);
 
 // ---------------------------------------------------------------- chance
 
@@ -129,6 +140,13 @@ const one = <T>(items: readonly T[], random: () => number): T => items[Math.floo
 const here = (run: Run) => `${run.stop}/${run.way.join("")}`;
 /** A daily run is the same for everyone, so its seed also says which planet it starts with. */
 export const planetOfDay = (seed: number): PlanetId => one(PLANET_IDS, chance(seed, "planet"));
+
+/** One of two leaves. What the other still has to decide for both of them comes to them. */
+export function leaveRun(run: Run, who: number) {
+  if (run.crew.length < 2) { return; }
+  const [gone] = run.crew.splice(who, 1), [left] = run.crew;
+  left.tasks.push(...gone.tasks.filter(({ kind }) => kind === "charm" || kind === "encounter"));
+}
 
 // ---------------------------------------------------------------- the map
 
@@ -175,7 +193,7 @@ export function createRun(options: { seed: number; level?: number; day?: string;
     version: RUN_VERSION, seed, level, day, most, light: most - (level >= 3 ? 4 : 0), charms: [],
     crew: crew.map(({ planet, own = null }): Traveller => ({ planets: [planet], deck: [...firstCards(planet), ...(own ? [own.card] : [])], own, polished: [], dust: 40, tasks: [] })),
     stops: planets.map((planet) => ({ planet, boss: one(foesOf("boss", planet), random).id, steps: drawMap(random) })),
-    stop: 0, way: [], foe: "", met: [], won: { fight: 0, elite: 0, boss: 0 }, restarts: 0, coins: 0, over: "",
+    stop: 0, way: [], foe: "", met: [], won: { fight: 0, elite: 0, boss: 0 }, restarts: 0, coins: 0, over: "", ...(crew.length > 1 ? { pair: true } : {}),
   };
   run.crew[0].tasks.push({ kind: "charm", charms: findCharms(run, "common", 3, "start") });
   return run;
@@ -324,6 +342,8 @@ function changeDeck(who: Traveller, what: "remove" | "polish" | "copy", index: u
     who.polished.push(baseOf(card));
   }
 }
+/** What one of them polishes shines for both: on the table their monsters are the same side. */
+function sharePolish(run: Run, who: Traveller) { for (const other of run.crew) { other.polished = [...who.polished]; } }
 
 /**
  * Decides about the first of a traveller's tasks. `pick` is the place of what they take, or -1 for none of it.
@@ -351,7 +371,10 @@ export function decide(run: Run, seat: number, data: { pick?: unknown; what?: un
   }
   if (task.kind === "deck") {
     if (at === -1) { return done(); }
-    return changeDeck(who, task.what, at) ?? done();
+    const reason = changeDeck(who, task.what, at);
+    if (reason) { return reason; }
+    sharePolish(run, who);
+    return done();
   }
   if (task.kind === "campfire") {
     // two at the fire share its warmth
@@ -396,7 +419,7 @@ export function decide(run: Run, seat: number, data: { pick?: unknown; what?: un
 export function goalOf(run: Run): number {
   const { kind } = FOES[run.foe], first = run.stop === 0 && run.way.length === 1;
   const more = (kind === "elite" && run.level >= 1) || (kind === "boss" && run.level >= 5) ? 1 : 0;
-  return (first ? GOALS.first : GOALS[kind][run.stop]) + more + (run.crew.length > 1 ? (kind === "boss" ? 2 : 1) : 0);
+  return (first ? GOALS.first : GOALS[kind][run.stop]) + more + (run.crew.length > 1 ? (kind === "boss" ? 3 : 1) : 0);
 }
 /** The rules of who they fight now. */
 export function rulesOf(run: Run, foe = FOES[run.foe]): string[] {
@@ -406,7 +429,7 @@ export function rulesOf(run: Run, foe = FOES[run.foe]): string[] {
 
 /** The fight they're in, from its start. Always with the same shuffles, so starting it again brings no better cards. */
 export function dealFight(run: Run, nextId = 1): Match {
-  const foe = FOES[run.foe], [who] = run.crew, random = chance(run.seed, `fight ${here(run)}`);
+  const foe = FOES[run.foe], [who, other] = run.crew, random = chance(run.seed, `fight ${here(run)}`);
   const deck = foe.later && (run.stop > 0 || run.level >= 2) ? [...foe.deck, ...foe.later] : foe.deck;
   const decks = [shuffled(who.deck, random), shuffled(deck, random)];
   // the last card is the top: four are drawn at once, and one each turn
@@ -418,6 +441,15 @@ export function dealFight(run: Run, nextId = 1): Match {
   const match = createMatch(planets, decks, 0, energies, [who.own?.look ? { [who.own.card]: [who.own.look] } : {}, {}], nextId);
   const [mine, theirs] = match.sides;
   mine.pile = mine.pile.slice(2);
+  if (other) {
+    // dealt like the first one, in a match of which only their side is used
+    const energy = shuffled(autoEnergy(other.deck, {}), random), [one = "cindra" as PlanetId, two = one] = other.planets;
+    const dealt = createMatch([[one, two], []], [shuffled(other.deck, random), []], 0, [energy.length ? energy : Array<string>(12).fill(`${one}-e1`), []],
+      [other.own?.look ? { [other.own.card]: [other.own.look] } : {}, {}], match.nextId);
+    match.partner = dealt.sides[0];
+    match.partner.pile = match.partner.pile.slice(2);
+    match.nextId = dealt.nextId;
+  }
   theirs.pile = theirs.pile.slice(2 + run.stop + (run.level >= 7 ? 1 : 0));
   Object.assign(mine, { goal: goalOf(run), charms: [...run.charms], polished: [...who.polished] });
   Object.assign(theirs, { goal: run.light, charms: [...rulesOf(run)] });
@@ -495,28 +527,30 @@ export const scoreOf = (run: Run) => Math.max(0, run.won.fight * 20 + run.won.el
 // ---------------------------------------------------------------- what players see
 
 /** A run as traveller `seat` may see it, or a spectator with -1. Neither the seed nor who waits ahead, but for the bosses. */
-export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version"> {
+export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version" | "self"> {
   seat: number;
   /** Whose things are shown: their own, and to a spectator those of who has to decide. */
   who: number;
   names: string[];
+  /** The lane each of two wants to take, or -1. */
+  votes: number[];
   crew: (Omit<Traveller, "tasks"> & { /** How much they still have to decide. */ busy: number })[];
   /** What `who` has to decide now. */
   task: Task | null;
   roads: number[];
   score: number;
 }
-export function viewOf(run: Run, seat: number, names: string[] = []): RunView {
-  const { seed: _seed, crew, met: _met, version: _version, ...rest } = run;
+export function viewOf(run: Run, seat: number, names: string[] = [], votes: number[] = []): RunView {
+  const { seed: _seed, crew, met: _met, version: _version, self: _self, ...rest } = run;
   const who = seat === -1 ? Math.max(0, crew.findIndex(({ tasks }) => tasks.length)) : seat;
   return {
-    ...rest, seat, who, names, roads: roads(run), score: scoreOf(run), task: crew[who]?.tasks[0] ?? null,
+    ...rest, seat, who, names, votes, roads: roads(run), score: scoreOf(run), task: crew[who]?.tasks[0] ?? null,
     crew: crew.map(({ tasks, ...who }) => ({ ...who, busy: tasks.length })),
   };
 }
 
 /** What someone asks for at the airlock: a new run with their planet and a card of their own, today's daily run, or to go on with one. */
-export type NightOrder = { planet: PlanetId; card: string; copy: number; level: number } | { daily: true } | { goOn: true; daily?: boolean };
+export type NightOrder = { planet: PlanetId; card: string; copy: number; level: number } | { daily: true } | { goOn: true; daily?: boolean; two?: boolean };
 /** A run that waits at the airlock. */
 export interface Going { level: number; stop: number; light: number; most: number; planets: PlanetId[]; charms: number; }
 /** One line of the board of a daily run. */
@@ -524,7 +558,7 @@ export interface Scored { name: string; score: number; won: boolean; }
 /** The best of a day, how the one who asks did, and how many have played it. */
 export interface Board { best: Scored[]; own: (Scored & { place: number }) | null; tries: number; }
 /** What the airlock shows. */
-export interface NightNews { run: Going | null; daily: Going | null; day: string; planet: PlanetId; board: Board; }
+export interface NightNews { run: Going | null; daily: Going | null; /** One that began for two, and goes on alone. */ two: Going | null; day: string; planet: PlanetId; board: Board; }
 
 /** Whether a run saved by some version can still be played: cards, charms and enemies can be taken out of the game. */
 export function isRun(data: unknown): data is Run {

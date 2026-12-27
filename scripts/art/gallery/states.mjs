@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -144,8 +144,8 @@ try {
     for (let i = 0; i < 80 && !run()?.run; i++) { await player.waitForTimeout(100); }
     await viewer.keyboard.press("Space");
     await viewer.waitForTimeout(900);
-    await press(viewer, 554, 80);
-    await phone.touchscreen.tap(142, 113);
+    await press(viewer, 657, 80);
+    await phone.touchscreen.tap(216, 113);
     await phone.waitForTimeout(500);
     await shot(viewer, "night-watch");
     await shot(phone, "night-watch-phone");
@@ -176,6 +176,67 @@ try {
     await me.leave();
     await viewer.waitForTimeout(1500);
     await shot(viewer, "night-gone");
+  }
+  if (wants("pair")) {
+    // The Long Night for two: they find each other at the airlock, one on a large screen and one on a phone, and someone watches
+    const { GATE } = await server.ssrLoadModule("/src/shared/lobby.ts"), { roads } = await server.ssrLoadModule("/src/shared/night.ts"), { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat } = await server.ssrLoadModule("/src/shared/rules.ts");
+    const one = await open(16, ["cindra", "vitrix"]), other = await open(17, ["vitrix", "nocthra"], undefined, true), viewer = await open(18, ["mosshara", "cindra"]);
+    const all = async (name) => { await viewer.waitForTimeout(900); await Promise.all([shot(one, `pair-${name}`), shot(other, `pair-${name}-phone`), shot(viewer, `pair-${name}-watched`)]); };
+    floor().stand([GATE.x, GATE.z], [GATE.x - 0.1, GATE.z + 0.4], [GATE.x - 0.1, GATE.z - 0.4]);
+    await one.waitForTimeout(1200);
+    await one.keyboard.press("Space");
+    await one.waitForTimeout(700);
+    await one.mouse.click(555, 80);
+    await one.waitForTimeout(700);
+    await shot(one, "pair-gate");
+    await one.keyboard.press("Space");
+    await one.waitForTimeout(700);
+    await shot(one, "pair-looking");
+    await shot(viewer, "pair-airlock");
+    await other.keyboard.press("Space");
+    await other.waitForTimeout(700);
+    await other.touchscreen.tap(137, 113);
+    await other.waitForTimeout(700);
+    await shot(other, "pair-gate-phone");
+    await other.touchscreen.tap(300, 646);
+    const run = () => matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "night")?.roomId);
+    for (let i = 0; i < 80 && !run()?.travellers.every(({ id }) => id); i++) { await one.waitForTimeout(100); }
+    await viewer.keyboard.press("Space");
+    await viewer.waitForTimeout(700);
+    await viewer.mouse.click(657, 80);
+    await viewer.waitForTimeout(500);
+    await viewer.mouse.click(562, 306);
+    const room = run(), does = (who, what, data) => room.messages[what](room.clients.getById(room.travellers[who].id), data);
+    room.pace = 0.5;
+    await all("charm");
+    does(0, "decide", { pick: 0 });
+    await one.waitForTimeout(300);
+    const ways = roads(room.run);
+    does(1, "travel", { lane: ways[0] });
+    does(0, "travel", { lane: ways.at(-1) });
+    await all("ways");
+    does(1, "travel", { lane: ways.at(-1) });
+    await one.waitForTimeout(900);
+    for (const page of [one, other]) { await page.keyboard.press("Space"); }
+    const play = async (until) => {
+      for (let i = 0; i < 400 && !until(); i++) {
+        if (room.state.phase === "playing" && activeSeat(room.match) === 0) { const next = nextAction(room.match, 0); if (next) { room.perform(0, next); } else if (room.match.showdown) { room.perform(0, { type: "pass" }); } else { room.resolveTurn(); } }
+        await one.waitForTimeout(60);
+      }
+    };
+    await play(() => room.match.round === 3 && room.state.phase === "playing" && room.match.turn === 0);
+    await all("first");
+    await play(() => room.match.round === 4 && room.state.phase === "playing" && room.match.turn === 0 && room.state.plays.at(-1).by);
+    await all("second");
+    room.match.sides[0].score = room.match.sides[0].goal - 1;
+    await play(() => room.state.phase === "travelling");
+    await all("reward");
+    does(0, "decide", { pick: 0 });
+    await one.waitForTimeout(600);
+    await shot(one, "pair-waits");
+    room.clients.getById(room.travellers[0].id).leave(4000);
+    await other.waitForTimeout(600);
+    await shot(other, "pair-parted-phone");
   }
   if (wants("avatars")) {
     // guests in every situation: they drink, sit, walk, open boosters and say things without words

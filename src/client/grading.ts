@@ -381,6 +381,7 @@ export function createGrading(art: CardArt) {
   return {
     root,
     isOpen: () => root.visible,
+    hide,
     show(next: Graded) {
       clear();
       result = next;

@@ -55,7 +55,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   const sound = soundButton(42, actions.sound);
   let armed = 0;
   const leave = new Button("Leave", 88, 42, "quiet", () => { if (armed > 0 || view?.seat === -1) { armed = 0; actions.leave(); } else { armed = 3; leave.set("Sure?"); } });
-  tooltip.attach(leave, () => view?.seat === -1 ? { title: "Stop watching", text: "Back to the café. The run goes on without you." } : { title: "Leave", text: "Back to the café. Your run waits for you at the airlock, right where you are." });
+  tooltip.attach(leave, () => view?.seat === -1 ? { title: "Stop watching", text: "Back to the café. The run goes on without you." } : view?.crew.length > 1 ? { title: "Leave", text: "Back to the café. You both can go on from here, but each of you alone." } : { title: "Leave", text: "Back to the café. Your run waits for you at the airlock, right where you are." });
   strip.addChild(stripBack, lantern, signs, light, dust, level, lightSpot, dustSpot, charms, deck, sound, leave);
   root.addChild(dark, map.root, offers.root, strip);
 
@@ -86,14 +86,14 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     }
     if (task.kind === "charm") {
       if (task.charms.length === 1) { const [id] = task.charms; return { title: "You found a charm", picture: { make: () => charmBadge(id, 96), height: 96 }, story: `${CHARMS[id].name}\n${plain(id)}`, main: { text: "Take it", press: () => actions.decide(0) } }; }
-      const first = !view.way.length && !view.stop && !view.won.fight;
-      return { title: first ? "Take a charm along" : "Pick a charm", note: first ? "It works all night, in every fight." : "It lasts until the night is over.", items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" } };
+      const first = !view.way.length && !view.stop && !view.won.fight, both = view.crew.length > 1 ? " It works for both of you." : "";
+      return { title: first ? "Take a charm along" : "Pick a charm", note: (first ? "It works all night, in every fight." : "It lasts until the night is over.") + both, items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" } };
     }
     if (task.kind === "planet") {
       return { title: "A second planet", note: "From now on you find its cards, too. Your deck keeps the one it has.", items: task.planets.map((planet, i) => ({ key: planet, planet, text: PLANETS[planet].style, take: `Pick ${PLANETS[planet].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a planet" } };
     }
     if (task.kind === "deck") {
-      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", "Monsters get +1 Power, Tricks and Gear cost 1 energy less. All copies of it shine.", "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
+      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", `Monsters get +1 Power, Tricks and Gear cost 1 energy less. All copies of it shine${view.crew.length > 1 ? ", your partner's too" : ""}.`, "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
       return { title: words[0], note: words[1], shelves: true, items: deckItems(words[2], (index) => actions.decide(index), task.what === "polish" ? cannotPolish : task.what === "remove" && me().deck.length <= LEAST_CARDS ? () => `A deck keeps at least ${LEAST_CARDS} cards` : undefined), none: none("Not now") };
     }
     if (task.kind === "campfire") {
@@ -224,6 +224,8 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       if (shown) { arrange(); }
     },
     view: () => view,
+    /** Seconds two have left to agree where to go. */
+    countdown(seconds: number) { map.countdown(seconds); },
     /** Between fights, or in one. */
     show(inFight: boolean) { if (shown && fighting === inFight) { return; } shown = true; fighting = inFight; looking = removing = false; arrange(); },
     /** Looks through the deck during a fight, with so many cards still in it. */
@@ -239,7 +241,14 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     clear() { view = null; news = null; met = ""; shown = fighting = looking = removing = false; bonus = ""; charmsShown = "?"; root.visible = false; offers.hide(); },
     /** The main thing to do, for Space. */
     press() { if (offers.isOpen()) { offers.press(); } else { map.press(); } },
-    escape() { if (looking || removing) { looking = removing = false; arrange(); if (fighting) { actions.begin(); } } },
+    /** Closes what's open over the map or the fight. Says whether there was something. */
+    escape() {
+      if (!looking && !removing) { return false; }
+      looking = removing = false;
+      arrange();
+      if (fighting) { actions.begin(); }
+      return true;
+    },
     layout(width: number, height: number, scale: number) {
       const zoom = touchZoom(width, height, scale);
       form = shapeOf(width, height, scale);

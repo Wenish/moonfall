@@ -55,6 +55,8 @@ export const PlayState = schema({
   look: t.string().default(""),
   round: t.uint8(),
   action: t.boolean().default(false),
+  /** Who of two it was in The Long Night, or "". */
+  by: t.string().default(""),
   /** The card of the monster it was aimed at, or "". */
   onto: t.string().default(""),
   /** Its target was gone when it was its turn on the chain. */
@@ -115,6 +117,9 @@ export const CafeState = schema({
   winner: t.int8().default(-1),
   winMoon: t.int8().default(-1),
   sides: t.array(SideState),
+  /** The Long Night for two: who waits, with a name of "" when there's nobody, and which of them is at `sides[0]`. See `Match.partner`. */
+  partner: SideState,
+  lead: t.uint8().default(0),
   moons: t.array(MoonState),
   monsters: t.map(MonsterState),
   showdown: ShowdownState,

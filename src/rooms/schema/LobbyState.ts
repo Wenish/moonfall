@@ -70,6 +70,14 @@ export const NightState = schema({
 }, "NightState");
 export type NightState = SchemaType<typeof NightState>;
 
+/** Someone who looks for a partner for The Long Night, by their session id. */
+export const SeekerState = schema({
+  name: t.string().default(""),
+  planet: t.string().default(""),
+  level: t.uint8().default(0),
+}, "SeekerState");
+export type SeekerState = SchemaType<typeof SeekerState>;
+
 export type TableStatus = "free" | "waiting" | "playing";
 
 export const TableState = schema({
@@ -96,6 +104,7 @@ export const LobbyState = schema({
   litter: t.map(LitterState),
   /** By the id of the room. */
   nights: t.map(NightState),
+  seekers: t.map(SeekerState),
   robot: t.ref(RobotState),
   /** This server can sign people in with Discord. */
   discord: t.boolean().default(false),

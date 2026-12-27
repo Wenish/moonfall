@@ -45,11 +45,11 @@ describe("runs of The Long Night, saved", () => {
     await startNight(player, BEGIN);
     const first = await openNight(player, ""), second = await openNight(player, "");
     for (const { run } of [first, second]) { run.crew[0].tasks = []; travel(run, roads(run)[0]); }
-    await assert.rejects(saveNight([player], "Mochi", first.run, first.step, [endFight(first.run, true, 0)]), GoesOnElsewhere);
+    await assert.rejects(saveNight([{ player, step: first.step }], "Mochi", first.run, [endFight(first.run, true, 0)]), GoesOnElsewhere);
     assert.strictEqual((await loadProfile(player)).coins, 0);
     const won = endFight(second.run, true, 0);
-    assert.deepStrictEqual(await saveNight([player], "Mochi", second.run, second.step, [won]), [[{ coins: 10, firstBoss: 0, booster: false }]]);
-    await assert.rejects(saveNight([player], "Mochi", second.run, second.step, [won]), GoesOnElsewhere, "the same save twice");
+    assert.deepStrictEqual(await saveNight([{ player, step: second.step }], "Mochi", second.run, [won]), [[{ coins: 10, firstBoss: 0, booster: false }]]);
+    await assert.rejects(saveNight([{ player, step: second.step }], "Mochi", second.run, [won]), GoesOnElsewhere, "the same save twice");
     assert.strictEqual((await loadProfile(player)).coins, 10);
   });
 
@@ -63,7 +63,7 @@ describe("runs of The Long Night, saved", () => {
     const end = async (player: string, fights: number, { run, step } = runs[0]) => {
       run.won.fight = fights;
       run.over = "lost";
-      await saveNight([player], player === ana ? "Ana" : "Ben", run, step, []);
+      await saveNight([{ player, step: step }], player === ana ? "Ana" : "Ben", run, []);
     };
     await end(ana, 2, runs[0]);
     await end(ben, 5, runs[1]);
@@ -118,7 +118,7 @@ describe("NightRoom", () => {
   /** Someone on the floor, with what they were told last. */
   async function enter(key: string) {
     const lobby = await colyseus.sdk.joinOrCreate("lobby", { key }) as any, told: Record<string, any> = {};
-    for (const type of ["profile", "seat", "refused", "night"]) { lobby.onMessage(type, (data: any) => { told[type] = data; }); }
+    for (const type of ["profile", "seat", "nightSeat", "refused", "denied", "night"]) { lobby.onMessage(type, (data: any) => { told[type] = data; }); }
     lobby.onMessage("*", () => {});
     return { lobby, told };
   }
@@ -127,8 +127,12 @@ describe("NightRoom", () => {
     delete told.seat;
     lobby.send(how, { ticket: 1, ...data });
     await until("a seat is given", () => told.seat);
-    const joined = await colyseus.sdk.consumeSeatReservation<any>(told.seat.reservation);
-    const got: { run?: RunView; paid: any[]; refused: string[]; hand?: any; all: string[] } = { paid: [], refused: [], all: [] };
+    return sit(told.seat.reservation);
+  }
+  async function sit(reservation: any) {
+    const joined = await colyseus.sdk.consumeSeatReservation<any>(reservation);
+    const got: { run?: RunView; paid: any[]; refused: string[]; hand?: any; all: string[]; parted?: string } = { paid: [], refused: [], all: [] };
+    joined.onMessage("parted", (name: any) => { got.parted = name; });
     joined.onMessage("run", (run: any) => { got.run = run; got.all.push(JSON.stringify(run)); });
     joined.onMessage("paid", (paid: any) => { got.paid.push(paid); });
     joined.onMessage("refused", (reason: any) => { got.refused.push(reason); });
@@ -140,6 +144,16 @@ describe("NightRoom", () => {
     room.pace = 0.02;
     return { joined, got, room };
   }
+  /** Two who found each other at the airlock. */
+  async function together(name: string) {
+    const ana = await enter(`${name}-who-looks-for-company`), ben = await enter(`${name}-who-comes-along`);
+    ana.lobby.send("nightSeek", BEGIN);
+    await until("the café knows", () => ben.lobby.state.seekers?.size === 1);
+    const one = go(ben.lobby, ben.told, { partner: ana.lobby.sessionId, planet: "vitrix", card: LENT.vitrix }, "nightJoin");
+    await until("both get a seat", () => ana.told.nightSeat);
+    return { ana: { ...ana, ...await sit(ana.told.nightSeat.reservation) }, ben: { ...ben, ...await one } };
+  }
+
   /** Makes the fight end with this turn: the player takes a moon for the last point, or the dark takes the last Light. */
   async function finish(room: NightRoom, joined: any, win = true) {
     await until("it's the player's move", () => room.state.phase === "playing" && activeSeat(room.match) === 0);
@@ -286,6 +300,72 @@ describe("NightRoom", () => {
     watcher.joined.onLeave(() => { gone = true; });
     await joined.leave();
     await until("it's over for both", () => gone && ben.lobby.state.nights.size === 0);
+  });
+
+  it("is for two who found each other at the airlock: they agree on the way, take turns, and both get paid", async () => {
+    const { ana, ben } = await together("a-pair"), { room } = ana, players = await Promise.all([ana, ben].map(({ lobby }, i) => playerOf(`a-pair-${["who-looks-for-company", "who-comes-along"][i]}`)));
+    assert.deepStrictEqual([ana.got.run.seat, ben.got.run.seat, ana.got.run.crew.length, ana.got.run.names], [0, 1, 2, ben.got.run.names]);
+    assert.notStrictEqual(ana.got.run.names[0], ana.got.run.names[1]);
+    await until("nobody looks for a partner anymore", () => ben.lobby.state.seekers.size === 0 && ben.lobby.state.guests.get(ana.lobby.sessionId).away);
+    assert.deepStrictEqual([ana.got.run.task.kind, ben.got.run.task], ["charm", null]);
+    ben.joined.send("decide", { pick: 0 });
+    ana.joined.send("decide", { pick: 0 });
+    await until("the charm is there", () => ben.got.run.charms.length === 1 && ben.got.refused.length === 1);
+    const lanes = ana.got.run.roads;
+    assert.ok(lanes.length > 1);
+    ana.joined.send("travel", { lane: lanes[0] });
+    ben.joined.send("travel", { lane: lanes[1] });
+    await until("both see what the other wants", () => [ana, ben].every(({ got }) => got.run.votes.join() === `${lanes[0]},${lanes[1]}`));
+    assert.strictEqual(room.state.phase, "travelling");
+    await until("the first of them decides", () => room.run.foe && ana.got.hand?.cards.length && ben.got.hand?.cards.length);
+    assert.deepStrictEqual(room.run.way, [lanes[0]]);
+
+    const ids = (who: typeof ana) => who.got.hand.cards.map(({ id }: any) => id), shown = () => [ana.joined.state.sides[0].name, ana.joined.state.partner.name];
+    assert.ok(ids(ana).every((id: number) => !ids(ben).includes(id)), "each has their own hand");
+    assert.deepStrictEqual(shown(), ana.got.run.names);
+    ben.joined.send("endTurn");
+    ana.joined.send("endTurn");
+    await until("it's the other's turn", () => room.match.round === 2 && room.match.turn === 0 && ana.joined.state.phase === "playing" && ana.joined.state.lead === 1);
+    assert.deepStrictEqual(shown(), [...ana.got.run.names].reverse());
+    ana.joined.send("endTurn");
+    await until("the hands are there", () => ben.got.hand.cards.length >= 6 && ana.got.hand.cards.length >= 6);
+    await finish(room, ben.joined);
+    await until("both are paid", () => ana.got.paid.length === 1 && ben.got.paid.length === 1);
+    for (const { got } of [ana, ben]) { assert.deepStrictEqual([got.paid[0].rewards[0].coins, got.paid[0].profile.coins], [10, 210]); }
+    await until("both pick a card", () => ana.got.run.task?.kind === "cards" && ben.got.run.task?.kind === "cards");
+    assert.notDeepStrictEqual(ana.got.run.task, ben.got.run.task);
+    ana.joined.send("decide", { pick: 0 });
+    await until("one is through", () => ana.got.run.task === null && ben.got.run.crew[0].busy === 0);
+    assert.deepStrictEqual(ana.got.run.roads, [], "they wait for the other");
+    assert.ok([...ana.got.all, ...ben.got.all].every((text) => !text.includes(`${room.run.seed}`) && players.every((player) => !text.includes(player))));
+  });
+
+  it("goes on alone for both when one of two leaves in the middle of a fight", async () => {
+    const { ana, ben } = await together("parting"), { room } = ana, [annes, bens] = await Promise.all(["who-looks-for-company", "who-comes-along"].map((who) => playerOf(`parting-${who}`)));
+    ana.joined.send("decide", { pick: 0 });
+    await until("there are ways", () => ben.got.run.roads.length);
+    for (const { joined, got } of [ana, ben]) { joined.send("travel", { lane: got.run.roads[0] }); }
+    await until("the fight begins", () => room.state.phase === "playing" && ben.got.hand?.cards.length);
+    assert.strictEqual(room.match.sides[0].goal, 4);
+    await ana.joined.leave();
+    await until("the other knows", () => ben.got.parted && ben.got.run.crew.length === 1 && ben.joined.state.partner.name === "");
+    assert.deepStrictEqual([ben.got.run.seat, ben.got.run.crew[0].planets[0], room.match.sides[0].goal], [0, "vitrix", 3]);
+    assert.strictEqual(ben.joined.state.sides[0].name, ben.got.run.names[0]);
+    await finish(room, ben.joined);
+    await until("it's paid", () => ben.got.paid.length === 1);
+    await until("the map is back", () => ben.got.run.task?.kind === "cards");
+    await until("both have a run of their own", async () => (await loadNight(bens, "two"))?.foe === "" && !!(await loadNight(annes, "two"))?.foe);
+    assert.strictEqual((await loadNight(annes, "two")).crew[0].planets[0], "cindra");
+    assert.strictEqual(await loadNight(annes, ""), null, "it's not in the way of a run alone");
+    ana.lobby.send("stand");
+    ana.lobby.send("nightSeek", BEGIN);
+    await until("that has to end first", () => ana.told.denied);
+    const later = await go(ana.lobby, ana.told, { goOn: true, two: true });
+    assert.deepStrictEqual([later.got.run.crew.length, later.got.run.restarts, later.room.match.sides[0].goal], [1, 1, 3]);
+    await later.joined.leave();
+    ana.lobby.send("stand");
+    ana.lobby.send("nightOver", { two: true });
+    await until("it's over", () => ana.told.night && !ana.told.night.two);
   });
 
   it("closes a room whose run was opened in another window", async () => {

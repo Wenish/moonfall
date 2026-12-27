@@ -9,7 +9,7 @@ import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, MOONS, RECONNECT_SE
 import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
 import {
   act, activeSeat, clash, createMatch, finishTurn, mayRespond, startTurn, whyNot,
-  type Action, type ChainItem, type GameEvent, type Match,
+  type Action, type ChainItem, type GameEvent, type Match, type Side,
 } from "../shared/rules.js";
 
 /** A showdown never leaves less than this to finish the turn. */
@@ -31,6 +31,13 @@ function choosePlanets(picked: unknown): PlanetId[] {
 
 const isId = (value: unknown): value is number => Number.isInteger(value);
 
+/** What someone is called: anyone can ask for a dessert, but a Discord name, `own`, only for its owner. */
+export function allowedName(name: unknown, own: string | null, taken = ""): string {
+  const names = GUEST_NAMES.filter((other) => other !== taken);
+  const allowed = names.includes(name as string) || (own && typeof name === "string" && name !== taken && isNameOf(own, name));
+  return allowed ? name as string : own ? uniqueName(own, [taken]) : shuffle(names)[0];
+}
+
 /** Copies only the known fields of an action, or returns null when it isn't one. */
 function readAction(data: any): Action | null {
   if (data?.type === "move" && isId(data.monster) && isId(data.to)) {
@@ -49,6 +56,16 @@ function readAction(data: any): Action | null {
     };
   }
   return null;
+}
+
+/** Copies what everyone may know of a side. */
+function showSide(state: SideState, side: Side) {
+  const { energy, score, goal, lost, spent, tricks, brewed, echo } = side, lists = { planets: side.planets, energies: side.energies, pile: [...side.pile].sort((a, b) => a - b), charms: side.charms, polished: side.polished };
+  for (const [key, now] of Object.entries(lists)) {
+    const list = state[key as "charms"];
+    if (list.join() !== now.join()) { list.clear(); list.push(...now as string[]); }
+  }
+  Object.assign(state, { energy, score, goal, lost, spent, tricks, brewed, echo, hand: side.hand.length, deck: side.deck.length });
 }
 
 /**
@@ -99,7 +116,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     ready: (client: Client) => { this.sendDeck(client); this.sendHand(client); },
     act: (client: Client, data: unknown) => {
       const action = readAction(data);
-      const seat = this.seats.indexOf(client.sessionId);
+      const seat = this.seatFor(client);
       if (!action || !this.canAct(seat)) { return; }
       const reason = whyNot(this.match, seat, action);
       if (reason) { return client.send("refused", reason); }
@@ -107,7 +124,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       this.perform(seat, action);
     },
     endTurn: (client: Client) => {
-      if (this.canAct(this.seats.indexOf(client.sessionId)) && !this.match.showdown) { this.resolveTurn(); }
+      if (this.canAct(this.seatFor(client)) && !this.match.showdown) { this.resolveTurn(); }
     },
     /** While waiting for an opponent: `bot: false` keeps bots away until a player comes, `bot: true` asks one over right now. */
     wait: (client: Client, data: any) => {
@@ -130,6 +147,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   };
   messages = this.matchMessages;
 
+  /** The seat someone can act for, or -1. */
+  protected seatFor(client: Client) { return this.seats.indexOf(client.sessionId); }
+
   /** Played at a table in someone's room, not in the café. */
   atHome = false;
 
@@ -146,15 +166,12 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     if (options?.spectate && this.match) { return; }
     const player = typeof options?.player === "string" ? options.player : "";
     const own = player ? await discordName(player) : null;
+    // someone else can have sat down while that was read
     const seat = this.seats.indexOf("");
     this.seats[seat] = client.sessionId;
     this.players[seat] = player;
     const side = this.state.sides[seat];
-    const taken = this.state.sides[1 - seat].name;
-    const names = GUEST_NAMES.filter((name) => name !== taken);
-    // anyone can ask for a dessert, but a Discord name only for its owner
-    const allowed = names.includes(options?.name) || (own && typeof options?.name === "string" && options.name !== taken && isNameOf(own, options.name));
-    side.name = allowed ? options.name : own ? uniqueName(own, [taken]) : shuffle(names)[0];
+    side.name = allowedName(options?.name, own, this.state.sides[1 - seat].name);
     side.bot = false;
     side.connected = true;
     side.planets.clear();
@@ -276,13 +293,6 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.actions = [0, 0];
     this.state.plays.clear();
     this.match = match;
-    this.match.sides.forEach(({ planets, energies }, seat) => {
-      const side = this.state.sides[seat];
-      side.planets.clear();
-      side.planets.push(...planets);
-      side.energies.clear();
-      side.energies.push(...energies);
-    });
     for (const client of this.clients) { this.sendDeck(client); }
     this.beginTurn();
   }
@@ -441,7 +451,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   }
 
   /** In order, so it doesn't tell what comes next. */
-  private sendDeck(client: Client) {
+  protected sendDeck(client: Client) {
     const seat = this.seats.indexOf(client.sessionId);
     if (seat !== -1 && this.match) { client.send("deck", [...this.decks[seat]].sort()); }
   }
@@ -459,7 +469,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     for (const event of events) {
       if (event.type === "play" || event.type === "activate") {
         const { type, seat, card, look = "" } = event, target = type === "play" ? event.monster : event.target;
-        plays.push(new PlayState({ seat, card, look, round: this.match.round, action: type === "activate", onto: monsters.get(String(target))?.card ?? "" }));
+        plays.push(new PlayState({ seat, card, look, round: this.match.round, action: type === "activate", onto: monsters.get(String(target))?.card ?? "", by: this.match.partner && seat === 0 ? this.state.sides[0].name : "" }));
       } else if (event.type === "resolve" && event.fizzled) {
         const play = [...plays].reverse().find(({ seat, card, lost }) => seat === event.seat && card === event.card && !lost);
         if (play) { play.lost = true; }
@@ -468,7 +478,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   }
 
   /** Copies the match into the synchronized state, and tells clients what happened. */
-  private publish(events: GameEvent[]) {
+  protected publish(events: GameEvent[]) {
     const { match, state } = this;
     this.log(events);
     state.round = match.round;
@@ -479,17 +489,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     state.winMoon = match.winMoon;
     state.cast = match.cast;
     state.dark = match.dark;
-    match.sides.forEach((side, seat) => {
-      const { energy, score, goal, lost, spent, tricks, brewed, echo } = side;
-      const pile = [...side.pile].sort((a, b) => a - b);
-      const shown = state.sides[seat].pile;
-      if (shown.join() !== pile.join()) { shown.clear(); shown.push(...pile); }
-      for (const key of ["charms", "polished"] as const) {
-        const list = state.sides[seat][key];
-        if (list.join() !== side[key].join()) { list.clear(); list.push(...side[key]); }
-      }
-      Object.assign(state.sides[seat], { energy, score, goal, lost, spent, tricks, brewed, echo, hand: side.hand.length, deck: side.deck.length });
-    });
+    match.sides.forEach((side, seat) => showSide(state.sides[seat], side));
+    if (match.partner) { showSide(state.partner, match.partner); }
     match.moons.forEach((moon, i) => Object.assign(state.moons[i], moon));
     const alive = new Set(match.monsters.map((m) => String(m.id)));
     for (const id of [...state.monsters.keys()]) {

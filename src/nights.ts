@@ -1,8 +1,8 @@
 import { randomInt } from "node:crypto";
-import { updateProfile, updateProfiles } from "./profiles.js";
+import { loadProfile, updateProfile, updateProfiles } from "./profiles.js";
 import { finishStep, isPlanet, type Profile } from "./shared/collection.js";
 import { lookOf } from "./shared/grading.js";
-import { BOARD, LENT, LEVELS, canBring, createRun, isRun, payNight, planetOfDay, scoreOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
+import { BOARD, LENT, LEVELS, PAIR, canBring, createRun, isRun, leaveRun, payNight, planetOfDay, scoreOf, slotOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
 import { atomically, db, type Db, type Saving } from "./storage.js";
 import type { PlanetId } from "./shared/cards.js";
 import type { Prisma } from "./generated/prisma/client.js";
@@ -11,10 +11,16 @@ import type { Prisma } from "./generated/prisma/client.js";
  * The runs of The Long Night. Each player has one, and one more for the daily run. A run is only ever open in one room: opening it and
  * every save make `step` go up, and who saves with an old step is told that it goes on elsewhere. That's also why no fight is ever paid
  * twice: its coins and the run after it are saved together, or not at all.
+ *
+ * Of a run for two each of them has a copy, which are saved together. Opened from the airlock it goes on alone. The `day` is `PAIR` there.
  */
 
-/** Someone opened the run in another window. */
-export class GoesOnElsewhere extends Error {}
+/** Someone opened the run in another window: `player` did. */
+export class GoesOnElsewhere extends Error {
+  constructor(readonly player: string) { super(); }
+}
+/** Who's on a run, and the step of their copy, which goes up as it's saved. */
+export interface Saver { player: string; step: number; }
 
 /** The date in UTC, by which daily runs and the first boss of a day go. */
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -27,7 +33,9 @@ const json = (run: Run) => run as unknown as Prisma.InputJsonObject;
 /** A run that isn't over, or null. */
 export async function loadNight(player: string, day: string, from: Db = db): Promise<Run | null> {
   const run = (await from.night.findUnique({ where: { player_day: { player, day } } }))?.run as unknown;
-  return isRun(run) && !run.over ? run : null;
+  if (!isRun(run) || run.over) { return null; }
+  if (run.crew.length > 1) { leaveRun(run, 1 - (run.self ?? 0)); }
+  return run;
 }
 
 /** The seed of a day, the same for everyone. */
@@ -48,6 +56,47 @@ function ownCard(profile: Profile, planet: PlanetId, { card, copy }: Start): { c
   return own ? { card, look: lookOf(own) } : "You don't have that card anymore";
 }
 
+/** Why someone can't go to this planet with this card, or what they bring along. */
+function equip(profile: Profile, data: Start): string | { planet: PlanetId; own: { card: string; look: string } } {
+  if (!isPlanet(data.planet)) { return "Pick a planet"; }
+  const own = ownCard(profile, data.planet, data);
+  return typeof own === "string" ? own : { planet: data.planet, own };
+}
+const isOpen = (profile: Profile, level: unknown): level is number => Number.isInteger(level) && (level as number) >= 0 && (level as number) <= Math.min(LEVELS, profile.night.level);
+async function write(saving: Saving, player: string, run: Run) {
+  const what = { run: json(run), used: new Date() }, day = slotOf(run);
+  await saving.db.night.upsert({ where: { player_day: { player, day } }, create: { player, day, ...what }, update: { ...what, step: { increment: 1 } } });
+}
+
+/** Whether someone can look for a partner with this, or why not. */
+export async function mayPair(player: string, data: Start): Promise<string | null> {
+  const profile = await loadProfile(player);
+  if (await loadNight(player, PAIR)) { return "Your last run for two still waits for you"; }
+  if (!isOpen(profile, data.level ?? 0)) { return "That level isn't open yet"; }
+  const things = equip(profile, data);
+  return typeof things === "string" ? things : null;
+}
+/** Begins a run for two, on a level that the first of them has opened. Returns whose fault it is when it can't. */
+export function startPair(players: [string, string], data: [Start, Start]): Promise<{ savers?: Saver[]; run?: Run; reason?: string; who?: number }> {
+  return updateProfiles(players, async (profiles, saving) => {
+    const crew: { planet: PlanetId; own: { card: string; look: string } }[] = [], { level = 0 } = data[0];
+    for (const [who, player] of players.entries()) {
+      if (await loadNight(player, PAIR, saving.db)) { return { who, reason: "Your last run for two still waits for you" }; }
+      const things = equip(profiles[who], data[who]);
+      if (typeof things === "string") { return { who, reason: things }; }
+      crew.push(things);
+    }
+    if (!isOpen(profiles[0], level)) { return { who: 0, reason: "That level isn't open yet" }; }
+    const run = createRun({ seed: randomInt(2 ** 31 - 1), level, crew }), savers: Saver[] = [];
+    for (const [self, player] of players.entries()) {
+      finishStep(profiles[self], "night");
+      await write(saving, player, { ...run, self });
+      savers.push({ player, step: (await saving.db.night.findUnique({ where: { player_day: { player, day: PAIR } } })).step });
+    }
+    return { run, savers };
+  });
+}
+
 /** Begins a run and returns its day, or why not in `reason`. Nothing of it is in the profile. */
 export function startNight(player: string, data: Start): Promise<{ day?: string; reason?: string }> {
   return updateProfile(player, async (profile, saving) => {
@@ -58,18 +107,15 @@ export function startNight(player: string, data: Start): Promise<{ day?: string;
       const seed = await seedOf(day, saving.db);
       run = createRun({ seed, day, crew: [{ planet: planetOfDay(seed) }] });
       // what's left of earlier days can't be played on
-      await saving.db.night.deleteMany({ where: { player, day: { notIn: ["", day] } } });
+      await saving.db.night.deleteMany({ where: { player, day: { notIn: ["", PAIR, day] } } });
     } else {
-      const { planet, level = 0 } = data;
-      if (!isPlanet(planet)) { return { reason: "Pick a planet" }; }
-      if (!Number.isInteger(level) || (level as number) < 0 || (level as number) > Math.min(LEVELS, profile.night.level)) { return { reason: "That level isn't open yet" }; }
-      const own = ownCard(profile, planet, data);
-      if (typeof own === "string") { return { reason: own }; }
-      run = createRun({ seed: randomInt(2 ** 31 - 1), level: level as number, crew: [{ planet, own }] });
+      const { level = 0 } = data, things = equip(profile, data);
+      if (typeof things === "string") { return { reason: things }; }
+      if (!isOpen(profile, level)) { return { reason: "That level isn't open yet" }; }
+      run = createRun({ seed: randomInt(2 ** 31 - 1), level, crew: [things] });
     }
     finishStep(profile, "night");
-    const what = { run: json(run), used: new Date() };
-    await saving.db.night.upsert({ where: { player_day: { player, day } }, create: { player, day, ...what }, update: { ...what, step: { increment: 1 } } });
+    await write(saving, player, run);
     return { day };
   });
 }
@@ -92,21 +138,24 @@ async function postScore({ db: to }: Saving, player: string, name: string, run: 
 }
 
 /**
- * Saves a run under the first of its players, together with the fights that weren't paid yet, which all of them get.
+ * Saves a run for all who are on it, in the order of its `crew`, together with the fights that weren't paid yet, which each of them gets.
  * Returns what each player got for each fight.
  */
-export async function saveNight(players: string[], name: string, run: Run, step: number, won: Won[]): Promise<NightReward[][]> {
-  const [player] = players, { day } = run;
+export async function saveNight(savers: Saver[], name: string, run: Run, won: Won[]): Promise<NightReward[][]> {
+  const players = savers.map(({ player }) => player), day = slotOf(run);
   const save = async (saving: Saving) => {
-    const { count } = await saving.db.night.updateMany({ where: { player, day, step }, data: { run: json(run), step: step + 1, used: new Date() } });
-    if (!count) { throw new GoesOnElsewhere(); }
-    if (run.over && day) { await postScore(saving, player, name, run); }
+    for (const [self, { player, step }] of savers.entries()) {
+      const { count } = await saving.db.night.updateMany({ where: { player, day, step }, data: { run: json(savers.length > 1 ? { ...run, self } : run), step: step + 1, used: new Date() } });
+      if (!count) { throw new GoesOnElsewhere(player); }
+    }
+    if (run.over && run.day) { await postScore(saving, players[0], name, run); }
   };
-  if (!won.length) { await atomically([player], save); return []; }
-  return updateProfiles(players, async (profiles, saving) => {
+  const rewards = won.length ? await updateProfiles(players, async (profiles, saving) => {
     await save(saving);
     return profiles.map((profile) => won.map((fight) => payNight(profile, run, fight, today())));
-  });
+  }) : await atomically(players, save).then((): NightReward[][] => []);
+  for (const saver of savers) { saver.step++; }
+  return rewards;
 }
 
 /** Ends a run where it is. What it earned was paid already. */
@@ -116,7 +165,7 @@ export function giveUp(player: string, day: string, name: string): Promise<boole
     if (!run) { return false; }
     run.over = "lost";
     await saving.db.night.update({ where: { player_day: { player, day } }, data: { run: json(run), step: { increment: 1 } } });
-    if (day) { await postScore(saving, player, name, run); }
+    if (run.day) { await postScore(saving, player, name, run); }
     return true;
   });
 }

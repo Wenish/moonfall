@@ -552,7 +552,8 @@ export function createLobby(view: View3D, floorTexture: Texture) {
       place(coffeeNote, COFFEE.x, 1.8, -3);
       liftNote.text = target?.kind === "lift" ? "" : "Lift: rooms and furniture";
       place(liftNote, landing + 0.2, 2.2, CAFE_LIFT.z - 0.35);
-      gateNote.text = target?.kind === "gate" ? "" : "The Long Night";
+      const seekers = [...state?.seekers?.values() ?? []].map(({ name }) => name);
+      gateNote.text = target?.kind === "gate" && !seekers.length ? "" : `The Long Night${seekers.length === 1 ? `\n${seekers[0]} looks for a partner` : seekers.length ? `\n${seekers.length} guests look for a partner` : ""}`;
       place(gateNote, pier - 0.2, 2.35, GATE.z - 0.35);
     },
 

@@ -19,12 +19,22 @@ export interface GateActions {
   ask(): void;
   go(order: NightOrder): void;
   watch(id: string): void;
-  giveUp(daily: boolean): void;
+  /** Looks for a partner with this, or with null not any more. */
+  seek(start: NightStart | null): void;
+  /** Sets out with who looks for one, by their id. */
+  join(partner: string, start: NightStart): void;
+  giveUp(which: Waiting): void;
   remember(choice: NightChoice): void;
 }
 
 /** A run that's being played, as the café knows it. */
 export interface Underway { id: string; name: string; level: number; daily: boolean; stop: number; light: number; most: number; foe: string; }
+
+/** Someone who looks for a partner. */
+export interface Seeker { id: string; name: string; planet: string; level: number; own: boolean; }
+type NightStart = Extract<NightOrder, { planet: PlanetId }>;
+/** Which of their runs: alone, today's or the one that began for two. */
+type Waiting = "run" | "daily" | "two";
 
 const COLUMN = 420, GAP = 28, EDGE = 24;
 /** How many runs to watch are on a page. */
@@ -34,12 +44,12 @@ const STOPS = ["First stop", "Second stop", "The Far Moon"];
 
 /** What opens at the airlock: how to set out into The Long Night, the run that waits there, and the daily run with its board. */
 export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoice | undefined, actions: GateActions) {
-  const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container() }, { start, cards, watch } = pages, tabs = new Container();
-  sheet.box.addChild(start, cards, watch, tabs);
-  let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0;
+  const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container(), two: new Container() }, { start, cards, watch, two } = pages, tabs = new Container();
+  sheet.box.addChild(start, cards, watch, two, tabs);
+  let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], seekers: Seeker[] = [], cameFrom: "start" | "two" = "start", news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0;
   const choice: NightChoice = saved && saved.planet in PLANETS ? { ...saved } : { planet: PLANET_IDS[Math.floor(Math.random() * PLANET_IDS.length)], level: 0 };
   /** Which run is about to be given up, and for how long that button asks again. */
-  let armed: "" | "run" | "daily" = "", waits = 0;
+  let armed: "" | Waiting = "", waits = 0;
 
   const empty = (each: Container) => { for (const child of each.removeChildren()) { child.destroy({ children: true }); } };
   function write(parent: Container, text: string, size: number, x: number, y: number, { most = 0, wrap = 0, fill = COLORS.text as number, anchor = 0, bold = size > 17 } = {}) {
@@ -75,9 +85,9 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
   const highest = () => Math.min(LEVELS, profile?.night.level ?? 0);
   const set = (change: Partial<NightChoice>) => { Object.assign(choice, change); actions.remember({ ...choice }); draw(); };
 
-  function giveUp(parent: Container, kind: "run" | "daily", x: number, y: number) {
+  function giveUp(parent: Container, kind: Waiting, x: number, y: number) {
     const button = new Button(armed === kind ? "Sure?" : "Give up", 122, 54, "quiet", () => {
-      if (armed === kind) { armed = ""; actions.giveUp(kind === "daily"); } else { armed = kind; waits = 3; }
+      if (armed === kind) { armed = ""; actions.giveUp(kind); } else { armed = kind; waits = 3; }
       draw();
     });
     button.position.set(x, y);
@@ -104,7 +114,8 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     TOP = stacked && page !== "cards" ? 122 : 66;
     if (page === "cards") { return; }
     let x = stacked ? EDGE : 236;
-    for (const [id, name] of [["start", "Set out"], ["watch", underway.length ? `Watch · ${underway.length}` : "Watch"]] as const) {
+    const others = seekers.filter(({ own }) => !own).length;
+    for (const [id, name] of [["start", "Alone"], ["two", others ? `For two · ${others}` : "For two"], ["watch", underway.length ? `Watch · ${underway.length}` : "Watch"]] as const) {
       const words = label(name, 17, { fontWeight: "800" }), w = Math.ceil(words.width) + 32, node = press(tabs, x, stacked ? 64 : 13, w, 42, page === id ? COLORS.lamp : null, () => { page = id; turned = 0; draw(); });
       words.anchor.set(0.5);
       words.position.set(w / 2, 21);
@@ -146,6 +157,107 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     parent.addChild(before, after);
   }
 
+  function primary(parent: Container, text: string, x: number, y: number, w: number, act: () => void, enabled = true) {
+    begin = act;
+    main = new Button("", w, 58, "primary", act);
+    main.set(text, enabled);
+    main.position.set(x, y);
+    parent.addChild(main);
+  }
+  /** What they'd set out with. */
+  function chosen(): NightStart { const { card, copy } = bring(); return { planet: choice.planet, card, copy: copy?.id ?? -1, level: choice.level }; }
+
+  /** Where they start, which card comes along and on which level. Returns how far down it goes. */
+  function equipment(left: Container, y: number): number {
+    const wide = (COLUMN - 10) / 2, { card, copy } = bring();
+    PLANET_IDS.forEach((id, i) => {
+      const node = press(left, (i % 2) * (wide + 10), y + Math.floor(i / 2) * 82, wide, 72, id === choice.planet ? PLANETS[id].color : null, () => set({ planet: id }));
+      const ball = new Graphics();
+      drawPlanet(ball, id, 28, 36, 13, 2.2);
+      node.addChild(ball);
+      write(node, PLANETS[id].name, 18, 54, 18, { most: wide - 64 });
+      write(node, PLANETS[id].style, 13, 54, 30, { wrap: wide - 58, fill: COLORS.muted });
+    });
+    y += 172;
+    // the one card of their own
+    const own = press(left, 0, y, COLUMN, 138, null, () => { if (choices(choice.planet).length) { cameFrom = page === "two" ? "two" : "start"; page = "cards"; turned = 0; draw(); } });
+    const view = art.view(card, copy ? readLook(lookOf(copy)) : undefined), scale = (copy?.graded ? 104 : 120) / CARD_HEIGHT;
+    view.scale.set(scale);
+    view.position.set(58, 69);
+    own.addChild(view);
+    write(own, copy ? "Your card comes along" : "You can borrow this one", 14, 116, 20, { fill: COLORS.lamp });
+    write(own, CARDS[card].name, 19, 116, 42, { most: COLUMN - 230 });
+    const words = write(own, CARDS[card].effect ? effectText(CARDS[card].effect, term) : explainText(CARDS[card]), 14, 116, 56, { wrap: COLUMN - 132, fill: COLORS.muted });
+    if (words.height > 74) { words.scale.set(74 / words.height); }
+    if (copy) { write(own, "Change", 15, COLUMN - 16, 30, { fill: COLORS.violet, anchor: 1, bold: true }); }
+    y += 148;
+    const open = highest(), level = choice.level = Math.min(choice.level, open);
+    if (open) {
+      const down = new Button("‹", 46, 46, "quiet", () => set({ level: choice.level - 1 })), up = new Button("›", 46, 46, "quiet", () => set({ level: choice.level + 1 }));
+      down.set("‹", level > 0);
+      up.set("›", level < open);
+      up.position.set(150, y);
+      down.y = y;
+      left.addChild(down, up);
+      const name = write(left, `Level ${level}`, 18, 98, y + 23, { anchor: 0.5 });
+      tooltip.attach(name, () => level ? { title: `Level ${level}`, text: LEVEL_RULES.slice(0, level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : { title: "Level 0", text: "The night as it is." }, true);
+      const beaten = profile?.night.beaten.includes(level);
+      const about = write(left, `${level ? LEVEL_RULES[level - 1] : "The night as it is"}${beaten ? "" : "\nThe first win brings a free booster"}`, 14, 210, y + 4, { wrap: COLUMN - 210, fill: COLORS.muted });
+      about.scale.set(Math.min(1, 46 / about.height));
+    } else {
+      write(left, "The first run you win brings a free booster and opens level 1: a darker night, with a rule of its own.", 14, 0, y + 4, { wrap: COLUMN, fill: COLORS.muted });
+    }
+    y += 58;
+    return y;
+  }
+
+  /** Looking for a partner, and who else does. */
+  function drawTwo() {
+    const stacked = sheet.shape() === "tall", left = new Container({ x: EDGE, y: TOP }), right = new Container(), own = seekers.some((one) => one.own), others = seekers.filter((one) => !one.own);
+    two.addChild(left, right);
+    let y = write(left, "Set out with another guest. You share the Light, the charms and the table, and take turns against stronger enemies. Each of you has a deck of your own, and gets all the coins.", 16, 0, 0, { wrap: COLUMN, fill: COLORS.muted }).height + 14;
+    if (news?.two) {
+      write(left, "Your last run for two waits for you", 18, 0, y + 10);
+      going(left, news.two, y + 28);
+      y += 136;
+      giveUp(left, "two", 0, y);
+      primary(left, "Go on alone", 134, y - 2, COLUMN - 134, () => actions.go({ goOn: true, two: true }));
+      y += 60;
+    } else if (own) {
+      write(left, "Looking for a partner…", 22, 0, y + 14, { fill: COLORS.lamp });
+      y += 34 + write(left, "Everyone in the café sees it at the airlock. You can close this and do something else: you set out as soon as someone comes along.", 16, 0, y + 34, { wrap: COLUMN }).height + 16;
+      const stop = new Button("Stop looking", COLUMN, 54, "quiet", () => actions.seek(null));
+      stop.y = y;
+      left.addChild(stop);
+      y += 54;
+    } else {
+      y = equipment(left, y);
+      primary(left, news ? "Look for a partner" : "One moment…", 0, y, COLUMN, () => actions.seek(chosen()), news !== null);
+      y += 58;
+    }
+    right.position.set(stacked ? EDGE : EDGE + COLUMN + GAP, stacked ? TOP + y + 26 : TOP);
+    if (stacked) { right.addChild(new Graphics().rect(0, -14, COLUMN, 1.5).fill(COLORS.line)); }
+    write(right, "They look for a partner", 21, 0, 12, { fill: COLORS.lamp });
+    const most = stacked ? 3 : 6, shown = others.slice(0, most);
+    shown.forEach(({ id, name, planet, level }, i) => {
+      const node = new Container({ y: 36 + i * 80 }), signs = tile(new Graphics(), 0, 0, COLUMN, 70, 14, null), join = new Button("Join", 96, 46, "quiet", () => actions.join(id, chosen()));
+      if (planet in PLANETS) { drawPlanet(signs, planet as PlanetId, 34, 35, 14, 2.2); }
+      node.addChild(signs);
+      write(node, name, 20, 68, 24, { most: 220 });
+      write(node, `${PLANETS[planet as PlanetId]?.name ?? ""}, level ${level}`, 14, 68, 48, { most: 220, fill: COLORS.muted });
+      join.set("Join", news !== null && !news.two);
+      join.position.set(COLUMN - 110, 12);
+      node.addChild(join);
+      right.addChild(node);
+    });
+    if (!shown.length) { write(right, "Nobody right now. Look for someone yourself, and ask around in the chat.", 16, 0, 40, { wrap: COLUMN, fill: COLORS.muted }); }
+    else if (!own && !news?.two) { write(right, "You come along with the planet and card you picked, on their level.", 14, 0, 40 + shown.length * 80, { wrap: COLUMN, fill: COLORS.muted }); }
+    const at = shown.length ? 40 + shown.length * 80 + 44 : 100, bottom = stacked ? right.y + at : TOP + Math.max(y, at);
+    if (!stacked) { right.addChild(new Graphics().rect(-GAP / 2 - 0.75, 0, 1.5, bottom - TOP).fill(COLORS.line)); }
+    sheet.resize(EDGE * 2 + (stacked ? COLUMN : COLUMN * 2 + GAP), bottom + 24);
+    sheet.title("The Long Night");
+  }
+
   function drawStart() {
     const stacked = sheet.shape() === "tall", left = new Container({ x: EDGE, y: TOP }), right = new Container();
     start.addChild(left, right);
@@ -155,59 +267,13 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
       going(left, news.run, y + 28);
       y += 136;
       giveUp(left, "run", 0, y);
-      begin = () => actions.go({ goOn: true });
-      main = new Button("Go on", COLUMN - 134, 58, "primary", begin);
-      main.position.set(134, y - 2);
-      left.addChild(main);
+      primary(left, "Go on", 134, y - 2, COLUMN - 134, () => actions.go({ goOn: true }));
       y += 60;
     } else {
-      const wide = (COLUMN - 10) / 2, { card, copy } = bring();
-      PLANET_IDS.forEach((id, i) => {
-        const node = press(left, (i % 2) * (wide + 10), y + Math.floor(i / 2) * 82, wide, 72, id === choice.planet ? PLANETS[id].color : null, () => set({ planet: id }));
-        const ball = new Graphics();
-        drawPlanet(ball, id, 28, 36, 13, 2.2);
-        node.addChild(ball);
-        write(node, PLANETS[id].name, 18, 54, 18, { most: wide - 64 });
-        write(node, PLANETS[id].style, 13, 54, 30, { wrap: wide - 58, fill: COLORS.muted });
-      });
-      y += 172;
-      // the one card of their own
-      const own = press(left, 0, y, COLUMN, 138, null, () => { if (choices(choice.planet).length) { page = "cards"; turned = 0; draw(); } });
-      const view = art.view(card, copy ? readLook(lookOf(copy)) : undefined), scale = (copy?.graded ? 104 : 120) / CARD_HEIGHT;
-      view.scale.set(scale);
-      view.position.set(58, 69);
-      own.addChild(view);
-      write(own, copy ? "Your card comes along" : "You can borrow this one", 14, 116, 20, { fill: COLORS.lamp });
-      write(own, CARDS[card].name, 19, 116, 42, { most: COLUMN - 230 });
-      const words = write(own, CARDS[card].effect ? effectText(CARDS[card].effect, term) : explainText(CARDS[card]), 14, 116, 56, { wrap: COLUMN - 132, fill: COLORS.muted });
-      if (words.height > 74) { words.scale.set(74 / words.height); }
-      if (copy) { write(own, "Change", 15, COLUMN - 16, 30, { fill: COLORS.violet, anchor: 1, bold: true }); }
-      y += 148;
-      const open = highest(), level = choice.level = Math.min(choice.level, open);
-      if (open) {
-        const down = new Button("‹", 46, 46, "quiet", () => set({ level: choice.level - 1 })), up = new Button("›", 46, 46, "quiet", () => set({ level: choice.level + 1 }));
-        down.set("‹", level > 0);
-        up.set("›", level < open);
-        up.position.set(150, y);
-        down.y = y;
-        left.addChild(down, up);
-        const name = write(left, `Level ${level}`, 18, 98, y + 23, { anchor: 0.5 });
-        tooltip.attach(name, () => level ? { title: `Level ${level}`, text: LEVEL_RULES.slice(0, level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : { title: "Level 0", text: "The night as it is." }, true);
-        const beaten = profile?.night.beaten.includes(level);
-        const about = write(left, `${level ? LEVEL_RULES[level - 1] : "The night as it is"}${beaten ? "" : "\nThe first win brings a free booster"}`, 14, 210, y + 4, { wrap: COLUMN - 210, fill: COLORS.muted });
-        about.scale.set(Math.min(1, 46 / about.height));
-      } else {
-        write(left, "The first run you win brings a free booster and opens level 1: a darker night, with a rule of its own.", 14, 0, y + 4, { wrap: COLUMN, fill: COLORS.muted });
-      }
-      y += 58;
-      begin = () => actions.go({ planet: choice.planet, card, copy: copy?.id ?? -1, level: choice.level });
-      main = new Button("", COLUMN, 58, "primary", begin);
-      main.set(news ? "Into the night" : "One moment…", news !== null);
-      main.y = y;
-      left.addChild(main);
+      y = equipment(left, y);
+      primary(left, news ? "Into the night" : "One moment…", 0, y, COLUMN, () => actions.go(chosen()), news !== null);
       y += 58;
     }
-
     // the daily run
     right.position.set(stacked ? EDGE : EDGE + COLUMN + GAP, stacked ? TOP + y + 26 : TOP);
     if (!stacked) { right.addChild(new Graphics().rect(-GAP / 2 - 0.75, 0, 1.5, 560).fill(COLORS.line)); } else { right.addChild(new Graphics().rect(0, -14, COLUMN, 1.5).fill(COLORS.line)); }
@@ -256,10 +322,10 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
       node.addChild(view);
       node.on("pointerover", () => { node.scale.set(1.05); audio.play("hover"); });
       node.on("pointerout", () => node.scale.set(1));
-      node.on("pointertap", () => { audio.play("cardFlip"); page = "start"; set({ card, copy: copy.id }); });
+      node.on("pointertap", () => { audio.play("cardFlip"); page = cameFrom; set({ card, copy: copy.id }); });
       cards.addChild(node);
     });
-    const y = TOP + 32 + down * (h + 14) + 6, back = new Button("Back", 130, 50, "quiet", () => { page = "start"; draw(); });
+    const y = TOP + 32 + down * (h + 14) + 6, back = new Button("Back", 130, 50, "quiet", () => { page = cameFrom; draw(); });
     back.position.set(EDGE, y);
     cards.addChild(back);
     if (count > 1) { turns(cards, EDGE + width, y, count); }
@@ -273,7 +339,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     main = null;
     for (const [id, each] of Object.entries(pages)) { each.visible = id === page; empty(each); }
     drawTabs();
-    ({ start: drawStart, cards: drawCards, watch: drawWatch })[page]();
+    ({ start: drawStart, cards: drawCards, watch: drawWatch, two: drawTwo })[page]();
   }
 
   return {
@@ -287,11 +353,17 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
       underway = next;
       if (page === "watch" || before !== next.length) { draw(); }
     },
+    /** Who looks for a partner right now. */
+    setSeekers(next: Seeker[]) {
+      if (JSON.stringify(next) === JSON.stringify(seekers)) { return; }
+      seekers = next;
+      if (page !== "cards") { draw(); }
+    },
     setProfile(next: OwnProfile) { profile = next; draw(); },
     /** The main button, for Space. */
     press() { if (main?.enabled) { audio.play("click"); begin(); } },
     /** Back from the cards, or away. */
-    escape() { if (page === "cards") { page = "start"; draw(); } else { sheet.close(); } },
+    escape() { if (page === "cards") { page = cameFrom; draw(); } else { sheet.close(); } },
     layout(w: number, h: number, scale: number) { const before = sheet.shape(); sheet.layout(w, h, scale); if (before !== sheet.shape()) { draw(); } },
     tick(dt: number) { if (armed && (waits -= dt) <= 0) { armed = ""; draw(); } },
   };

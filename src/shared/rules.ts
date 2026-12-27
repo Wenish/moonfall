@@ -133,6 +133,13 @@ export interface Match {
   /** Moon that gave the winning capture, or -1. */
   winMoon: number;
   sides: Side[];
+  /**
+   * The Long Night for two: the cards and energy of whoever waits. They change places with `sides[0]` before each of its turns, and share
+   * its points, charms and monsters. Null in all other matches.
+   */
+  partner: Side | null;
+  /** Which of the two plays at `sides[0]` right now, 0 without a partner. */
+  lead: number;
   moons: Moon[];
   monsters: Monster[];
   showdown: Showdown | null;
@@ -202,8 +209,7 @@ function returnSpent(match: Match, side: Side) {
   side.spent = "";
 }
 
-function draw(match: Match, seat: number): boolean {
-  const side = match.sides[seat];
+function draw(match: Match, seat: number, side = match.sides[seat]): boolean {
   const card = side.deck.pop();
   if (!card) { return false; }
   side.hand.push(offDeck(match, side, card));
@@ -222,7 +228,7 @@ export function createMatch(planets: PlanetId[][], decks: string[][], first: num
   const places = shuffled.map((cards, seat) => cards.map((_, i) => i)
     .sort((a, b) => planets[seat].indexOf(CARDS[cards[a]].planet) - planets[seat].indexOf(CARDS[cards[b]].planet) || (cards[a] < cards[b] ? 1 : -1)));
   const match: Match = {
-    round: 1, turn: first, first, sudden: false, winner: -1, winMoon: -1, nextId, monsters: [], showdown: null, cast: 0, dark: 0,
+    round: 1, turn: first, first, sudden: false, winner: -1, winMoon: -1, nextId, monsters: [], showdown: null, cast: 0, dark: 0, partner: null, lead: 0,
     sides: decks.map((deck, seat) => ({
       planets: planets[seat], deck: [...deck], hand: [] as HandCard[], looking: [] as HandCard[], lost: "", spent: "", tricks: 0, brewed: 0, echo: false, looks: looks[seat], energy: 0, score: 0, goal: WIN_SCORE,
       charms: [] as string[], polished: [] as string[], fired: [] as string[],
@@ -1812,9 +1818,29 @@ export function finishTurn(match: Match): GameEvent[] {
   return events;
 }
 
+/** What two who play together share. Whose turn it is has it. */
+const SHARED = ["score", "goal", "charms", "polished", "lost", "lostLook"] as const;
+function changePlaces(match: Match) {
+  const { partner, sides: [side] } = match;
+  for (const key of SHARED) { (partner as any)[key] = side[key]; }
+  match.sides[0] = partner;
+  match.partner = side;
+  match.lead = 1 - match.lead;
+}
+/** One of two leaves in the middle of a match: the other goes on with everything that's theirs together, right now if it was the leaver's turn. */
+export function leavePartner(match: Match, who: number) {
+  if (!match.partner) { return; }
+  if (match.lead === who) { changePlaces(match); }
+  match.partner = null;
+  match.lead = 0;
+}
+/** The charms that also give the one who waits something as a fight begins: what's drawn and flipped is everyone's own. */
+const FOR_BOTH = ["cup", "battery"];
+
 export function startTurn(match: Match): GameEvent[] {
   const events: GameEvent[] = [];
   const seat = match.turn;
+  if (match.partner && seat === 0 && match.round > 1) { changePlaces(match); }
   const side = match.sides[seat];
   match.cast = 0;
   for (const s of match.sides) {
@@ -1830,6 +1856,11 @@ export function startTurn(match: Match): GameEvent[] {
     if (foe.score >= foe.goal) { match.winner = 1; return events; }
   }
   if (match.round === 1 && seat === match.first) { for (const s of [seat, other(seat)]) { fireCharms(match, s, "begin", events); } }
+  if (match.partner && match.round === 1 && seat === 0) {
+    changePlaces(match);
+    for (const id of FOR_BOTH) { if (hasCharm(match.sides[0], id)) { CHARM_EFFECTS[id](match, 0, events); } }
+    changePlaces(match);
+  }
   match.moons.forEach((moon, i) => {
     moon.heldAtStart = moon.holder;
     moon.shadow &= ~(1 << seat);
@@ -1848,6 +1879,11 @@ export function startTurn(match: Match): GameEvent[] {
     fire(match, "turnStart", m, events);
   }
   draw(match, seat);
+  if (match.partner && seat === 0) {
+    flip(match.partner, CHANNEL);
+    match.partner.energy = flippedOf(match.partner).length;
+    draw(match, 0, match.partner);
+  }
   fireCharms(match, seat, "turnStart", events);
   cleanup(match, events); // the same for Shell and Long Shadow
   return events;

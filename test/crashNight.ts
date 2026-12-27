@@ -16,5 +16,5 @@ if (when === "between") {
     get: (target, key) => key !== "player" ? target[key] : { findUnique: (query: unknown) => target.player.findUnique(query), upsert: () => die("between") },
   })));
 }
-await saveNight(["ana"], "Ana", run, step, [endFight(run, true, 2)]);
+await saveNight([{ player: "ana", step }], "Ana", run, [endFight(run, true, 2)]);
 die("after");

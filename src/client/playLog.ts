@@ -22,7 +22,7 @@ export function createPlayLog(art: CardArt) {
   reader.addChild(rim, face, note);
   root.addChild(list);
   let rows: Row[] = [], shown = 0, most = 6, reading: Row | null = null;
-  let seat = 0, names: string[] = ["", ""], watching = false;
+  let seat = 0, names: string[] = ["", ""], watching = false, own = "";
   let place = { x: 0, y: 0, zoom: 1, width: 1280, height: 720 };
 
   function draw(play: PlayState): Container {
@@ -54,7 +54,7 @@ export function createPlayLog(art: CardArt) {
     face.show(play.card, copy);
     face.scale.set(BIG * caseFit(copy));
     rim.clear().roundRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12, 24).fill(color);
-    const who = play.seat === seat && !watching ? "You" : names[play.seat];
+    const who = play.seat === seat && !watching && (!play.by || play.by === own) ? "You" : play.by || names[play.seat];
     note.text = `${who}, round ${play.round}${play.action ? "\nused its Action" : ""}${play.onto ? `${play.action ? " on" : "\non"} ${CARDS[play.onto].name}` : ""}${play.lost ? "\nIts target was gone" : ""}`;
     note.position.set(0, h / 2 + 12);
     placeReader();
@@ -84,8 +84,9 @@ export function createPlayLog(art: CardArt) {
     root,
     /** Goes above the rest of the interface. */
     reader,
-    /** Everything that was played, the latest last. */
-    set(plays: PlayState[], bottom: number, players: string[], watched: boolean) {
+    /** Everything that was played, the latest last. `called` is what a player is called, for when two play on one side. */
+    set(plays: PlayState[], bottom: number, players: string[], watched: boolean, called = "") {
+      own = called;
       names = players;
       watching = watched;
       if (plays.length < shown || bottom !== seat) { clear(); }

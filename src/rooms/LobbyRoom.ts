@@ -2,21 +2,24 @@ import { randomUUID } from "node:crypto";
 import { matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { FloorRoom, isNumber } from "./FloorRoom.js";
-import { nights } from "./NightRoom.js";
-import { LitterState, NightState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
-import { boardOf, giveUp, loadNight, planetToday, startNight, today } from "../nights.js";
+import { nights, type NightRoom } from "./NightRoom.js";
+import { LitterState, NightState, SeekerState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
+import { boardOf, giveUp, loadNight, mayPair, planetToday, startNight, startPair, today, type Start } from "../nights.js";
 import { loadProfile, playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { opened, restock, stock } from "../shop.js";
 import { CARDS } from "../shared/cards.js";
-import type { NightNews, Run } from "../shared/night.js";
+import { PAIR, type NightNews, type Run } from "../shared/night.js";
 import { whatFailed } from "../storage.js";
 import { CAFE_LIFT, CAFE_PLACE, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, clearSpot, distance, isBrewing, step, type Drink, type Walker } from "../shared/lobby.js";
 
 /** What pages from before cards had a condition are told when they trade. */
 const OLD_PAGE = "Cards have grades now! Reload the page to trade";
+
+/** Which of their runs someone means: alone, today's or the one that began for two. */
+const slotIn = (data: any) => (data?.daily === true ? today() : data?.two === true ? PAIR : "");
 
 /** The café floor: the counters, the coffee machine and what's left of the coffee, and the tables. */
 export class LobbyRoom extends FloorRoom<LobbyState> {
@@ -31,6 +34,8 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
   private littered = 0;
   litterSeconds = LITTER_SECONDS;
   private robot: Walker = { x: ROBOT.x, z: ROBOT.z, dx: 0, dz: 0, goal: null };
+  /** What each who looks for a partner for The Long Night wants to set out with, by session id. */
+  private seekers = new Map<string, Start>();
   /** Seconds the robot still chews. */
   private chewing = 0;
 
@@ -58,9 +63,9 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
       this.inTurn(client, async () => {
         const player = this.players.get(client.sessionId), day = today();
         if (!player) { return; }
-        const [run, daily, planet, board] = await Promise.all([loadNight(player, ""), loadNight(player, day), planetToday(), boardOf(day, player)]);
+        const [run, daily, two, planet, board] = await Promise.all([loadNight(player, ""), loadNight(player, day), loadNight(player, PAIR), planetToday(), boardOf(day, player)]);
         const tell = (going: Run | null) => going && { level: going.level, stop: going.stop, light: going.light, most: going.most, planets: going.crew[0].planets, charms: going.charms.length };
-        client.send("night", { run: tell(run), daily: tell(daily), day, planet, board } satisfies NightNews);
+        client.send("night", { run: tell(run), daily: tell(daily), two: tell(two), day, planet, board } satisfies NightNews);
       });
     },
     /** Goes through the airlock: begins a run, see `Start` in `src/nights.ts`, or with `goOn` returns to the one they're on. Answers like "sit". */
@@ -70,7 +75,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
         if (!guest || !player || guest.table !== -1 || guest.away) { return; }
         const { ticket } = data ?? {}, no = (reason: string) => client.send("refused", { ticket, reason });
         if (isBrewing(guest.coffee)) { return no("Your coffee is almost ready"); }
-        const day = data?.daily === true ? today() : "";
+        const day = slotIn(data);
         try {
           if (data?.goOn === true) {
             if (!await loadNight(player, day)) { return no("That run is over"); }
@@ -86,6 +91,52 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
         } catch (e) {
           console.error("night:", whatFailed(e));
           this.stand(client.sessionId);
+          no("The airlock is stuck. Try again");
+        }
+      });
+    },
+    /** Looks for a partner, with the same choices as a run alone, or with `stop` not any more. They can do other things meanwhile. */
+    nightSeek: (client: Client, data: any) => {
+      this.inTurn(client, async () => {
+        const { sessionId } = client, guest = this.state.guests.get(sessionId), player = this.players.get(sessionId);
+        if (!guest || !player) { return; }
+        if (data?.stop === true) { this.stopSeeking(sessionId); return; }
+        const { planet, card, copy, level } = data ?? {}, start: Start = { planet, card, copy, level }, reason = await mayPair(player, start);
+        if (reason) { client.send("denied", reason); return; }
+        if (!this.state.guests.has(sessionId)) { return; }
+        this.seekers.set(sessionId, start);
+        this.state.seekers.set(sessionId, new SeekerState({ name: guest.name, planet, level: level ?? 0 }));
+      });
+    },
+    /** Sets out with who looks for a partner, on the level they picked. Answers like "sit", and gives the other one a "nightSeat". */
+    nightJoin: (client: Client, data: any) => {
+      this.enqueue(client, async () => {
+        const { sessionId } = client, guest = this.state.guests.get(sessionId), player = this.players.get(sessionId);
+        if (!guest || !player || guest.table !== -1 || guest.away) { return; }
+        const { ticket, partner, planet, card, copy } = data ?? {}, no = (reason: string) => client.send("refused", { ticket, reason });
+        const start = this.seekers.get(partner), other = this.state.guests.get(partner), host = this.players.get(partner), theirs = this.clients.getById(partner);
+        if (!start || !other || !host || !theirs || other.away || other.table !== -1 || partner === sessionId) { return no("They don't look for a partner anymore"); }
+        if (host === player) { return no("That's you, in another window"); }
+        if (isBrewing(guest.coffee)) { return no("Your coffee is almost ready"); }
+        // nobody else can join them from here on
+        this.stopSeeking(partner);
+        this.stopSeeking(sessionId);
+        try {
+          const { run, savers, reason, who } = await startPair([host, player], [start, { planet, card, copy }]);
+          if (!run) { return no(who ? reason : "They can't set out right now"); }
+          const { roomId } = await matchMaker.createRoom("night", {}), room = matchMaker.getLocalRoomById(roomId) as unknown as NightRoom;
+          room.expect({ run, savers, names: [other.name, guest.name] });
+          const [listing] = await matchMaker.query({ roomId });
+          for (const [each, id, who, told] of [[client, sessionId, player, "seat"], [theirs, partner, host, "nightSeat"]] as const) {
+            const one = this.state.guests.get(id);
+            if (!one) { continue; } // they left while it was made: the other goes alone
+            this.putAway(id, one);
+            one.away = true;
+            each.send(told, { ticket, reservation: await matchMaker.reserveSeatFor(listing, { player: who }) });
+          }
+        } catch (e) {
+          console.error("night:", whatFailed(e));
+          this.stand(sessionId);
           no("The airlock is stuck. Try again");
         }
       });
@@ -109,7 +160,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     nightOver: (client: Client, data: any) => {
       this.inTurn(client, async () => {
         const player = this.players.get(client.sessionId), name = this.state.guests.get(client.sessionId)?.name ?? "";
-        if (player) { await giveUp(player, data?.daily === true ? today() : "", name); }
+        if (player) { await giveUp(player, slotIn(data), name); }
       });
       this.messages.night(client);
     },
@@ -291,13 +342,20 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     for (const [id, count] of stock) { if (this.state.stock.get(id) !== count) { this.state.stock.set(id, count); } }
   }
 
+  private stopSeeking(sessionId: string) {
+    this.seekers.delete(sessionId);
+    this.state.seekers.delete(sessionId);
+  }
+
   /** The runs that are being played, wherever their players came from. */
   private showNights() {
     const list = this.state.nights, on = [...nights].filter(({ run }) => run && !run.over);
     for (const id of [...list.keys()]) { if (!on.some(({ roomId }) => roomId === id)) { list.delete(id); } }
-    for (const { roomId, run, state } of on) {
+    // whoever left or plays something else doesn't look for a partner anymore
+    for (const id of [...this.seekers.keys()]) { const guest = this.state.guests.get(id); if (!guest || guest.away || guest.table !== -1) { this.stopSeeking(id); } }
+    for (const { roomId, run, travellers } of on) {
       if (!list.has(roomId)) { list.set(roomId, new NightState()); }
-      Object.assign(list.get(roomId), { name: state.sides[0].name, level: run.level, daily: !!run.day, stop: run.stop, light: run.light, most: run.most, foe: run.foe });
+      Object.assign(list.get(roomId), { name: travellers.map(({ name }) => name).join(" & "), level: run.level, daily: !!run.day, stop: run.stop, light: run.light, most: run.most, foe: run.foe });
     }
   }
 

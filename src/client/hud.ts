@@ -27,6 +27,8 @@ export interface Seating {
   choosing: boolean;
   /** In The Long Night: the most Light there can be. What the enemy scores is taken from it. */
   night: { most: number } | null;
+  /** In The Long Night for two: the other one, who plays while you wait. `both` are their names. */
+  pair: { name: string; both: string; waits: boolean; cards: number; energy: number; planets: number; connected: boolean } | null;
 }
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -132,11 +134,11 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   tooltip.attach(cards, () => ({ title: "Your deck", text: night ? "The cards you have in this run." : "Look through your deck and your collection. The turn's clock keeps running." }));
   const sound = soundButton(44, actions.sound);
   tooltip.attach(sound, () => ({ title: "Sound", text: "Volumes and mute." }));
-  let leaveArmed = 0;
+  let leaveArmed = 0, inPair = false;
   const leave = new Button("Leave", 92, 44, "quiet", () => {
     if (leaveArmed > 0) { leaveArmed = 0; leave.set("Leave"); actions.leave(); } else { leaveArmed = 3; leave.set("Sure?"); }
   });
-  tooltip.attach(leave, () => night ? { title: "Leave", text: "Back to the café. Your run waits for you at the airlock, but this fight begins again." } : null);
+  tooltip.attach(leave, () => night ? { title: "Leave", text: inPair ? "Back to the café. You both can go on from here, but each of you alone." : "Back to the café. Your run waits for you at the airlock, but this fight begins again." } : null);
   const theirs = label("", 15, { fill: COLORS.muted, lineHeight: 21, stroke: { color: COLORS.space, width: 5 } });
   const theirPips = new Graphics();
   /** A dot per planet: bright with a halo while it glows, an empty ring once it's spent. */
@@ -221,9 +223,11 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
     update(match: Match, info: Seating, advise: string) {
       const { seat } = info;
       watching = info.watching;
+      inPair = info.pair !== null;
       const mine = match.sides[seat];
       const them = match.sides[1 - seat];
-      const myTurn = activeSeat(match) === seat && info.phase === "playing";
+      const { pair } = info;
+      const myTurn = activeSeat(match) === seat && info.phase === "playing" && !pair?.waits;
       const { showdown } = match;
       inShowdown = showdown !== null;
       const over = info.phase === "finisher" || info.phase === "over";
@@ -234,7 +238,9 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       const left = Math.max(0, them.goal - them.score);
       numbers[1].text = String(night ? left : them.score);
       numbers[1].style.fill = night ? (left / night.most > 0.3 ? COLORS.lamp : COLORS.danger) : sideColor(false);
-      names[0].text = watching ? info.names[seat] : "You";
+      names[0].text = watching ? pair?.both || info.names[seat] : pair ? "You two" : "You";
+      names[0].scale.set(1);
+      names[0].scale.set(Math.min(1, 176 / names[0].width));
       names[1].text = night ? "Light" : info.names[1 - seat];
       names[1].x = night ? 382 : 336;
       light.visible = night !== null;
@@ -264,7 +270,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       help.x = leave.x + (leave.visible ? -52 : 48);
       if (watching) { endTurn.set("Stop watching"); } else { endTurn.set(info.choosing ? "Pick a card" : info.phase === "resolving" ? "Resolving…"
         : showdown ? (!myTurn ? "Waiting…" : info.lesson ? "Pass" : showdown.chain.length > 0 ? "Pass priority" : "Pass focus")
-        : myTurn ? "End turn" : "Their turn", myTurn && !info.choosing); }
+        : myTurn ? "End turn" : pair?.waits && match.turn === seat ? `${pair.name}'s turn` : "Their turn", myTurn && !info.choosing); }
       const running = info.phase === "playing";
       urgent = running && !night && info.seconds < ALARM_SECONDS;
       if (info.seconds !== shownSeconds) { shownSeconds = info.seconds; sinceSecond = 0; }
@@ -282,7 +288,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       const extra = mine.energy - glowing(mine).length;
       energyLabel.text = extra > 0 ? `energy (${extra} extra)` : "energy";
       drawPips(energyPips, mine, 21, 70, 15.5, 6.5);
-      deck.text = watching ? `${info.connected[seat] ? "" : "Disconnected\n"}${info.hands[seat]} cards\nDeck ${mine.deck.length}` : `Deck ${mine.deck.length}`;
+      deck.text = watching ? `${info.connected[seat] ? "" : "Disconnected\n"}${info.hands[seat]} cards\nDeck ${mine.deck.length}` : `${pair ? `${pair.name}: ${pair.connected ? `${pair.cards} cards, ${pair.energy}/${pair.planets} energy` : "disconnected"}\n` : ""}Deck ${mine.deck.length}`;
       theirs.text = `${info.names[1 - seat]}\n${[...new Set(them.planets)].map((id) => PLANETS[id].name).join(" + ")}\n${them.energy}/${flippedOf(them).length} energy`
         + (info.connected[1 - seat] ? "" : "\nDisconnected. A bot steps in soon");
       drawPips(theirPips, them, 25, theirs.y + theirs.height + 12, 14, 5.5);

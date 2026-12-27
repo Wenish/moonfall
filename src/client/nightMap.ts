@@ -89,7 +89,24 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
   title.anchor.set(0.5);
   hint.anchor.set(0.5);
   root.addChild(sky, ways, here, nodes, title, hint);
+  /** What to do, or whom it waits for. */
+  function say() {
+    if (!view) { return; }
+    const { roads, way, votes, names, seat, crew } = view, other = names[1 - seat] ?? "", own = votes[seat] ?? -1, theirs = votes[1 - seat] ?? -1;
+    hint.text = view.over ? "" : crew.length > 1 && seat !== -1 && !roads.length && !view.task ? `${other} still decides…`
+      : !roads.length ? ""
+      : seat === -1 ? (crew.length > 1 ? "They pick where to go" : `${names[0]} picks where to go`)
+      : own !== -1 && theirs !== -1 ? `You want different ways. In ${seconds} s it's where ${seat === 0 ? "you want" : `${other} wants`} to go`
+      : own !== -1 ? `Waiting for ${other}… ${seconds} s`
+      : theirs !== -1 ? `${other} has picked. Pick the same, or another way… ${seconds} s`
+      : roads.length === 1 && way.length === 6 ? "The boss is waiting" : way.length ? "Pick where to go" : "Pick where to go. Every path ends at the boss";
+    hint.scale.set(1);
+    hint.scale.set(Math.min(1, (size.width - 24) / Math.max(1, hint.width)));
+  }
   let view: RunView | null = null, drawn = "", size = { width: 1280, height: 640, tall: false }, time = 0, sent = 0;
+  /** Where each of two wants to go, and the seconds they have left to agree. */
+  const wishes = new Container();
+  let seconds = 0;
   let open: { lane: number; ring: Graphics; x: number; y: number }[] = [];
 
   /** Always the same small irregularity for a place, from -1 to 1. */
@@ -143,6 +160,14 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
       const ring = new Graphics().circle(0, 0, r + 8).stroke({ width: 3, color: COLORS.lamp }).circle(0, 0, r + 13).stroke({ width: 6, color: COLORS.lamp, alpha: 0.2 });
       plate.addChildAt(ring, 0);
       open.push({ lane, ring, x, y });
+      view.votes.forEach((lane, who) => {
+        if (lane !== place.lane) { return; }
+        const own = who === view.seat, words = label(own ? "You" : view.names[who], 15, { fontWeight: "800", fill: COLORS.space }), half = words.width / 2 + 10;
+        const flag = new Container({ x: Math.max(half + 6, Math.min(size.width - half - 6, x)), y: y + r + 38 > size.height - 48 ? y - r - 24 : y + r + 24 });
+        words.anchor.set(0.5);
+        flag.addChild(new Graphics().roundRect(-half, -12, half * 2, 24, 12).fill(own ? COLORS.teal : COLORS.lamp), words);
+        wishes.addChild(flag);
+      });
       if (view.seat === -1) { nodes.addChild(plate); return; } // only watching
       plate.cursor = "pointer";
       plate.on("pointerover", () => { plate.scale.set(1.1); audio.play("hover"); });
@@ -162,7 +187,8 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
 
   function draw() {
     if (!view) { return; }
-    const { stops, stop, way, roads } = view, { planet, steps, boss } = stops[stop], key = JSON.stringify([stop, way, roads, size, view.over]);
+    const { stops, stop, way, roads } = view, { planet, steps, boss } = stops[stop], key = JSON.stringify([stop, way, roads, size, view.over, view.votes]);
+    say();
     if (key === drawn) { return; }
     drawn = key;
     sent = 0;
@@ -170,7 +196,9 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     ways.clear();
     here.clear();
     open = [];
-    for (const child of nodes.removeChildren()) { child.destroy({ children: true }); }
+    for (const layer of [nodes, wishes]) { layer.removeFromParent(); for (const child of layer.removeChildren()) { child.destroy({ children: true }); } }
+    root.addChildAt(nodes, 3);
+    root.addChildAt(wishes, 4);
     // what can still be reached from here
     const ahead = steps.map(() => new Set<number>());
     (way.length ? steps[way.length - 1].find(({ lane }) => lane === way.at(-1)).next : steps[0].map(({ lane }) => lane)).forEach((lane) => ahead[way.length]?.add(lane));
@@ -197,7 +225,7 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     title.text = `${["First stop", "Second stop", "Last stop"][stop]}: ${planet ? PLANETS[planet].name : "the Far Moon"}`;
     title.style.fill = planet ? mix(PLANETS[planet].color, 0xffffff, 0.35) : COLORS.text;
     title.position.set(size.width / 2, 30);
-    hint.text = roads.length && view.seat === -1 ? `${view.names[0]} picks where to go` : roads.length ? (roads.length === 1 && way.length === 6 ? "The boss is waiting" : way.length ? "Pick where to go" : "Pick where to go. Every path ends at the boss") : "";
+    say();
     hint.position.set(size.width / 2, size.height - 34);
   }
 
@@ -205,6 +233,7 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     root,
     set(next: RunView) { view = next; draw(); },
     layout(width: number, height: number, tall: boolean) { size = { width, height, tall }; draw(); },
+    countdown(left: number) { if (left !== seconds) { seconds = left; say(); } },
     /** Goes on where there's only one way, for Space. */
     press() { if (open.length === 1 && view.seat !== -1) { press(open[0].lane); } },
     tick(dt: number) {
