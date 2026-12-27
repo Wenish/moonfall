@@ -1,6 +1,8 @@
 import { Room, matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { GuestState, type FloorState } from "./schema/LobbyState.js";
+import { createHome, loadHome } from "../homes.js";
+import { LiftError, liftFor, rideTo, ringAt } from "../lift.js";
 import { AccountError, discordName, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, putDeck, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { loadStock } from "../shop.js";
@@ -59,6 +61,8 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     show: (guest, trading) => { const g = this.state.guests.get(guest); if (g) { g.trading = trading; } },
     refresh: async (guest) => { const client = this.clients.getById(guest); if (client) { await this.sendProfile(client); } },
   });
+  /** Stops ringing at the door of a room, by guest. */
+  private rings = new Map<string, () => void>();
   /** Sitting down waits for the matchmaker, so guests are served one at a time. */
   private queue: Promise<void> = Promise.resolve();
   /** The database takes a moment, so what a guest does with their cards happens one after the other, in the order they asked. */
@@ -69,10 +73,11 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     walk: (client: Client, data: any) => {
       const walker = this.walkers.get(client.sessionId);
       if (!walker) { return; }
-      this.getUp(client.sessionId);
       if (isNumber(data?.dx) && isNumber(data.dz)) {
+        if (data.dx || data.dz) { this.getUp(client.sessionId); }
         Object.assign(walker, { dx: Math.sign(data.dx), dz: Math.sign(data.dz), goal: null });
       } else if (isNumber(data?.x) && isNumber(data.z)) {
+        this.getUp(client.sessionId);
         Object.assign(walker, { dx: 0, dz: 0, goal: this.place.clear({ x: data.x, z: data.z }) });
       }
     },
@@ -86,6 +91,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
         const reason = this.whyNotSit(guest);
         if (reason) { client.send("refused", { ticket, reason }); return; }
         this.putAway(client.sessionId, guest);
+        this.getUp(client.sessionId);
         try {
           client.send("seat", { ticket, reservation: await this.seat(client.sessionId, guest, table) });
         } catch {
@@ -125,6 +131,29 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       if (guest) { guest.typing = on === true; }
     },
     stand: (client: Client) => this.enqueue(client, () => { this.stand(client.sessionId); return this.rename(client.sessionId); }),
+
+    /** What the lift goes to: their own rooms and a page of others', by `search`. Answers "lift". */
+    lift: (client: Client, data: any) => {
+      this.inTurn(client, async () => {
+        const player = this.players.get(client.sessionId);
+        if (player) { client.send("lift", await liftFor(player, data?.search, data?.page)); }
+      });
+    },
+    /** Takes the lift to a player's room. Answers "ride" with a seat there, why not, or that the bell rings. */
+    ride: (client: Client, data: any) => { this.inTurn(client, () => this.ride(client, data?.home, data?.ticket)); },
+    /** Doesn't wait at the door anymore. */
+    stopRinging: (client: Client) => { this.inTurn(client, () => this.stopRinging(client.sessionId)); },
+    /** Buys a room and goes there. Answers like "ride". */
+    newHome: async (client: Client, data: any) => {
+      let made: string;
+      const { ticket } = data ?? {}, player = this.players.get(client.sessionId), host = this.state.guests.get(client.sessionId)?.name ?? "";
+      await this.change(client, async (profile, saving) => {
+        const home = await createHome(saving, player, profile, host, data ?? {});
+        if (typeof home === "string") { return home; }
+        saving.afterwards(() => { made = home.id; });
+      });
+      if (made) { this.inTurn(client, () => this.ride(client, made, ticket)); } else { client.send("ride", { ticket, reason: "" }); }
+    },
 
     /** Asked for once the client listens to messages. */
     profile: (client: Client) => this.inTurn(client, () => this.sendProfile(client)),
@@ -222,10 +251,39 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   protected whyNotSit(_guest: GuestState): string | null { return null; }
   /** A guest who can't walk, for a moment. */
   protected isHeld(_guest: GuestState) { return false; }
+  /** A guest became someone else, by signing in or out. */
+  protected isNow(_sessionId: string, _player: string) {}
   /** They leave what they sit on, when it isn't at a table. */
   protected getUp(_sessionId: string) {}
   /** A match for someone who just wants to play when all tables are taken. */
   protected async playElsewhere(_guest: GuestState, _options: object): Promise<unknown> { throw new Error("no table"); }
+
+  private stopRinging(sessionId: string) {
+    this.rings.get(sessionId)?.();
+    this.rings.delete(sessionId);
+  }
+
+  private async ride(client: Client, id: unknown, ticket: unknown) {
+    const { sessionId } = client, guest = this.state.guests.get(sessionId), player = this.players.get(sessionId);
+    this.stopRinging(sessionId);
+    if (!guest || !player) { return; }
+    const no = (reason: string) => client.send("ride", { ticket, reason });
+    if (guest.table !== -1 || guest.away) { return no("Finish your match first"); }
+    const options = { name: guest.name, player };
+    const go = async () => {
+      try { client.send("ride", { ticket, reservation: await rideTo(id as string, options) }); } catch (e) { no(e instanceof LiftError ? e.message : "The lift is stuck. Try again"); }
+    };
+    const home = await loadHome(id);
+    if (!home || (home.access === "closed" && home.player !== player)) { return no("This room is closed"); }
+    if (home.access === "open" || home.player === player) { return go(); }
+    const rung = ringAt(home.id, { name: guest.name, player }, (reason) => {
+      this.rings.delete(sessionId);
+      if (reason) { no(reason); } else { this.inTurn(client, go); }
+    });
+    if (typeof rung === "string") { return no(rung); }
+    this.rings.set(sessionId, rung);
+    client.send("ride", { ticket, ringing: home.name });
+  }
 
   /** What guests asked for just before still gets saved. */
   async onDispose() {
@@ -281,6 +339,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
 
   onLeave(client: Client) {
     this.trades.forget(client.sessionId, `${this.state.guests.get(client.sessionId)?.name ?? "The other guest"} left`);
+    this.stopRinging(client.sessionId);
     this.opening.delete(client.sessionId);
     this.prizes.delete(client.sessionId);
     this.walkers.delete(client.sessionId);
@@ -373,7 +432,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     await this.trades.leave(id);
     try {
       const { player, key, claimed } = await enter();
-      if (this.players.has(id)) { this.players.set(id, player); }
+      if (this.players.has(id)) { this.players.set(id, player); this.isNow(id, player); }
       await this.rename(id);
       client.send("account", { key, claimed, profile: await loadProfile(player) });
     } catch (e) {

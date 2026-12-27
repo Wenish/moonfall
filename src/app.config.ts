@@ -2,8 +2,10 @@ import { defineServer, defineRoom, monitor, playground } from "colyseus";
 import { addDiscord } from "./discord.js";
 import { addHealth } from "./health.js";
 import { CafeRoom } from "./rooms/CafeRoom.js";
+import { HomeRoom } from "./rooms/HomeRoom.js";
 import { LessonRoom } from "./rooms/LessonRoom.js";
 import { LobbyRoom } from "./rooms/LobbyRoom.js";
+import { StoreRoom } from "./rooms/StoreRoom.js";
 import { TacticsRoom } from "./rooms/TacticsRoom.js";
 
 /**
@@ -16,6 +18,8 @@ const server = defineServer({
   ...transportOptions,
   rooms: {
     lobby: defineRoom(LobbyRoom),
+    store: defineRoom(StoreRoom),
+    home: defineRoom(HomeRoom),
     cafe: defineRoom(CafeRoom),
     lesson: defineRoom(LessonRoom),
     tactics: defineRoom(TacticsRoom),

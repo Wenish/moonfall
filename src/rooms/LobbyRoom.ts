@@ -13,6 +13,7 @@ import { CAFE_PLACE, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LIT
 
 /** What pages from before cards had a condition are told when they trade. */
 const OLD_PAGE = "Cards have grades now! Reload the page to trade";
+
 /** The café floor: the counters, the coffee machine and what's left of the coffee, and the tables. */
 export class LobbyRoom extends FloorRoom<LobbyState> {
   maxClients = LOBBY_CLIENTS;
@@ -252,10 +253,12 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     const match = matchMaker.getLocalRoomById(roomId) as unknown as CafeRoom | undefined;
     if (match?.roomName === "lesson" || match?.roomName === "tactics") { guest.away = true; }
     if (match?.roomName !== "cafe") { return; }
+    if (match.atHome) { guest.away = true; }
     const side = match.state.sides[match.seatOf(player)]
       ?? match.state.sides.find((s) => GUEST_NAMES.includes(s.name) && !taken.has(s.name));
     if (!side || taken.has(side.name)) { return; }
     guest.name = side.name;
+    if (match.atHome) { return; }
     let table = this.matches.indexOf(roomId);
     if (table === -1) { table = this.state.tables.findIndex((_, i) => !this.match(i) && this.sitters(i).length === 0); }
     if (table === -1 || this.sitters(table).length > 1) { guest.away = true; return; }

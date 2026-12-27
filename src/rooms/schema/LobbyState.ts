@@ -9,6 +9,11 @@ export const GuestState = schema({
   /** The table they sit at, or -1, and on which of its two chairs. */
   table: t.int8().default(-1),
   chair: t.uint8().default(0),
+  /** The piece of furniture they sit on, "" for none, and on which of its seats. Chairs at a game table are `table` and `chair`. */
+  seat: t.string().default(""),
+  spot: t.uint8().default(0),
+  /** This room is theirs. */
+  host: t.boolean().default(false),
   /** In a match that isn't at one of these tables, because all were taken. */
   away: t.boolean().default(false),
   /** Writing something to say. */

@@ -129,7 +129,12 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     },
   };
 
-  onCreate() {
+  /** Played at a table in someone's room, not in the café. */
+  atHome = false;
+
+  onCreate(options?: any) {
+    // nobody is sent to a stranger's room who just wants to play
+    if (options?.atHome) { this.atHome = true; this.setPrivate(true); }
     for (let i = 0; i < 2; i++) { this.state.sides.push(new SideState()); }
     for (let i = 0; i < MOONS; i++) { this.state.moons.push(new MoonState()); }
     this.state.seconds = BOT_WAIT_SECONDS;
