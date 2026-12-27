@@ -3,12 +3,13 @@ import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
 const BROWSER = { channel: "chrome" };
+const GPU = { darwin: ["--use-angle=metal"], win32: ["--use-angle=d3d11"] }[process.platform] ?? []; // without it the processor draws, too slowly to ever get ready
 const shots = [];
 for (let i = 2; i < process.argv.length; i += 4) { shots.push(process.argv.slice(i, i + 4)); }
 
 const server = await createServer({ configFile: false, server: { port: 0, hmr: false }, logLevel: "error" });
 await server.listen();
-const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", "--use-angle=metal"] });
+const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", ...GPU] });
 let failed = false;
 try {
   const take = async ([out, query, width = 1672, height = 941]) => {
