@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { FloorRoom, isNumber } from "./FloorRoom.js";
-import { LitterState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
+import { nights } from "./NightRoom.js";
+import { LitterState, NightState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
 import { boardOf, giveUp, loadNight, planetToday, startNight, today } from "../nights.js";
 import { loadProfile, playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
@@ -86,6 +87,21 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
           console.error("night:", whatFailed(e));
           this.stand(client.sessionId);
           no("The airlock is stuck. Try again");
+        }
+      });
+    },
+    /** Follows someone else's run, by the id in `nights`. Answers like "sit". */
+    nightWatch: (client: Client, data: any) => {
+      this.enqueue(client, async () => {
+        const guest = this.state.guests.get(client.sessionId);
+        if (!guest || guest.table !== -1 || guest.away) { return; }
+        const { ticket, id } = data ?? {}, room = [...nights].find(({ roomId }) => roomId === id);
+        this.putAway(client.sessionId, guest);
+        try {
+          const [listing] = room?.run && !room.run.over ? await matchMaker.query({ roomId: room.roomId }) : [];
+          client.send("seat", { ticket, reservation: await matchMaker.reserveSeatFor(listing, { spectate: true }) });
+        } catch {
+          client.send("refused", { ticket, reason: "That run can't be watched right now" });
         }
       });
     },
@@ -245,7 +261,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     this.open();
     this.showStock();
     this.state.discord = canUseDiscord();
-    this.clock.setInterval(() => this.showStock(), 250);
+    this.clock.setInterval(() => { this.showStock(); this.showNights(); }, 250);
   }
 
   protected tick(dt: number) { super.tick(dt); this.clean(dt); }
@@ -273,6 +289,16 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
   private showStock() {
     for (const id of [...this.state.stock.keys()]) { if (!stock.has(id)) { this.state.stock.delete(id); } }
     for (const [id, count] of stock) { if (this.state.stock.get(id) !== count) { this.state.stock.set(id, count); } }
+  }
+
+  /** The runs that are being played, wherever their players came from. */
+  private showNights() {
+    const list = this.state.nights, on = [...nights].filter(({ run }) => run && !run.over);
+    for (const id of [...list.keys()]) { if (!on.some(({ roomId }) => roomId === id)) { list.delete(id); } }
+    for (const { roomId, run, state } of on) {
+      if (!list.has(roomId)) { list.set(roomId, new NightState()); }
+      Object.assign(list.get(roomId), { name: state.sides[0].name, level: run.level, daily: !!run.day, stop: run.stop, light: run.light, most: run.most, foe: run.foe });
+    }
   }
 
   /** The robot drives to cups that lay around for too long and eats them, then goes back to its place. */

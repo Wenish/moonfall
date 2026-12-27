@@ -23,6 +23,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Clients get `viewOf(run)`, never the run: it has the seed, and with that everything that comes.
 - An enemy's `goal` is the player's Light, the player's is what the enemy takes. Use `side.goal`, not `WIN_SCORE`.
 - `step` in the table `Night` counts saves: whoever saves with an old one gets `GoesOnElsewhere`. A run and the coins of its fight are saved together in `saveNight()`.
+- The café lists the runs being played in `LobbyState.nights`, from the set `nights` in `NightRoom.ts`. Spectators get a `RunView` with `seat` -1: `who` says whose things it shows.
 - A charm needs its text in `charms.ts`, what it does in `CHARM_EFFECTS` in `rules.ts` (or where Power and costs are counted), a sign in `charmIcons.ts` and a proof in `test/charms.test.ts`. The bot understands it by itself.
 - How long the late fights are decides far more about balance than how much Light there is: with later goals 2 points lower the bot won three times as often.
 - All its screens without a server: `node scripts/art/gallery/night.mjs <folder> [wide|tall|flat|all] [scenes]`.

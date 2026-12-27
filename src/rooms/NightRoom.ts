@@ -2,20 +2,24 @@ import type { Client } from "colyseus";
 import { CafeRoom } from "./CafeRoom.js";
 import { GoesOnElsewhere, openNight, saveNight } from "../nights.js";
 import { loadProfile } from "../profiles.js";
+import { SPECTATORS } from "../shared/constants.js";
 import { FOES } from "../shared/foes.js";
 import { dealFight, decide, endFight, travel, viewOf, type Run, type Won } from "../shared/night.js";
 import { whatFailed } from "../storage.js";
 
 const SAVE_AGAIN_MS = 3000;
 
+/** All that are being played, for the airlock. */
+export const nights = new Set<NightRoom>();
+
 /**
  * A run of The Long Night, for as long as its player is there: the map and what's to decide in the phase `travelling`, and one match
  * after the other. The run is saved after every step, so it goes on from there the next time. A fight they leave begins again.
  *
- * What clients get to know of a run is `viewOf()`, in a "run" message.
+ * What clients get to know of a run is `viewOf()`, in a "run" message. Spectators get it too, and can't change anything.
  */
 export class NightRoom extends CafeRoom {
-  maxClients = 1;
+  maxClients = 1 + SPECTATORS;
   protected timed = false;
 
   run: Run | null = null;
@@ -45,11 +49,16 @@ export class NightRoom extends CafeRoom {
     super.onCreate();
     this.state.night = true;
     this.state.phase = "travelling";
-    // only the café sends someone here
+    // only the café sends someone here: it can let them into a locked room
     this.setPrivate(true);
+    this.lock();
   }
 
   async onJoin(client: Client, options: any) {
+    if (options?.spectate) {
+      if (!this.run) { throw new Error("no run"); }
+      return;
+    }
     const { player, day } = options ?? {};
     const open = !this.run && typeof player === "string" && player && typeof day === "string" ? await openNight(player, day) : null;
     if (!open) { throw new Error("no run"); }
@@ -57,6 +66,7 @@ export class NightRoom extends CafeRoom {
     this.run = open.run;
     this.step = open.step;
     this.seatBot(1);
+    nights.add(this);
     if (this.run.foe) {
       this.run.restarts++;
       this.store();
@@ -69,6 +79,7 @@ export class NightRoom extends CafeRoom {
   }
 
   async onDispose() {
+    nights.delete(this);
     await this.saving;
     if (this.unsaved) { this.store(); await this.saving; }
     await super.onDispose();
@@ -121,7 +132,7 @@ export class NightRoom extends CafeRoom {
         }
       } catch (e) {
         if (e instanceof GoesOnElsewhere) {
-          this.broadcast("elsewhere");
+          for (const client of this.clients) { if (this.seats.includes(client.sessionId)) { client.send("elsewhere"); } }
           this.clock.setTimeout(() => this.disconnect(), 200);
           return;
         }
@@ -136,7 +147,7 @@ export class NightRoom extends CafeRoom {
   private showRun() { for (const client of this.clients) { this.sendRun(client); } }
 
   private sendRun(client: Client) {
-    if (this.run) { client.send("run", viewOf(this.run, this.seats.indexOf(client.sessionId))); }
+    if (this.run) { client.send("run", viewOf(this.run, this.seats.indexOf(client.sessionId), [this.state.sides[0].name])); }
   }
 
   onReconnect(client: Client) {

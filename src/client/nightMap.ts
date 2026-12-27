@@ -140,10 +140,11 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     plate.hitArea = new Rectangle(-r - 12, -r - 12, r * 2 + 24, r * 2 + 24);
     tooltip.attach(plate, () => kind === "boss" ? { title: FOES[boss].name, text: PLACES.boss.text } : { title: name, text });
     if (state === "open") {
-      plate.cursor = "pointer";
       const ring = new Graphics().circle(0, 0, r + 8).stroke({ width: 3, color: COLORS.lamp }).circle(0, 0, r + 13).stroke({ width: 6, color: COLORS.lamp, alpha: 0.2 });
       plate.addChildAt(ring, 0);
       open.push({ lane, ring, x, y });
+      if (view.seat === -1) { nodes.addChild(plate); return; } // only watching
+      plate.cursor = "pointer";
       plate.on("pointerover", () => { plate.scale.set(1.1); audio.play("hover"); });
       plate.on("pointerout", () => plate.scale.set(1));
       plate.on("pointertap", () => press(lane));
@@ -196,7 +197,7 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     title.text = `${["First stop", "Second stop", "Last stop"][stop]}: ${planet ? PLANETS[planet].name : "the Far Moon"}`;
     title.style.fill = planet ? mix(PLANETS[planet].color, 0xffffff, 0.35) : COLORS.text;
     title.position.set(size.width / 2, 30);
-    hint.text = roads.length ? (roads.length === 1 && way.length === 6 ? "The boss is waiting" : way.length ? "Pick where to go" : "Pick where to go. Every path ends at the boss") : "";
+    hint.text = roads.length && view.seat === -1 ? `${view.names[0]} picks where to go` : roads.length ? (roads.length === 1 && way.length === 6 ? "The boss is waiting" : way.length ? "Pick where to go" : "Pick where to go. Every path ends at the boss") : "";
     hint.position.set(size.width / 2, size.height - 34);
   }
 
@@ -205,7 +206,7 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     set(next: RunView) { view = next; draw(); },
     layout(width: number, height: number, tall: boolean) { size = { width, height, tall }; draw(); },
     /** Goes on where there's only one way, for Space. */
-    press() { if (open.length === 1) { press(open[0].lane); } },
+    press() { if (open.length === 1 && view.seat !== -1) { press(open[0].lane); } },
     tick(dt: number) {
       time += dt;
       for (const { ring } of open) { ring.scale.set(CALM ? 1 : 1 + 0.05 * Math.sin(time * 4.5)); ring.alpha = 0.75 + 0.25 * Math.sin(time * 4.5); }

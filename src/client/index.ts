@@ -276,6 +276,7 @@ async function main() {
   const gate = createNightGate(art, tooltip, regular.night, {
     ask: () => floor?.send("night"),
     go: goNight,
+    watch: (id) => follow("nightWatch", { id }),
     giveUp: (daily) => floor?.send("nightOver", { daily }),
     remember: (choice) => { regular.night = choice; saveRegular(regular); },
   });
@@ -683,6 +684,7 @@ async function main() {
       } else {
         scene.lobby.sync(state, joined.sessionId);
         showStock(state);
+        gate.setUnderway([...state.nights?.entries() ?? []].map(([id, { name, level, daily, stop, light, most, foe }]) => ({ id, name, level, daily, stop, light, most, foe })));
       }
       const { name } = state.guests.get(joined.sessionId) ?? {};
       if (GUEST_NAMES.includes(name) && name !== regular.name) { regular.name = name; saveRegular(regular); }
@@ -847,15 +849,17 @@ async function main() {
     if (floor) { requestSeat(); }
   }
   /** Follows the match at a table. Nothing of it is sent to anyone who doesn't. */
-  function watch(table: number) {
+  function watch(table: number) { follow("watch", { table }); }
+  function follow(how: string, what: object) {
     if (connecting || room || !floor) { return; }
     connecting = watching = true;
     errand = null;
     leading = false;
     ticket++;
+    gate.close();
     if (keys.size) { halt(); }
     menu.showWaiting("Taking a look…", "");
-    floor.send("watch", { table, ticket });
+    floor.send(how, { ...what, ticket });
   }
   /** A round at the tutorial table, or the lessons at the advanced one. */
   function learn(advanced = false) {
@@ -927,13 +931,13 @@ async function main() {
     joined.onReconnect(() => { say("You're back", COLORS.teal); if (!watching) { remember(joined.reconnectionToken); } });
     joined.onLeave(() => {
       if (!current()) { return; }
-      const [text, color] = watching ? ["They left the table", COLORS.lamp] : ["Connection lost", COLORS.danger];
+      const [text, color] = watching ? [joined.state.night ? "They went back to the café" : "They left the table", COLORS.lamp] : ["Connection lost", COLORS.danger];
       backToMenu();
       say(text, color);
     });
+    joined.send("ready");
     if (watching) { return; }
     audio.play("chair");
-    joined.send("ready");
     remember(joined.reconnectionToken);
   }
 

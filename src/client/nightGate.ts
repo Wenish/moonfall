@@ -5,6 +5,7 @@ import { lookOf, readLook, type Copy } from "../shared/grading.js";
 import { BOARD, LENT, LEVELS, LEVEL_RULES, canBring, type Going, type NightNews, type NightOrder, type Scored } from "../shared/night.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
 import { drawLight } from "./night.js";
+import { FOES } from "../shared/foes.js";
 import { drawPlanet } from "./menu.js";
 import { createSheet } from "./sheet.js";
 import { audio } from "./sound.js";
@@ -17,19 +18,25 @@ export interface GateActions {
   /** Asks the server what's going on here. */
   ask(): void;
   go(order: NightOrder): void;
+  watch(id: string): void;
   giveUp(daily: boolean): void;
   remember(choice: NightChoice): void;
 }
 
-const COLUMN = 420, GAP = 28, EDGE = 24, TOP = 66;
+/** A run that's being played, as the café knows it. */
+export interface Underway { id: string; name: string; level: number; daily: boolean; stop: number; light: number; most: number; foe: string; }
+
+const COLUMN = 420, GAP = 28, EDGE = 24;
+/** How many runs to watch are on a page. */
+const ROWS = 6;
 const RARITIES = ["super", "rare", "uncommon", "common"];
 const STOPS = ["First stop", "Second stop", "The Far Moon"];
 
 /** What opens at the airlock: how to set out into The Long Night, the run that waits there, and the daily run with its board. */
 export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoice | undefined, actions: GateActions) {
-  const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), start = new Container(), cards = new Container();
-  sheet.box.addChild(start, cards);
-  let page: "start" | "cards" = "start", news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0;
+  const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container() }, { start, cards, watch } = pages, tabs = new Container();
+  sheet.box.addChild(start, cards, watch, tabs);
+  let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0;
   const choice: NightChoice = saved && saved.planet in PLANETS ? { ...saved } : { planet: PLANET_IDS[Math.floor(Math.random() * PLANET_IDS.length)], level: 0 };
   /** Which run is about to be given up, and for how long that button asks again. */
   let armed: "" | "run" | "daily" = "", waits = 0;
@@ -90,8 +97,56 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     parent.addChild(node);
   }
 
+  /** What's behind the airlock: beside the title, or on a phone held upright below it. */
+  function drawTabs() {
+    empty(tabs);
+    const stacked = sheet.shape() === "tall";
+    TOP = stacked && page !== "cards" ? 122 : 66;
+    if (page === "cards") { return; }
+    let x = stacked ? EDGE : 236;
+    for (const [id, name] of [["start", "Set out"], ["watch", underway.length ? `Watch · ${underway.length}` : "Watch"]] as const) {
+      const words = label(name, 17, { fontWeight: "800" }), w = Math.ceil(words.width) + 32, node = press(tabs, x, stacked ? 64 : 13, w, 42, page === id ? COLORS.lamp : null, () => { page = id; turned = 0; draw(); });
+      words.anchor.set(0.5);
+      words.position.set(w / 2, 21);
+      node.addChild(words);
+      x += w + 10;
+    }
+  }
+
+  function drawWatch() {
+    const across = sheet.shape() === "tall" ? 1 : 2, width = across * (COLUMN + GAP) - GAP, count = Math.max(1, Math.ceil(underway.length / ROWS));
+    turned = Math.max(0, Math.min(count - 1, turned));
+    write(watch, "See how others do out there. You see the map and their fights, but not their hand.", 16, EDGE, TOP, { wrap: width, fill: COLORS.muted });
+    const from = TOP + (across === 1 ? 58 : 38), shown = underway.slice(turned * ROWS, (turned + 1) * ROWS), rows = Math.max(3, Math.ceil(shown.length / across));
+    shown.forEach(({ id, name, level, daily, stop, light, most, foe }, i) => {
+      const node = new Container({ x: EDGE + (i % across) * (COLUMN + GAP), y: from + Math.floor(i / across) * 94 }), lamp = new Graphics({ x: 40, y: 42 }), button = new Button("Watch", 96, 48, "quiet", () => actions.watch(id));
+      node.addChild(tile(new Graphics(), 0, 0, COLUMN, 84, 14, null), drawLight(lamp, light, most, 0));
+      lamp.scale.set(1.15);
+      write(node, name, 20, 78, 24, { most: 218 });
+      write(node, `${STOPS[stop] ?? ""}, ${light} of ${most} Light${daily ? ", daily run" : level ? `, level ${level}` : ""}`, 14, 78, 47, { most: 226, fill: COLORS.muted });
+      write(node, foe && FOES[foe] ? `Fights ${FOES[foe].name}` : "On the map", 14, 78, 66, { most: 226, fill: foe ? COLORS.pink : COLORS.muted });
+      button.position.set(COLUMN - 110, 18);
+      node.addChild(button);
+      watch.addChild(node);
+    });
+    if (!shown.length) { write(watch, "Nobody is out there right now.", 19, EDGE + width / 2, from + 120, { anchor: 0.5, fill: COLORS.muted, bold: true }); }
+    let y = from + rows * 94;
+    if (count > 1) { turns(watch, EDGE + width, y + 4, count); y += 62; }
+    sheet.resize(EDGE * 2 + width, y + 14);
+    sheet.title("The Long Night");
+  }
+  /** Buttons to turn pages, up to `x`. */
+  function turns(parent: Container, x: number, y: number, count: number) {
+    const before = new Button("‹", 50, 50, "quiet", () => { turned--; draw(); }), after = new Button("›", 50, 50, "quiet", () => { turned++; draw(); });
+    before.set("‹", turned > 0);
+    after.set("›", turned < count - 1);
+    before.position.set(x - 190, y);
+    after.position.set(x - 50, y);
+    write(parent, `${turned + 1} of ${count}`, 16, x - 95, y + 25, { anchor: 0.5, fill: COLORS.muted });
+    parent.addChild(before, after);
+  }
+
   function drawStart() {
-    empty(start);
     const stacked = sheet.shape() === "tall", left = new Container({ x: EDGE, y: TOP }), right = new Container();
     start.addChild(left, right);
     let y = write(left, "Fight your way through three stops to the Far Moon. Every point an enemy scores costs you Light, and when it's gone, the run is over. Every fight you win brings coins. A run takes about 40 minutes and is saved after every step.", 16, 0, 0, { wrap: COLUMN, fill: COLORS.muted }).height + 14;
@@ -190,10 +245,9 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
   }
 
   function drawCards() {
-    empty(cards);
     const stacked = sheet.shape() === "tall", across = stacked ? 3 : 6, down = stacked ? 3 : 2, w = stacked ? 132 : 136, h = (w / CARD_WIDTH) * CARD_HEIGHT, width = across * (w + 12) - 12;
-    const all = choices(choice.planet), pages = Math.max(1, Math.ceil(all.length / (across * down))), picked = bring().card;
-    turned = Math.max(0, Math.min(pages - 1, turned));
+    const all = choices(choice.planet), count = Math.max(1, Math.ceil(all.length / (across * down))), picked = bring().card;
+    turned = Math.max(0, Math.min(count - 1, turned));
     write(cards, `${PLANETS[choice.planet].name} or café cards you own. It stays yours, whatever happens out there.`, 16, EDGE, TOP + 8, { most: width, fill: COLORS.muted });
     all.slice(turned * across * down, (turned + 1) * across * down).forEach(({ card, copy }, i) => {
       const node = new Container({ x: EDGE + (i % across) * (w + 12) + w / 2, y: TOP + 32 + Math.floor(i / across) * (h + 14) + h / 2, eventMode: "static", cursor: "pointer" }), view = art.view(card, readLook(lookOf(copy)));
@@ -208,15 +262,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     const y = TOP + 32 + down * (h + 14) + 6, back = new Button("Back", 130, 50, "quiet", () => { page = "start"; draw(); });
     back.position.set(EDGE, y);
     cards.addChild(back);
-    if (pages > 1) {
-      const before = new Button("‹", 50, 50, "quiet", () => { turned--; draw(); }), after = new Button("›", 50, 50, "quiet", () => { turned++; draw(); });
-      before.set("‹", turned > 0);
-      after.set("›", turned < pages - 1);
-      before.position.set(EDGE + width - 190, y);
-      after.position.set(EDGE + width - 50, y);
-      write(cards, `${turned + 1} of ${pages}`, 16, EDGE + width - 95, y + 25, { anchor: 0.5, fill: COLORS.muted });
-      cards.addChild(before, after);
-    }
+    if (count > 1) { turns(cards, EDGE + width, y, count); }
     sheet.resize(EDGE * 2 + width, y + 50 + 22);
     sheet.title("Which card comes along?");
   }
@@ -225,15 +271,22 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     if (!sheet.isOpen()) { return; }
     tooltip.hide();
     main = null;
-    start.visible = page === "start";
-    cards.visible = page === "cards";
-    if (page === "start") { empty(cards); drawStart(); } else { empty(start); drawCards(); }
+    for (const [id, each] of Object.entries(pages)) { each.visible = id === page; empty(each); }
+    drawTabs();
+    ({ start: drawStart, cards: drawCards, watch: drawWatch })[page]();
   }
 
   return {
     root: sheet.root, isOpen: sheet.isOpen, close: sheet.close,
     open() { page = "start"; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
     set(next: NightNews) { news = next; draw(); },
+    /** Who is out there right now. */
+    setUnderway(next: Underway[]) {
+      if (JSON.stringify(next) === JSON.stringify(underway)) { return; }
+      const before = underway.length;
+      underway = next;
+      if (page === "watch" || before !== next.length) { draw(); }
+    },
     setProfile(next: OwnProfile) { profile = next; draw(); },
     /** The main button, for Space. */
     press() { if (main?.enabled) { audio.play("click"); begin(); } },

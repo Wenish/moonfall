@@ -48,14 +48,14 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   const light = label("", 21, { fontWeight: "900", fill: COLORS.lamp }), dust = label("", 21, { fontWeight: "900" }), level = label("", 16, { fill: COLORS.muted });
   const lightSpot = new Container(), dustSpot = new Container();
   for (const [spot, w] of [[lightSpot, 150], [dustSpot, 76]] as const) { spot.addChild(new Graphics().rect(0, -26, w, 52).fill({ color: 0xffffff, alpha: 0.001 })); }
-  tooltip.attach(lightSpot, () => ({ title: "Light", text: "Every point an enemy scores takes 1 Light from you. It doesn't come back by itself: rest at campfires. When it's gone, the run is over." }), true);
+  tooltip.attach(lightSpot, () => ({ title: "Light", text: "Every point an enemy scores takes 1 Light. It doesn't come back by itself: rest at campfires. When it's gone, the run is over." }), true);
   tooltip.attach(dustSpot, () => ({ title: "Stardust", text: "Enemies leave it behind. Traders take it for cards and charms. It's only good for this run." }), true);
   tooltip.attach(level, () => view?.level ? { title: `Level ${view.level}`, text: LEVEL_RULES.slice(0, view.level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : null, true);
   const deck = new Button("Deck", 96, 42, "quiet", () => { looking = !looking; arrange(); });
   const sound = soundButton(42, actions.sound);
   let armed = 0;
-  const leave = new Button("Leave", 88, 42, "quiet", () => { if (armed > 0) { armed = 0; actions.leave(); } else { armed = 3; leave.set("Sure?"); } });
-  tooltip.attach(leave, () => ({ title: "Leave", text: "Back to the café. Your run waits for you at the airlock, right where you are." }));
+  const leave = new Button("Leave", 88, 42, "quiet", () => { if (armed > 0 || view?.seat === -1) { armed = 0; actions.leave(); } else { armed = 3; leave.set("Sure?"); } });
+  tooltip.attach(leave, () => view?.seat === -1 ? { title: "Stop watching", text: "Back to the café. The run goes on without you." } : { title: "Leave", text: "Back to the café. Your run waits for you at the airlock, right where you are." });
   strip.addChild(stripBack, lantern, signs, light, dust, level, lightSpot, dustSpot, charms, deck, sound, leave);
   root.addChild(dark, map.root, offers.root, strip);
 
@@ -67,7 +67,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   /** What's special about the coins of the last fight, and how many cards are still in the deck during one. */
   let bonus = "", inDeck = 0;
 
-  const me = () => view.crew[Math.max(0, view.seat)];
+  const me = () => view.crew[view.who], watching = () => view.seat === -1, theirName = () => view.names[view.who] || "They";
   /** The cards of the deck, each once. `pick` is told the place of one of them. */
   function deckItems(take: string, pick: (index: number) => void, blocked: (card: string) => string | null = () => null): Item[] {
     const { deck, own, polished } = me(), order = ["monster", "trick", "gear"];
@@ -82,7 +82,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   function offerFor(task: Task): Offer {
     const fresh = news ?? { title: "", note: "", bonus: "" };
     if (task.kind === "cards") {
-      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus} Pick a card for your deck.` : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none("None of them") };
+      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus}${watching() ? "" : " Pick a card for your deck."}` : watching() ? "It goes in their deck for this run." : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none("None of them") };
     }
     if (task.kind === "charm") {
       if (task.charms.length === 1) { const [id] = task.charms; return { title: "You found a charm", picture: { make: () => charmBadge(id, 96), height: 96 }, story: `${CHARMS[id].name}\n${plain(id)}`, main: { text: "Take it", press: () => actions.decide(0) } }; }
@@ -133,6 +133,11 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     return node;
   }
 
+  /** What a spectator sees of what there's to decide. */
+  function lookAt({ none: _none, main: _main, ...offer }: Offer, task: Task): Offer {
+    return { ...offer, look: `${theirName()} ${task.kind === "trader" ? "looks around" : "decides"}…` };
+  }
+
   function foeOffer(): Offer {
     const foe = FOES[view.foe], run = view as unknown as Run, goal = goalOf(run);
     return {
@@ -145,12 +150,13 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   function endOffer(): Offer {
     const { won, over, coins, day, score } = view, count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
     const list = [...count(won.fight, "fight", "fights"), ...count(won.elite, "strong enemy", "strong enemies"), ...count(won.boss, "boss", "bosses")];
-    const beat = list.length ? `You won ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]}` : "Not a single fight won this time";
+    const audience = watching();
+    const beat = list.length ? `${audience ? theirName() : "You"} won ${list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]}` : "Not a single fight won this time";
     return {
-      title: over === "won" ? "It's morning" : "Your light went out", picture: { make: () => { const g = new Graphics(); drawLight(g, over === "won" ? 1 : 0, 1, 0); g.scale.set(3); const node = new Container(); node.addChild(g); return node; }, height: 110 },
-      note: over === "won" ? "The moons are back, and so are you." : beaten && FOES[beaten] ? `${FOES[beaten].name} was the last one you met.` : undefined,
-      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\nYour score: ${score}` : ""}${news?.bonus && over === "won" ? `\n${news.bonus.trim()}` : ""}`,
-      main: { text: "Back to the café", press: actions.leave }, none: { text: "Your deck", press: () => { looking = true; arrange(); } },
+      title: over === "won" ? "It's morning" : `${audience ? "The" : "Your"} light went out`, picture: { make: () => { const g = new Graphics(); drawLight(g, over === "won" ? 1 : 0, 1, 0); g.scale.set(3); const node = new Container(); node.addChild(g); return node; }, height: 110 },
+      note: over === "won" ? `The moons are back, and so ${audience ? `is ${theirName()}` : "are you"}.` : beaten && FOES[beaten] ? `${FOES[beaten].name} was the last one ${audience ? "they" : "you"} met.` : undefined,
+      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\n${audience ? "The" : "Your"} score: ${score}` : ""}${news?.bonus && over === "won" ? `\n${news.bonus.trim()}` : ""}`,
+      main: { text: "Back to the café", press: actions.leave }, none: { text: audience ? "The deck" : "Your deck", press: () => { looking = true; arrange(); } },
     };
   }
   const key = () => `${view.stop}/${view.way.join("")}/${view.restarts}`;
@@ -190,16 +196,16 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   function arrange() {
     if (!view) { return; }
     root.visible = true;
-    const intro = fighting && !!view.foe && met !== key(), task = view.task, close = () => { looking = false; arrange(); if (fighting) { actions.begin(); } };
+    const intro = fighting && !!view.foe && met !== key() && !watching(), task = view.task, close = () => { looking = false; arrange(); if (fighting) { actions.begin(); } };
     strip.visible = map.root.visible = !fighting;
     offers.layout(size.width, size.height, fighting ? 0 : form === "tall" ? TOP_TALL : TOP, form);
     dark.visible = !fighting;
     if (!fighting) { drawStrip(); map.set(view); }
     if (intro) { offers.show(foeOffer()); }
-    else if (looking) { offers.show({ title: "Your deck", note: `${me().deck.length} cards${fighting ? `, ${inDeck} still to draw` : ""}`, shelves: true, items: deckItems("Close", close), none: undefined }); }
+    else if (looking) { offers.show({ title: watching() ? `${theirName()}'s deck` : "Your deck", note: `${me().deck.length} cards${fighting ? `, ${inDeck} still to draw` : ""}`, shelves: true, items: deckItems("Close", close), none: undefined }); }
     else if (fighting) { offers.hide(); root.visible = false; }
     else if (view.over) { offers.show(endOffer()); }
-    else if (task) { offers.show(offerFor(task)); }
+    else if (task) { offers.show(watching() ? lookAt(offerFor(task), task) : offerFor(task)); }
     else { offers.hide(); }
   }
 
@@ -209,10 +215,10 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     /** How the run stands. */
     set(next: RunView) {
       // what a fight brought is seen from what changed
-      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[Math.max(0, next.seat)].dust - dustBefore)} stardust.`, bonus }; bonus = ""; }
+      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[next.who].dust - dustBefore)} stardust.`, bonus }; bonus = ""; }
       else if (view && next.way.length !== view.way.length) { news = null; }
       if (next.foe) { beaten = next.foe; }
-      dustBefore = next.crew[Math.max(0, next.seat)].dust;
+      dustBefore = next.crew[next.who].dust;
       if (view && JSON.stringify(view.task) !== JSON.stringify(next.task)) { looking = false; if (next.task?.kind !== "trader") { removing = false; } }
       view = next;
       if (shown) { arrange(); }

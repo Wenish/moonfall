@@ -57,6 +57,19 @@ export const RobotState = schema({
 }, "RobotState");
 export type RobotState = SchemaType<typeof RobotState>;
 
+/** A run of The Long Night that's being played, for who wants to watch it. */
+export const NightState = schema({
+  name: t.string().default(""),
+  level: t.uint8().default(0),
+  daily: t.boolean().default(false),
+  stop: t.uint8().default(0),
+  light: t.uint8().default(0),
+  most: t.uint8().default(0),
+  /** Who they fight right now, "" between fights. */
+  foe: t.string().default(""),
+}, "NightState");
+export type NightState = SchemaType<typeof NightState>;
+
 export type TableStatus = "free" | "waiting" | "playing";
 
 export const TableState = schema({
@@ -81,6 +94,8 @@ export const LobbyState = schema({
   /** How many of each single card the cashier has, by card and condition: see `wareKey`. */
   stock: t.map("uint32"),
   litter: t.map(LitterState),
+  /** By the id of the room. */
+  nights: t.map(NightState),
   robot: t.ref(RobotState),
   /** This server can sign people in with Discord. */
   discord: t.boolean().default(false),

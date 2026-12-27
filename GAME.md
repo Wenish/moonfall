@@ -234,6 +234,7 @@ Runs against bots, alone, with the pull of a game like Slay the Spire: different
 - **Charms** last the whole run: 33 of them, built on words players know from cards, like "On Trick: Deal 1 damage to the weakest enemy". The rules of enemies are charms on their side. In a fight both stand below the score, and jump when they do something.
 - **Bosses** are Enkai, Tsurumi, Midori and Gasha on their planets, and Deathskull or Barista Bot "after hours" on the Far Moon.
 - **It's saved after every step.** Leaving is fine at any time: the run waits at the airlock. A fight that was left begins again, with the same shuffle. It can only be open in one window.
+- **Watching:** "Watch" at the airlock lists everyone who's out there, with their stop, their Light and who they fight. Spectators see the map, what there is to pick from and the fights, never a hand, until the player leaves.
 - **It ends** when the last boss falls or your Light is gone, with what you beat and what it brought.
 - **Coins**, paid after each fight: 10 for a fight, 20 for a strong enemy, 30, 45 and 70 for the bosses, and 60 more for the first boss of the day. A won run is about 250. People still pay better per minute, on purpose. Lost fights pay nothing, there are no stamps, and levels don't pay more.
 - **Levels:** winning a run opens the next of 10 levels, and brings a free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).

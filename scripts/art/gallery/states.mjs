@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -124,6 +124,58 @@ try {
     await page.waitForTimeout(2500);
     await shot(page, "booster-open");
     await page.close();
+  }
+  if (wants("night")) {
+    // The Long Night: from the airlock into a fight, with someone who watches on a large screen and someone on a phone
+    const { GATE } = await server.ssrLoadModule("/src/shared/lobby.ts"), { roads } = await server.ssrLoadModule("/src/shared/night.ts"), { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat } = await server.ssrLoadModule("/src/shared/rules.ts");
+    const veteran = (profile) => { profile.night = { level: 4, beaten: [0, 1, 2], wins: 4, bonus: "" }; };
+    const player = await open(13, ["cindra", "vitrix"], veteran), viewer = await open(14, ["vitrix", "nocthra"], veteran), phone = await open(15, ["mosshara", "cindra"], veteran, true);
+    const all = async (name) => { await Promise.all([viewer, phone].map((page) => page.waitForTimeout(900))); await Promise.all([shot(player, `night-${name}`), shot(viewer, `night-${name}-watched`), shot(phone, `night-${name}-phone`)]); };
+    const press = async (page, x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(400); };
+    floor().stand([GATE.x, GATE.z], [GATE.x - 0.1, GATE.z + 0.4], [GATE.x - 0.1, GATE.z - 0.4]);
+    await player.waitForTimeout(1200);
+    await shot(player, "night-airlock");
+    for (const page of [player, phone]) { await page.keyboard.press("Space"); }
+    await player.waitForTimeout(900);
+    await shot(player, "night-gate");
+    await shot(phone, "night-gate-phone");
+    await player.keyboard.press("Space");
+    const run = () => matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "night")?.roomId);
+    for (let i = 0; i < 80 && !run()?.run; i++) { await player.waitForTimeout(100); }
+    await viewer.keyboard.press("Space");
+    await viewer.waitForTimeout(900);
+    await press(viewer, 554, 80);
+    await phone.touchscreen.tap(142, 113);
+    await phone.waitForTimeout(500);
+    await shot(viewer, "night-watch");
+    await shot(phone, "night-watch-phone");
+    await press(viewer, 562, 306);
+    await phone.touchscreen.tap(300, 409);
+    const room = run(), me = room.clients[0], does = (what, data) => room.messages[what](me, data);
+    room.pace = 0.5;
+    await all("charm");
+    does("decide", { pick: 0 });
+    await all("map");
+    does("travel", { lane: roads(room.run)[0] });
+    await all("foe");
+    await player.keyboard.press("Space");
+    const play = async (until) => {
+      for (let i = 0; i < 400 && !until(); i++) {
+        if (room.state.phase === "playing" && activeSeat(room.match) === 0) { const next = nextAction(room.match, 0); if (next) { room.perform(0, next); } else if (room.match.showdown) { room.perform(0, { type: "pass" }); } else { room.resolveTurn(); } }
+        await player.waitForTimeout(60);
+      }
+    };
+    await play(() => room.match.round > 2 && room.match.monsters.length > 2);
+    await all("fight");
+    room.match.sides[0].score = room.match.sides[0].goal - 1;
+    await play(() => room.state.phase === "travelling");
+    await all("reward");
+    Object.assign(room.run, { over: "lost", light: 0 });
+    room.afterMatch();
+    await all("end");
+    await me.leave();
+    await viewer.waitForTimeout(1500);
+    await shot(viewer, "night-gone");
   }
   if (wants("avatars")) {
     // guests in every situation: they drink, sit, walk, open boosters and say things without words

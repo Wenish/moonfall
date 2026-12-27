@@ -497,16 +497,20 @@ export const scoreOf = (run: Run) => Math.max(0, run.won.fight * 20 + run.won.el
 /** A run as traveller `seat` may see it, or a spectator with -1. Neither the seed nor who waits ahead, but for the bosses. */
 export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version"> {
   seat: number;
+  /** Whose things are shown: their own, and to a spectator those of who has to decide. */
+  who: number;
+  names: string[];
   crew: (Omit<Traveller, "tasks"> & { /** How much they still have to decide. */ busy: number })[];
-  /** What this traveller has to decide now. */
+  /** What `who` has to decide now. */
   task: Task | null;
   roads: number[];
   score: number;
 }
-export function viewOf(run: Run, seat: number): RunView {
+export function viewOf(run: Run, seat: number, names: string[] = []): RunView {
   const { seed: _seed, crew, met: _met, version: _version, ...rest } = run;
+  const who = seat === -1 ? Math.max(0, crew.findIndex(({ tasks }) => tasks.length)) : seat;
   return {
-    ...rest, seat, roads: roads(run), score: scoreOf(run), task: crew[seat]?.tasks[0] ?? null,
+    ...rest, seat, who, names, roads: roads(run), score: scoreOf(run), task: crew[who]?.tasks[0] ?? null,
     crew: crew.map(({ tasks, ...who }) => ({ ...who, busy: tasks.length })),
   };
 }

@@ -123,9 +123,9 @@ describe("NightRoom", () => {
     return { lobby, told };
   }
   /** Goes through the airlock. */
-  async function go(lobby: any, told: Record<string, any>, data: object) {
+  async function go(lobby: any, told: Record<string, any>, data: object, how = "nightGo") {
     delete told.seat;
-    lobby.send("nightGo", { ticket: 1, ...data });
+    lobby.send(how, { ticket: 1, ...data });
     await until("a seat is given", () => told.seat);
     const joined = await colyseus.sdk.consumeSeatReservation<any>(told.seat.reservation);
     const got: { run?: RunView; paid: any[]; refused: string[]; hand?: any; all: string[] } = { paid: [], refused: [], all: [] };
@@ -252,6 +252,40 @@ describe("NightRoom", () => {
     await until("the airlock knows", () => told.night);
     assert.strictEqual(told.night.run, null);
     assert.strictEqual(joined.state.phase, "over");
+  });
+
+  it("can be watched from the airlock, without a hand and without a say, until its player leaves", async () => {
+    const ana = await enter("a-traveller-with-an-audience"), ben = await enter("a-guest-who-likes-to-watch");
+    ben.lobby.send("nightWatch", { ticket: 1, id: "nothing" });
+    await until("there's nothing to watch", () => ben.told.refused);
+    const { joined, got, room } = await go(ana.lobby, ana.told, BEGIN), name = joined.state.sides[0].name;
+    await until("the café knows", () => ben.lobby.state.nights.size === 1);
+    const [[id, listed]] = [...ben.lobby.state.nights.entries()] as [string, any][];
+    assert.deepStrictEqual([listed.name, listed.level, listed.stop, listed.light, listed.foe], [name, 0, 0, START_LIGHT, ""]);
+    await assert.rejects(colyseus.sdk.joinById(id, { spectate: true }), "only the café lets someone in");
+
+    const watcher = await go(ben.lobby, ben.told, { id }, "nightWatch");
+    assert.ok(!ben.lobby.state.guests.get(ben.lobby.sessionId).away, "they stand at the airlock");
+    assert.deepStrictEqual([watcher.got.run.seat, watcher.got.run.who, watcher.got.run.names, watcher.got.run.task.kind], [-1, 0, [name], "charm"]);
+    watcher.joined.send("decide", { pick: 0 });
+    watcher.joined.send("travel", { lane: 0 });
+    joined.send("decide", { pick: 1 });
+    await until("the charm is taken", () => watcher.got.run.charms.length === 1);
+    assert.deepStrictEqual(watcher.got.run.charms, got.run.charms);
+    watcher.joined.send("travel", { lane: got.run.roads[0] });
+    joined.send("travel", { lane: got.run.roads.at(-1) });
+    await until("both see the fight", () => watcher.joined.state.phase === "playing" && got.hand?.cards.length);
+    assert.strictEqual(room.run.way[0], room.run.stops[0].steps[0].at(-1).lane);
+    watcher.joined.send("act", { type: "pass" });
+    watcher.joined.send("endTurn");
+    await until("the café knows about the fight", () => ben.lobby.state.nights.get(id).foe === room.run.foe);
+    assert.deepStrictEqual([watcher.got.hand, room.match.turn], [undefined, 0]);
+    assert.ok(watcher.got.all.every((text) => !text.includes(`${room.run.seed}`)));
+
+    let gone = false;
+    watcher.joined.onLeave(() => { gone = true; });
+    await joined.leave();
+    await until("it's over for both", () => gone && ben.lobby.state.nights.size === 0);
   });
 
   it("closes a room whose run was opened in another window", async () => {

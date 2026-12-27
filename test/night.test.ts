@@ -316,7 +316,8 @@ describe("The Long Night", () => {
     for (const seat of [0, -1]) {
       const view = viewOf(run, seat), text = JSON.stringify(view);
       assert.ok(!text.includes("987654321") && !("met" in view) && !("seed" in view));
-      assert.strictEqual(view.task === null, seat === -1);
+      assert.deepStrictEqual([view.seat, view.who, view.task.kind], [seat, 0, "cards"], "spectators see what there's to pick from");
+      assert.ok(decide(run, -1, { pick: 0 }), "but can't");
       assert.strictEqual(view.crew[0].busy, 1);
       assert.ok(!("tasks" in view.crew[0]));
     }

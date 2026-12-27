@@ -45,6 +45,8 @@ export interface Offer {
   main?: { text: string; press?(): void };
   /** The way out. */
   none?: { text: string; press(): void };
+  /** Someone else decides: everything can be looked at, nothing taken. Says who. */
+  look?: string;
 }
 export type Form = "wide" | "tall" | "flat";
 
@@ -92,6 +94,7 @@ export function createNightOffers(art: CardArt) {
   }
   function once(act?: () => void) { if (act && time - sent > 0.6) { sent = time; act(); } }
   function press() {
+    if (offer?.look) { return; }
     const item = offer?.items?.find(({ key }) => key === chosen);
     if (item) { if (!item.blocked) { once(() => item.pick()); } } else { once(offer?.main?.press); }
   }
@@ -132,7 +135,7 @@ export function createNightOffers(art: CardArt) {
       words.position.set(18, stacked ? 24 : height / 2);
       note.position.set(stacked ? 18 : inner - 18, stacked ? 49 : height / 2);
       node.addChild(back, words, note);
-      if (!choice.blocked) { pressable(node, () => { audio.play("click"); once(() => choice.pick()); }, draw); }
+      if (!choice.blocked && !offer.look) { pressable(node, () => { audio.play("click"); once(() => choice.pick()); }, draw); }
       add(node, EDGE, y);
       y += height + 10;
     }
@@ -211,14 +214,14 @@ export function createNightOffers(art: CardArt) {
     // buttons at the bottom: the way out on the left, what to do on the right
     y += 6;
     const none = offer.none && new Button(offer.none.text, narrow ? 170 : 180, 54, "quiet", () => once(offer.none.press));
-    main = offer.main || items.length ? new Button("", narrow ? inner - (none ? 184 : 0) : 300, 58, "primary", press) : null;
+    main = offer.main || items.length || offer.look ? new Button("", narrow ? inner - (none ? 184 : 0) : 300, 58, "primary", press) : null;
     if (none) { add(none, EDGE, y + 2); }
     if (main) { add(main, none ? width - EDGE - (narrow ? inner - 184 : 300) : (width - (narrow ? inner : 300)) / 2, y); }
     const height = y + (none || main ? 58 : -6) + 24;
     redraw = () => {
       const item = items.find(({ key }) => key === chosen);
       glow.forEach((show) => show(chosen));
-      if (main) { main.set(item ? item.blocked ?? item.take : offer.main?.text ?? "Pick one", item ? !item.blocked : !!offer.main?.press); }
+      if (offer.look) { main.set(offer.look, false); } else if (main) { main.set(item ? item.blocked ?? item.take : offer.main?.text ?? "Pick one", item ? !item.blocked : !!offer.main?.press); }
       if (explain && item) {
         const text = item.card ? wordsOf(item) : `${term(titleOf(item))}\n${wordsOf(item)}`;
         explain.text = text;
