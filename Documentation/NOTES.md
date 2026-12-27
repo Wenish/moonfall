@@ -68,7 +68,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - If the dev server restores a broken room, stop it and delete `.devmode.json`.
 - Without a graphics card a frame takes a second or more: give browser scripts long waits.
 - `server.ssrLoadModule()` in a script loads a copy of the module, so `storage.ts` from there is another database than the server's. Change profiles through a room that runs, like `states.mjs`.
-- Drawing a card with a grade below 10 (`wear.ts`) froze Chrome on Windows for over a minute while Direct3D compiled the shader. SwiftShader, which the smoke test uses, doesn't show it.
+- Direct3D, so Chrome on Windows, takes far longer for a shader twice as long: `wear.ts` in one piece froze the page for minutes, and in layers each takes about a second. `prepareWear()` starts them all while the game loads (`KHR_parallel_shader_compile`), and Pixi gets them from the browser's cache. SwiftShader, which the smoke test uses, doesn't show any of this: time a long new shader in a real Chrome on Windows.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - `public/assets/` is close to its limit of 20 MB, which a test checks. Make room before adding something large.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

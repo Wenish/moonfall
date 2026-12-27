@@ -1,4 +1,4 @@
-import { Assets, Container, FillGradient, Graphics, Mesh, Point, RenderTexture, Sprite, Text, Texture, type Application } from "pixi.js";
+import { Assets, Container, FillGradient, Graphics, Mesh, Point, RenderTexture, Sprite, Text, Texture, type Application, type WebGLRenderer } from "pixi.js";
 import { CARDS, PLANETS, TRIGGERS, abilitiesOf, colorOf, effectText, gearText, keywordName, recycled, type Card } from "../shared/cards.js";
 import { TOP_GRADE, WEAR_LOOKS, type Copy } from "../shared/grading.js";
 import { LEAN, createFoil, foilGeometry, hasFoil } from "./foil.js";
@@ -6,7 +6,7 @@ import { Leaf, half } from "./leaf.js";
 import { SIGN, drawSetSymbol } from "./setSymbol.js";
 import { PALETTE, mixColor as mix } from "./style.js";
 import { drawTiming, COLORS, label, term, termTags } from "./theme.js";
-import { drawCase, drawWear } from "./wear.js";
+import { drawCase, drawWear, prepareWear } from "./wear.js";
 
 /** Card pictures are drawn once at this size, then shown at any scale. */
 export const CARD_WIDTH = 300;
@@ -85,6 +85,7 @@ function addPrice(row: Container, { action }: Card, from: number) {
 }
 
 export function createCardArt(app: Application) {
+  prepareWear((app.renderer as WebGLRenderer).gl);
   /** Whole cards, and for rares only what's printed on top: the rest is a shader. */
   const cards = new Map<string, Texture>();
   const views = new Set<CardView>();
@@ -332,8 +333,7 @@ export function createCardArt(app: Application) {
       texture = RenderTexture.create({ width: CARD_WIDTH, height: CARD_HEIGHT, resolution: 1.5, autoGenerateMipmaps: true });
       app.renderer.render({ container: wear, target: texture as RenderTexture, clearColor: [0, 0, 0, 0] });
       texture.source.updateMipmaps();
-      wear.shader?.destroy();
-      wear.destroy();
+      wear.destroy({ children: true });
       wears.set(key, texture);
     }
     return texture;

@@ -1,4 +1,4 @@
-import { GlProgram, Graphics, Mesh, MeshGeometry, Shader, UniformGroup } from "pixi.js";
+import { Container, GlProgram, Graphics, Mesh, MeshGeometry, Shader, UniformGroup } from "pixi.js";
 import { PRIZED, TOP_GRADE, type Copy } from "../shared/grading.js";
 import { COLORS, label } from "./theme.js";
 
@@ -27,7 +27,7 @@ void main() {
  * Noise decides where the print gives way, so borders fray, and each mark has light on one side and shadow on the
  * other, from the lamp at the top left.
  */
-const FRAGMENT = `#version 300 es
+const HELPERS = `#version 300 es
 precision highp float;
 in vec2 vP;
 out vec4 result;
@@ -40,10 +40,14 @@ const vec3 INK_SHADE = vec3(0.07, 0.035, 0.09);
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ramp(float from, float to, float x) { float t = clamp((x - from) / (to - from), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 mat2 turn(float a) { float s = sin(a), c = cos(a); return mat2(c, s, -s, c); }
+/** "hash" of the four corners around a point, worked out at once, and smoothed in between. */
 float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
+  vec2 i = floor(p), f = p - i;
   f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  vec4 x = fract(vec2(i.x, i.x + 1.0) * 0.1031).xyxy, y = fract(vec2(i.y, i.y + 1.0) * 0.1031).xxyy;
+  vec4 d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33), h = fract((x + y + d * 2.0) * (x + d));
+  vec2 r = mix(h.xz, h.yw, f.x);
+  return mix(r.x, r.y, f.y);
 }
 float fbm(vec2 p) {
   float sum = 0.0, size = 0.533;
@@ -136,20 +140,24 @@ float spill(vec2 p, vec2 at, float r) {
   // the fibers drew it further in some places than in others
   return deep + (fbm(p * 0.05 + 31.0) - 0.5) * 6.0 + (fbm(turn(0.5) * p * vec2(0.12, 0.4)) - 0.5) * 2.0;
 }
+/** The same with the droplets around it, for this card's spill. */
+float wetness(vec2 p) {
+  vec2 at = vec2(pick(20.0, 1.0, 70.0, 230.0), pick(20.0, 2.0, 100.0, 195.0));
+  float r = pick(20.0, 3.0, 50.0, 62.0), deep = spill(p, at, r);
+  for (float i = 0.0; i < (uLost > 7.5 ? 9.0 : 5.0); i++) {
+    float a = pick(i + 21.0, 1.0, 0.0, 6.28), size = 1.8 + 6.0 * pow(pick(i + 21.0, 3.0, 0.0, 1.0), 3.0);
+    vec2 q = p - at - vec2(cos(a), sin(a)) * r * pick(i + 21.0, 2.0, 1.3, 2.2);
+    deep = max(deep, size - length(q + (vec2(noise(p * 0.09 + a), noise(p * 0.09 + a + 9.0)) - 0.5) * size * 0.8));
+  }
+  return deep;
+}
 /** One edge a puddle left as it dried: sharp outside, fading inwards, and paler in places. */
 float tide(float deep, float wide, float n, vec2 p) {
   float strong = ramp(0.3, 0.62, fbm(p * 0.018 + place() + n * 13.0));
   return ramp(-0.9, 0.9, deep) * exp(-max(deep, 0.0) / wide) * (0.3 + 0.7 * strong);
 }
 /** Coffee that went into the card. It darkens the print from below instead of lying on it, and the paper swelled. */
-void coffee(vec2 p, vec2 at, float r) {
-  float deep = spill(p, at, r);
-  // droplets that landed around it
-  for (float i = 0.0; i < (uLost > 7.5 ? 9.0 : 5.0); i++) {
-    float a = pick(i + 21.0, 1.0, 0.0, 6.28), size = 1.8 + 6.0 * pow(pick(i + 21.0, 3.0, 0.0, 1.0), 3.0);
-    vec2 q = p - at - vec2(cos(a), sin(a)) * r * pick(i + 21.0, 2.0, 1.3, 2.2);
-    deep = max(deep, size - length(q + (vec2(noise(p * 0.09 + a), noise(p * 0.09 + a + 9.0)) - 0.5) * size * 0.8));
-  }
+void coffee(vec2 p, float deep) {
   // damp around it, and under the cup: barely there
   lay(vec3(0.3, 0.16, 0.06), 0.14 * ramp(-24.0, 0.0, deep));
   if (deep < -3.0) { return; }
@@ -170,12 +178,16 @@ void coffee(vec2 p, vec2 at, float r) {
   lay(vec3(0.1, 0.05, 0.02), 0.5 * soaked * ramp(0.86, 0.94, noise(p * 0.55 + 14.0)));
 }
 
-void main() {
-  vec2 p = vP;
-  float used = uLost / 9.0;
+`;
 
+/**
+ * One on top of the other, each from so many lost grades on. In one shader they are more than Direct3D can take in: it worked on that for
+ * minutes, and Chrome on Windows froze. Each of these takes it about a second, see `prepareWear`.
+ */
+const LAYERS: { from: number; glsl: string }[] = [
+  { from: 1, glsl: `
   // handled: the print fades in patches and grime gathers toward the edges
-  float cloudy = fbm(p * 0.012 + place()), edge = max(inside(p), 0.0);
+  float cloudy = fbm(p * 0.012 + place());
   lay(vec3(0.82, 0.76, 0.7), used * used * 0.2 * ramp(0.35, 0.75, cloudy));
   lay(vec3(0.2, 0.13, 0.08), used * used * 0.5 * exp(-edge / (10.0 + 22.0 * used)) * (0.4 + fbm(p * 0.05 + 7.0)));
   // a 2 and a 1 are properly dirty
@@ -185,12 +197,12 @@ void main() {
     lay(vec3(0.24, 0.16, 0.09), much * 0.18 * ramp(0.36, 0.72, grime));
     lay(vec3(0.16, 0.1, 0.06), much * 0.17 * ramp(0.66, 0.8, noise(p * 0.5)) * ramp(0.4, 0.65, fbm(p * 0.03 + 50.0)));
   }
-
+` },
   // 4 and below: a coffee spilled at the café
-  if (uLost > 5.5) {
-    coffee(p, vec2(pick(20.0, 1.0, 70.0, 230.0), pick(20.0, 2.0, 100.0, 195.0)), pick(20.0, 3.0, 50.0, 62.0));
-  }
-
+  { from: 6, glsl: `
+  coffee(p, wet);
+` },
+  { from: 1, glsl: `
   // hairlines from sliding over tables: you only see them where the light is right
   float light = 0.35 + 0.65 * ramp(0.35, 0.65, fbm(p * 0.014 + place() + 11.0));
   for (float i = 0.0; i < uLost * 5.0 - 4.0; i++) {
@@ -210,7 +222,8 @@ void main() {
       scratch(p, at + off, angle + pick(m, 4.0, -0.06, 0.06), len * (j > 0.5 ? pick(m, 5.0, 0.3, 0.8) : 1.0), bend, j > 0.5 ? 0.4 : 0.6 + used * 0.7, j > 0.5 ? 0.5 : 0.85, m);
     }
   }
-
+` },
+  { from: 5, glsl: `
   // 5 and below: a corner that was bent
   if (uLost > 4.5) {
     float which = floor(pick(1.0, 7.0, 0.0, 3.99));
@@ -227,7 +240,8 @@ void main() {
     vec2 q = turn(-a) * (p - vec2(pick(n, 2.0, 110.0, 190.0), i < 0.5 ? pick(n, 3.0, 150.0, 215.0) : i < 1.5 ? pick(n, 3.0, 288.0, 318.0) : 120.0));
     fold(p, q.y, q.x + 300.0 + i * 500.0, i < 0.5 ? 1.0 : 0.65);
   }
-
+` },
+  { from: 1, glsl: `
   // edges and corners: rubbed down to the paper, thinning out into the print
   float x = rubbed(p);
   lay(paper(p), 0.5 * ramp(-5.0 - uLost, 0.5, x) * ramp(0.35, 0.75, fbm(p * 0.4 + 9.0)));
@@ -235,47 +249,70 @@ void main() {
   lay(paper(p), ramp(-1.0, 1.4, x));
   shade(-0.22 * ramp(-0.5, 1.0, x) * ramp(2.4, 0.0, rubbed(p - vec2(1.1, 1.4)))); // the lip of the print around it
   shade(-0.3 * ramp(-0.5, 1.0, x) * ramp(3.0, 0.0, edge) * used);
-
+` },
+  { from: 8, glsl: `
   // 2 and below: torn at the side, and on a 1 taped together again
-  if (uLost > 7.5) {
-    float right = mod(uLook, 2.0);
-    vec2 q = vec2(right > 0.5 ? CARD.x - p.x : p.x, p.y - 206.0);
-    float deep = 92.0, t = clamp(q.x / deep, 0.0, 1.2);
-    float path = (fbm(vec2(q.x * 0.045, uLook * 5.0)) - 0.5) * 34.0 + (noise(vec2(q.x * 0.3, 7.0)) - 0.5) * 4.0 - q.x * 0.12;
-    float gap = 9.0 * pow(max(1.0 - t, 0.0), 0.75), far = q.y - path;
-    if (t < 1.0) {
-      float away = abs(far) - gap;
-      shade(-0.5 * ramp(16.0, 0.0, away) * (1.0 - t) * step(0.0, far));
-      float lip = (far > 0.0 ? 3.0 : 7.0) * (0.35 + fbm(p * 0.12)) * ramp(1.0, 0.75, t);
-      lay(paper(p), ramp(lip + 0.8, lip - 0.8, away));
-      lay(vec3(0.045, 0.03, 0.08), ramp(0.7, -0.7, away));
-      lay(vec3(0.0), 0.5 * ramp(0.0, 3.0, gap) * ramp(4.0, 0.0, far + gap) * step(-gap, far));
-    }
-    if (uLost > 8.5) {
-      vec2 k = turn(0.14) * (vec2(q.x - 58.0, q.y + 2.0));
-      vec2 size = vec2(66.0 + 2.2 * abs(fract(k.y * 0.16) * 2.0 - 1.0), 23.0);
-      vec2 r = abs(k) - size;
-      float off = max(r.x, r.y);
-      shade(-0.3 * ramp(5.0, 0.0, max(off, 0.0)) * step(0.0, off));
-      float on = ramp(0.6, -0.6, off);
-      float wrinkle = fbm(vec2(k.x * 0.05 + k.y * 0.02, k.y * 0.012) + 3.0);
-      lay(vec3(0.93, 0.82, 0.55), on * (0.36 + 0.16 * fbm(k * 0.05)));
-      lay(vec3(1.0, 0.97, 0.86), on * (0.4 * ramp(0.035, 0.0, abs(wrinkle - 0.5)) + 0.22 * ramp(7.0, 0.0, abs(k.y + 11.0 + k.x * 0.05)) + 0.35 * ramp(1.6, 0.2, abs(off + 1.0))));
-      lay(vec3(0.4, 0.27, 0.12), on * 0.3 * ramp(-5.0, 0.0, off) * fbm(p * 0.1));
-    }
+  float right = mod(uLook, 2.0);
+  vec2 q = vec2(right > 0.5 ? CARD.x - p.x : p.x, p.y - 206.0);
+  float deep = 92.0, t = clamp(q.x / deep, 0.0, 1.2);
+  float path = (fbm(vec2(q.x * 0.045, uLook * 5.0)) - 0.5) * 34.0 + (noise(vec2(q.x * 0.3, 7.0)) - 0.5) * 4.0 - q.x * 0.12;
+  float gap = 9.0 * pow(max(1.0 - t, 0.0), 0.75), far = q.y - path;
+  if (t < 1.0) {
+    float away = abs(far) - gap;
+    shade(-0.5 * ramp(16.0, 0.0, away) * (1.0 - t) * step(0.0, far));
+    float lip = (far > 0.0 ? 3.0 : 7.0) * (0.35 + fbm(p * 0.12)) * ramp(1.0, 0.75, t);
+    lay(paper(p), ramp(lip + 0.8, lip - 0.8, away));
+    lay(vec3(0.045, 0.03, 0.08), ramp(0.7, -0.7, away));
+    lay(vec3(0.0), 0.5 * ramp(0.0, 3.0, gap) * ramp(4.0, 0.0, far + gap) * step(-gap, far));
   }
-
+  if (uLost > 8.5) {
+    vec2 k = turn(0.14) * (vec2(q.x - 58.0, q.y + 2.0));
+    vec2 size = vec2(66.0 + 2.2 * abs(fract(k.y * 0.16) * 2.0 - 1.0), 23.0);
+    vec2 r = abs(k) - size;
+    float off = max(r.x, r.y);
+    shade(-0.3 * ramp(5.0, 0.0, max(off, 0.0)) * step(0.0, off));
+    float on = ramp(0.6, -0.6, off);
+    float wrinkle = fbm(vec2(k.x * 0.05 + k.y * 0.02, k.y * 0.012) + 3.0);
+    lay(vec3(0.93, 0.82, 0.55), on * (0.36 + 0.16 * fbm(k * 0.05)));
+    lay(vec3(1.0, 0.97, 0.86), on * (0.4 * ramp(0.035, 0.0, abs(wrinkle - 0.5)) + 0.22 * ramp(7.0, 0.0, abs(k.y + 11.0 + k.x * 0.05)) + 0.35 * ramp(1.6, 0.2, abs(off + 1.0))));
+    lay(vec3(0.4, 0.27, 0.12), on * 0.3 * ramp(-5.0, 0.0, off) * fbm(p * 0.1));
+  }
+` },
+];
+const fragmentOf = (glsl: string) => `${HELPERS}void main() {
+  vec2 p = vP;
+  float used = uLost / 9.0, edge = max(inside(p), 0.0);
+  float wet = uLost > 5.5 ? wetness(p) : -100.0;
+  soaked = ramp(-1.5, 3.0, wet);
+${glsl}
   result = done * ramp(-0.5, 0.5, inside(p));
 }
 `;
 
-let program: GlProgram | undefined;
+let programs: GlProgram[] | undefined;
+const program = (layer: number) => (programs ??= LAYERS.map(({ glsl }, i) => new GlProgram({ vertex: VERTEX, fragment: fragmentOf(glsl), name: `wear-${i}` })))[layer];
+
+/** Lets the browser work on the shaders while the game loads, on the side and all at once. Pixi gets them from its cache then. */
+export function prepareWear(gl: WebGL2RenderingContext) {
+  if (!gl.getExtension("KHR_parallel_shader_compile")) { return; }
+  LAYERS.forEach((_, i) => {
+    const { vertex, fragment } = program(i), started = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(started, shader);
+    }
+    gl.linkProgram(started);
+  });
+}
 
 /** What a grade below 10 did to a card, over its picture: each grade down adds something you can point at. */
-export function drawWear(grade: number, look: number): Mesh<MeshGeometry, Shader> {
-  program ??= new GlProgram({ vertex: VERTEX, fragment: FRAGMENT, name: "wear" });
-  const wear = new UniformGroup({ uLost: { value: TOP_GRADE - grade, type: "f32" }, uLook: { value: look, type: "f32" } });
-  return new Mesh({ geometry: quad, shader: new Shader({ glProgram: program, resources: { wear } }) });
+export function drawWear(grade: number, look: number): Container {
+  const lost = TOP_GRADE - grade, all = new Container();
+  const wear = new UniformGroup({ uLost: { value: lost, type: "f32" }, uLook: { value: look, type: "f32" } });
+  LAYERS.forEach(({ from }, i) => { if (lost >= from) { all.addChild(new Mesh({ geometry: quad, shader: new Shader({ glProgram: program(i), resources: { wear } }) })); } });
+  return all;
 }
 
 /** Gold for a 10, teal for what else the cashier shows off, plain for the rest. */
