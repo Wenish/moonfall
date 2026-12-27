@@ -1,4 +1,4 @@
-import { Room, type Client, type Delayed } from "colyseus";
+import { CloseCode, Room, type Client, type Delayed } from "colyseus";
 import { CafeState, ChainState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
 import { nextAction } from "../shared/bot.js";
 import { discordName, loadProfile, updateProfile } from "../profiles.js";
@@ -201,6 +201,12 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     }
     // no bots playing each other for whoever still watches
     if (this.clients.length > 0 && !this.seats.some(Boolean)) { this.disconnect(); }
+  }
+
+  /** Puts a player out who still waits for the match to start. One that's on goes on. */
+  sendOut(player: string) {
+    const seat = this.seatOf(player);
+    if (seat !== -1 && ["waiting", "choosing"].includes(this.state.phase)) { this.clients.getById(this.seats[seat])?.leave(CloseCode.CONSENTED); }
   }
 
   /** What was just earned still gets saved. */

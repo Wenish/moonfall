@@ -24,6 +24,9 @@ export const HomeState = schema({
   name: t.string().default(""),
   layout: t.string().default("store"),
   access: t.string<Access>().default("open"),
+  /** Keys of `FLOORS` and `WALLS`. */
+  floor: t.string().default("plum"),
+  wall: t.string().default("night"),
   /** This server can sign people in with Discord. */
   discord: t.boolean().default(false),
 }, "HomeState");

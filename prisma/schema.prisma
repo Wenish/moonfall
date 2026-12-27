@@ -72,6 +72,9 @@ model Home {
   /// A key of `LAYOUTS`.
   layout String
   access String   @default("open")
+  /// Keys of `FLOORS` and `WALLS`.
+  floor  String   @default("plum")
+  wall   String   @default("night")
   /// A list of `Piece`.
   pieces Json     @db.Json
   /// When the owner was there last.

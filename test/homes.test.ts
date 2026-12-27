@@ -133,9 +133,9 @@ describe("rooms, saved", () => {
   });
 
   it("read rooms with furniture and floor plans that aren't in the game anymore", async () => {
-    await db.home.create({ data: { id: "old", player: "x", name: "Old", host: "x", layout: "castle", access: "??", pieces: [{ id: "a", kind: "throne", x: 0, z: 0, turn: 0, on: true }] } });
+    await db.home.create({ data: { id: "old", player: "x", name: "Old", host: "x", layout: "castle", access: "??", floor: "lava", pieces: [{ id: "a", kind: "throne", x: 0, z: 0, turn: 0, on: true }] } });
     const home = await loadHome("old");
-    assert.deepStrictEqual([home.layout, home.access, home.pieces], ["studio", "closed", []]);
+    assert.deepStrictEqual([home.layout, home.access, home.pieces, home.floor, home.wall], ["studio", "closed", [], "plum", "night"]);
   });
 
   it("lose and double nothing when the server is killed while a piece is placed", async () => {

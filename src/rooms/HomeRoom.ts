@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { ServerError, type Client } from "colyseus";
+import { CloseCode, ServerError, type Client } from "colyseus";
 import { FloorRoom } from "./FloorRoom.js";
 import { HomeState, PieceState } from "./schema/HomeState.js";
 import { TableState, type GuestState } from "./schema/LobbyState.js";
 import { canUseDiscord } from "../discord.js";
 import { changeHome, deleteHome, loadHome, movePiece, packPiece, placePiece, switchLamp, type Home } from "../homes.js";
-import { PASS, leftEmpty, openHomes } from "../lift.js";
+import { PASS, keepOut, leftEmpty, openHomes, whyKeptOut } from "../lift.js";
 import { updateProfile } from "../profiles.js";
 import type { Profile } from "../shared/collection.js";
 import { FURNITURE } from "../shared/furniture.js";
@@ -49,8 +49,8 @@ export class HomeRoom extends FloorRoom<HomeState> {
     movePiece: (client: Client, data: any) => this.handle(client, data?.id, (saving, player, _, id) => movePiece(saving, player, id, data.id, data)),
     packPiece: (client: Client, data: any) => this.handle(client, data?.id, (saving, player, profile, id) => packPiece(saving, player, profile, id, data.id)),
     switchLamp: (client: Client, data: any) => this.furnish(client, (saving, player, _, id) => switchLamp(saving, player, id, data?.id)),
-    /** A new `name`, or who may come in: `access`. */
-    changeHome: (client: Client, data: any) => this.furnish(client, (saving, player, _, id) => changeHome(saving, player, id, { name: data?.name, access: data?.access })),
+    /** A new `name`, who may come in, `access`, or a color for the `floor` or the `wall`. */
+    changeHome: (client: Client, data: any) => this.furnish(client, (saving, player, _, id) => changeHome(saving, player, id, { name: data?.name, access: data?.access, floor: data?.floor, wall: data?.wall })),
     /** Gives the room up. Everyone in it goes back to the café. */
     deleteHome: async (client: Client) => {
       if (this.isPlaying()) { client.send("denied", "Wait until the match at your table is over"); return; }
@@ -61,6 +61,19 @@ export class HomeRoom extends FloorRoom<HomeState> {
         saving.afterwards(() => { gone = true; });
       });
       if (gone) { this.broadcast("homeGone"); this.disconnect(); }
+    },
+    /** The owner sends a guest out, in every window they have open here. A match they're in goes on. */
+    sendOut: (client: Client, data: any) => {
+      const player = typeof data?.guest === "string" ? this.players.get(data.guest) : undefined;
+      if (this.players.get(client.sessionId) !== this.home.player || !player || player === this.home.player) { return; }
+      keepOut(this.home.id, player);
+      for (const [id] of [...this.players].filter(([, other]) => other === player)) {
+        const { table } = this.state.guests.get(id);
+        if (table !== -1) { this.match(table)?.sendOut(player); }
+        const guest = this.clients.getById(id);
+        guest?.send("sentOut");
+        guest?.leave(CloseCode.CONSENTED);
+      }
     },
     /** The owner's answer to someone at the door. */
     letIn: (client: Client, data: any) => {
@@ -98,6 +111,8 @@ export class HomeRoom extends FloorRoom<HomeState> {
 
   async onJoin(client: Client, options: any) {
     if (options?.pass !== PASS) { throw new ServerError(403, "Take the lift"); }
+    // sent out while they were on their way
+    if (whyKeptOut(this.home.id, options.player)) { throw new ServerError(403, "The owner sent you out"); }
     const { player } = options, guest = await this.welcome(client, player, options, arriveAt(doorOf(this.layout)));
     this.isNow(client.sessionId, player);
     // the lift shows what the owner is called now, and who was home last comes first
@@ -107,6 +122,12 @@ export class HomeRoom extends FloorRoom<HomeState> {
   onLeave(client: Client) {
     super.onLeave(client);
     if (!this.owners().length) { for (const ring of [...this.visitors.keys()]) { this.answer(ring, "The owner just left"); } }
+  }
+
+  /** Whoever was sent out while their connection was gone. */
+  onReconnect(client: Client) {
+    if (whyKeptOut(this.home.id, this.players.get(client.sessionId))) { client.send("sentOut"); client.leave(CloseCode.CONSENTED); return; }
+    super.onReconnect(client);
   }
 
   protected isNow(sessionId: string, player: string) { this.state.guests.get(sessionId).host = player === this.home.player; }
@@ -165,7 +186,7 @@ export class HomeRoom extends FloorRoom<HomeState> {
   private show(home: Home) {
     this.home = home;
     const { state } = this, pieces = new Map(home.pieces.map((piece) => [piece.id, piece]));
-    Object.assign(state, { name: home.name, access: home.access });
+    Object.assign(state, { name: home.name, access: home.access, floor: home.floor, wall: home.wall });
     for (const id of [...state.pieces.keys()]) { if (!pieces.has(id)) { state.pieces.delete(id); } }
     for (const { id, kind, x, z, turn, on } of home.pieces) {
       const shown = state.pieces.get(id);

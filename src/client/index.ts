@@ -395,6 +395,25 @@ async function main() {
     tradeButton.scale.set(zoom);
     tradeButton.position.set(Math.max(8, Math.min(size.width - 186 * zoom, at.x - 89 * zoom)), Math.max(8, at.y - 48 * zoom));
   }
+  /** Sends the guest out that you clicked, in a room of your own. It asks once more. */
+  const outButton = new Button("", 124, 40, "quiet", () => {
+    if (!tapped) { return; }
+    if (sure !== tapped) { sure = tapped; return; }
+    floor?.send("sendOut", { guest: tapped });
+    tapped = null;
+  });
+  outButton.visible = false;
+  let sure: string | null = null;
+  function placeOutButton() {
+    const at = tapped && isHost() && walking() && !furnish.isOn() ? scene.floor().overHead(tapped) : null;
+    outButton.visible = !!at;
+    if (!at) { sure = null; return; }
+    if (sure !== tapped) { sure = null; }
+    outButton.set(sure ? "Sure?" : "Send out");
+    const zoom = touchZoom(size.width, size.height, ui.scale.x), above = tradeButton.visible && scene.floor().free(tapped) ? tradeButton.y : at.y - 4 * zoom;
+    outButton.scale.set(zoom);
+    outButton.position.set(Math.max(8, Math.min(size.width - 132 * zoom, at.x - 62 * zoom)), Math.max(8, above - 46 * zoom));
+  }
   function openBooster(planet: BoosterKind) {
     if (opening) { return; }
     if (!floor) { say("Reconnecting…", COLORS.danger); return; }
@@ -438,7 +457,7 @@ async function main() {
   const furnish = createFurnish(scene.home.grid, pictures, {
     send: (type, data) => floor?.send(type, data),
     say: (text, color) => say(text, color),
-    settings() { const { name, access } = floor?.state as HomeState ?? {}; if (name) { settings.open(name, access); } },
+    settings() { const now = floor?.state as HomeState; if (now?.name) { settings.open(now); } },
     done: () => stopFurnishing(),
   });
   const settings = createRoomSettings({
@@ -522,7 +541,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, settings.root, tradeAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, settings.root, tradeAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -664,6 +683,7 @@ async function main() {
       bell.add(ring, name);
     });
     joined.onMessage("ringOver", ({ ring }: { ring: string }) => bell.remove(ring));
+    joined.onMessage("sentOut", () => { if (current()) { say("The owner sent you out. You're back in the café", COLORS.lamp); } });
     joined.onMessage("homeGone", () => { if (current()) { say(isHost() ? "Your furniture is in your inventory again" : "This room was given up. You're back in the café", COLORS.lamp); } });
     joined.onLeave(() => {
       if (!current()) { return; }
@@ -1602,7 +1622,7 @@ async function main() {
       if (!walking()) { return; }
       const eye = scene.floor().eyeUnder(pointer);
       if (eye !== -1) { return watch(eye); }
-      const someone = scene.floor().guestUnder(pointer);
+      const someone = scene.floor().guestUnder(pointer, isHost());
       if (someone) { tapped = someone; return; }
       tapped = null;
       const target = scene.floor().under(pointer)?.target;
@@ -2026,7 +2046,7 @@ async function main() {
     scene.update(dt, held);
     app.canvas.style.cursor = drag ? "grabbing" : "";
     const ware = scene.floor().wareUnder(walking() && !touch ? pointer : null);
-    app.stage.cursor = ware || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined ? "grab" : "default";
+    app.stage.cursor = ware || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, isHost()) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined ? "grab" : "default";
 
     const user = acting && !acting.aiming && match ? scene.pieceOnScreen(acting.monster, 0.6) : null;
     actionPanel.root.visible = user !== null;
@@ -2063,6 +2083,7 @@ async function main() {
     settings.tick();
     doors.tick(dt);
     placeTradeButton();
+    placeOutButton();
     drawFinisher();
     placePreview();
     for (let i = floaters.length - 1; i >= 0; i--) {

@@ -2,7 +2,7 @@ import { Room, matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { GuestState, type FloorState } from "./schema/LobbyState.js";
 import { createHome, loadHome } from "../homes.js";
-import { LiftError, liftFor, rideTo, ringAt } from "../lift.js";
+import { LiftError, liftFor, rideTo, ringAt, whyKeptOut } from "../lift.js";
 import { AccountError, discordName, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, putDeck, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { loadStock } from "../shop.js";
@@ -276,6 +276,8 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     };
     const home = await loadHome(id);
     if (!home || (home.access === "closed" && home.player !== player)) { return no("This room is closed"); }
+    const out = whyKeptOut(home.id, player);
+    if (out) { return no(out); }
     if (home.access === "open" || home.player === player) { return go(); }
     const rung = ringAt(home.id, { name: guest.name, player }, (reason) => {
       this.rings.delete(sessionId);

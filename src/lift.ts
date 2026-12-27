@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { matchMaker } from "colyseus";
 import { findHomes, homesOf, type Listing } from "./homes.js";
-import { LAYOUTS, SIZES } from "./shared/home.js";
+import { LAYOUTS, OUT_MINUTES, SIZES } from "./shared/home.js";
 import type { HomeRoom } from "./rooms/HomeRoom.js";
 
 /*
@@ -50,6 +50,18 @@ export async function leftEmpty(id: string, roomId: string) {
 export function ringAt(id: string, visitor: { name: string; player: string }, answer: (reason: string | null) => void): string | (() => void) {
   const room = [...openHomes.values()].find((other) => other.home?.id === id);
   return room ? room.ring(visitor, answer) : "Nobody is home to open the door";
+}
+
+/** Until when players who were sent out of a room can't come back, by the room and the player. */
+const out = new Map<string, number>();
+export function keepOut(home: string, player: string, now = Date.now()) {
+  for (const [key, until] of out) { if (until <= now) { out.delete(key); } }
+  out.set(`${home} ${player}`, now + OUT_MINUTES * 60_000);
+}
+/** Why a player can't go to a room right now, or null when they weren't sent out of it. */
+export function whyKeptOut(home: string, player: string, now = Date.now()): string | null {
+  const minutes = Math.ceil(((out.get(`${home} ${player}`) ?? 0) - now) / 60_000);
+  return minutes > 0 ? `The owner sent you out. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}` : null;
 }
 
 /** What the lift shows a player. `inside` is how many guests are in a room now. */

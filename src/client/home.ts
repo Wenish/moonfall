@@ -4,7 +4,7 @@ import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { GuestState } from "../rooms/schema/LobbyState.js";
 import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
 import {
-  LAYOUTS, MAX_TABLES, PIECE_REACH, STORE, atLift, awayFrom, chairOn, createHomePlace, doorOf, inRoom, middleOf, pieceOn, reachOf, seatOn, sizeOf, tileUnder, type HomePlace, type Layout, type Piece,
+  FLOORS, LAYOUTS, MAX_TABLES, PIECE_REACH, STORE, WALLS, atLift, awayFrom, chairOn, createHomePlace, doorOf, inRoom, middleOf, pieceOn, reachOf, seatOn, sizeOf, tileUnder, type HomePlace, type Layout, type Piece,
 } from "../shared/home.js";
 import { distance, type Spot } from "../shared/lobby.js";
 import { halo } from "./artDirection.js";
@@ -30,8 +30,11 @@ const POOLS: Record<string, [color: number, wide: number, alpha: number]> = { "f
 
 const isTile = ({ map }: Layout, x: number, z: number) => (map[z]?.[x] ?? " ") !== " ";
 
-/** The floor from above, tile by tile in two shades of plum, with a groove between them. With `grid`, only thin lines. */
-function drawFloor(layout: Layout, grid: boolean): Texture {
+/** The floor from above, tile by tile in two shades of its color, with a groove between them. With `grid`, only thin lines. */
+function drawFloor(layout: Layout, color: number, grid = false): Texture {
+  const base = [color >> 16, (color >> 8) & 255, color & 255];
+  /** The color, darker or lighter, and mixed with some white. */
+  const shade = (much: number, alpha = 1, white = 0) => `rgba(${base.map((one) => Math.round(Math.min(255, one * much * (1 - white) + 255 * white))).join(", ")}, ${alpha})`;
   const width = layout.map[0].length, depth = layout.map.length, canvas = document.createElement("canvas");
   canvas.width = width * FINE;
   canvas.height = depth * FINE;
@@ -52,20 +55,20 @@ function drawFloor(layout: Layout, grid: boolean): Texture {
         g.lineWidth = 3;
         g.strokeRect(1, 1, FINE - 2, FINE - 2);
       } else {
-        const odd = (x + z) % 2 === 1, [r, green, b] = odd ? [78, 56, 122] : [58, 42, 98];
-        g.fillStyle = `rgb(${r}, ${green}, ${b})`;
+        const odd = (x + z) % 2 === 1;
+        g.fillStyle = shade(odd ? 1 : 0.77);
         g.fillRect(0, 0, FINE, FINE);
         for (let i = 0; i < 16; i++) {
-          g.fillStyle = `rgba(${random() < 0.5 ? "150, 110, 210" : "28, 18, 56"}, ${0.04 + random() * 0.07})`;
+          g.fillStyle = random() < 0.5 ? shade(1.7, 0.04 + random() * 0.07, 0.07) : shade(0.4, 0.04 + random() * 0.07);
           g.beginPath();
           g.ellipse(random() * FINE, random() * FINE, 14 + random() * 38, 3 + random() * 6, random() * 0.7 - 0.35, 0, Math.PI * 2);
           g.fill();
         }
         // a diamond in the lighter ones, light along the upper edge and shade along the lower
-        if (odd) { g.strokeStyle = "rgba(150, 118, 214, 0.3)"; g.lineWidth = 2.5; g.translate(FINE / 2, FINE / 2); g.rotate(Math.PI / 4); g.strokeRect(-FINE * 0.2, -FINE * 0.2, FINE * 0.4, FINE * 0.4); g.rotate(-Math.PI / 4); g.translate(-FINE / 2, -FINE / 2); }
-        g.fillStyle = "rgba(176, 146, 236, 0.24)";
+        if (odd) { g.strokeStyle = shade(1.7, 0.3, 0.08); g.lineWidth = 2.5; g.translate(FINE / 2, FINE / 2); g.rotate(Math.PI / 4); g.strokeRect(-FINE * 0.2, -FINE * 0.2, FINE * 0.4, FINE * 0.4); g.rotate(-Math.PI / 4); g.translate(-FINE / 2, -FINE / 2); }
+        g.fillStyle = shade(1.8, 0.24, 0.2);
         g.fillRect(3, 3, FINE - 6, 3);
-        g.fillStyle = "rgba(20, 12, 40, 0.55)";
+        g.fillStyle = shade(0.3, 0.55);
         for (const [a, c, w, h] of [[0, 0, FINE, 3], [0, FINE - 3, FINE, 3], [0, 0, 3, FINE], [FINE - 3, 0, 3, FINE]]) { g.fillRect(a, c, w, h); }
       }
       g.restore();
@@ -89,7 +92,7 @@ function edges(layout: Layout, dx: number, dz: number): { from: number; to: numb
 }
 
 /** What never changes in a room: the slab with its lines of light, and the wall with the window and the lift in it. */
-function buildShell(layout: Layout): Container3D {
+function buildShell(layout: Layout, wall: number, ground: Texture): Container3D {
   const shell = new Container3D(), reach = reachOf(layout), door = doorOf(layout), parts: Part[] = [];
   const strip = (color: number, x: number, z: number, w: number, d: number): Part => ["box", color, [x, -0.03, z], [w, 0.05, d], undefined, 1.5];
   for (let z = 0; z < layout.map.length; z++) {
@@ -111,9 +114,9 @@ function buildShell(layout: Layout): Container3D {
   const back = -reach.z - 0.08, left = -reach.x - 0.08, right = reach.x + 0.08;
   for (const [a, b] of [[left, door.x - 0.62], [door.x + 0.62, right]]) {
     if (b - a < 0.1) { continue; }
-    parts.push(["box", DARK, [(a + b) / 2, SILL / 2, back], [b - a, SILL, 0.16]], ["box", COLORS.pink, [(a + b) / 2, SILL + 0.02, back + 0.05], [b - a, 0.03, 0.05], undefined, 1.6]);
+    parts.push(["box", wall, [(a + b) / 2, SILL / 2, back], [b - a, SILL, 0.16]], ["box", COLORS.pink, [(a + b) / 2, SILL + 0.02, back + 0.05], [b - a, 0.03, 0.05], undefined, 1.6]);
   }
-  parts.push(["box", DARK, [0, TOP + 0.1, back], [right - left, 0.2, 0.16]], ["box", COLORS.teal, [0, TOP - 0.02, back + 0.05], [right - left, 0.03, 0.05], undefined, 1.6]);
+  parts.push(["box", wall, [0, TOP + 0.1, back], [right - left, 0.2, 0.16]], ["box", COLORS.teal, [0, TOP - 0.02, back + 0.05], [right - left, 0.03, 0.05], undefined, 1.6]);
   // posts at the ends, beside the lift, and wherever the window would get too wide
   const posts = [left, right], wide = right - door.x - 0.7, more = Math.floor(wide / 3.4);
   for (let i = 0; i <= more; i++) { posts.push(door.x + 0.7 + (wide * i) / (more + 1)); }
@@ -123,7 +126,7 @@ function buildShell(layout: Layout): Container3D {
   lift.position.set(door.x, 0, -reach.z - 0.42);
   shell.addChild(lift);
 
-  const floor = new Mesh3D({ geometry: PICTURE, material: new Material3D({ baseColorTexture: drawFloor(layout, false), alphaMode: "mask", roughness: 0.42 }), castShadow: false, parent: shell });
+  const floor = new Mesh3D({ geometry: PICTURE, material: new Material3D({ baseColorTexture: ground, alphaMode: "mask", roughness: 0.42 }), castShadow: false, parent: shell });
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = 0.002;
   floor.scale.set(reach.x * 2, reach.z * 2, 1);
@@ -136,7 +139,7 @@ interface Shown { node: Container3D; lamp: Container3D | null; piece: Piece; /**
 /** The furniture store and the players' rooms. Draws their state, like `lobby.ts` does for the café. */
 export function createHome(view: View3D) {
   const root = new Container3D({ parent: view.root, visible: false }), furniture = new Container3D({ parent: root });
-  let layout: Layout = STORE, key = "", shell: Container3D | null = null, state: HomeState | null = null, time = 0;
+  let layout: Layout = STORE, key = "", painted = "", shell: Container3D | null = null, ground: Texture | null = null, state: HomeState | null = null, time = 0;
   let place: HomePlace = createHomePlace(STORE, []), standing = "";
   const shown = new Map<string, Shown>(), meshes = new Map<unknown, string>();
   const isStore = () => key === "store";
@@ -207,16 +210,23 @@ export function createHome(view: View3D) {
     shown.delete(id);
   }
 
+  /** Draws the floor and the wall in the room's colors. */
+  function paint() {
+    painted = `${state.floor}/${state.wall}`;
+    shell?.destroy({ children: true });
+    ground?.destroy(true);
+    ground = drawFloor(layout, (FLOORS[state.floor] ?? FLOORS.plum).color);
+    shell = buildShell(layout, (WALLS[state.wall] ?? WALLS.night).color, ground);
+    root.addChild(shell);
+  }
   function rebuild() {
     for (const id of [...shown.keys()]) { drop(id); }
-    shell?.destroy({ children: true });
-    shell = buildShell(layout);
-    root.addChild(shell);
+    paint();
     shop.visible = isStore();
     const { x, z } = reachOf(layout);
     plan.scale.set(x * 2, z * 2, 1);
     const old = plan.material;
-    plan.material = new FlatMaterial({ baseColorTexture: drawFloor(layout, true), alphaMode: "blend" });
+    plan.material = new FlatMaterial({ baseColorTexture: drawFloor(layout, 0, true), alphaMode: "blend" });
     old.destroy();
     standing = "";
     entering = true;
@@ -296,6 +306,7 @@ export function createHome(view: View3D) {
         layout = isStore() ? STORE : LAYOUTS[state.layout] ?? LAYOUTS.studio;
         rebuild();
       }
+      if (state && painted !== `${state.floor}/${state.wall}`) { paint(); }
       if (state) { syncPieces(); }
       people.sync(next, id);
     },

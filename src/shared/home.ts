@@ -19,6 +19,8 @@ export const MAX_TABLES = 4;
 export const HOME_NAME_LENGTH = 24;
 /** How long someone at the door waits for the owner. */
 export const RING_SECONDS = 30;
+/** How long a guest stays out who was sent out. */
+export const OUT_MINUTES = 10;
 export const homePrice = (size: Size, owned: number) => (size === "S" && owned === 0 ? 0 : SIZES[size].price);
 
 /**
@@ -36,6 +38,19 @@ export const LAYOUTS: Record<string, Layout> = {
   orbit: { name: "Orbit", size: "L", map: ["..D...........", ...rows(4, ".............."), ...rows(3, ".....    ....."), ...rows(4, "..............")] },
 };
 export const isLayout = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(LAYOUTS, id);
+
+/** What an owner can paint a floor and the wall in. The first of each is what a room has at the start. They stay dark, so the light still shows. */
+export interface Paint { name: string; color: number; }
+export const FLOORS: Record<string, Paint> = {
+  plum: { name: "Plum", color: 0x4e387a }, midnight: { name: "Midnight", color: 0x2f3f7d }, lagoon: { name: "Lagoon", color: 0x22606e }, moss: { name: "Moss", color: 0x3a6145 },
+  honey: { name: "Honey", color: 0x7d5b32 }, ember: { name: "Ember", color: 0x82432f }, berry: { name: "Berry", color: 0x772f56 }, ash: { name: "Ash", color: 0x575266 },
+};
+export const WALLS: Record<string, Paint> = {
+  night: { name: "Night", color: 0x2a1f3d }, violet: { name: "Violet", color: 0x52358f }, ocean: { name: "Ocean", color: 0x274489 }, teal: { name: "Teal", color: 0x1d6670 },
+  fern: { name: "Fern", color: 0x2f6643 }, caramel: { name: "Caramel", color: 0x8a5a2e }, brick: { name: "Brick", color: 0x8a3f30 }, rose: { name: "Rose", color: 0x8c3565 },
+};
+export const isFloor = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(FLOORS, id);
+export const isWall = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(WALLS, id);
 
 /** A piece that stands in a room. `x` and `z` are the tile at its back left, and it's turned a quarter to the left `turn` times. */
 export interface Piece { id: string; kind: string; x: number; z: number; turn: number; on: boolean; }

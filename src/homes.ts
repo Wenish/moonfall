@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Profile } from "./shared/collection.js";
 import { FURNITURE, MAX_OF_A_KIND, addFurniture, isFurniture, takeFurniture } from "./shared/furniture.js";
-import { ACCESS, LAYOUTS, MAX_HOMES, cleanHomeName, homePrice, isLayout, readWhere, whyNotPlace, type Access, type Piece } from "./shared/home.js";
+import { ACCESS, LAYOUTS, MAX_HOMES, cleanHomeName, homePrice, isFloor, isLayout, isWall, readWhere, whyNotPlace, type Access, type Piece } from "./shared/home.js";
 import { db, type Db, type Saving } from "./storage.js";
 
 /*
@@ -12,12 +12,13 @@ import { db, type Db, type Saving } from "./storage.js";
  * What changes something returns why not, in words for the player, or the room as it is now.
  */
 
-export interface Home { id: string; player: string; name: string; host: string; layout: string; access: Access; pieces: Piece[]; }
+export interface Home { id: string; player: string; name: string; host: string; layout: string; access: Access; floor: string; wall: string; pieces: Piece[]; }
 
 type Row = Awaited<ReturnType<typeof db.home.findUnique>>;
-/** Pieces and layouts can be taken out of the game. */
-const read = ({ id, player, name, host, layout, access, pieces }: Row): Home => ({
+/** Pieces, layouts and colors can be taken out of the game. */
+const read = ({ id, player, name, host, layout, access, floor, wall, pieces }: Row): Home => ({
   id, player, name, host, layout: isLayout(layout) ? layout : "studio", access: ACCESS.includes(access as Access) ? access as Access : "closed",
+  floor: isFloor(floor) ? floor : "plum", wall: isWall(wall) ? wall : "night",
   pieces: (pieces as unknown as Piece[]).filter(({ kind }) => isFurniture(kind)),
 });
 
@@ -52,14 +53,16 @@ export async function deleteHome(saving: Saving, player: string, profile: Profil
   return home;
 }
 
-export async function changeHome(saving: Saving, player: string, id: string, data: { name?: unknown; access?: unknown; host?: string }): Promise<string | Home> {
+export async function changeHome(saving: Saving, player: string, id: string, data: { name?: unknown; access?: unknown; floor?: unknown; wall?: unknown; host?: string }): Promise<string | Home> {
   const home = await ownHome(saving, player, id);
   if (!home) { return GONE; }
   if (data.name !== undefined) { home.name = cleanHomeName(data.name); }
   if (ACCESS.includes(data.access as Access)) { home.access = data.access as Access; }
+  if (isFloor(data.floor)) { home.floor = data.floor; }
+  if (isWall(data.wall)) { home.wall = data.wall; }
   if (data.host !== undefined) { home.host = data.host; }
-  const { name, access, host } = home;
-  await saving.db.home.update({ where: { id }, data: { name, access, host, used: new Date() } });
+  const { name, access, floor, wall, host } = home;
+  await saving.db.home.update({ where: { id }, data: { name, access, floor, wall, host, used: new Date() } });
   return home;
 }
 

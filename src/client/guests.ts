@@ -532,10 +532,10 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
       }
       return best;
     },
-    /** The other guest under a screen position, or null. */
-    guestUnder(global: Point): string | null {
+    /** The other guest under a screen position, or null. Only one who could trade, unless it's for `anyone`. */
+    guestUnder(global: Point, anyone = false): string | null {
       for (const [id, { node }] of guests) {
-        if (id === myId || !this.free(id)) { continue; }
+        if (id === myId || (!anyone && !this.free(id))) { continue; }
         const { x, z } = node.position, middle = view.worldToScreen(scratch.set(x, 0.5, z), screen)?.clone(), top = view.worldToScreen(scratch.set(x, 1, z), screen);
         if (!middle || !top) { continue; }
         const tall = Math.abs(top.y - middle.y);

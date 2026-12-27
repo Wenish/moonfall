@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-27 · Updated: 2026-12-27
-Next step: WP-2
+Next step: WP-4
 
 ## Goal
 
@@ -29,10 +29,10 @@ Files: `src/client/wear.ts`
 Result: six layers in place of one shader, started while the game loads. In Chrome with Direct3D 21 worn cards show at once, and old and new
 look the same side by side.
 
-### WP-2 Colors of walls and floors [ ]
+### WP-2 Colors of walls and floors [x]
 Files: `prisma/`, `src/homes.ts`, `src/shared/home.ts`, `src/rooms/HomeRoom.ts`, `src/client/home.ts`, `src/client/furnish.ts`
 
-### WP-3 Sending guests out [ ]
+### WP-3 Sending guests out [x]
 Files: `src/rooms/HomeRoom.ts`, `src/lift.ts`, `src/client/index.ts`
 
 ### WP-4 Trading furniture [ ]

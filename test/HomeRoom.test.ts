@@ -25,7 +25,7 @@ describe("the lift and players' rooms", () => {
     const player = await playerOf(key);
     if (profile) { await savePlayer(player, { starter: true, coins: 5000, ...profile }); }
     const me = {
-      key, player, floor: null as any, denied: [] as string[], refused: [] as string[], ringing: 0, rings: [] as { ring: string; name: string }[], ringsOver: 0, seats: [] as any[], rides: [] as any[],
+      key, player, floor: null as any, denied: [] as string[], refused: [] as string[], ringing: 0, rings: [] as { ring: string; name: string }[], ringsOver: 0, sentOut: 0, seats: [] as any[], rides: [] as any[],
       lifts: [] as LiftView[], profile: null as OwnProfile, gone: false,
       get id() { return me.floor.sessionId as string; },
       get self() { return me.floor.state.guests.get(me.id); },
@@ -39,6 +39,7 @@ describe("the lift and players' rooms", () => {
         floor.onMessage("ringOver", () => { me.ringsOver++; });
         floor.onMessage("seat", (seat: any) => me.seats.push(seat.reservation));
         floor.onMessage("refused", ({ reason }: any) => me.refused.push(reason));
+        floor.onMessage("sentOut", () => { me.sentOut++; });
         floor.onMessage("homeGone", () => { me.gone = true; });
         floor.onMessage("account", () => {});
       },
@@ -177,6 +178,62 @@ describe("the lift and players' rooms", () => {
     await until("nobody is home", () => cleo.refused.length === 4);
     assert.match(cleo.refused[3], /home/);
     assert.strictEqual(cleo.rides.length, 0);
+  });
+
+  it("are painted by their owner, in colors there are", async () => {
+    const [ana, ben] = [await guest(), await guest()], room = await ana.make();
+    await ben.ride(room.home.id);
+    assert.deepStrictEqual([room.state.floor, room.state.wall], ["plum", "night"]);
+    ben.floor.send("changeHome", { floor: "moss", wall: "rose" });
+    await until("ben is told no", () => ben.denied.length === 1);
+    ana.floor.send("changeHome", { floor: "ember" });
+    ana.floor.send("changeHome", { floor: "constructor", wall: "teal" });
+    await until("ben sees the new colors", () => ben.floor.state.wall === "teal");
+    assert.deepStrictEqual([ben.floor.state.floor, room.state.name, room.state.access], ["ember", "Den", "open"]);
+    const { floor, wall } = await loadHome(room.home.id);
+    assert.deepStrictEqual([floor, wall], ["ember", "teal"]);
+  });
+
+  it("send a guest out, who can't come straight back", async () => {
+    const ana = await guest({ furniture: { "game-table": 1 } }), [ben, cleo] = [await guest(), await guest()];
+    const room = await ana.make(), { id } = room.home;
+    await ana.place("game-table", 3, 3);
+    await ben.ride(id);
+    await cleo.ride(id);
+    // only the owner can, and not themselves
+    ben.floor.send("sendOut", { guest: cleo.id });
+    ana.floor.send("sendOut", { guest: ana.id });
+    ana.floor.send("sendOut", { guest: "nobody" });
+    const match = await ben.sit(0);
+    let over = false, closed = false;
+    match.onLeave(() => { over = true; });
+    ben.floor.onLeave(() => { closed = true; });
+    await until("he waits there", () => room.state.tables[0].status === "waiting");
+    ana.floor.send("sendOut", { guest: ben.id });
+    await until("ben is out, and up from the table", () => closed && over && ben.sentOut === 1 && room.state.guests.size === 2 && room.state.tables[0].status === "free");
+    assert.deepStrictEqual([ana.sentOut, cleo.sentOut], [0, 0]);
+    const again = await guest(null, ben.key), away = await guest();
+    again.floor.send("ride", { home: id });
+    await until("he can't come back", () => again.refused.length === 1);
+    assert.match(again.refused[0], /sent you out.*10 minutes/);
+    await away.ride(id);
+    // his own room is still his, and others' are open
+    await again.make();
+  });
+
+  it("let someone who's sent out finish their match", async () => {
+    const ana = await guest({ furniture: { "game-table": 1 } }), ben = await guest();
+    const room = await ana.make();
+    await ana.place("game-table", 3, 3);
+    await ben.ride(room.home.id);
+    const match = await ana.sit(0), listed = matchMaker.getLocalRoomById(match.roomId) as unknown as CafeRoom;
+    listed.pace = 0.01;
+    const other = await ben.sit(0);
+    await until("they play", () => listed.match !== null && room.state.tables[0].status === "playing");
+    ana.floor.send("sendOut", { guest: ben.id });
+    await until("ben is out", () => ben.sentOut === 1 && room.state.guests.size === 1);
+    assert.ok(listed.seatOf(ben.player) !== -1 && listed.match.winner === -1);
+    for (const each of [match, other]) { await each.leave(); }
   });
 
   it("let guests sit on furniture, one on each seat, until they walk or it's gone", async () => {
