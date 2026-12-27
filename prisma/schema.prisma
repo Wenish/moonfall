@@ -60,3 +60,24 @@ model Stock {
 
   @@map("stock")
 }
+
+/// The rooms players made for themselves. What's in one belongs to its owner, and isn't in their inventory.
+model Home {
+  /// Everyone may know it: it's how the lift names a room, and doesn't open a closed one.
+  id     String   @id
+  player String
+  name   String
+  /// What the café calls its owner, for the list in the lift.
+  host   String
+  /// A key of `LAYOUTS`.
+  layout String
+  access String   @default("open")
+  /// A list of `Piece`.
+  pieces Json     @db.Json
+  /// When the owner was there last.
+  used   DateTime @default(now())
+
+  @@index([player])
+  @@index([access, used])
+  @@map("homes")
+}
