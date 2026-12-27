@@ -152,6 +152,34 @@ try {
     }
     for (const one of looks) { one.emote = ""; }
   }
+  if (wants("wardrobe")) {
+    // every group of the wardrobe, then one with something to buy, on a large screen and on phones both ways
+    const poor = (profile) => { profile.coins = 200; };
+    const page = await open(14, ["vitrix", "cindra"], poor), phone = await open(15, ["mosshara", "nocthra"], undefined, true), flat = await open(16, ["vitrix", "cindra"], undefined, true);
+    await flat.setViewportSize({ width: 844, height: 390 });
+    const all = [[page, ""], [phone, "-phone"], [flat, "-flat"]], each = async (name, wait) => { await page.waitForTimeout(wait); await Promise.all(all.map(([one, end]) => shot(one, `wardrobe-${name}${end}`))); };
+    floor().stand([-1.2, 1.4], [0.2, 2.2], [1.5, 1.4]);
+    await page.mouse.click(925, 671);
+    await each("button", 600);
+    await page.mouse.click(925, 671);
+    await Promise.all(all.map(([one]) => one.keyboard.press("KeyC")));
+    await each("hair", 2500);
+
+    const left = 490, tab = 87.5, tabs = ["body", "hair", "hats", "face", "tops", "pants", "shoes", "extras"];
+    for (const [i, name] of tabs.entries()) { if (name === "hair") { continue; } await page.mouse.click(left + 40 + i * tab, 101); await page.waitForTimeout(name === "body" ? 900 : 2000); await shot(page, `wardrobe-${name}`); }
+    // something that isn't theirs yet, in another color, seen from behind and from close by
+    await page.mouse.click(left + 40 + 4 * tab, 101);
+    await page.waitForTimeout(500);
+    await page.mouse.click(left + 53 + 3 * 116, 128 + 50 + 2 * 108);
+    await page.waitForTimeout(400);
+    await page.mouse.click(left + 300, 524);
+    await drag(page, [160, 300], [420, 300]);
+    await page.waitForTimeout(700);
+    await shot(page, "wardrobe-buy");
+    await page.mouse.click(left + 540, 655);
+    await page.waitForTimeout(1200);
+    await shot(page, "wardrobe-worn");
+  }
   if (wants("decks")) {
     const more = (profile) => {
       const rares = Object.values(CARDS).filter((card) => card.type !== "energy" && !card.altOf && (!card.planet || ["mosshara", "nocthra"].includes(card.planet)) && profile.cards[card.id] && !profile.decks[0].cards.includes(card.id));

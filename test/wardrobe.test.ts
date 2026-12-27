@@ -42,9 +42,8 @@ describe("looks on the floor", () => {
     a.floor.send("look", crowned);
     await until("they can't have the crown yet", () => a.denied.length === 1);
     assert.strictEqual(b.sees(a.id).look, before);
-    a.floor.send("buyWear", { ids: ["hat-crown"] });
-    a.floor.send("buyWear", { ids: ["hat-wizard"] });
-    a.floor.send("look", crowned);
+    a.floor.send("look", { ...crowned, buy: true });
+    a.floor.send("look", { ...crowned, wear: { ...crowned.wear, headwear: { id: "hat-wizard" } }, buy: true });
     await until("b sees the crown", () => b.sees(a.id).look === packLook(crowned));
     assert.strictEqual(a.denied.length, 2);
     assert.deepStrictEqual(readLook(b.sees(a.id).look), crowned);
@@ -62,7 +61,7 @@ describe("looks on the floor", () => {
   it("don't break on nonsense", async () => {
     const a = await enter(), before = a.sees(a.id).look;
     for (const nothing of [null, 7, "x", [], { wear: { top: { id: "x" } } }] as unknown[]) { a.floor.send("look", nothing); }
-    a.floor.send("buyWear", null);
+    a.floor.send("look", crowned);
     await until("the last one is answered", () => a.denied.length === 1);
     assert.strictEqual(readLook(a.sees(a.id).look).wear.top.id, readLook(before).wear.top.id);
   });

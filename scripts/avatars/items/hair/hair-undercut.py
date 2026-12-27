@@ -33,9 +33,11 @@ def build():
         slab((60, 74, 0.050), (-20, 74, 0.092), (-62, 52, 0.092), (-82, 32, 0.076), (-94, 14, 0.064), wide=0.088, thick=0.046),
         slab((110, 72, 0.050), (170, 84, 0.090), (-116, 62, 0.092), (-112, 38, 0.078), (-116, 17, 0.064), wide=0.086, thick=0.044),
         slab((130, 62, 0.044), (166, 66, 0.082), (-164, 54, 0.086), (-148, 34, 0.074), (-140, 15, 0.060), wide=0.084, thick=0.042),
+        # fills the gaps between them
+        slab((40, 62, 0.040), (0, 62, 0.064), (-40, 44, 0.062), (-62, 30, 0.050), (-80, 20, 0.040), wide=0.070, thick=0.034),
         # the edge on the left, from the front around to behind
         slab((44, 50, 0.040), (74, 46, 0.066), (102, 42, 0.070), (128, 34, 0.066), (150, 20, 0.056), wide=0.066, thick=0.042),
         slab((96, 60, 0.050), (134, 56, 0.078), (160, 46, 0.080), (178, 32, 0.070), (190, 14, 0.058), wide=0.076, thick=0.042),
     ]
     mop = cut(fuse(base, locks(*top, k=0.008), k=0.02), grow(head, 0.0015), k=0.003)
-    return hair_item([Piece(mop, "primary", "hair", 2100, head_only, name="top"), Piece(shaved(), "secondary", "hair", 800, head_only, name="sides")])
+    return hair_item([Piece(mop, "primary", "hair", 1960, head_only, name="top"), Piece(shaved(), "secondary", "hair", 1040, head_only, name="sides")])

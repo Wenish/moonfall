@@ -8,8 +8,16 @@ def petal(*keys, wide=0.056, thick=0.030):
     return lock(list(keys), W * wide, T * thick, steps=20, tip=0.8)
 
 
+def pressed(hair, by=0.8):
+    """What a hat does to it: the same locks, flat on the head. By itself the kit cuts them off at the band, and that leaves slivers of thick ones."""
+    def f(p):
+        q = p - HEAD
+        return hair(p + q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6) * np.clip(head(p), 0, 0.2)[:, None] * F(by)) / F(1 + by * 0.6)
+    return cut(under_hat(Field(f, hair.low, hair.high)), grow(head, 0.0015), k=0.003)
+
+
 def build():
-    base = cap(0.046, front=33, side=6, nape=-20, temple=60, soft=0.02)
+    base = cap(0.046, front=33, side=14, nape=-20, temple=60, soft=0.02)
     # rounder than the head: hair is fullest behind, over the nape
     round_ = both(ball(HEAD + v(0, 0.030, -0.030), (0.262, 0.232, 0.236)), half((0, 0.76, 0.02), (0, -0.75, 0.65)), k=0.05)
     # bangs from the left of the crown, each a little longer than the one before
@@ -21,7 +29,8 @@ def build():
         petal((60, 78, 0.028), (72, 56, 0.048), (75, 34, 0.048), (76, 10, 0.036), (76, -13, 0.020), wide=0.062),
     ]
     back = [petal((t * 0.98, 74, 0.034), (t, 50, 0.056), (t + 2, 24, 0.054), (t + 5, -10, 0.038), (t + 9, low, out), wide=wide)
-            for t, low, out, wide in ((102, -20, 0.040, 0.064), (131, -34, 0.040, 0.066), (161, -40, 0.040, 0.066), (190, -40, 0.040, 0.066), (219, -36, 0.042, 0.066), (245, -27, 0.044, 0.064), (268, -17, 0.034, 0.060))]
+            for t, low, out, wide in ((97, -18, 0.036, 0.062), (128, -34, 0.040, 0.066), (161, -40, 0.040, 0.066), (190, -40, 0.040, 0.066), (219, -36, 0.042, 0.066), (240, -30, 0.044, 0.064), (263, -20, 0.036, 0.060))]
     whole = fuse(fuse(base, round_, k=0.03), locks(*bangs, *back, k=0.008), k=0.016)
+    below = pressed(whole)
     whole = cut(whole, grow(head, 0.0015), k=0.003)
-    return hair_item([Piece(whole, "primary", "hair", 2800, head_only, name="hair", hidden=False)])
+    return hair_item([Piece(whole, "primary", "hair", 2800, head_only, name="hair", hidden=False)], hat=[Piece(below, "primary", "hair", 2200, head_only, name="hair")])

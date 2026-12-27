@@ -15,13 +15,21 @@ def blade(start, end, wide=0.076, thick=0.050, belly=0.030):
 both_ways = lambda make: [make(1), make(-1)]
 
 
+def pressed(hair, by=0.8):
+    """What a hat does to it: the same locks, flat on the head. By itself the kit cuts them off at the band, and that leaves slivers of thick ones."""
+    def f(p):
+        q = p - HEAD
+        return hair(p + q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6) * np.clip(head(p), 0, 0.2)[:, None] * F(by)) / F(1 + by * 0.6)
+    return cut(under_hat(Field(f, hair.low, hair.high)), grow(head, 0.0015), k=0.003)
+
+
 def build():
     base = cap(0.056, front=31, side=0, nape=-24, temple=60)
     crest = [
         blade((-6, 44), (-28, 84, 0.190), 0.096, 0.060), blade((38, 42), (62, 70, 0.180), 0.088, 0.056), blade((-48, 40), (-74, 66, 0.175), 0.088, 0.056),
         blade((60, 70), (146, 62, 0.185), 0.096, 0.058), blade((-96, 70), (-148, 56, 0.185), 0.096, 0.058),
     ]
-    sides = both_ways(lambda s: blade((s * 70, 26), (s * 100, 40, 0.150), 0.078, 0.050)) + both_ways(lambda s: blade((s * 88, 6), (s * 118, 12, 0.120), 0.070, 0.044))
+    sides = both_ways(lambda s: blade((s * 70, 26), (s * 90, 44, 0.170), 0.078, 0.050)) + both_ways(lambda s: blade((s * 88, 6), (s * 105, 16, 0.140), 0.070, 0.044))
     # behind they hang in two rows, side by side, and turn out at their points
     back = [blade((t, 52), (t * 1.02, 14, 0.140), 0.098, 0.052, 0.036) for t in (180,)] + both_ways(lambda s: blade((s * 134, 50), (s * 140, 14, 0.140), 0.096, 0.052, 0.036)) \
         + both_ways(lambda s: blade((s * 159, 20), (s * 162, -16, 0.110), 0.090, 0.048, 0.036)) + both_ways(lambda s: blade((s * 122, 16), (s * 128, -16, 0.105), 0.078, 0.046, 0.034)) \
@@ -30,4 +38,5 @@ def build():
     burns = both_ways(lambda s: lock([(s * 76, 22, 0.026), (s * 78, 6, 0.030), (s * 77, -12, 0.014)], [0.040, 0.034, 0.007], [0.022, 0.020, 0.006], tip=0.8))
     whole = fuse(base, locks(*crest, *sides, *back, *fringe, *burns, k=0.010), k=0.022)
     whole = cut(whole, grow(head, 0.0015), k=0.003)
-    return hair_item([Piece(whole, "primary", "hair", 3000, head_only, name="hair", hidden=False)])
+    below = pressed(fuse(base, locks(*back, *fringe, *burns, k=0.010), k=0.022))
+    return hair_item([Piece(whole, "primary", "hair", 3000, head_only, name="hair", hidden=False)], hat=[Piece(below, "primary", "hair", 2200, head_only, name="hair")])

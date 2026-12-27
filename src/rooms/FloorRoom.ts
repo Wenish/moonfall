@@ -1,7 +1,7 @@
 import { Room, matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import { GuestState, type FloorState } from "./schema/LobbyState.js";
-import { buyWear, wearLook } from "../closet.js";
+import { wearLook } from "../closet.js";
 import { createHome, loadHome } from "../homes.js";
 import { LiftError, liftFor, rideTo, ringAt, whyKeptOut } from "../lift.js";
 import { AccountError, discordName, loadLook, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
@@ -147,14 +147,12 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       guest.emote = data;
       this.clock.setTimeout(() => { if (guest.emotes === count) { guest.emote = ""; } }, EMOTES[data] * 1000);
     },
-    /** Puts on a look, and answers with their profile like everything that changes it. */
+    /** Puts on a look, and with `buy` pays for what of it isn't theirs yet. Answers with their profile like everything that changes it. */
     look: (client: Client, data: any) => this.change(client, (profile, saving) => {
       const reason = wearLook(profile, data);
       if (!reason) { saving.afterwards(() => this.showLook(client.sessionId, packLook(profile.look))); }
       return reason;
     }),
-    /** Buys clothes: `ids`, all or none. They're worn once a look with them is put on. */
-    buyWear: (client: Client, data: any) => this.change(client, (profile) => buyWear(profile, data?.ids)),
     stand: (client: Client) => this.enqueue(client, () => { this.stand(client.sessionId); return this.rename(client.sessionId); }),
 
     /** What the lift goes to: their own rooms and a page of others', by `search`. Answers "lift". */

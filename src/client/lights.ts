@@ -33,6 +33,13 @@ export const SHOWCASE: LightPreset = {
   neon: [{ color: PALETTE.pink, intensity: 2.1, at: { x: -5, y: 1.5, z: 0.4 } }, { color: PALETTE.cyan, intensity: 1.7, at: { x: 5, y: 1, z: 0.4 } }],
 };
 
+/** The wardrobe: soft and nearly white, so a color is what it looks like, with only a breath of the café's neon at the edges. */
+export const WARDROBE_LIGHT: LightPreset = {
+  view: { environment: { skyColor: 0xece4ff, groundColor: 0x75607e, intensity: 0.62 } },
+  front: { color: 0xfff1e4, intensity: 2, pitch: -0.72, yaw: 0.45 },
+  neon: [{ color: PALETTE.pink, intensity: 0.6, at: { x: -5, y: 1.5, z: -1.5 } }, { color: PALETTE.cyan, intensity: 0.6, at: { x: 5, y: 1, z: -1.5 } }],
+};
+
 /** Plain white light, to tell what is paint and what is lamp. Only for the review room. */
 export const NEUTRAL: LightPreset = {
   view: { environment: { skyColor: 0xffffff, groundColor: 0x8a8a8a, intensity: 0.6 } }, front: { color: 0xffffff, intensity: 2.2, pitch: -0.7, yaw: 0.5 }, neon: [],

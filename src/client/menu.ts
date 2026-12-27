@@ -7,6 +7,8 @@ import { shapeOf, touchZoom } from "./screen.js";
 import { audio } from "./sound.js";
 import { PALETTE, mixColor } from "./style.js";
 import { COLORS, frame, label } from "./theme.js";
+import { EMOTES, type Emote } from "../shared/emotes.js";
+import { drawShirt } from "./wardrobe.js";
 import { Button, panel, soundButton, tile as surface, type Tooltip } from "./widgets.js";
 
 const TILE = { width: 172, height: 208, gap: 16 };
@@ -49,6 +51,10 @@ export interface MenuActions {
   browse(): void;
   /** Opens the furniture you have. */
   inventory(): void;
+  /** Opens the wardrobe. */
+  wardrobe(): void;
+  /** Says something without words. */
+  emote(emote: Emote): void;
   /** Opens the cashier's single cards: those for sale, or your own to sell. */
   trade(view: "shop" | "own"): void;
   /** Takes the free starter deck. */
@@ -81,12 +87,25 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   const furniture = new Button("", 46, 46, "quiet", actions.inventory);
   furniture.addChild(drawSofa(new Graphics({ x: 23, y: 23 })));
   tooltip.attach(furniture, () => ({ title: "Furniture inventory (I)", text: "The furniture you have that doesn't stand in a room." }));
+  const wardrobe = new Button("", 46, 46, "quiet", actions.wardrobe);
+  wardrobe.addChild(drawShirt(new Graphics({ x: 23, y: 23 })));
+  tooltip.attach(wardrobe, () => ({ title: "Wardrobe (C)", text: "Your hair, your clothes and their colors." }));
+  // what you can say without words: a small panel over its button
+  const smile = new Button("", 46, 46, "quiet", () => { emotes.visible = !emotes.visible; tooltip.hide(); }), emotes = new Container({ visible: false, eventMode: "static" }), EMOTE = { width: 92, height: 42, gap: 8, edge: 12 };
+  smile.addChild(new Graphics({ x: 23, y: 23 }).circle(0, 0, 12).fill(COLORS.lamp).ellipse(-4.2, -2.5, 1.7, 2.8).ellipse(4.2, -2.5, 1.7, 2.8).fill(COLORS.ink).arc(0, 1.5, 5.5, 0.35, Math.PI - 0.35).stroke({ width: 2.2, color: COLORS.ink, cap: "round" }));
+  tooltip.attach(smile, () => (emotes.visible ? null : { title: "Say it without words", text: "Wave, cheer, laugh, dance, clap or nod. The keys 1 to 6 do the same." }));
+  emotes.on("pointerdown", (e) => e.stopPropagation());
+  emotes.addChild(panel(EMOTE.edge * 2 + EMOTE.width * 3 + EMOTE.gap * 2, EMOTE.edge * 2 + EMOTE.height * 2 + EMOTE.gap), ...Object.keys(EMOTES).map((emote, i) => {
+    const button = new Button(emote[0].toUpperCase() + emote.slice(1), EMOTE.width, EMOTE.height, "quiet", () => { emotes.visible = false; actions.emote(emote as Emote); });
+    button.position.set(EMOTE.edge + (i % 3) * (EMOTE.width + EMOTE.gap), EMOTE.edge + Math.floor(i / 3) * (EMOTE.height + EMOTE.gap));
+    return button;
+  }));
   // the other coffee or to furnish your room, next to the main button, and what to do with the cup in your hand
   const second = new Button("Cappuccino", 200, 66, "primary", actions.second);
   const sip = new Button("", 146, 46, "quiet", actions.sip);
   const drop = new Button("", 96, 46, "quiet", actions.drop);
   for (const button of [second, sip, drop]) { button.visible = false; }
-  floor.addChild(act, deck, furniture, second, sip, drop);
+  floor.addChild(act, deck, furniture, wardrobe, smile, emotes, second, sip, drop);
 
   // --- coins, stamps and account ---
   const wallet = new Container();
@@ -384,8 +403,11 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       if (shape === "flat") { place(account, w - 174, 76); place(sound, w - 230, 76); } // beside the coins they'd cover the cashier
       place(floor, 0, 0);
       act.position.set(w / 2 - 150, h - 90);
-      deck.position.set(roomy() ? w - 270 : w / 2 - 125, roomy() ? h - 72 : h - 148);
+      deck.position.set(roomy() ? w - 270 : w / 2 - 71, roomy() ? h - 72 : h - 148);
       furniture.position.set(deck.x + 204, deck.y);
+      wardrobe.position.set(deck.x - 54, deck.y);
+      smile.position.set(deck.x - 108, deck.y);
+      emotes.position.set(Math.max(8, smile.x + 46 - emotes.width), deck.y - emotes.height - (roomy() ? 24 : 12));
       place(hint, w / 2, roomy() ? h - 100 : h - 160);
       if (stacked !== (shape === "tall")) { stacked = shape === "tall"; redraw(); }
       const fit = shape === "wide" ? Math.min(1, (fullWidth - 24) / width) : Math.min(1 / scale, (fullWidth - 16) / width, (fullHeight - 132) / tall);

@@ -18,9 +18,11 @@ export function buyWear(profile: Profile, ids: unknown): string | void {
   profile.wardrobe.push(...wanted);
 }
 
-/** Puts on a look, made of things they have. */
+/** Puts on a look, made of things they have. With `buy` in it, they pay for the rest first: all of it, or nothing changes. */
 export function wearLook(profile: Profile, data: unknown): string | void {
-  const look: Look = cleanLook(data, profile.look), [first] = missing(look, profile.wardrobe);
+  const look: Look = cleanLook(data, profile.look), rest = missing(look, profile.wardrobe);
+  if (rest.length && (data as { buy?: unknown })?.buy === true) { const reason = buyWear(profile, rest); if (reason) { return reason; } }
+  const [first] = missing(look, profile.wardrobe);
   if (first) { return `${WARDROBE[first].name} isn't yours yet`; }
   profile.look = look;
   finishStep(profile, "look");

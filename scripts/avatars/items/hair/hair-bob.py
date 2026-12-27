@@ -8,7 +8,7 @@ def build():
     mass = bell([(0.552, 0.232, 0.196), (0.580, 0.284, 0.244), (0.640, 0.300, 0.264), (0.720, 0.292, 0.268), (0.810, 0.270, 0.262), (0.900, 0.236, 0.238), (0.985, 0.168, 0.172), (1.040, 0.064, 0.068)], square=2.15, front=-0.004)
     # shorter behind: the lower edge rises to the nape
     mass = bent(mass, lambda x, y, z: (x, y - 0.052 * smooth(0.10, -0.22, z) * smooth(0.80, 0.60, y), z), 0.06)
-    mass = grooves(mass, (108, 146, -146, -108), deep=0.009, wide=6, top=0.92, full=0.70, tips=0.010)
+    mass = grooves(mass, (108, 146, -146, -108), deep=0.009, wide=6, top=0.92, full=0.70)
     window = pillow((0.010, 0.60, 0.25), (0.190, 0.325, 0.235), 2.8)
     mass = cut(mass, window, k=0.030)
     sweep = [

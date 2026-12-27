@@ -1,5 +1,6 @@
 """A curly afro: one huge round cloud, twice as wide as the face, made of broad soft curls."""
 from kit.hair import *
+from kit.body import HAT_TILT
 
 MIDDLE, R = np.array([0, 0.865, -0.030]), np.array([0.325, 0.300, 0.290])
 
@@ -21,4 +22,8 @@ def build():
     window = pillow((0, 0.610, 0.260), (0.196, 0.262, 0.262), 3.4)
     cloud = cut(cloud, window, k=0.036)
     whole = cut(cloud, grow(head, 0.0015), k=0.004)
-    return hair_item([Piece(whole, "primary", "hair", 3000, head_only, name="hair", hidden=False)])
+    # under a hat it's squeezed out below the band, round on top too
+    band = half((0, HAT_Y - 0.030, 0), (0, -np.cos(np.radians(HAT_TILT)), np.sin(np.radians(HAT_TILT))))
+    puffs = both(cut(whole, band, k=0.080), grow(head, 0.100), k=0.040)
+    return hair_item([Piece(whole, "primary", "hair", 3000, head_only, name="hair", hidden=False)],
+                     hat=[Piece(fuse(under_hat(cut(cap(0.030, front=20, side=-24, nape=-36, temple=66), grow(head, 0.0015))), puffs, k=0.012), "primary", "hair", 2200, head_only, name="hair", hidden=False)])

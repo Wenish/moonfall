@@ -59,10 +59,10 @@ export function priceTag(price: number, short: boolean): Container {
   return node;
 }
 
-/** One kind of furniture to pick, with its picture. `note` is what goes below it. */
-export function createFurnitureTile(pictures: FurniturePictures, kind: string, width: number, height: number, pick: () => void, hold?: (at: Point) => void) {
-  const node = new Container({ eventMode: "static", cursor: "pointer" }), back = new Graphics(), below = new Container({ x: width / 2, y: height - 16 }), size = Math.min(width - 8, height - 26);
-  const picture = new Sprite({ texture: pictures(kind), anchor: 0.5, width: size, height: size, x: width / 2, y: (height - 22) / 2 + 2 });
+/** One kind of furniture to pick, with its picture. `note` is what goes below it, or on a `large` one over its lower edge. */
+export function createFurnitureTile(pictures: FurniturePictures, kind: string, width: number, height: number, pick: () => void, hold?: (at: Point) => void, large = false) {
+  const node = new Container({ eventMode: "static", cursor: "pointer" }), back = new Graphics(), below = new Container({ x: width / 2, y: height - 16 }), size = Math.min(width - 6, height - (large ? 6 : 26));
+  const picture = new Sprite({ texture: pictures(kind), anchor: 0.5, width: size, height: size, x: width / 2, y: large ? height / 2 : (height - 22) / 2 + 2 });
   node.addChild(back, picture, below);
   let on: boolean | null = null, hovered = false;
   const draw = () => surface(back.clear(), 0, 0, width, height, 14, on ? COLORS.lamp : null, hovered);

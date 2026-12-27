@@ -18,6 +18,9 @@ def build():
             # no two alike
             size = 1 + 0.08 * np.sin(i * 2.4 + row * 1.7)
             balls.append(ball(on_head(t + 4 * np.sin(i * 1.9 + row), up + 3 * np.cos(i * 2.7 + row), out), r * size))
-    whole = fuse(base, fuse(*balls, k=0.004), k=0.006)
+    whole = fuse(base, fuse(*balls, k=0.005), k=0.008)
     whole = cut(whole, grow(head, 0.0015), k=0.003)
-    return hair_item([Piece(whole, "primary", "hair", 3000, head_only, name="hair", hidden=False)])
+    # a hat would cut the balls in half: under it are two rows of smaller ones
+    small = [ball(on_head(t, up + 2 * np.cos(i * 2.7), out), r) for up, turned, r, out in ((3, np.linspace(74, 286, 9), 0.054, 0.016), (-15, np.linspace(92, 268, 8), 0.052, 0.024)) for i, t in enumerate(turned)]
+    below = cut(under_hat(fuse(base, fuse(*small, k=0.008), k=0.010)), grow(head, 0.0015), k=0.003)
+    return hair_item([Piece(whole, "primary", "hair", 3000, head_only, name="hair", hidden=False)], hat=[Piece(below, "primary", "hair", 1800, head_only, name="hair")])

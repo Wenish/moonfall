@@ -21,8 +21,16 @@ def thread(surface, line, wide=0.0045, by=0.0042):
 
 
 def thigh_only(p):
-    """For stiff things at the knee: they stay on the thigh, so they don't fold when someone sits."""
-    return all_on("thighL" if p[:, 0].mean() > 0 else "thighR")(p)
+    """For shorts and stiff things at the knee: they stay on the thigh, so they don't fold when someone sits."""
+    return leg_weights(np.stack([p[:, 0], np.maximum(p[:, 1], KNEE + 0.03), p[:, 2]], 1))
+
+
+def shorts(leg, **how):
+    """`trousers()` that end at the knee: all of a leg stays on the thigh, so its hem doesn't fold under when someone sits."""
+    seat_, *legs_ = trousers(leg, **how)
+    for piece in legs_:
+        piece.weights = thigh_only
+    return [seat_, *legs_]
 
 
 def side_pocket(leg, z=0.0, y=0.200, wide=0.040, high=0.038, out=0.020):
