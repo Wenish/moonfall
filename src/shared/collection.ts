@@ -212,14 +212,37 @@ export function mainPlanets(owned: Record<string, number>, deck: string[]): Plan
 const cheapFirst = (a: Card, b: Card) => RARITIES.indexOf(b.rarity) - RARITIES.indexOf(a.rarity);
 const energyOf = (planet: PlanetId) => all.filter((card) => isEnergy(card) && card.planet === planet);
 
-/** How many energy cards of each of its planets suit a deck: by the Power its cards cost, but at least 4 of each. */
+/** How many energy cards of each of its planets suit a deck: by the Power its cards cost, at least 4 of each for two planets, and every needed color for three or more. */
 function energySplit(deck: string[]): Map<PlanetId, number> {
   const planets = planetsOf(deck);
+  const need = (planet: PlanetId) => deck.reduce((sum, id) => sum + (CARDS[id].recycle?.[planet] ?? 0) + (CARDS[id].action?.recycle?.[planet] ?? 0), 0);
+  const two = (pair: PlanetId[]) => {
+    // one more for each, so a deck with little Power stays near half and half
+    const [a, b] = pair.map((planet) => need(planet) + 2);
+    const first = Math.max(4, Math.min(PLANET_PILE - 4, Math.round((PLANET_PILE * a) / (a + b))));
+    return new Map([[pair[0], first], [pair[1], PLANET_PILE - first]]);
+  };
   if (planets.length < 2) { return new Map(planets.map((planet) => [planet, PLANET_PILE])); }
-  // one more for each, so a deck with little Power stays near half and half
-  const [a, b] = planets.map((planet) => deck.reduce((sum, id) => sum + (CARDS[id].recycle?.[planet] ?? 0) + (CARDS[id].action?.recycle?.[planet] ?? 0), 2));
-  const first = Math.max(4, Math.min(PLANET_PILE - 4, Math.round((PLANET_PILE * a) / (a + b))));
-  return new Map([[planets[0], first], [planets[1], PLANET_PILE - first]]);
+  if (planets.length === 2) { return two(planets); }
+  const active = planets.filter((planet) => need(planet) > 0);
+  if (active.length === 0) {
+    const share = Math.floor(PLANET_PILE / planets.length);
+    return new Map(planets.map((planet, i) => [planet, share + (i < PLANET_PILE % planets.length ? 1 : 0)]));
+  }
+  if (active.length === 1) { return new Map([[active[0], PLANET_PILE]]); }
+  if (active.length === 2) { return two(active); }
+  const peak = (planet: PlanetId) => Math.max(0, ...deck.map((id) => Math.max(CARDS[id].recycle?.[planet] ?? 0, CARDS[id].action?.recycle?.[planet] ?? 0)));
+  const floors = active.map((planet) => Math.max(2, peak(planet)));
+  const counts = floors.reduce((sum, n) => sum + n, 0) <= PLANET_PILE ? floors : active.map(() => 1);
+  const total = active.reduce((sum, planet) => sum + need(planet), 0);
+  while (counts.reduce((sum, n) => sum + n, 0) < PLANET_PILE) {
+    let best = 0;
+    for (let i = 1; i < active.length; i++) {
+      if ((need(active[i]) / total) * PLANET_PILE - counts[i] > (need(active[best]) / total) * PLANET_PILE - counts[best]) { best = i; }
+    }
+    counts[best]++;
+  }
+  return new Map(active.map((planet, i) => [planet, counts[i]]));
 }
 
 /** The energy deck someone chose, made to go with this deck: only its colors, both of them, only cards they own, and filled up with the café's. */

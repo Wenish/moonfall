@@ -90,7 +90,14 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       return { title: first ? "Take a charm along" : "Pick a charm", note: (first ? "It works all night, in every fight." : "It lasts until the night is over.") + both, items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" } };
     }
     if (task.kind === "planet") {
-      return { title: "A second planet", note: "From now on you find its cards, too. Your deck keeps the one it has.", items: task.planets.map((planet, i) => ({ key: planet, planet, text: PLANETS[planet].style, take: `Pick ${PLANETS[planet].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a planet" } };
+      const more = me().planets.length >= 2;
+      return {
+        title: more ? "A third planet?" : "A second planet",
+        note: more ? "From now on you find its cards, too. Your energy deck makes room for every color your cards need." : "From now on you find its cards, too. Your deck keeps the one it has.",
+        items: task.planets.map((planet, i) => ({ key: planet, planet, text: PLANETS[planet].style, take: `Pick ${PLANETS[planet].name}`, pick: () => actions.decide(i) })),
+        ...(more ? { none: none("Stay with two") } : {}),
+        main: { text: "Pick a planet" },
+      };
     }
     if (task.kind === "deck") {
       const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", `Monsters get +1 Power, Tricks and Gear cost 1 energy less. All copies of it shine${view.crew.length > 1 ? ", your partner's too" : ""}.`, "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];

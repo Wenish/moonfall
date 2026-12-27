@@ -365,8 +365,9 @@ export function decide(run: Run, seat: number, data: { pick?: unknown; what?: un
     return done();
   }
   if (task.kind === "planet") {
+    if (at === -1 && who.planets.length >= 2) { return done(); }
     if (!task.planets[at]) { return "Pick a planet"; }
-    who.planets.push(task.planets[at]);
+    if (!who.planets.includes(task.planets[at])) { who.planets.push(task.planets[at]); }
     return done();
   }
   if (task.kind === "deck") {
@@ -434,8 +435,12 @@ export function dealFight(run: Run, nextId = 1): Match {
   const decks = [shuffled(who.deck, random), shuffled(deck, random)];
   // the last card is the top: four are drawn at once, and one each turn
   if (foe.ace) { decks[1].splice(Math.max(0, decks[1].length - 7), 0, foe.ace); }
+  const sidePlanets = (own: PlanetId[], energy: string[]) => {
+    const all = [...new Set([...own, ...energy.map((id) => CARDS[id].planet).filter(Boolean) as PlanetId[]])];
+    return all.length ? all : ["cindra" as PlanetId];
+  };
   const energies = [autoEnergy(who.deck, {}), autoEnergy(deck, {})].map((cards) => shuffled(cards, random));
-  const planets = [who.planets, planetsOf(deck)].map(([first = "cindra" as PlanetId, second = first]) => [first, second]);
+  const planets = [sidePlanets(who.planets, energies[0]), sidePlanets(planetsOf(deck), energies[1])];
   // a deck of nothing but café cards still has planets
   energies.forEach((cards, i) => { if (!cards.length) { energies[i] = Array<string>(12).fill(`${planets[i][0]}-e1`); } });
   const match = createMatch(planets, decks, 0, energies, [who.own?.look ? { [who.own.card]: [who.own.look] } : {}, {}], nextId);
@@ -443,8 +448,8 @@ export function dealFight(run: Run, nextId = 1): Match {
   mine.pile = mine.pile.slice(2);
   if (other) {
     // dealt like the first one, in a match of which only their side is used
-    const energy = shuffled(autoEnergy(other.deck, {}), random), [one = "cindra" as PlanetId, two = one] = other.planets;
-    const dealt = createMatch([[one, two], []], [shuffled(other.deck, random), []], 0, [energy.length ? energy : Array<string>(12).fill(`${one}-e1`), []],
+    const energy = shuffled(autoEnergy(other.deck, {}), random), theirs = sidePlanets(other.planets, energy);
+    const dealt = createMatch([theirs, []], [shuffled(other.deck, random), []], 0, [energy.length ? energy : Array<string>(12).fill(`${theirs[0]}-e1`), []],
       [other.own?.look ? { [other.own.card]: [other.own.look] } : {}, {}], match.nextId);
     match.partner = dealt.sides[0];
     match.partner.pile = match.partner.pile.slice(2);
@@ -493,7 +498,7 @@ export function endFight(run: Run, won: boolean, scored: number): Won | null {
   if (kind === "elite") { decider(run).tasks.push({ kind: "charm", charms: findCharms(run, someCharm(random), 1, here(run)) }); }
   if (kind === "boss") {
     decider(run).tasks.push({ kind: "charm", charms: findCharms(run, "boss", 3, here(run)) });
-    if (run.stop === 0) { run.crew.forEach((who) => { who.tasks.push({ kind: "planet", planets: shuffled(PLANET_IDS.filter((id) => !who.planets.includes(id)), random) }); }); }
+    if (run.stop < 2) { run.crew.forEach((who) => { who.tasks.push({ kind: "planet", planets: shuffled(PLANET_IDS.filter((id) => !who.planets.includes(id)), random) }); }); }
     heal(run, DAYBREAK);
     run.stop++;
     run.way = [];

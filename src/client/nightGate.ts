@@ -101,9 +101,10 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     const light = new Graphics({ x: 46, y: 46 });
     drawLight(light, run.light, run.most, 0).scale.set(1.35);
     node.addChild(light);
-    write(node, STOPS[run.stop] ?? "", 20, 92, 28, { most: 200 });
-    write(node, `${run.light} of ${run.most} Light, ${run.charms} ${run.charms === 1 ? "charm" : "charms"}${run.level ? `, level ${run.level}` : ""}`, 16, 92, 60, { most: 230, fill: COLORS.muted });
-    run.planets.forEach((id, i) => drawPlanet(signs, id, COLUMN - 34 - i * 42, 46, 14, 2));
+    const many = run.planets.length > 2;
+    write(node, STOPS[run.stop] ?? "", 20, 92, 28, { most: many ? 186 : 200 });
+    write(node, `${run.light} of ${run.most} Light, ${run.charms} ${run.charms === 1 ? "charm" : "charms"}${run.level ? `, level ${run.level}` : ""}`, 16, 92, 60, { most: many ? 200 : 230, fill: COLORS.muted });
+    run.planets.forEach((id, i) => drawPlanet(signs, id, COLUMN - (many ? 28 + i * 32 : 34 + i * 42), 46, many ? 11 : 14, many ? 1.6 : 2));
     parent.addChild(node);
   }
 

@@ -111,7 +111,7 @@ describe("The Long Night", () => {
       walk(run, (step) => (seed * 7 + step * step) % 5, () => places.add(placeOf(run).kind));
       assert.strictEqual(run.over, "won");
       assert.strictEqual(run.won.boss, 3);
-      assert.strictEqual(run.crew[0].planets.length, 2);
+      assert.strictEqual(run.crew[0].planets.length, 3);
       assert.ok(run.crew[0].deck.every(isCard) && new Set(run.charms).size === run.charms.length);
       coins.push(run.coins);
     }
@@ -231,6 +231,39 @@ describe("The Long Night", () => {
         assert.ok(roads(run).length);
       });
     }
+  });
+
+  it("offers a required second planet after boss 1, an optional third after boss 2, and deals mana for all needed colors", () => {
+    const run = fighting("enkai");
+    endFight(run, true, 0);
+    // finish card and boss charm tasks to reach the first planet pick
+    while (run.crew[0].tasks[0]?.kind !== "planet") { decide(run, 0, { pick: 0 }); }
+    assert.ok(decide(run, 0, { pick: -1 }), "first boss planet pick cannot be skipped");
+    assert.strictEqual(decide(run, 0, { pick: 0 }), undefined);
+    assert.strictEqual(run.crew[0].planets.length, 2);
+
+    // after boss 2, a third planet is offered and can be skipped or taken
+    const skip = structuredClone(run);
+    skip.foe = "tsurumi";
+    endFight(skip, true, 0);
+    while (skip.crew[0].tasks[0]?.kind !== "planet") { decide(skip, 0, { pick: 0 }); }
+    assert.strictEqual(decide(skip, 0, { pick: -1 }), undefined, "third planet pick can be skipped");
+    assert.strictEqual(skip.crew[0].planets.length, 2);
+
+    run.foe = "tsurumi";
+    endFight(run, true, 0);
+    while (run.crew[0].tasks[0]?.kind !== "planet") { decide(run, 0, { pick: 0 }); }
+    assert.strictEqual(decide(run, 0, { pick: 0 }), undefined);
+    assert.strictEqual(run.crew[0].planets.length, 3);
+
+    // a 3-color deck with Power costs in all 3 colors gets mana for all 3 and keeps all 3 in side.planets
+    run.foe = "deathskull";
+    run.crew[0].planets = ["cindra", "vitrix", "nocthra"];
+    run.crew[0].deck = ["cindra-ronin", "vitrix-kraken", "nocthra-magpie", "mosshara-m1", "cindra-m1", "vitrix-m1", "nocthra-m1", "cafe-m2"];
+    const match = dealFight(run);
+    assert.deepStrictEqual([...match.sides[0].planets].sort(), ["cindra", "nocthra", "vitrix"]);
+    const dealt = new Set(match.sides[0].energies.map((id) => CARDS[id].planet));
+    assert.deepStrictEqual([...dealt].sort(), ["cindra", "nocthra", "vitrix"]);
   });
 
   it("sets up a fight by stop and level", () => {
@@ -407,7 +440,7 @@ describe("The Long Night for two", () => {
     let charms = [0, 0];
     const run = walk(pair(9), (step, ways) => step % ways.length, ({ crew }) => { crew.forEach(({ tasks }, i) => { charms[i] += tasks.filter(({ kind }) => kind === "charm").length; }); });
     assert.deepStrictEqual([run.over, run.pair, run.crew.length], ["won", true, 2]);
-    for (const { planets, dust, deck } of run.crew) { assert.ok(planets.length === 2 && dust > 200 && deck.length > 20); }
+    for (const { planets, dust, deck } of run.crew) { assert.ok(planets.length === 3 && dust > 200 && deck.length > 20); }
     const view = viewOf(run, 1, ["Mochi", "Churro"], [2, -1]);
     assert.deepStrictEqual([view.who, view.seat, view.names, view.votes], [1, 1, ["Mochi", "Churro"], [2, -1]]);
   });

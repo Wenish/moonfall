@@ -109,6 +109,22 @@ describe("collecting", () => {
     const heavy = [...deck, "cindra-wyvern", "cindra-wyvern", "cindra-chain", "cindra-chain"];
     assert.ok(colors(autoEnergy(heavy, {})).cindra > 6, "more of the color that costs more Power");
 
+    // 3 and 4 planets (used by The Long Night): every color whose Power is needed gets room, and 0-Power splashes don't dilute it
+    const splash = [...starterDeck(["cindra", "vitrix"]), "cindra-wyvern", "vitrix-kraken", "mosshara-m1", "mosshara-m1"];
+    assert.deepStrictEqual(Object.keys(colors(autoEnergy(splash, {}))).sort(), ["cindra", "vitrix"], "0-Power off-color cards don't dilute mana");
+    const three = ["cindra-ronin", "cindra-wyvern", "vitrix-kraken", "mosshara-sloth", "mosshara-bear"];
+    const threeColors = colors(autoEnergy(three, {}));
+    assert.deepStrictEqual(Object.keys(threeColors).sort(), ["cindra", "mosshara", "vitrix"]);
+    assert.strictEqual(Object.values(threeColors).reduce((s, n) => s + n, 0), PLANET_PILE);
+    assert.ok(threeColors.cindra >= 3 && threeColors.vitrix >= 2 && threeColors.mosshara >= 2, "each color can pay its highest Power cost");
+    const four = ["cindra-ronin", "vitrix-octopus", "mosshara-sloth", "nocthra-magpie"];
+    const fourColors = colors(autoEnergy(four, {}));
+    assert.deepStrictEqual(Object.keys(fourColors).sort(), ["cindra", "mosshara", "nocthra", "vitrix"]);
+    assert.strictEqual(Object.values(fourColors).reduce((s, n) => s + n, 0), PLANET_PILE);
+    assert.ok(fourColors.cindra >= 3 && fourColors.nocthra >= 2 && fourColors.vitrix >= 2 && fourColors.mosshara >= 2);
+    const plainThree = ["cindra-m1", "vitrix-m1", "mosshara-m1"];
+    assert.deepStrictEqual(colors(autoEnergy(plainThree, {})), { cindra: 4, mosshara: 4, vitrix: 4 }, "even split when no card costs Power");
+
     const owned = { "vitrix-e3": 1 };
     let energy = changeEnergy(plain, "vitrix-e3", 1, deck, owned) as string[];
     assert.deepStrictEqual([colors(energy), copiesIn(energy, "vitrix-e3")], [{ cindra: 6, vitrix: 6 }, 1], "it takes the place of a plain one");

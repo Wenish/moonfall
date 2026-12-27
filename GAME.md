@@ -223,13 +223,13 @@ Runs against bots, alone or for two, with the pull of a game like Slay the Spire
 |---|---|
 | Fight | First to 3 points at the very first place, then 4, 6 and 8 at the three stops. Then pick 1 of 3 cards, or none |
 | Strong enemy | 5, 7 and 8 points, and a rule of its own. Brings a charm too, and better cards |
-| Boss | 7, 9 and 10 points and a rule that changes the match. Then 1 of 3 rares and 1 of 3 strong charms. The first boss also brings a second planet, whose cards you find from then on |
+| Boss | 7, 9 and 10 points and a rule that changes the match. Then 1 of 3 rares and 1 of 3 strong charms. The first boss also brings a second planet, and the second boss lets you add a third (or stay with two) |
 | Trader | Sells 5 cards and 2 charms, and takes a card out of your deck, for stardust. That's what enemies leave behind, and it's only good for this run |
 | Campfire | 8 Light back, or polish a card: +1 Power for a monster, 1 energy less for a Trick or Gear, on all its copies |
 | Encounter | One of 12 short stories with 2 or 3 choices. What each brings and costs is on its button |
 | Treasure | A charm |
 
-- **Your deck** can have any number of copies of a card, which allows what normal matches don't.
+- **Your deck** can have any number of copies of a card, and three or more planets, which allows what normal matches don't. Your energy deck automatically splits its 12 cards across every color whose Power your cards need.
 - **Fights** begin with 2 planets on the table for each side. You go first, and there's no clock. From round 10 on the dark takes 1 Light at the start of your turn, then 2, then 3, so nobody can wait forever. There's no last round.
 - **Charms** last the whole run: 33 of them, built on words players know from cards, like "On Trick: Deal 1 damage to the weakest enemy". The rules of enemies are charms on their side. In a fight both stand below the score, and jump when they do something.
 - **Bosses** are Enkai, Tsurumi, Midori and Gasha on their planets, and Deathskull or Barista Bot "after hours" on the Far Moon.
