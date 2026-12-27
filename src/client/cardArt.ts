@@ -3,7 +3,7 @@ import { CARDS, PLANETS, TRIGGERS, abilitiesOf, colorOf, effectText, gearText, k
 import { TOP_GRADE, WEAR_LOOKS, type Copy } from "../shared/grading.js";
 import { LEAN, createFoil, foilGeometry, hasFoil } from "./foil.js";
 import { Leaf, half } from "./leaf.js";
-import { drawSetSymbol } from "./setSymbol.js";
+import { SIGN, drawSetSymbol } from "./setSymbol.js";
 import { PALETTE, mixColor as mix } from "./style.js";
 import { drawTiming, COLORS, label, term, termTags } from "./theme.js";
 import { drawCase, drawWear } from "./wear.js";
@@ -26,8 +26,11 @@ export type CardArt = ReturnType<typeof createCardArt>;
 const BLACK = 0x050409, PLAIN_END = 235;
 /** Where the text of a card starts, and how wide it may be. */
 const LEFT = 22, READ = 256;
-/** The sign of its century, in the bottom left corner: how wide it is, and its middle. */
-const SIGN = { size: 22, x: LEFT + 11, y: 392 };
+/** What the sign of its century is made of on an uncommon card: silver with a gleam across it, like the line at the edge. */
+const SILVER = new FillGradient({
+  type: "linear", textureSpace: "global", start: { x: SIGN.x - SIGN.size / 2, y: SIGN.y - SIGN.size / 2 }, end: { x: SIGN.x + SIGN.size / 2, y: SIGN.y + SIGN.size / 2 },
+  colorStops: [[0, 0xb9b0dc], [0.3, 0x8f86b8], [0.46, 0xffffff], [0.58, 0xf4f0ff], [0.74, 0x8f86b8], [1, 0xd8d0f8]].map(([offset, color]) => ({ offset, color })),
+});
 
 const spaced = (name: string) => term(name.replace(" ", "\u00a0"));
 /** What a card or a Gear's slip says, in full lines. */
@@ -225,7 +228,10 @@ export function createCardArt(app: Application) {
       root.addChild(line);
     }
 
-    root.addChild(drawSetSymbol(new Graphics(), card.century, SIGN.x, SIGN.y, SIGN.size, keyword, COLORS.panel));
+    // the same sign on all of them, but fancier by rarity: one color, then silver. On rares the white only says where
+    // it is, and `emblem()` in `foil.ts` makes it shine
+    const paint = hasFoil(card.id) ? 0xffffff : card.rarity === "common" ? keyword : SILVER;
+    root.addChild(drawSetSymbol(new Graphics(), card.century, SIGN.x, SIGN.y, SIGN.size, paint, COLORS.panel));
     if (card.type === "energy") { return root; }
     root.addChild(new Graphics().circle(42, 42, 31).fill(COLORS.panel).circle(42, 42, 27).fill(COLORS.lamp));
     add(String(card.cost), 38, 42, 42, { fill: 0x2a1a20, fontWeight: "900" });

@@ -1,8 +1,8 @@
-import type { Graphics } from "pixi.js";
+import type { FillGradient, Graphics } from "pixi.js";
 import type { Century } from "../shared/cards.js";
 
 /**
- * The sign of each century, for the bottom left corner of its cards and wherever a century is picked. Drawn in one color as
+ * The sign of each century, for the bottom left corner of its cards and wherever a century is picked. Drawn as
  * a solid shape, because it's only about 9 pixels large on a card in the hand. A new century needs one here.
  * Each is drawn in a box from -10 to 10. `ink` is for what's cut out of it: the color behind.
  */
@@ -69,16 +69,21 @@ const SYMBOLS: Record<Century, (pen: Pen) => void> = {
   },
 };
 
-/** Draws a century's sign around (x, y), `size` wide. */
-export function drawSetSymbol(g: Graphics, century: Century, x: number, y: number, size: number, color: number, ink: number): Graphics {
+/** Where it is on a card: how wide, and its middle. The shader of rare cards makes it shine right there. */
+export const SIGN = { size: 22, x: 33, y: 392 };
+
+/** Draws a century's sign around (x, y), `size` wide. A gradient has to be in "global" space, or each part of the sign gets its own. */
+export function drawSetSymbol(g: Graphics, century: Century, x: number, y: number, size: number, color: number | FillGradient, ink: number): Graphics {
   const k = size / 20, tone = (cut?: boolean) => (cut ? ink : color);
+  // a line takes a gradient only as its fill
+  const paint = (cut?: boolean) => { const it = tone(cut); return typeof it === "number" ? { color: it } : { fill: it }; };
   const put = (points: number[]) => points.map((value, i) => (i % 2 ? y : x) + value * k);
   SYMBOLS[century]({
-    poly: (points, cut) => { g.poly(put(points)).fill(tone(cut)).poly(put(points)).stroke({ width: 0.9 * k, color: tone(cut), join: "round" }); },
+    poly: (points, cut) => { g.poly(put(points)).fill(tone(cut)).poly(put(points)).stroke({ width: 0.9 * k, ...paint(cut), join: "round" }); },
     dot: (cx, cy, r, cut, ry = r) => { g.ellipse(x + cx * k, y + cy * k, r * k, ry * k).fill(tone(cut)); },
-    line: (points, width, cut) => { g.poly(put(points), false).stroke({ width: width * k, color: tone(cut), cap: "round", join: "round" }); },
+    line: (points, width, cut) => { g.poly(put(points), false).stroke({ width: width * k, ...paint(cut), cap: "round", join: "round" }); },
     arc: (cx, cy, r, from, to, width, cut) => {
-      g.moveTo(x + (cx + Math.cos(from) * r) * k, y + (cy + Math.sin(from) * r) * k).arc(x + cx * k, y + cy * k, r * k, from, to).stroke({ width: width * k, color: tone(cut), cap: "round" });
+      g.moveTo(x + (cx + Math.cos(from) * r) * k, y + (cy + Math.sin(from) * r) * k).arc(x + cx * k, y + cy * k, r * k, from, to).stroke({ width: width * k, ...paint(cut), cap: "round" });
     },
   });
   return g;

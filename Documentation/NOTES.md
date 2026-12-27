@@ -46,6 +46,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - What has to be there on first sight belongs in `arrived()` in `index.ts`: the loading screen waits for it.
 - While spectating (`watching`), `seat` is only who's shown at the bottom. Check it for new texts and inputs.
 - Put cards on screen with `art.view(id)`.
+- On rares the set's symbol is printed in white, only as a mask: `emblem()` in `foil.ts` gives it its color. Where it is, for both, is `SIGN` in `setSymbol.ts`.
 - After rendering into a texture with mipmaps, call `source.updateMipmaps()`, or it's blank.
 
 - Inside Discord the page can only reach Discord, which passes `/server` on to the game server and everything else to GitHub Pages. Scripts

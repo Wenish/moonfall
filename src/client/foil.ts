@@ -1,5 +1,6 @@
 import { GlProgram, MeshGeometry, Shader, UniformGroup, type Texture } from "pixi.js";
 import { seventhWorlds } from "./foilSeventh.js";
+import { SIGN } from "./setSymbol.js";
 
 /** How far a rare card leans at full tilt, in radians. */
 export const LEAN = 0.34;
@@ -97,6 +98,9 @@ float glitter(vec2 p, float count) {
 
 /** What all rare cards share: the frame, the picture standing in the window, its shadow, the text and the gloss. */
 const MAIN = `
+/** Where the sign of its century is, and half its size. */
+const vec2 SIGN = vec2(${((SIGN.x - 150) / 150).toFixed(4)}, ${((SIGN.y - 208) / 150).toFixed(4)});
+const float SIGN_SIZE = ${(SIGN.size / 300).toFixed(4)};
 vec4 subject(vec2 p, float blur) {
   vec2 uv = (p - MID) / 1.86 + 0.5;
   vec2 inside = step(vec2(0), uv) * step(uv, vec2(1));
@@ -123,6 +127,21 @@ vec3 world() {
   vec3 painted = texture(uBack, clamp(at(0.7) / vec2(2.3, 3.19) + 0.5, 0.0, 1.0)).rgb, moving = scene();
   float light = dot(moving, vec3(0.35, 0.45, 0.2));
   return painted * (0.98 + 0.30 * light) + moving * ramp(0.32, 0.95, light) * ALIVE;
+}
+/** What the sign of its century is made of. p is -1 to 1 across it. Never dark, because it's tiny in the hand. */
+vec3 emblem(vec2 p) {
+  float across = dot(p, vec2(0.6, 0.5)), lean = dot(uTilt, vec2(1.5, 1.2));
+#ifdef SUPER
+  // foil in all colors, with a second, finer band of light
+  float run = across + lean + sin(uTime * 0.7) * 0.5;
+  vec3 metal = mix(mix(TRIM, vec3(1), 0.25), 0.3 + 0.8 * rainbow(across * 0.75 + lean * 0.45 + uTime * 0.12), 0.72);
+  return metal + exp(-run * run * 9.0) * 0.75 + exp(-(run - 0.6) * (run - 0.6) * 60.0) * 0.45;
+#else
+  // polished metal in the color of the frame
+  float run = across + lean * 0.9 + sin(uTime * 0.45) * 0.25;
+  vec3 metal = mix(TRIM, vec3(1), 0.22) * (0.98 + 0.16 * sin(run * 5.0));
+  return metal + (rainbow(across * 0.5 + lean * 0.3) - 0.4) * 0.22 + exp(-run * run * 9.0) * 0.7;
+#endif
 }
 void main() {
   const vec2 CARD = vec2(1.0, 1.38667);
@@ -161,7 +180,19 @@ void main() {
 
   c += front() * ramp(0.62, 0.2, vP.y);
   vec4 text = texture(uFront, vP / (CARD * 2.0) + 0.5);
+  vec2 sign = (vP - SIGN) / SIGN_SIZE;
+  // it's printed in white: only that turns into metal, and the darker ground around it stays
+  if (max(abs(sign.x), abs(sign.y)) < 1.2) { text.rgb += (min(emblem(sign), 1.0) - 1.0) * clamp((text.r - 0.1) / 0.9, 0.0, 1.0); }
+#ifdef SUPER
+  c += mix(TRIM, rainbow(uTime * 0.12), 0.4) * exp(-dot(sign, sign) * 1.1) * 0.32;
+#endif
   c = c * (1.0 - text.a) + text.rgb;
+#ifdef SUPER
+  // a star that flashes on its corner now and then, and when the card leans
+  vec2 ray = abs(sign - vec2(0.62, -0.62));
+  float flash = pow(0.5 + 0.5 * sin(uTime * 1.1 + dot(uTilt, vec2(3.0, 2.4))), 6.0);
+  c += vec3(1.0, 0.97, 0.9) * min(0.02 / (ray.x * ray.y + 0.012), 1.0) * ramp(0.95, 0.0, ray.x + ray.y) * flash;
+#endif
   // light sliding over the lacquer
   float band = dot(vP, vec2(0.75, 0.4)) + dot(uTilt, vec2(1.5, 1.1)) - 0.45;
   c += vec3(1.0, 0.96, 0.9) * (exp(-band * band * 14.0) * 0.11 + exp(-(band - 0.32) * (band - 0.32) * 260.0) * 0.1);
