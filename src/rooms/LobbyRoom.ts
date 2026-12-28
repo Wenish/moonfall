@@ -40,6 +40,10 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
   private reunions = new Map<string, { player: string; partner: string; pairId: string }>();
   /** Seconds the robot still chews. */
   private chewing = 0;
+  /** Whether the robot is out collecting cups and hasn't returned to its mat yet. */
+  private sweeping = false;
+  /** The cup on the floor the robot is heading for right now. */
+  private litterTarget: string | null = null;
 
   messages = {
     ...this.floorMessages,
@@ -521,24 +525,43 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     }
   }
 
-  /** The robot drives to cups that lay around for too long and eats them, then goes back to its place. */
+  /** Once a cup has waited too long (or the floor is crowded), the robot sets out and eats every cup until it's back on its mat. */
   private clean(dt: number) {
     const { robot } = this;
     this.chewing = Math.max(0, this.chewing - dt);
     if (this.chewing) { return; }
-    const [oldest] = this.litter;
-    const due = oldest && (Date.now() - oldest.at >= this.litterSeconds * 1000 || this.litter.length > LITTER.crowded);
-    const { x, z } = due ? this.state.litter.get(oldest.id) : ROBOT;
-    if (due && distance(robot, { x, z }) <= ROBOT.reach) {
-      this.litter.shift();
-      this.state.litter.delete(oldest.id);
+    if (!this.sweeping) {
+      const [oldest] = this.litter;
+      if (!oldest || (Date.now() - oldest.at < this.litterSeconds * 1000 && this.litter.length <= LITTER.crowded)) { return; }
+      this.sweeping = true;
+    }
+    const hit = this.litter.findIndex(({ id }) => distance(robot, this.state.litter.get(id)) <= ROBOT.reach);
+    if (hit !== -1) {
+      const [{ id }] = this.litter.splice(hit, 1);
+      this.state.litter.delete(id);
+      this.litterTarget = null;
       this.chewing = ROBOT.chew;
       return;
     }
-    robot.goal = { x, z };
+    if (this.litter.length) {
+      if (!this.litterTarget || !this.state.litter.has(this.litterTarget)) {
+        let best = this.litter[0].id, bestDist = distance(robot, this.state.litter.get(best));
+        for (let i = 1; i < this.litter.length; i++) {
+          const id = this.litter[i].id, d = distance(robot, this.state.litter.get(id));
+          if (d < bestDist) { best = id; bestDist = d; }
+        }
+        this.litterTarget = best;
+      }
+      const { x, z } = this.state.litter.get(this.litterTarget);
+      robot.goal = { x, z };
+    } else {
+      this.litterTarget = null;
+      robot.goal = { x: ROBOT.x, z: ROBOT.z };
+    }
     step(robot, dt * ROBOT.pace);
     this.state.robot.x = robot.x;
     this.state.robot.z = robot.z;
+    if (!this.litter.length && !robot.goal) { this.sweeping = false; }
   }
 
   /** Someone reloaded the page during a match: puts them back on their chair, under the name they play with. */

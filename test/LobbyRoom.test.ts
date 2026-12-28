@@ -139,6 +139,61 @@ describe("LobbyRoom", () => {
     await until("the robot is back", () => distance(room.state.robot, ROBOT) < 0.01);
   });
 
+  it("eats newly dropped cups while out without waiting again", async () => {
+    const room = await create();
+    room.litterSeconds = 0.1;
+    const [a, b] = [await enter(room), await enter(room)];
+    const ga = room.state.guests.get(a.id), gb = room.state.guests.get(b.id);
+    for (const g of [a, b]) { g.lobby.send("walk", COFFEE); }
+    await until("both are at the machine", () => distance(ga, COFFEE) < 0.01 && distance(gb, COFFEE) < 0.01);
+    a.lobby.send("coffee", { drink: "cappuccino" });
+    b.lobby.send("coffee", { drink: "cappuccino" });
+    await until("both have cups", () => ga.coffee === CUP_IN_HAND && gb.coffee === CUP_IN_HAND);
+    a.lobby.send("walk", { x: 1.4, z: -2 });
+    b.lobby.send("walk", { x: 0.6, z: -2 });
+    await until("both walked off", () => distance(ga, { x: 1.4, z: -2 }) < 0.05 && distance(gb, { x: 0.6, z: -2 }) < 0.05);
+    a.lobby.send("drop");
+    await until("the robot left its mat", () => distance(room.state.robot, ROBOT) > 0.1);
+    room.litterSeconds = 60;
+    b.lobby.send("drop");
+    await until("b dropped its cup", () => gb.coffee === 0);
+    await until("the robot ate both without waiting", () => room.state.litter.size === 0);
+    await until("the robot is back", () => distance(room.state.robot, ROBOT) < 0.01);
+  });
+
+  it("turns around for a cup dropped on its way home, then waits on its mat again", async () => {
+    const room = await create();
+    room.litterSeconds = 0.1;
+    const [a, b, c] = [await enter(room), await enter(room), await enter(room)];
+    const [ga, gb, gc] = [a, b, c].map((g) => room.state.guests.get(g.id));
+    for (const g of [a, b, c]) { g.lobby.send("walk", COFFEE); }
+    await until("guests are at the machine", () => [ga, gb, gc].every((g) => distance(g, COFFEE) < 0.01));
+    a.lobby.send("coffee", { drink: "cappuccino" });
+    b.lobby.send("coffee", { drink: "cappuccino" });
+    await until("a and b have cups", () => ga.coffee === CUP_IN_HAND && gb.coffee === CUP_IN_HAND);
+    c.lobby.send("coffee", { drink: "cappuccino" });
+    a.lobby.send("walk", { x: 1.0, z: -2 });
+    b.lobby.send("walk", { x: 1.2, z: -2 });
+    await until("a and b walked off", () => distance(ga, { x: 1.0, z: -2 }) < 0.05 && distance(gb, { x: 1.2, z: -2 }) < 0.05);
+    a.lobby.send("drop");
+    await until("the robot left its mat", () => distance(room.state.robot, ROBOT) > 0.1);
+    room.litterSeconds = 60;
+    await until("the robot ate the first cup", () => room.state.litter.size === 0);
+    const chewedAt = distance(room.state.robot, ROBOT);
+    await until("the robot is heading back", () => distance(room.state.robot, ROBOT) < chewedAt - 0.05);
+    assert.ok(distance(room.state.robot, ROBOT) > 0.3, "still away from its mat");
+    b.lobby.send("drop");
+    await until("b dropped its cup", () => gb.coffee === 0);
+    await until("the robot turned around and ate it", () => room.state.litter.size === 0);
+    await until("the robot is back", () => distance(room.state.robot, ROBOT) < 0.01);
+    await until("c has a cup", () => gc.coffee === CUP_IN_HAND);
+    c.lobby.send("drop");
+    await until("c's cup is on the floor", () => room.state.litter.size === 1);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.strictEqual(room.state.litter.size, 1);
+    assert.ok(distance(room.state.robot, ROBOT) < 0.01, "waits on its mat again once back");
+  });
+
   it("lets guests talk to everyone on the floor, but not flood it", async () => {
     const room = await create();
     const [a, b] = [await enter(room), await enter(room)];
