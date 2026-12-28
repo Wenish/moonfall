@@ -381,7 +381,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
 
   private beginTurn() {
     const events = startTurn(this.match);
-    if (this.match.winner !== -1) { return this.end(events); } // the dark took the last Light
+    if (this.match.winner !== -1) { return this.end(events); } // the dark took the last Light, or both moons were held for the win
     this.state.phase = "playing";
     this.state.seconds = TURN_SECONDS;
     this.publish(events);

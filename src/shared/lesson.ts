@@ -99,14 +99,8 @@ export function lessonHint(match: Match, seat: number): Hint | null {
   for (const moon of match.moons.keys()) {
     const team = ready(moon), guards = totalPower(match, moon, enemy);
     if (guards === 0 || team.length === 0 || sum(team) + boost <= guards) { continue; }
-    const points = last ? `${HOLD_CAP} points! Holding moons can't bring the last one, only a capture can.` : "I'm on that moon, but you can take it.";
+    const points = last ? `${HOLD_CAP} points! Holding one moon can't bring the last point.` : "I'm on that moon, but you can take it.";
     return { action: { type: "move", monster: team[0].id, to: moon }, text: `${points} Drag ${nameOf(team[0])} onto my moon to attack.` };
-  }
-  if (last && match.moons.every((_, i) => at(match, i, seat).length > 0)) {
-    // the moon that's quicker to clear, if everyone there can still move
-    const homes = match.moons.map((_, i) => at(match, i, seat)).sort((a, b) => a.length - b.length);
-    const [leaver] = homes.find((team) => team.every((m) => whyNot(match, seat, { type: "move", monster: m.id, to: DOCK }) === null)) ?? [];
-    if (leaver) { return { action: { type: "move", monster: leaver.id, to: DOCK }, text: `Both moons are yours, but the last point has to be a capture. Drag ${nameOf(leaver)} home, and retake that moon next turn.` }; }
   }
   if (last && match.moons.some((moon, i) => moon.heldAtStart === seat && empty(i))) { return { action: "end", text: "That moon is free again. End your turn, and capture it on the next one." }; }
   const monsters = side.hand.filter(({ card }) => CARDS[card].type === "monster").sort((a, b) => CARDS[b.card].power - CARDS[a.card].power);

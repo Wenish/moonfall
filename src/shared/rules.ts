@@ -146,7 +146,7 @@ export interface Match {
   /** Tied on points and on moon Power after the last round: the next capture wins. */
   sudden: boolean;
   winner: number;
-  /** Moon that gave the winning capture, or -1. */
+  /** Moon that gave the winning capture, or -1 (including double-hold or round-limit wins). */
   winMoon: number;
   sides: Side[];
   /**
@@ -278,7 +278,7 @@ export const abilityOf = (match: Match, m: Monster, ability: Ability) =>
   Math.max(CARDS[m.card].abilities?.[ability] ?? 0, ...gearsOn(match, m).map((g) => CARDS[g.card].abilities?.[ability] ?? 0));
 
 export const hasCharm = (side: Side, charm: string) => side.charms.includes(charm);
-/** Holding moons can't take a side past this: its last point has to be a capture. */
+/** Holding a single moon can't take a side past this; holding both moons at turn start can reach `side.goal`. */
 export const holdCap = (side: Side) => side.goal - 1;
 
 export function powerOf(match: Match, m: Monster): number {
@@ -2099,14 +2099,16 @@ export function startTurn(match: Match): GameEvent[] {
     for (const id of FOR_BOTH) { if (hasCharm(match.sides[0], id)) { CHARM_EFFECTS[id](match, 0, events); } }
     changePlaces(match);
   }
+  const cap = match.moons.every((moon) => moon.holder === seat) ? side.goal : holdCap(side);
   match.moons.forEach((moon, i) => {
     moon.heldAtStart = moon.holder;
     moon.shadow &= ~(1 << seat);
-    if (moon.holder === seat && side.score < holdCap(side) && !match.sudden) {
+    if (moon.holder === seat && side.score < cap && !match.sudden) {
       side.score++;
       events.push({ type: "hold", seat, moon: i });
     }
   });
+  if (side.score >= side.goal) { match.winner = seat; return events; }
   flip(side, CHANNEL);
   side.energy = flippedOf(side).length;
   for (const g of match.gears) { g.acts = 0; }

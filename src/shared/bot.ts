@@ -32,16 +32,24 @@ function judge(before: Match, seat: number): number {
   passThrough(match);
   finishTurn(match);
   if (match.winner !== -1) { return match.winner === seat ? 10_000 : -10_000; }
+  const darkKills = match.dark > 0 && match.turn === 0 && match.round >= match.dark
+    && match.sides[1].score + (match.round - match.dark + 1) >= match.sides[1].goal;
+  if (darkKills) { return seat === 1 ? 9_500 : -9_500; }
+  if (!match.sudden && match.moons.every((moon) => moon.holder === match.turn)
+    && match.sides[match.turn].score >= match.sides[match.turn].goal - MOONS) {
+    return match.turn === seat ? 9_000 : -9_000;
+  }
   let value = 0;
   // a planet pays for as long as the match goes on
   const planet = 0.4 + 0.1 * Math.max(0, 8 - match.round);
   for (const s of [0, 1]) {
     const sign = s === seat ? 1 : -1;
     const side = match.sides[s];
+    const both = match.moons.every((moon) => moon.holder === s);
     value += sign * (side.score * 9 + flippedOf(side).length * planet);
     match.moons.forEach((moon, i) => {
       if (moon.holder === s) {
-        value += sign * (side.score >= holdCap(side) ? 4 : 8);
+        value += sign * (both && side.score >= side.goal - MOONS ? 12 : side.score >= holdCap(side) ? 4 : 8);
       } else if (s === seat && side.score >= holdCap(side) && at(match, i, other(s)).length === 0) {
         value += 6; // a free moon to capture for the last point
       }

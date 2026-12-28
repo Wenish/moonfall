@@ -109,7 +109,7 @@ describe("charms", () => {
     assert.ok(charmsOf("common").length >= 12 && charmsOf("uncommon").length >= 8 && charmsOf("boss").length >= 7);
   });
 
-  it("wins at the goal of each side, and the last point has to be a capture", () => {
+  it("wins at the goal of each side, with a capture or by holding both moons", () => {
     const match = table();
     match.sides[0].goal = 3;
     match.sides[1].goal = 30;
@@ -120,7 +120,7 @@ describe("charms", () => {
     put(match, 1, CHICK, 1);
     Object.assign(match.moons[0], { holder: 0, heldAtStart: 0 });
     finishTurn(match);
-    assert.strictEqual(match.winner, -1, "holding isn't enough");
+    assert.strictEqual(match.winner, -1, "holding one moon isn't enough");
     startTurn(match);
     finishTurn(match);
     assert.deepStrictEqual([match.winner, match.sides[1].score], [-1, 9], "8 points don't win for who needs 30");
@@ -129,6 +129,19 @@ describe("charms", () => {
     match.moons[0].heldAtStart = -1;
     finishTurn(match);
     assert.strictEqual(match.winner, 0);
+
+    const doubled = table();
+    doubled.sides[0].goal = 4;
+    doubled.sides[0].score = 2;
+    put(doubled, 0, CHICK, 0);
+    put(doubled, 0, CHICK, 1);
+    Object.assign(doubled.moons[0], { holder: 0, heldAtStart: 0 });
+    Object.assign(doubled.moons[1], { holder: 0, heldAtStart: 0 });
+    finishTurn(doubled);
+    startTurn(doubled);
+    finishTurn(doubled);
+    startTurn(doubled);
+    assert.deepStrictEqual([doubled.winner, doubled.sides[0].score], [0, 4], "holding both moons reaches a custom goal");
   });
 
   it("lets the dark take more Light every round, until it's gone", () => {

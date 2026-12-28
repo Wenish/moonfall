@@ -1,5 +1,5 @@
 export const WIN_SCORE = 8;
-/** Holding moons can't take a player past this: the last point has to be a capture. */
+/** Holding a single moon can't take a player past this: the last point takes a capture or holding both moons. */
 export const HOLD_CAP = WIN_SCORE - 1;
 export const LAST_ROUND = 15;
 export const MOONS = 2;

@@ -297,7 +297,11 @@ describe("The Long Night", () => {
       const match = dealFight(fighting(id));
       match.sides[0].goal = match.sides[1].goal = 99;
       let seen = false;
-      for (let turn = 0; turn < 8 && !seen; turn++) { startTurn(match); seen = match.sides[1].hand.some(({ card }) => card === ace); playTurn(match); }
+      for (let turn = 0; turn < 8 && !seen && match.winner === -1; turn++) {
+        startTurn(match);
+        seen = match.sides[1].hand.some(({ card }) => card === ace);
+        if (match.winner === -1) { playTurn(match); }
+      }
       assert.ok(seen, `${id} never shows ${ace}`);
     }
   });

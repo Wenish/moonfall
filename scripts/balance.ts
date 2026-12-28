@@ -47,6 +47,7 @@ function testCard(id: string) {
       let used = false;
       while (match.winner === -1 && match.round < 60) {
         startTurn(match);
+        if (match.winner !== -1) { break; }
         const had = match.sides[0].hand.filter((c) => c.card === card).length;
         playTurn(match);
         used ||= match.sides[0].hand.filter((c) => c.card === card).length < had;
@@ -77,7 +78,7 @@ function rateAll() {
   for (const a of unique) for (const b of unique) for (let n = 0; n < GAMES; n++) {
     const decks = [buildDeck(a), buildDeck(b)];
     const match = deal([a, b], decks, n % 2);
-    while (match.winner === -1 && match.round < 60) { startTurn(match); playTurn(match); }
+    while (match.winner === -1 && match.round < 60) { startTurn(match); if (match.winner === -1) { playTurn(match); } }
     decks.forEach((deck, seat) => {
       for (const id of deck) { drawn[id] = (drawn[id] ?? 0) + 1; }
       for (const id of match.sides[seat].deck) { drawn[id]--; }
@@ -220,6 +221,7 @@ for (const a of pairs) for (const b of pairs) for (let n = 0; n < GAMES; n++) {
   const match = deal([a, b], [buildDeck(a), buildDeck(b)], first);
   while (match.winner === -1 && match.round < 60) {
     startTurn(match);
+    if (match.winner !== -1) { break; }
     actions += playTurn(match);
   }
   games++;

@@ -49,6 +49,7 @@ describe("the advanced lessons", () => {
     "One monster, two moons": ["move", "pass", "play vitrix-slip", "move", "pass", "move", "end"],
     "Step back to win": ["move", "end", "move", "pass", "end"],
     "Answer on their turn": ["end", "play vitrix-wrap", "pass", "pass", "move", "pass", "end"],
+    "Hold both to win": ["move", "move", "end"],
   };
   for (const tactic of TACTICS) {
     it(`"${tactic.name}" is won by doing what the bot says`, () => {

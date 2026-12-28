@@ -185,14 +185,15 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - **"Stop tutorial"** is always there and leaves with one click. There's no clock, and no automatic passing.
 - The cards are always the same, whatever deck you have. It pays no coins or stamps, and nobody can watch it.
 
-**Advanced lessons**: five situations from the end of a match, at the advanced table. Each is won within one or two turns by one good idea, and lost by the obvious move.
+**Advanced lessons**: six situations from the end of a match, at the advanced table. Each is won within one or two turns by one good idea, and lost by the obvious move.
 1. **Don't fight what you can move:** send a guard home with a Trick, and take the empty moon with a small monster.
 2. **Small hit first:** a Shield blocks one hit, however large. Spend a small one on it, then the big one.
 3. **One monster, two moons:** Ready your strongest and let it clear both moons, while a small one holds the first.
-4. **Step back to win:** holding never brings the last point, so give a moon away and take it back.
+4. **Step back to win:** holding one moon never brings the last point, so when their moon is too strong, give yours away and take it back.
 5. **Answer on their turn:** keep energy for a Trick on their turn. The newest one on the chain happens first.
+6. **Hold both to win:** holding both moons at the start of your turn breaks the 7-point cap and wins right away, even from 6 points — protect both so neither can be broken.
 - The bot leads you as in the tutorial, and every legal move is allowed. It also says when a try can't be won any more. Then the same situation is set up again.
-- Winning shows what to remember, and the next lesson. Your profile keeps how far you got; after the fifth it starts over. No coins or stamps, no clock, no spectators.
+- Winning shows what to remember, and the next lesson. Your profile keeps how far you got; after the sixth it starts over. No coins or stamps, no clock, no spectators.
 - The lessons are in `src/shared/tactics.ts`, the room is `TacticsRoom`. `test/tactics.test.ts` wins each by doing what the bot says, and checks with random moves that the bot is right about whether it can still be won.
 
 ![The two teaching tables, the second lesson, the end of the first, and waiting for a player](Documentation/ArtDirection/images/advanced-lessons.webp)
@@ -201,7 +202,7 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 **Capture:** Be alone on a moon at end of turn that you didn't hold when the turn began: 1 point. You hold it while a monster stays there.
 
-**Last point:** Holding can't take you past 7. The eighth must be a capture, even if you step off a moon and retake it on a later turn. After round 15 the leader wins. A tie goes to more total Power on the moons, then to the next capture. (The Power tiebreak was added because 7-7 with a moon each is safe for both to sit on forever: about 30% of bot matches never ended.)
+**Last point:** Holding a single moon can't take you past 7. The eighth must come from a capture (even if you step off a moon and retake it on a later turn) or from holding **both** moons at the start of your turn — a double hold can score past 7 up to the goal (so holding both moons wins from 7 or from 6). After round 15 the leader wins. A tie goes to more total Power on the moons, then to the next capture. (The Power tiebreak was added because 7-7 with a moon each is safe for both to sit on forever: about 30% of bot matches never ended.)
 
 **What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, with a line to the monster or moon it's about, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
 - That's each card they play, a Showdown Trick as it resolves (until then it's on the chain), and a monster whose effect goes off, with its trigger as the caption, like "On Attack". Keywords alone, like Grow, only show their name over the monster.

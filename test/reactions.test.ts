@@ -386,6 +386,7 @@ describe("6th century", () => {
       let steps = 0;
       while (game.winner === -1 && game.round < 60) {
         startTurn(game);
+        if (game.winner !== -1) { break; }
         const actions = playTurn(game);
         assert.ok(actions < 80, `${actions} actions in one turn`);
         assert.ok(game.monsters.every((m) => m.armor >= 0 && !m.dazed && m.fate === 0 && m.surge === 0));

@@ -151,7 +151,7 @@ describe("rules", () => {
     assert.strictEqual(match.sides[0].score, 0);
   });
 
-  it("only lets the eighth point come from a capture", () => {
+  it("only lets the eighth point come from a capture or holding both moons", () => {
     const match = table();
     match.sides[0].score = 7;
     const id = put(match, 0, "cindra-m1", 0);
@@ -170,6 +170,25 @@ describe("rules", () => {
     finishTurn(match);
     assert.strictEqual(match.winner, 0);
     assert.strictEqual(match.winMoon, 0);
+  });
+
+  it("wins at turn start when holding both moons from 7 or 6 points", () => {
+    for (const startScore of [7, 6]) {
+      const match = table();
+      match.sides[0].score = startScore;
+      put(match, 0, "cindra-m1", 0);
+      put(match, 0, "cindra-m1", 1);
+      match.moons[0].holder = match.moons[0].heldAtStart = 0;
+      match.moons[1].holder = match.moons[1].heldAtStart = 0;
+      finishTurn(match);
+      startTurn(match);
+      finishTurn(match);
+      const events = startTurn(match);
+      assert.strictEqual(match.sides[0].score, 8, `from ${startScore}`);
+      assert.strictEqual(match.winner, 0, `from ${startScore}`);
+      assert.strictEqual(match.winMoon, -1, `from ${startScore}`);
+      assert.strictEqual(events.filter((e) => e.type === "hold").length, 8 - startScore, `from ${startScore}`);
+    }
   });
 
   it("applies keywords", () => {
@@ -1381,6 +1400,7 @@ describe("rules", () => {
       while (match.winner === -1) {
         assert.ok(match.round < 25);
         startTurn(match);
+        if (match.winner !== -1) { break; }
         for (let action; (action = nextAction(match, activeSeat(match)));) {
           assert.strictEqual(whyNot(match, activeSeat(match), action), null);
           act(match, activeSeat(match), action);

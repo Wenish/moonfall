@@ -368,4 +368,20 @@ describe("CafeRoom", () => {
     await until("the clock would have run out after takeover", () => room.clock.elapsedTime > afterBot + 2200);
     assert.deepStrictEqual([room.match.showdown?.moon, room.match.showdown?.focus, room.state.seconds], [0, turn, 1]);
   });
+
+  it("ends the match when a player starts their turn holding both moons at 7 points", async () => {
+    const { room, clients } = await seatTwo();
+    const { match } = room, holder = 1 - match.turn;
+    const monster = { bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    match.sides[holder].score = 7;
+    match.monsters.push(
+      { ...monster, id: 901, owner: holder, card: "cindra-m1", zone: 0, order: 901 },
+      { ...monster, id: 902, owner: holder, card: "cindra-m1", zone: 1, order: 902 },
+    );
+    match.moons[0].holder = match.moons[0].heldAtStart = holder;
+    match.moons[1].holder = match.moons[1].heldAtStart = holder;
+    clients[match.turn].send("endTurn");
+    await until("the double-hold wins the match", () => clients[0].state.phase === "over");
+    assert.deepStrictEqual([clients[0].state.winner, clients[0].state.winMoon, clients[0].state.sides[holder].score], [holder, -1, 8]);
+  });
 });

@@ -39,7 +39,7 @@ const howTo = (goal: number, night: boolean) => [
   night ? `Score ${goal} points to win. Points come from the two moons. Each point the enemy scores takes 1 Light from you.` : `The first to ${goal} points wins. Points come from the two moons.`,
   "Drag a monster card from your hand onto the table. It rests first and can move on your next turn.",
   "Drag a ready monster (glowing base) onto a moon. End your turn alone there to capture it: +1 point.",
-  `Each moon you still hold gives +1 as your next turn starts, but only up to ${goal - 1}. The last point must come from a capture.`,
+  `Each moon you still hold gives +1 as your next turn starts. Holding one moon stops at ${goal - 1}, so the last point takes a capture or holding both moons.`,
   "Moving onto a moon with enemies starts a showdown. Drag in more monsters to attack together, then pass. When you both pass, total Power clashes with total Power and the stronger side stays.",
   "In a showdown you both can play Showdown Tricks, the ones with a bright bolt in their corner. Tricks with a clock are for your own turn.",
   "Cards cost energy, the number in their top left corner. 2 more energy cards flip into planets each turn, and every planet gives 1 energy per turn.",
@@ -81,10 +81,10 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   score.addChild(scoreBoard, charms);
   tooltip.attach(scoreBoard, () => night ? {
     title: `Score ${goals[0]} points to win`,
-    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, but only up to ${goals[0] - 1}: the last point must be a capture.\nEach point they score takes 1 Light from you, and it stays gone after the fight. From round ${dark} on, the dark takes Light too.`,
+    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn — up to ${goals[0] - 1} for one moon, or to ${goals[0]} if you hold both.\nEach point they score takes 1 Light from you, and it stays gone after the fight. From round ${dark} on, the dark takes Light too.`,
   } : ({
     title: `First to ${goals[0]} points`,
-    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, but only up to ${goals[0] - 1}: the last point must be a capture.\nAfter round ${LAST_ROUND} the leader wins. Ties go to more Power on the moons, then to the next capture.`,
+    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn — up to ${goals[0] - 1} for one moon, or to ${goals[0]} if you hold both.\nAfter round ${LAST_ROUND} the leader wins. Ties go to more Power on the moons, then to the next capture.`,
   }), true);
 
   // --- turn, right side ---
@@ -308,6 +308,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
         if (info.lesson && won) { reward.text = "That's all you need to know.\nReal matches start at 0.\nMatches against players have a clock."; }
         verdict.style.fill = won || watching ? COLORS.lamp : COLORS.text;
         reason.text = match.winMoon !== -1 ? `${winner} captured the last moon, ${mine.score} to ${them.score}`
+          : match.sides[match.winner].score >= match.sides[match.winner].goal ? `${winner} held both moons, ${mine.score} to ${them.score}`
           : mine.score !== them.score ? `Ahead after round ${LAST_ROUND}, ${mine.score} to ${them.score}`
           : `Tied at ${mine.score}, decided by Power on the moons`;
         reward.position.y = 158;

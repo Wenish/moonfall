@@ -6,7 +6,7 @@ import {
 } from "./rules.js";
 
 /**
- * The lessons at the advanced table: five situations from the end of a match, each won by one good idea within a turn or two.
+ * The lessons at the advanced table: six situations from the end of a match, each won by one good idea within a turn or two.
  * Whatever the player tries is allowed. `hint` says what comes next, or that it can't work any more; then the turn is ended, and
  * the same situation is set up again. The player is always on seat 0 and begins, Barista Bot sits on seat 1.
  */
@@ -187,15 +187,15 @@ const twice: Tactic = {
   },
 };
 
-const COLOSSUS = "cafe-m6", BOAR = "cindra-boar";
+const COLOSSUS = "cafe-m6", BOAR = "cindra-boar", HOUND = "cafe-m3";
 const stepBack: Tactic = {
   name: "Step back to win",
-  learned: `Holding never brings point ${HOLD_CAP + 1}. Leave the moon that your strongest monster can take back from anyone.`,
-  missed: "The last point has to be a capture, so you have to give one moon away first. Give away the one you can take back.",
+  learned: `Holding one moon never brings point ${HOLD_CAP + 1}. When you can't take the other, give yours away and capture it back.`,
+  missed: "Holding one moon can't bring the last point, and their moon is too strong. Give yours away so you can capture it back.",
   turns: 2,
   create: (nextId) => situation({
     scores: [7, 5], energy: [5, 6], hands: [[], ["cafe-m6"]],
-    pieces: [[HERON, ME, 0], [COLOSSUS, ME, 1], [BOAR, BOT, DOCK]],
+    pieces: [[COLOSSUS, ME, 1], [COLOSSUS, BOT, 0], [HOUND, BOT, 0], [BOAR, BOT, DOCK]],
   }, nextId),
   /** It takes any moon that's empty. */
   bot(match) {
@@ -211,12 +211,11 @@ const stepBack: Tactic = {
     if (showdown) {
       const power = totalPower(match, showdown.moon, ME), theirs = totalPower(match, showdown.moon, BOT);
       if (power > theirs && match.moons[showdown.moon].heldAtStart !== ME) { return { action: "end", text: `${power} Power against ${theirs}. It never had a chance: pass!` }; }
-      const second = match.round > 1 && big.zone === DOCK && movesLeft(match, big) > 0 && match.moons[showdown.moon].heldAtStart !== ME && powerOf(match, big) > theirs;
-      return second ? { action: "end", text: `${power} Power against ${theirs}: this one is lost. But ${nameOf(COLOSSUS)} is still rested. Pass, and send it in next.` } : LOST_FIGHT;
+      return LOST_FIGHT;
     }
     if (match.round === 1) {
       if (big.zone === DOCK) { return { action: "end", text: "It only counts as a capture if the moon wasn't yours as the turn began. So end this one, and wait." }; }
-      return canGo(match, big, DOCK) ? { action: move(big, DOCK), text: `${HOLD_CAP} points and both moons, but holding can't bring the last one: it has to be a capture. So give one moon away! Drag ${nameOf(COLOSSUS)} home.` } : LOST;
+      return canGo(match, big, DOCK) ? { action: move(big, DOCK), text: `${HOLD_CAP} points and one moon, but holding one can't bring the last point, and theirs is too strong. Give yours away: drag ${nameOf(COLOSSUS)} home.` } : LOST;
     }
     if (captured(match)) { return { action: "end", text: FINISH }; }
     const goal = [1, 0].find((moon) => match.moons[moon].heldAtStart !== ME && canGo(match, big, moon) && powerOf(match, big) > totalPower(match, moon, BOT));
@@ -226,7 +225,7 @@ const stepBack: Tactic = {
   },
 };
 
-const WRAP = "vitrix-wrap", HOUND = "cafe-m3";
+const WRAP = "vitrix-wrap";
 const answer: Tactic = {
   name: "Answer on their turn",
   learned: "Energy you keep works on their turn too. And of all Tricks that wait, the newest happens first.",
@@ -274,8 +273,48 @@ const answer: Tactic = {
   },
 };
 
+const WISP = "vitrix-m1", CRAB = "nocthra-m2";
+const doubleHold: Tactic = {
+  name: "Hold both to win",
+  learned: `Holding both moons at the start of your turn breaks the ${HOLD_CAP}-point cap and wins right away, even from ${HOLD_CAP - 1} points.`,
+  missed: `Holding both moons wins at the start of your next turn, even from ${HOLD_CAP - 1} points. Protect both moons with 4 Power so ${nameOf(CRAB)} can't break either.`,
+  turns: 2,
+  create: (nextId) => situation({
+    scores: [4, 5], energy: [4, 4], hands: [[], ["cafe-m6"]],
+    pieces: [[CHICK, ME, 0], [WISP, ME, DOCK], [HOUND, ME, DOCK], [CRAB, BOT, DOCK]],
+  }, nextId),
+  /** Breaks any moon that Moon Crab can clear or take. */
+  bot(match) {
+    if (match.showdown) { return null; }
+    const crab = match.monsters.find((m) => m.owner === BOT && m.card === CRAB && m.zone === DOCK);
+    if (!crab || movesLeft(match, crab) === 0) { return null; }
+    const weak = [1, 0].find((moon) => totalPower(match, moon, ME) <= powerOf(match, crab));
+    return weak !== undefined ? move(crab, weak) : null;
+  },
+  hint(match) {
+    if (activeSeat(match) === BOT) {
+      if (match.showdown) { return null; }
+      const safe = [0, 1].every((moon) => totalPower(match, moon, ME) > 3);
+      return { action: null, text: safe ? `Both moons are too strong for my ${nameOf(CRAB)}. Watch what happens when your turn starts!` : `That moon is weak enough for my ${nameOf(CRAB)}!` };
+    }
+    if (match.round > 1) { return lost(match); }
+    const chick = mine(match, CHICK), wisp = mine(match, WISP), hound = mine(match, HOUND);
+    if (!chick || !wisp || !hound || chick.zone !== 0) { return LOST; }
+    const canReinforce = wisp.zone === 0 || canGo(match, wisp, 0);
+    const canTake = hound.zone === 1 || canGo(match, hound, 1);
+    if (!canReinforce || !canTake) { return LOST; }
+    if (wisp.zone !== 0) {
+      return { action: move(wisp, 0), text: `5 points, and holding both moons wins right through point ${HOLD_CAP}! My ${nameOf(CRAB)} has 3 Power, so reinforce the left moon: drag ${nameOf(WISP)} onto it.` };
+    }
+    if (hound.zone !== 1) {
+      return { action: move(hound, 1), text: `4 Power holds the left moon against ${nameOf(CRAB)}. Now take the right one with ${nameOf(HOUND)} so both moons survive.` };
+    }
+    return { action: "end", text: `Both moons have 4 Power, too strong for my ${nameOf(CRAB)}. End your turn: capture for 6, then hold both to win!` };
+  },
+};
+
 /** From the simplest to the one that needs the most patience. A profile remembers how far its player got: see `tactics` there. */
-export const TACTICS: Tactic[] = [push, shield, twice, stepBack, answer];
+export const TACTICS: Tactic[] = [push, shield, twice, stepBack, answer, doubleHold];
 
 /** What to do next in this lesson, or null to leave up what was said last: that's while the bot thinks in a showdown. */
 export function tacticHint(tactic: Tactic, match: Match): TacticHint | null {
