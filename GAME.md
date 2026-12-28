@@ -148,7 +148,7 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 ![Two symbols as common, uncommon, rare and super rare](Documentation/ArtDirection/images/set-symbols-rarity.webp)
 
-- In a match it shows how many cards are left to draw (never which) and whose move it is, with the clock. It closes when you have to pick a card or the match ends.
+- In a match it shows how many cards are left to draw (never which) and whose move it is, with the clock against a player. It closes when you have to pick a card or the match ends.
 - **On phones** all card screens have a layout of their own, one for each way of holding the phone, in which everything touched is at least about 32 pixels large. The filters are behind a "Filter" button and lie over the card you're reading, a cross closes the screen, and a tap on the large card shows it on the whole screen with all of its text. The cashier's boosters are in two rows on an upright phone, and the buttons in the café are larger.
 - Left and Right turn pages, Up and Down change the planet. Space or Escape close it, and in the editor go back. In the search field Escape empties it first.
 
@@ -161,16 +161,16 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 **Energy cards** are the resource, in an energy deck of their own (after Riftbound's runes): 12 cards, shuffled. 2 flip at the start of each turn and become planets on the table. Each gives 1 energy per turn, whatever its color, and glows until that is spent. Power costs recycle them (see there). The second player flips 3 on their first turn. Energy refills at the start of your turn; what you keep can pay for Showdown Tricks on the enemy's turn.
 
-**Your turn (45 seconds; the enemy can only act in showdowns):**
+**Your turn (45 seconds against a player, no clock against a bot; the enemy can only act in showdowns):**
 1. Score 1 point per moon you hold.
 2. Flip 2 energy cards, refill energy, ready your monsters, draw a card. Opening hand is 4. An empty deck has no penalty.
 3. In any order, as often as you can: play cards (monsters land in your dock, tired) and move each ready monster once, dock to moon or back. Each side fits 4 monsters per moon.
 4. Moving onto a moon with enemies is an attack. It starts a showdown there at once; afterwards your turn goes on, so you can play cards or attack again.
 5. End the turn: you capture the moons you stand on.
 
-**Clock**: a panel under the main button with the seconds left in large digits and a bar, teal on your move and pink on theirs. Below 10 seconds it turns red and pulsates once per second, on both players' moves and in showdowns too. For people whose system asks for less motion only the color pulsates. It's dimmed while a clash plays out.
+**Clock**: in matches between two players, a panel under the main button with the seconds left in large digits and a bar, teal on your move and pink on theirs. Below 10 seconds it turns red and pulsates once per second, on both players' moves and in showdowns too. For people whose system asks for less motion only the color pulsates. It's dimmed while a clash plays out. Matches against a bot (including after a bot takes over for a leaver) have no clock.
 
-**Showdown** (after Riftbound's): the turn's clock stops and each decision gets 15 seconds.
+**Showdown** (after Riftbound's): against a player, the turn's clock stops and each decision gets 15 seconds. Against a bot there is no clock.
 - The attacker starts with **focus**. Until they pass or play a Trick, they can drag in more ready monsters to attack together.
 - Whoever has focus plays a Showdown Trick or passes, which hands focus over. Two passes in a row with no Tricks waiting start the clash.
 - A Trick played here waits on the **chain**, and the other player gets **priority** to respond with one of their own. Two passes in a row (playing a Trick counts as its player's first) resolve the newest Trick, then whoever played the next one gets priority. A Trick whose target is gone does nothing. Once the chain is empty, focus goes to the player who didn't have it.

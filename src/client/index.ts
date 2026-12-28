@@ -649,9 +649,10 @@ async function main() {
     noticeTime = 0;
     deckView.show(...deck);
   }
+  const isTimed = (state: CafeState) => !state.lesson && !state.night && ![...state.sides].some((side) => side.bot);
   function showTurn() {
-    const mine = canAct();
-    deckView.setStatus(`${mine ? "Your move" : "Their move"}, ${room.state.seconds}s`, room.state.seconds < ALARM_SECONDS ? COLORS.danger : sideColor(mine));
+    const mine = canAct(), clocked = isTimed(room.state);
+    deckView.setStatus(clocked ? `${mine ? "Your move" : "Their move"}, ${room.state.seconds}s` : (mine ? "Your move" : "Their move"), clocked && room.state.seconds < ALARM_SECONDS ? COLORS.danger : sideColor(mine));
   }
   scene.lobby.furnish(art);
   scene.home.setPictures(scene.lobby.pictures);
@@ -1372,7 +1373,7 @@ async function main() {
     lastTurn = state.turn;
     if (state.seconds !== lastSeconds) {
       lastSeconds = state.seconds;
-      if (state.phase === "playing" && lastSeconds > 0 && lastSeconds <= TIMER_SECONDS) { audio.play("timer", { volume: activeSeat(match) === seat ? 1 : THEIRS }); }
+      if (state.phase === "playing" && isTimed(state) && lastSeconds > 0 && lastSeconds <= TIMER_SECONDS) { audio.play("timer", { volume: activeSeat(match) === seat ? 1 : THEIRS }); }
     }
 
     updateActing();
@@ -1381,7 +1382,7 @@ async function main() {
     hud.update(match, {
       seat, names: [...state.sides].map((side) => side.name), seconds: state.seconds, phase: state.phase,
       connected: [...state.sides].map((side) => side.connected), hands: [...state.sides].map((side) => side.hand),
-      choosing: choosing(), watching, night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, pair: pairInfo(), lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
+      choosing: choosing(), watching, timed: isTimed(state), night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, pair: pairInfo(), lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
     }, state.lesson ? "" : advise(options));
     // the hand comes a moment after the state
     if (state.lesson && state.phase === "playing" && (hand.length > 0 || state.sides[seat].hand === 0)) { hint = (tactic ? tacticHint(tactic, match) : lessonHint(match, seat)) ?? hint; }

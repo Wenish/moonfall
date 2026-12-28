@@ -244,6 +244,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** Whether turns and showdowns run out of time, and the game passes for who has nothing to respond with. */
   protected timed = true;
 
+  /** Whether this match has a clock: only between two players, never against a bot, in lessons or in The Long Night. */
+  private hasClock() { return this.timed && !this.state.sides.some((side) => side.bot); }
+
   private canAct(seat: number) {
     return this.match !== null && seat !== -1 && this.state.phase === "playing" && activeSeat(this.match) === seat;
   }
@@ -268,7 +271,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       if (state.patient) { return; }
       if (state.seconds > 0) { state.seconds--; }
       if (state.seconds === 0) { this.callBot(); }
-    } else if (state.phase === "playing" && this.timed) {
+    } else if (state.phase === "playing" && this.hasClock()) {
       if (state.seconds > 0) { state.seconds--; }
       if (state.seconds > 0) { return; }
       if (this.match.showdown) { this.perform(activeSeat(this.match), { type: "pass" }); } else { this.resolveTurn(); }

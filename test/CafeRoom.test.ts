@@ -313,4 +313,59 @@ describe("CafeRoom", () => {
     await until("they're back with their hand", () => room.state.sides[0].connected && hands[0]?.cards.length);
     assert.ok(!room.state.sides[0].bot);
   });
+
+  it("has no turn or showdown clock against a bot", async () => {
+    const room = await colyseus.createRoom("cafe", {}) as unknown as CafeRoom;
+    room.pace = 0.02;
+    const client = await colyseus.connectTo(room as any, {});
+    client.onMessage("*", () => {});
+    client.send("wait", { bot: true });
+    await until("it's the player's turn", () => room.state.phase === "playing" && room.match?.turn === 0);
+
+    room.state.seconds = 1;
+    const turnStart = room.clock.elapsedTime;
+    await until("the clock would have run out on the turn", () => room.clock.elapsedTime > turnStart + 2200);
+    assert.deepStrictEqual([room.state.phase, room.match.turn, room.state.seconds], ["playing", 0, 1]);
+
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    room.match.monsters.push(
+      { ...monster, id: 901, owner: 0, card: "cindra-m2", order: 901 },
+      { ...monster, id: 902, owner: 1, card: "nocthra-m6", order: 902, zone: 0 },
+    );
+    room.match.sides[0].energy = 5;
+    client.send("act", { type: "move", monster: 901, to: 0 });
+    await until("the showdown begins", () => room.match.showdown?.moon === 0 && room.state.phase === "playing");
+
+    room.state.seconds = 1;
+    const showdownStart = room.clock.elapsedTime;
+    await until("the clock would have run out on the showdown", () => room.clock.elapsedTime > showdownStart + 2200);
+    assert.deepStrictEqual([room.match.showdown?.moon, room.match.showdown?.focus, room.match.showdown?.passes, room.state.seconds], [0, 0, 0, 1]);
+  });
+
+  it("times out turns and showdowns between players, then stops the clock if a bot takes over", async () => {
+    const { room, clients } = await seatTwo();
+    const { turn } = room.match;
+    room.state.seconds = 1;
+    await until("the turn times out", () => room.match.turn === 1 - turn && room.state.phase === "playing");
+
+    const active = 1 - turn;
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    room.match.monsters.push(
+      { ...monster, id: 901, owner: active, card: "cindra-m2", order: 901 },
+      { ...monster, id: 902, owner: turn, card: "nocthra-m6", order: 902, zone: 0 },
+    );
+    for (const side of room.match.sides) { side.energy = 5; }
+    clients[active].send("act", { type: "move", monster: 901, to: 0 });
+    await until("the showdown begins", () => room.match.showdown?.moon === 0 && room.state.phase === "playing");
+
+    room.state.seconds = 1;
+    await until("the attacker's focus times out", () => room.match.showdown?.focus === turn);
+
+    await clients[active].leave();
+    await until("a bot takes over", () => room.state.sides[active].bot);
+    room.state.seconds = 1;
+    const afterBot = room.clock.elapsedTime;
+    await until("the clock would have run out after takeover", () => room.clock.elapsedTime > afterBot + 2200);
+    assert.deepStrictEqual([room.match.showdown?.moon, room.match.showdown?.focus, room.state.seconds], [0, turn, 1]);
+  });
 });

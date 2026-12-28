@@ -19,6 +19,8 @@ export interface Seating {
   hands: number[];
   /** Not one of the players: `seat` is just who's shown at the bottom. */
   watching: boolean;
+  /** Whether turns and showdowns have a clock. */
+  timed: boolean;
   /** At the tutorial table: no clock, and the coach says what's next. */
   lesson: boolean;
   /** At the advanced table: which lesson of how many, and what to say when it's over. */
@@ -130,8 +132,9 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   // --- corner buttons ---
   const help = new Button("?", 44, 44, "quiet", () => {});
   tooltip.attach(help, () => ({ title: "How to play", text: howTo(goals[0], night !== null), width: 560 }), true);
+  let clocked = true;
   const cards = new Button("Deck", 80, 44, "quiet", actions.browse);
-  tooltip.attach(cards, () => ({ title: "Your deck", text: night ? "The cards you have in this run." : "Look through your deck and your collection. The turn's clock keeps running." }));
+  tooltip.attach(cards, () => ({ title: "Your deck", text: night ? "The cards you have in this run." : clocked ? "Look through your deck and your collection. The turn's clock keeps running." : "Look through your deck and your collection." }));
   const sound = soundButton(44, actions.sound);
   tooltip.attach(sound, () => ({ title: "Sound", text: "Volumes and mute." }));
   let leaveArmed = 0, inPair = false;
@@ -223,6 +226,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
     update(match: Match, info: Seating, advise: string) {
       const { seat } = info;
       watching = info.watching;
+      clocked = info.timed;
       inPair = info.pair !== null;
       const mine = match.sides[seat];
       const them = match.sides[1 - seat];
@@ -248,7 +252,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       dash.visible = night === null;
       round.text = night ? (match.round < dark ? `Round ${match.round}, dark from ${dark}` : `Dark: -${match.round - dark + 1} Light a turn`) : match.sudden ? "Tied: next capture wins" : `Round ${match.round} of ${LAST_ROUND}`;
       round.style.fill = night && match.round >= dark ? COLORS.danger : COLORS.muted;
-      round.y = night ? 82 : 178;
+      round.y = info.timed ? 178 : 82;
       showCharms(night ? [mine.charms, them.charms].map((ids) => ids.filter((id) => id in CHARMS)) : [[], []]);
       pips.clear();
       (night ? [mine] : [mine, them]).forEach((side, i) => {
@@ -263,7 +267,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       });
 
       turn.visible = energy.visible = deck.visible = !over;
-      timer.visible = !info.lesson && !night;
+      timer.visible = info.timed;
       round.visible = !info.lesson;
       cards.visible = !over && !watching && !info.lesson;
       leave.visible = !watching && !info.lesson; // the coach has a button for it
@@ -272,7 +276,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
         : showdown ? (!myTurn ? "Waiting…" : info.lesson ? "Pass" : showdown.chain.length > 0 ? "Pass priority" : "Pass focus")
         : myTurn ? "End turn" : pair?.waits && match.turn === seat ? `${pair.name}'s turn` : "Their turn", myTurn && !info.choosing); }
       const running = info.phase === "playing";
-      urgent = running && !night && info.seconds < ALARM_SECONDS;
+      urgent = running && info.timed && info.seconds < ALARM_SECONDS;
       if (info.seconds !== shownSeconds) { shownSeconds = info.seconds; sinceSecond = 0; }
       const timeColor = urgent ? COLORS.text : sideColor(activeSeat(match) === seat);
       timer.alpha = running ? 1 : 0.5;
@@ -301,7 +305,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
         verdict.text = watching ? `${winner} wins!` : won ? "You win!" : "You lose";
         rematch.visible = !watching && !info.lesson;
         change.set("Back to the café", true, rematch.visible ? "quiet" : "primary");
-        if (info.lesson && won) { reward.text = "That's all you need to know.\nReal matches start at 0 and have a clock."; }
+        if (info.lesson && won) { reward.text = "That's all you need to know.\nReal matches start at 0.\nMatches against players have a clock."; }
         verdict.style.fill = won || watching ? COLORS.lamp : COLORS.text;
         reason.text = match.winMoon !== -1 ? `${winner} captured the last moon, ${mine.score} to ${them.score}`
           : mine.score !== them.score ? `Ahead after round ${LAST_ROUND}, ${mine.score} to ${them.score}`
