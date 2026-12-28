@@ -507,7 +507,7 @@ export function endFight(run: Run, won: boolean, scored: number): Won | null {
 }
 
 /** Puts what a fight brought into a profile. `today` is the date in UTC. */
-export function payNight(profile: Pick<Profile, "coins" | "packs" | "night">, run: Pick<Run, "day" | "level">, { coins, boss, last }: Won, today: string): NightReward {
+export function payNight(profile: Pick<Profile, "coins" | "packs" | "night"> & Partial<Pick<Profile, "stats">>, run: Pick<Run, "day" | "level">, { coins, boss, last }: Won, today: string, pair = false): NightReward {
   const { night } = profile;
   const firstBoss = boss && night.bonus !== today ? NIGHT_COINS.firstBoss : 0;
   if (firstBoss) { night.bonus = today; }
@@ -515,6 +515,7 @@ export function payNight(profile: Pick<Profile, "coins" | "packs" | "night">, ru
   let boosters = boss ? 1 : 0;
   if (last) {
     night.wins++;
+    if (pair && profile.stats) { profile.stats.nightPairs++; }
     // each level opens the next one, and gives an extra booster the first time
     if (!run.day && !night.beaten.includes(run.level)) {
       night.beaten.push(run.level);

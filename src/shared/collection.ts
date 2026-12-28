@@ -14,6 +14,18 @@ export interface Deck {
   energy: string[];
 }
 
+/** Positive lifetime activity counters shown on a player's card. */
+export interface Stats {
+  /** Finished matches played, won or lost, after `MIN_ACTIONS`. */
+  matches: number;
+  /** Completed trades with other guests. */
+  trades: number;
+  /** Coffees brewed at the café machine. */
+  coffees: number;
+  /** Runs of The Long Night won together with a partner ("For two"). */
+  nightPairs: number;
+}
+
 /** What each player collects: cards, coins and decks made of the cards they own. The server keeps it, see `src/profiles.ts`. */
 export interface Profile {
   coins: number;
@@ -47,6 +59,8 @@ export interface Profile {
   wardrobe: string[];
   /** The Long Night: the highest level they can play, those they've won, how many runs in all, and the day (UTC) of the last boss that paid the daily bonus. */
   night: { level: number; beaten: number[]; wins: number; bonus: string };
+  /** Fun community stats shown on their player card. */
+  stats: Stats;
 }
 /** What there is to do in the café, in the order a new guest is shown it. */
 export const STEPS = ["lesson", "starter", "match", "look", "booster", "deck", "grade", "night", "coffee", "home", "tactics"] as const;
@@ -99,7 +113,8 @@ export const ENERGY_UPGRADES: { common: [Rarity, number][]; uncommon: [Rarity, n
 
 export const NAME_LENGTH = { min: 3, max: 20 }, PASSWORD_LENGTH = { min: 8, max: 100 };
 
-export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "" } });
+export const freshStats = (): Stats => ({ matches: 0, trades: 0, coffees: 0, nightPairs: 0 });
+export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "" }, stats: freshStats() });
 
 const all = Object.values(CARDS);
 export const isCard = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(CARDS, id);
@@ -398,6 +413,7 @@ export function payMatch(profile: Profile, won: boolean, bot: boolean, today: st
   const firstWin = won && profile.lastWin !== today ? COINS.firstWin : 0;
   if (firstWin) { profile.lastWin = today; }
   profile.coins += coins + firstWin;
+  profile.stats.matches++;
   profile.stamps++;
   const booster = profile.stamps >= STAMPS;
   if (booster) { profile.stamps = 0; profile.packs++; }

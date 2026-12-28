@@ -515,16 +515,23 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
       }
       return best;
     },
-    /** The other guest under a screen position, or null. Only one who could trade, unless it's for `anyone`. */
-    guestUnder(global: Point, anyone = false): string | null {
+    /** The guest under a screen position, or null. Only free others unless `anyone` / `includeSelf` are set. */
+    guestUnder(global: Point, anyone = false, includeSelf = false): string | null {
+      let best: string | null = null, nearest = Infinity;
       for (const [id, { node }] of guests) {
-        if (id === myId || (!anyone && !this.free(id))) { continue; }
-        const { x, z } = node.position, middle = view.worldToScreen(scratch.set(x, 0.5, z), screen)?.clone(), top = view.worldToScreen(scratch.set(x, 1, z), screen);
+        if ((id === myId && !includeSelf) || (id !== myId && !anyone && !this.free(id))) { continue; }
+        const { x, y, z } = node.position;
+        const middle = view.worldToScreen(scratch.set(x, y + 0.55, z), screen)?.clone();
+        const top = view.worldToScreen(scratch.set(x, y + 1.05, z), screen);
         if (!middle || !top) { continue; }
         const tall = Math.abs(top.y - middle.y);
-        if (Math.abs(global.x - middle.x) < Math.max(18, tall * 0.62) && Math.abs(global.y - middle.y) < Math.max(26, tall * 1.1)) { return id; }
+        const dx = Math.abs(global.x - middle.x), dy = Math.abs(global.y - middle.y);
+        if (dx < Math.max(20, tall * 0.68) && dy < Math.max(28, tall * 1.25)) {
+          const d = dx * dx + dy * dy;
+          if (d < nearest) { nearest = d; best = id; }
+        }
       }
-      return null;
+      return best;
     },
     /** Where a note about a guest goes: over their name and what they say, in the interface's units. */
     overHead(id: string): { x: number; y: number } | null {

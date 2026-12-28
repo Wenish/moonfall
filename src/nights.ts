@@ -150,9 +150,10 @@ export async function saveNight(savers: Saver[], name: string, run: Run, won: Wo
     }
     if (run.over && run.day) { await postScore(saving, players[0], name, run); }
   };
+  const pair = !!run.pair && savers.length === 2;
   const rewards = won.length ? await updateProfiles(players, async (profiles, saving) => {
     await save(saving);
-    return profiles.map((profile) => won.map((fight) => payNight(profile, run, fight, today())));
+    return profiles.map((profile) => won.map((fight) => payNight(profile, run, fight, today(), pair)));
   }) : await atomically(players, save).then((): NightReward[][] => []);
   for (const saver of savers) { saver.step++; }
   return rewards;

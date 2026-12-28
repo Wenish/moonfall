@@ -1,10 +1,12 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
+import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile, freshStats, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
 import { newCopy, type Copy } from "./shared/grading.js";
 import { STARTERS, cleanLook, type Look } from "./shared/look.js";
 import { whoIs } from "./discord.js";
+import { homesOf } from "./homes.js";
 import { cleanName } from "./shared/lobby.js";
 import { addFurniture, takeFurniture } from "./shared/furniture.js";
+import { summarizePlayerCard, type PlayerCard } from "./shared/playerCard.js";
 import { givable, givableFurniture, handOver, type Offered, type TradeCard } from "./shared/trading.js";
 import { atomically, db, loadPlayer, savePlayer, type Db, type Saving } from "./storage.js";
 
@@ -41,6 +43,8 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
   // everyone had one deck before there were several
   const { deck: only, energy, ...saved } = await loadPlayer<Partial<Profile> & { deck?: string[]; energy?: string[] }>(player, from) ?? {};
   const profile: Profile = { ...freshProfile(), ...saved };
+  profile.stats = { ...freshStats(), ...saved.stats };
+  profile.night = { ...freshProfile().night, ...saved.night };
   if (!saved.decks && only?.length) { Object.assign(profile, { decks: [{ id: 1, name: "My deck", cards: only, energy: energy ?? [] }], current: 1 }); }
   profile.look = cleanLook(saved.look, firstLook(player));
   // regulars from before there was a list of first steps know their way around
@@ -59,6 +63,13 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
 export async function loadProfile(player: string): Promise<OwnProfile> {
   const [profile, account, discord] = await Promise.all([readProfile(player), db.account.findUnique({ where: { player } }), discordName(player)]);
   return { ...profile, account: account?.name ?? null, discord };
+}
+
+/** Public stats and showcase card of a guest on a floor. Never exposes secrets, coins, decks, or closed rooms. */
+export async function loadPlayerCard(player: string, meta: { guest: string; name: string; look: string }): Promise<PlayerCard> {
+  const [profile, homes] = await Promise.all([readProfile(player), homesOf(player)]);
+  const open = homes.find(({ access }) => access === "open");
+  return summarizePlayerCard(profile, { ...meta, openHome: open ? { id: open.id, name: open.name } : null, rooms: homes.length });
 }
 
 /** What someone looks like, without the rest of their profile. */
@@ -112,6 +123,8 @@ export async function swapGoods(traders: [Trader, Trader]): Promise<[TradeCard[]
       return { card, copy: own };
     }));
     for (const [i, { furniture = [] }] of traders.entries()) { for (const kind of furniture) { takeFurniture(profiles[i].furniture, kind); addFurniture(profiles[1 - i].furniture, kind); } }
+    profiles[0].stats.trades++;
+    profiles[1].stats.trades++;
     for (const [i, { player }] of traders.entries()) { await savePlayer(player, profiles[i], saving.db); }
     return [got[0], got[1]];
   });

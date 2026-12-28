@@ -39,6 +39,8 @@ import { createInventory } from "./inventory.js";
 import { EMOTES } from "../shared/emotes.js";
 import { createWardrobe } from "./wardrobe.js";
 import { createGuide } from "./guide.js";
+import { createPlayerCard } from "./playerCard.js";
+import type { PlayerCard } from "../shared/playerCard.js";
 import { createHud } from "./hud.js";
 import { createNight } from "./night.js";
 import { createNightGate, type NightChoice } from "./nightGate.js";
@@ -58,7 +60,7 @@ import { createUnpacking } from "./unpacking.js";
 import { createShowdownPanel } from "./showdown.js";
 import { castOf, spellIn } from "./spellLooks.js";
 import { ALARM_SECONDS, COLORS, frame, label, sideColor, explainGear, explainText, loadFont, termTags } from "./theme.js";
-import { touchZoom } from "./screen.js";
+import { shapeOf, touchZoom } from "./screen.js";
 import { createTrade, createTradeAsk } from "./trade.js";
 import { TRADE_ASK_SECONDS, type TradeEnd, type TradeView } from "../shared/trading.js";
 import { Button, createTooltip } from "./widgets.js";
@@ -407,6 +409,24 @@ async function main() {
   });
   /** The guest that was clicked, or null: then it's whoever stands next to you. And who was asked last, until when they can answer. */
   let tapped: string | null = null, asked: { guest: string; until: number } | null = null;
+  /** The guest whose player card is open or requested, or null. */
+  let inspected: string | null = null;
+  const playerCard = createPlayerCard(app, art, tooltip, {
+    close() { inspected = null; },
+    visit(homeId) {
+      inspected = null;
+      tapped = null;
+      floor?.send("ride", { home: homeId, ticket: ++rideTicket });
+    },
+  });
+  function inspectGuest(guest: string) {
+    inspected = guest;
+    floor?.send("playerCard", { guest });
+  }
+  function closePlayerCard() {
+    inspected = null;
+    playerCard.hide();
+  }
   const tradeButton = new Button("", 178, 44, "primary", () => askToTrade());
   tradeButton.visible = false;
   const partner = () => (tapped && scene.floor().free(tapped) ? tapped : scene.floor().neighbor());
@@ -596,6 +616,7 @@ async function main() {
     furnish.setProfile(next);
     rebuild.setProfile(next);
     gate.setProfile(next);
+    if (inspected && inspected === floor?.sessionId && walking()) { floor.send("playerCard", { guest: inspected }); }
     // the server missed that it was opened
     if (turnedOver && next.unopened?.id === shownBooster) { floor?.send("opened", { id: shownBooster }); }
   }
@@ -618,7 +639,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -656,11 +677,13 @@ async function main() {
     leaveOpen();
     bell.clear();
     tapped = asked = null;
+    closePlayerCard();
     scene.lobby.sync(null, "");
     scene.home.sync(null, "");
   }
   function leaveOpen() {
     stopFurnishing();
+    closePlayerCard();
     lift.done();
     endOrder();
     unpacking.hide();
@@ -713,8 +736,17 @@ async function main() {
       }
       const { name } = state.guests.get(joined.sessionId) ?? {};
       if (GUEST_NAMES.includes(name) && name !== regular.name) { regular.name = name; saveRegular(regular); }
+      if (inspected) {
+        const target = state.guests.get(inspected);
+        if (!target) { closePlayerCard(); } else { playerCard.syncGuest(target); }
+      }
     });
     joined.onMessage("profile", (next: OwnProfile) => { if (current()) { setProfile(next); } });
+    joined.onMessage("playerCard", (card: PlayerCard) => {
+      if (!current() || card.guest !== inspected || !walking()) { return; }
+      const homeId = here.to === "home" ? (joined.state as HomeState)?.id ?? "" : "";
+      playerCard.show(card, { self: card.guest === joined.sessionId, homeId });
+    });
     joined.onMessage("denied", (reason: string) => { opening = false; endOrder(); furnish.denied(); rebuild.denied(); if (!room) { say(reason, COLORS.danger); } });
     joined.onMessage("graded", (graded: Graded) => { if (!room && !connecting) { grading.show(graded); } });
     joined.onMessage("tradeAsk", ({ guest, name }: { guest: string; name: string }) => { if (!room && !connecting) { tradeAsk.add(guest, name); } });
@@ -727,6 +759,7 @@ async function main() {
     joined.onMessage("trade", (view: TradeView) => {
       asked = null;
       tapped = null;
+      closePlayerCard();
       tradeAsk.clear();
       if (room || connecting) { joined.send("tradeLeave"); return; }
       if (!trade.isOpen()) { stopFurnishing(); lift.close(); unpacking.hide(); catalog.close(); inventory.close(); wardrobe.close(); halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
@@ -1814,9 +1847,15 @@ async function main() {
       if (!walking()) { return; }
       const eye = scene.floor().eyeUnder(pointer);
       if (eye !== -1) { return watch(eye); }
-      const someone = scene.floor().guestUnder(pointer, isHost());
-      if (someone) { tapped = someone; return; }
+      const someone = scene.floor().guestUnder(pointer, true, true);
+      if (someone) {
+        audio.play("click");
+        inspectGuest(someone);
+        tapped = someone !== floor?.sessionId && (isHost() || scene.floor().free(someone)) ? someone : null;
+        return;
+      }
       tapped = null;
+      closePlayerCard();
       const target = scene.floor().under(pointer)?.target;
       if (target) { goTo(target); } else { leading = true; lead(); }
       return;
@@ -1940,6 +1979,7 @@ async function main() {
       if (inventory.isOpen()) { return inventory.close(); }
       if (wardrobe.isOpen()) { return wardrobe.leave(); }
       if (furnish.isOn() && !covered()) { if (!furnish.escape()) { stopFurnishing(); } return; }
+      if (playerCard.isOpen() && !covered()) { return closePlayerCard(); }
       if (account.isOpen()) { account.close(); } else { deckView.leave(); }
     }
     if (furnish.isOn() && !covered() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -2251,7 +2291,7 @@ async function main() {
     wardrobe.update(dt);
     app.canvas.style.cursor = drag ? "grabbing" : "";
     const ware = scene.floor().wareUnder(walking() && !touch ? pointer : null);
-    app.stage.cursor = ware || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, isHost()) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined ? "grab" : "default";
+    app.stage.cursor = ware || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, true, true) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined ? "grab" : "default";
 
     const user = acting && !acting.aiming && match ? scene.pieceOnScreen(acting.monster, 0.6) : null;
     actionPanel.root.visible = user !== null;
@@ -2314,7 +2354,10 @@ async function main() {
     gate.tick(dt);
     coach.place(size, ...hud.coachSpot());
     coach.tick(dt);
-    guide.root.visible = walking() && profile !== null && here.to === "cafe" && scene.lobby.near()?.kind !== "gate"; // it would cover the airlock
+    const tall = shapeOf(size.width, size.height, ui.scale.x) === "tall";
+    playerCard.tick();
+    playerCard.place(size.width, size.height, ui.scale.x, !walking() || (touch && chat.isOpen()));
+    guide.root.visible = walking() && profile !== null && here.to === "cafe" && scene.lobby.near()?.kind !== "gate" && !(tall && playerCard.isOpen()); // it would cover the airlock or phone player card
     guide.place(menu.guideArea());
     placeChat();
   });

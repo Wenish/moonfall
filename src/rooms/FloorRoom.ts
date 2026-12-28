@@ -4,7 +4,7 @@ import { GuestState, type FloorState } from "./schema/LobbyState.js";
 import { wearLook } from "../closet.js";
 import { createHome, loadHome } from "../homes.js";
 import { LiftError, liftFor, rideTo, ringAt, whyKeptOut } from "../lift.js";
-import { AccountError, discordName, loadLook, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
+import { AccountError, discordName, loadLook, loadPlayerCard, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, putDeck, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { loadStock } from "../shop.js";
 import { settled, whatFailed, type Saving } from "../storage.js";
@@ -181,6 +181,19 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
 
     /** Asked for once the client listens to messages. */
     profile: (client: Client) => this.inTurn(client, () => this.sendProfile(client)),
+    /** Public stats and showcase card of any guest on this floor, including yourself. */
+    playerCard: (client: Client, data: any) => {
+      const guestId = typeof data?.guest === "string" ? data.guest : "";
+      if (!guestId) { return; }
+      this.inTurn(client, async () => {
+        const target = this.state.guests.get(guestId), player = this.players.get(guestId);
+        if (!target || !player) { return; }
+        const card = await loadPlayerCard(player, { guest: guestId, name: target.name, look: target.look });
+        const still = this.state.guests.get(guestId);
+        if (!this.players.has(client.sessionId) || !still || this.players.get(guestId) !== player) { return; }
+        client.send("playerCard", { ...card, name: still.name, look: still.look });
+      });
+    },
     /** Puts the list of first steps away, or takes it out again. */
     guide: (client: Client, data: any) => this.change(client, (profile) => { profile.guide.hidden = data?.hidden === true; }),
     /** Has their booster in their hands: from here on it's for the others to watch, and changes nothing about the cards. */

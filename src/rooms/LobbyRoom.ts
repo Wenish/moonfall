@@ -5,7 +5,7 @@ import { FloorRoom, isNumber } from "./FloorRoom.js";
 import { nights, type NightRoom } from "./NightRoom.js";
 import { LitterState, NightState, SeekerState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
 import { boardOf, giveUp, loadNight, mayPair, planetToday, startNight, startPair, today, type Start } from "../nights.js";
-import { loadProfile, playerOf } from "../profiles.js";
+import { playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
@@ -180,8 +180,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
       Object.assign(guest, { coffee: spout + 1, drink, sips: SIPS[drink] });
       const cup = { sipAt: 0 };
       this.cups.set(client.sessionId, cup);
-      const player = this.players.get(client.sessionId);
-      this.inTurn(client, async () => { if (!(await loadProfile(player)).guide.done.includes("coffee")) { await this.save(client, player, (profile) => { finishStep(profile, "coffee"); }); } });
+      this.change(client, (profile) => { finishStep(profile, "coffee"); profile.stats.coffees++; });
       const after = (seconds: number, act: () => void) =>
         this.clock.setTimeout(() => { if (this.cups.get(client.sessionId) === cup) { act(); } }, seconds * 1000);
       after(COFFEE_TIMES.taken, () => { guest.coffee = CUP_IN_HAND; });
