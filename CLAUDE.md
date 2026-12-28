@@ -9,7 +9,7 @@ Moonfall is a multiplayer card game in the browser. The repo is `Wenish/moonfall
    shows the change, not for one patch or tick.
 4. Look at `.smoke/screenshot.png`: does it look right, and does it fit the art direction?
 5. Update `GAME.md` if the design changed, and `Documentation/NOTES.md` if you learned something the next developer needs.
-6. Commit and push directly to `main`, without a co-author line for Claude. `ci.yml` runs the checks again.
+6. Commit and push directly to `main`. `ci.yml` runs the checks again. Whichever AI agent you are, the commit gets no `Co-authored-by` line and no "Generated with" or similar credit for you. If your tool adds one by itself, take it out before pushing.
 
 ## Larger tasks
 - With several steps, more than 2 files or exploring first: use the `orchestrator` skill. It writes a handoff to `.claude/handoffs/` before the

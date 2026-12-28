@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Profile } from "./shared/collection.js";
+import { finishStep, type Profile } from "./shared/collection.js";
 import { FURNITURE, MAX_OF_A_KIND, addFurniture, isFurniture, takeFurniture } from "./shared/furniture.js";
 import { ACCESS, LAYOUTS, MAX_HOMES, buildPrice, cleanHomeName, homePrice, isFloor, isKind, isLayout, isWall, readWhere, whyNotPlace, type Access, type Piece } from "./shared/home.js";
 import { db, type Db, type Saving } from "./storage.js";
@@ -102,6 +102,7 @@ export function buyFurniture(profile: Profile, kind: unknown): string | void {
   if (profile.coins < price) { return "Not enough coins"; }
   profile.coins -= price;
   addFurniture(profile.furniture, kind);
+  finishStep(profile, "furniture");
 }
 
 /** Puts a piece from the inventory into a room. */

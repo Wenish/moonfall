@@ -33,7 +33,9 @@ describe("runs of The Long Night, saved", () => {
       { planet: "cindra", card: "cindra-m6", copy: 1 }, { ...BEGIN, copy: 5, level: 1 }, { ...BEGIN, copy: 5, level: -1 }, { ...BEGIN, copy: 5, level: 0.5 }, { ...BEGIN, copy: 5, level: "0" },
     ]) { assert.ok((await startNight(player, data)).reason, JSON.stringify(data)); }
     assert.strictEqual(await loadNight(player, ""), null);
+    assert.ok(!(await loadProfile(player)).guide.done.includes("night"));
     assert.deepStrictEqual(await startNight(player, { ...BEGIN, copy: 5 }), { day: "" });
+    assert.ok((await loadProfile(player)).guide.done.includes("night"), "one of the first steps is done");
     assert.deepStrictEqual((await loadNight(player, "")).crew[0].own, { card: "cindra-m2", look: "7g/5" });
     assert.strictEqual((await loadProfile(player)).copies["cindra-m2"].length, 1, "it stays theirs");
     assert.ok((await startNight(player, BEGIN)).reason, "one run at a time");
@@ -90,6 +92,7 @@ describe("runs of The Long Night, saved", () => {
     const [ana, ben] = [await traveller(), await traveller()];
     const started = await startPair([ana, ben], [BEGIN, { planet: "vitrix", card: LENT.vitrix }], ["Ana", "Ben"]);
     assert.ok(started.run?.pairId);
+    for (const each of [ana, ben]) { assert.ok((await loadProfile(each)).guide.done.includes("night"), "both have done that first step"); }
     const aPair = await loadPair(ana), bPair = await loadPair(ben);
     assert.deepStrictEqual(aPair?.together, { pairId: started.run.pairId, mates: [ana, ben], partner: ben, partnerName: "Ben" });
     assert.deepStrictEqual(bPair?.together, { pairId: started.run.pairId, mates: [ana, ben], partner: ana, partnerName: "Ana" });

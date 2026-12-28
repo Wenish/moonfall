@@ -208,6 +208,8 @@ async function main() {
   let wanted: { table: number | null } | null = null;
   /** What to do on arriving somewhere. */
   let errand: Target | null = null;
+  /** The way to the lift that goes on to the furniture store. */
+  let toStore: Target | null = null;
   /** A pointer held on the floor keeps leading the way. */
   let leading = false, ledAt = 0;
   let hasWalked = false;
@@ -1152,9 +1154,11 @@ async function main() {
     if (!walking()) { return; }
     if (step === "deck") { return browse(null); }
     if (step === "look") { return openWardrobe(); }
+    if (step === "furniture" && here.to === "store") { return goTo({ kind: "counter" }); }
     if (here.to !== "cafe") { return void ride({ to: "cafe" }, undefined, () => followStep(step)); }
     if (step === "match") { return play(null); }
     if (step === "home") { return goTo({ kind: "lift" }); }
+    if (step === "furniture") { toStore = { kind: "lift" }; return goTo(toStore); }
     goTo({ kind: step === "lesson" || step === "tactics" ? step : step === "grade" ? "grader" : step === "coffee" ? "coffee" : step === "night" ? "gate" : "cashier" });
   }
 
@@ -1220,6 +1224,10 @@ async function main() {
     if (errand && lobby.arrived()) {
       const target = errand;
       errand = null;
+      if (target === toStore) {
+        toStore = null;
+        if (near?.kind === "lift") { void ride({ to: "store" }, undefined, () => followStep("furniture")); return; }
+      }
       // at the coffee machine there's a choice to make first
       if (near?.kind === target.kind && near.kind !== "coffee" && (near.kind !== "table" || (target.kind === "table" && near.table === target.table))) { return use(near); }
     }

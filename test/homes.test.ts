@@ -49,9 +49,14 @@ describe("rooms, saved", () => {
   it("sell furniture for coins, only what there is", async () => {
     const player = await owner(FURNITURE.chair.price * 2 + 1);
     const buy = (kind: unknown) => updateProfile(player, (profile) => buyFurniture(profile, kind));
+    assert.strictEqual(typeof await buy("throne"), "string");
+    assert.ok(!(await loadProfile(player)).guide.done.includes("furniture"), "nothing bought, so the step isn't done");
     assert.deepStrictEqual([await buy("chair"), await buy("chair"), await buy("chair"), typeof await buy("throne")], [undefined, undefined, "Not enough coins", "string"]);
-    const { coins, furniture } = await loadProfile(player);
-    assert.deepStrictEqual([coins, furniture], [1, { chair: 2 }]);
+    const { coins, furniture, guide } = await loadProfile(player);
+    assert.deepStrictEqual([coins, furniture, guide.done], [1, { chair: 2 }, ["furniture"]]);
+    const poor = await owner(0);
+    assert.strictEqual(await updateProfile(poor, (profile) => buyFurniture(profile, "chair")), "Not enough coins");
+    assert.deepStrictEqual((await loadProfile(poor)).guide.done, []);
     const full = { coins: 1000, furniture: { chair: MAX_OF_A_KIND } } as unknown as Profile;
     assert.strictEqual(typeof buyFurniture(full, "chair"), "string");
     assert.strictEqual(full.coins, 1000);

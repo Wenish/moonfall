@@ -1,23 +1,26 @@
 import { Container, Graphics, Rectangle } from "pixi.js";
 import { START_COINS, BOOSTER_PRICE, STEPS, type OwnProfile, type Step } from "../shared/collection.js";
+import { FURNITURE } from "../shared/furniture.js";
 import { audio } from "./sound.js";
 import { COLORS, frame, label } from "./theme.js";
 import { Button, type Tooltip } from "./widgets.js";
 
+const CHEAPEST = Math.min(...Object.values(FURNITURE).map(({ price }) => price));
 const NAMES: Record<Step, [name: string, about: string]> = {
   lesson: ["Learn to play", "A short round with Barista Bot, who explains as you go. It takes about 2 minutes, and you can stop at any time."],
   starter: ["Get your starter deck", "20 cards of the two planets you like best, for free. The cashier has them."],
   match: ["Play a match", "Against whoever sits down with you, or a bot. Every match brings coins and a stamp, won or lost."],
-  look: ["Choose your look", "The button with the T-shirt at the bottom opens your wardrobe. A lot of it is free, and the rest costs coins from your matches."],
   booster: ["Open a booster", `New cards from the cashier. You start with ${START_COINS} coins, and a booster costs ${BOOSTER_PRICE}.`],
   deck: ["Build a deck", "Put your new cards in one, or start another. A deck has 20 to 25 cards of up to two planets, and you can have 6."],
+  look: ["Choose your look", "The button with the T-shirt at the bottom opens your wardrobe. A lot of it is free, and the rest costs coins from your matches."],
+  night: ["Go into The Long Night", "An adventure from the airlock on the right. You start with ten simple cards and find better ones. Fights you win bring coins, and bosses a free booster. Leave whenever you like: your run waits for you."],
   grade: ["Have a card graded", "The owl on the left tells how well a card is kept. With a high grade it's worth much more."],
-  tactics: ["Take the advanced lessons", "Six situations at the table with the exclamation mark, each won by one good idea. Best once you've played a few matches."],
-  night: ["Go into The Long Night", "Alone against whatever lives out there, from the airlock on the right. You start with ten simple cards, find better ones on the way, and every fight you win brings coins."],
+  home: ["Get a room of your own", "Take the lift on the left. Your first room in size S is free."],
+  furniture: ["Buy some furniture", `The lift on the left takes you to the furniture store, from ${CHEAPEST} coins. What you buy comes in a parcel, and "Furnish" in your own room puts it there.`],
   coffee: ["Get a free coffee", "The machine is left of the cashier. It does nothing for your matches, but it's hot."],
-  home: ["Get a room of your own", "Take the lift on the left. Your first room is free, and the furniture store has everything to put in it."],
+  tactics: ["Take the advanced lessons", "Six situations at the table with the exclamation mark, each won by one good idea. Best once you've played a few matches."],
 };
-const WIDTH = 264, ROW = 33, TOP = 44;
+const WIDTH = 264, ROW = 31, TOP = 44;
 
 /** The café's first steps as a small list. Each leads to its place, and the list can be put away and taken out again. */
 export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; hide(hidden: boolean): void }) {
