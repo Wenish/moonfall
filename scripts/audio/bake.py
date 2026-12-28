@@ -229,6 +229,12 @@ SOUNDS = {
     "robot-3": lambda: beeps((72, 72, 0, 0.09), (76, 76, 0.13, 0.09), (74, 67, 0.26, 0.3)),
     "robot-4": lambda: beeps((67, 79, 0, 0.32)),
     "spaceship": spaceship,
+    # occasional soft ceramic cup/saucer sounds from behind the counter — never constant clinking
+    "counter-1": lambda: counter_clip(3.40, 0.65),
+    "counter-2": lambda: counter_clip(4.30, 0.55),
+    "counter-3": lambda: counter_clip(13.95, 0.40),
+    "counter-4": lambda: counter_clip(20.32, 0.40),
+    "counter-5": lambda: counter_clip(37.48, 0.62),
     # café
     **{f"step-{i + 1}": (lambda n=n: rec("rpg", n, 1500, tail=0.08)) for i, n in enumerate(["footstep01", "footstep04", "footstep06", "footstep07", "footstep09"])},
     "coffee-machine": coffee,
@@ -345,10 +351,13 @@ def room_loop(name, x, wet=0.5, tail_seconds=0.9, spike=1.3, spike_power=0.6, cr
     loop(name, x, bitrate, 32000)
 
 
-def cafe_counter():
-    """Behind-the-counter espresso cups, saucers and spoons clinking softly — no voices."""
-    x = band(read(source("cafe-counter"), 2, start=1.0, seconds=48.0), 220, 5600)
-    room_loop("cafe-counter", x, wet=0.45, tail_seconds=0.85, spike=1.4, spike_power=0.72)
+def counter_clip(start, seconds):
+    """One soft, warm ceramic cup/saucer sound from behind the counter, muffled with café room echo."""
+    x = band(read(source("cafe-counter"), 1, start=start, seconds=seconds)[:, 0], 180, 2400)
+    fade = min(len(x) // 4, int(0.03 * RATE))
+    x[:fade] *= np.linspace(0, 1, fade)
+    x[-fade:] *= np.linspace(1, 0, fade) ** 1.5
+    return far(x, high=2100, wet=0.45, seconds=0.75)
 
 
 def cafe_chatter():
@@ -364,7 +373,6 @@ if __name__ == "__main__":
         "music-3": lambda: music("music-3", 0.28, 143),
         "home-music-1": lambda: music("home-music-1", 0.0, 65.1, "32k"),
         "home-music-2": lambda: music("home-music-2", 0.0, 108.0, "32k"),
-        "cafe-counter": cafe_counter,
         "cafe-chatter": cafe_chatter,
     }
     for name in sys.argv[1:] or [*LONG, *SOUNDS]:

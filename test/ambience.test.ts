@@ -37,7 +37,7 @@ describe("background sounds", () => {
       { master: CHANNELS.master.volume, music: CHANNELS.music.volume, ambience: CHANNELS.ambience.volume, sfx: CHANNELS.sfx.volume, ui: CHANNELS.ui.volume },
       { master: 1, music: 0.15, ambience: 0.05, sfx: 0.3, ui: 0.15 },
     );
-    const expected = [CAFE_COUNTER.file, CAFE_CHATTER.file, ...MUSIC.playlists.cafe, ...MUSIC.playlists.home];
+    const expected = [...SOUNDS.counter.files, CAFE_CHATTER.file, ...MUSIC.playlists.cafe, ...MUSIC.playlists.home];
     for (const file of expected) {
       assert.ok(existsSync(join("public/assets/sound", `${file}.mp3`)), `missing public/assets/sound/${file}.mp3`);
     }

@@ -36,7 +36,7 @@ function createAudioManager() {
   let musicOutput: GainNode | null = null;
   let musicRun = 0;
   let activeTrack: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
-  let counterLoop: { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode } | null = null;
+  let counterBus: { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode } | null = null;
   let chatterLoop: { gain: GainNode } | null = null;
   let ambienceState: { counter: { x: number; z: number } | null; players: number } = { counter: { x: 0, z: 0 }, players: 0 };
   let lastCounter: { active: boolean; gain: number; pan: number; cutoff: number } | null = null;
@@ -109,7 +109,7 @@ function createAudioManager() {
   }
 
   function applyCounter(seconds?: number) {
-    if (!counterLoop || !context) { return; }
+    if (!counterBus || !context) { return; }
     const sceneGain = scene === "cafe" ? CAFE_COUNTER.cafe : CAFE_COUNTER.match;
     const active = ambienceState.counter !== null;
     const mix = active ? counterMix(ambienceState.counter) : { gain: 0, pan: lastCounter?.pan ?? 0, cutoff: CAFE_COUNTER.cutoffFar };
@@ -121,9 +121,9 @@ function createAudioManager() {
     if (!changed && seconds === undefined) { return; }
     const fade = seconds ?? (lastCounter && lastCounter.active !== active ? FADE.scene : FADE.move);
     lastCounter = { active, gain, pan: mix.pan, cutoff: mix.cutoff };
-    glide(counterLoop.gain.gain, gain, fade);
-    glide(counterLoop.pan.pan, mix.pan, fade);
-    glide(counterLoop.filter.frequency, mix.cutoff, fade);
+    glide(counterBus.gain.gain, gain, fade);
+    glide(counterBus.pan.pan, mix.pan, fade);
+    glide(counterBus.filter.frequency, mix.cutoff, fade);
   }
 
   function applyChatter(seconds?: number) {
@@ -137,18 +137,14 @@ function createAudioManager() {
     glide(chatterLoop.gain.gain, gain, fade);
   }
 
-  async function startCafeCounter() {
-    const buffer = await decode(CAFE_COUNTER.file);
-    const loopStart = Math.max(0, (buffer.duration - CAFE_COUNTER.seconds) / 2);
-    const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart, loopEnd: loopStart + CAFE_COUNTER.seconds });
+  function initCounterBus() {
     const filter = new BiquadFilterNode(context, { type: "lowpass", frequency: CAFE_COUNTER.cutoffNear, Q: 0.7 });
     const pan = new StereoPannerNode(context, { pan: 0 });
     const gain = new GainNode(context, { gain: 0 });
-    source.connect(filter).connect(pan).connect(gain).connect(gains.ambience);
-    source.start(0, loopStart);
-    counterLoop = { gain, pan, filter };
+    filter.connect(pan).connect(gain).connect(gains.ambience);
+    counterBus = { gain, pan, filter };
     lastCounter = null;
-    applyCounter(FADE.start);
+    applyCounter(0.05);
   }
 
   async function startCafeChatter() {
@@ -178,12 +174,12 @@ function createAudioManager() {
     })) as Record<Channel, GainNode>;
     ducking = new GainNode(context);
     ducking.connect(gains.music);
+    initCounterBus();
     // the short ones first
     const files = new Set(Object.values(SOUNDS).flatMap(({ files }) => files));
     Promise.all([...files].map((file) => decode(file).then((buffer) => { buffers.set(file, buffer); }, missing)))
       .then(() => {
         startMusic();
-        startCafeCounter().catch(missing);
         startCafeChatter().catch(missing);
       });
   }
@@ -219,6 +215,7 @@ function createAudioManager() {
     play(id: SoundId, { volume = 1, delay = 0, pitch = 1, pan }: { volume?: number; delay?: number; pitch?: number; pan?: [number, number] } = {}): () => void {
       const nothing = () => {};
       if (context?.state !== "running" || volume <= 0 || loudness("master") === 0) { return nothing; }
+      if (id === "counter" && (!ambienceState.counter || !counterBus)) { return nothing; }
       const sound: Sound = SOUNDS[id];
       const at = context.currentTime + delay, before = last.get(id);
       if (before && Math.abs(at - before.at) < (sound.gap ?? 0.05)) { return nothing; }
@@ -227,9 +224,11 @@ function createAudioManager() {
       if (!file) { return nothing; }
       last.set(id, { at, file });
       const source = new AudioBufferSourceNode(context, { buffer: buffers.get(file), playbackRate: pitch * (1 + (Math.random() * 2 - 1) * (sound.vary ?? 0)) });
-      const gain = new GainNode(context, { gain: sound.volume * volume * (sound.every && scene === "match" ? AMBIENT_IN_MATCH : 1) });
+      const gain = new GainNode(context, { gain: sound.volume * volume * (id !== "counter" && sound.every && scene === "match" ? AMBIENT_IN_MATCH : 1) });
       source.connect(gain);
-      if (pan) {
+      if (id === "counter") {
+        gain.connect(counterBus.filter);
+      } else if (pan) {
         const panner = new StereoPannerNode(context, { pan: pan[0] });
         panner.pan.setValueAtTime(pan[0], at);
         panner.pan.linearRampToValueAtTime(pan[1], at + source.buffer.duration);

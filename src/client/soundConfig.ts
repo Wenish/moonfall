@@ -32,10 +32,8 @@ export const MUSIC = {
   fadeOut: 6,
   pause: 1,
 };
-/** Behind-the-counter café noises (cups, saucers, spoons), spatialized from the bar. `seconds` is one round, see `loop()` in `bake.py`. */
+/** Spatial settings for occasional behind-the-counter café sounds (`SOUNDS.counter`). */
 export const CAFE_COUNTER = {
-  file: "cafe-counter",
-  seconds: 45,
   cafe: 1,
   match: 0.6,
   /** The span of the counter behind the bar in café floor units. */
@@ -47,8 +45,8 @@ export const CAFE_COUNTER = {
   /** Kept slightly shy of hard ±1 so headphones still feel like an indoor room. */
   maxPan: 0.85,
   /** Gentle low-pass warmth as you move away from the counter. */
-  cutoffNear: 5200,
-  cutoffFar: 1700,
+  cutoffNear: 3200,
+  cutoffFar: 1300,
 };
 /** Soft, distant human conversation murmur. Scales with guests present, capped at a cozy ceiling. */
 export const CAFE_CHATTER = {
@@ -85,6 +83,8 @@ export const SOUNDS = {
   robot: { files: ["robot-1", "robot-2", "robot-3", "robot-4"], channel: "ambience", volume: 0.28, vary: 0.03, every: [50, 120] },
   /** A ship passing the window. `every` is how often one is seen, too; far ones are slower and quieter, see `ships.ts`. */
   spaceship: { files: ["spaceship"], channel: "ambience", volume: 0.4, vary: 0.03, every: [12, 18] },
+  /** Occasional soft cup or saucer set down behind the café counter, spatialized from the bar. */
+  counter: { files: ["counter-1", "counter-2", "counter-3", "counter-4", "counter-5"], channel: "ambience", volume: 0.28, vary: 0.06, every: [14, 30] },
 
   // ---- the café ----
   step: { files: ["step-1", "step-2", "step-3", "step-4", "step-5"], channel: "sfx", volume: 0.3, vary: 0.08 },

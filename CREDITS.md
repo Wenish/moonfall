@@ -8,7 +8,7 @@ All sounds were cut, softened and mixed by `scripts/audio/bake.py`, which says w
 
 | What | Author | Link | License |
 |---|---|---|---|
-| Café counter ambience (`cafe-counter.mp3`): "Coffee Cup and Spoon_Various Sounds.wav", from Freesound's own mp3 `627649_13875907-hq.mp3` | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/627649/ | CC0 |
+| Café counter sounds (`counter-1.mp3`–`counter-5.mp3`): "Coffee Cup and Spoon_Various Sounds.wav", short clips from Freesound's own mp3 `627649_13875907-hq.mp3` | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/627649/ | CC0 |
 | Café chatter ambience (`cafe-chatter.mp3`): "CROWD (HOUSE) - 1", from Freesound's own mp3 `411831_8031303-hq.mp3` | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/411831/ | CC0 |
 | Personal room music (`home-music-1.mp3`): "Etirwer", `Etirwer (Looped).ogg` | Kistol | https://opengameart.org/content/etirwer | CC0 |
 | Personal room music (`home-music-2.mp3`): "Starfield Romance – CC0 Ambient / Emotional Space Theme", `starfield_romance1.wav` | Yoiyami | https://opengameart.org/content/starfield-romance-%E2%80%93-cc0-ambient-emotional-space-theme-yoiyami-blue-series-%E2%80%93-no3 | CC0 |

@@ -877,6 +877,8 @@ export async function createScene() {
         const { width, height } = app.screen;
         const { side, volume, delay } = ships.launch(mode !== "lobby" ? OUTLOOK.match : inCafe ? OUTLOOK.lobby : home.outlook(), width, height);
         audio.play(next, { volume, delay, pan: [-side * 0.6, side * 0.6] });
+      } else if (next === "counter") {
+        audio.play(next);
       } else if (next) {
         const place = Math.random() * 1.2 - 0.6;
         audio.play(next, { pan: [place, place] });
