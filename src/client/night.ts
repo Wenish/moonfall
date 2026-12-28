@@ -100,14 +100,14 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       };
     }
     if (task.kind === "deck") {
-      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", `Monsters get +1 Power, Tricks and Gear cost 1 energy less. All copies of it shine${view.crew.length > 1 ? ", your partner's too" : ""}.`, "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
+      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", `Monsters get +1 Power, Tricks and Gear cost 1 energy and 1 Power less. All copies of it shine${view.crew.length > 1 ? ", your partner's too" : ""}.`, "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
       return { title: words[0], note: words[1], shelves: true, items: deckItems(words[2], (index) => actions.decide(index), task.what === "polish" ? cannotPolish : task.what === "remove" && me().deck.length <= LEAST_CARDS ? () => `A deck keeps at least ${LEAST_CARDS} cards` : undefined), none: none("Not now") };
     }
     if (task.kind === "campfire") {
       const back = Math.min(view.most - view.light, Math.ceil(campfireLight(view as unknown as Run) / view.crew.length)), flame = (paint: (g: Graphics) => void) => () => { const g = new Graphics(), node = new Container(); paint(g); g.scale.set(2.6); node.addChild(g); return node; };
       return { title: "A campfire", note: "Time for one thing before you go on.", items: [
         { key: "rest", title: "Rest", text: back ? `Get ${back} Light back.` : "Your lantern is full already.", sign: flame((g) => { drawFlame(g, [0xffe2b0, 0xffb45e, 0xff5a3c], 0, 0, 1.05); }), take: back ? `Rest for ${back} Light` : "Rest anyway", pick: () => actions.decide(0) },
-        { key: "polish", title: "Polish a card", text: "+1 Power for a monster, 1 energy less for a Trick or Gear. For good.", sign: flame((g) => { plane(g, 0x7d74a6, -9, -12, 9, -12, 9, 13, -9, 13); plane(g, 0xb9b0dc, -9, -12, 1, -12, -3, 13, -9, 13); g.star(2, 0, 4, 11, 3.6).fill(0xfff1cf); }), take: "Polish a card", blocked: me().deck.some((card) => canPolish(me(), card)) ? null : "Everything shines already", pick: () => actions.decide(1) },
+        { key: "polish", title: "Polish a card", text: "+1 Power for a monster, 1 energy and 1 Power less to pay for a Trick or Gear. For good.", sign: flame((g) => { plane(g, 0x7d74a6, -9, -12, 9, -12, 9, 13, -9, 13); plane(g, 0xb9b0dc, -9, -12, 1, -12, -3, 13, -9, 13); g.star(2, 0, 4, 11, 3.6).fill(0xfff1cf); }), take: "Polish a card", blocked: me().deck.some((card) => canPolish(me(), card)) ? null : "Everything shines already", pick: () => actions.decide(1) },
       ], main: { text: "Pick one" } };
     }
     if (task.kind === "encounter") {

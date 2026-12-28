@@ -10,7 +10,7 @@ import {
   goalOf, isRun, leaveRun, payNight, placeOf, planetOfDay, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
 } from "../src/shared/night.js";
 import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
-import { finishTurn, leavePartner, startTurn, type Match } from "../src/shared/rules.js";
+import { act, finishTurn, leavePartner, powerOf, priceOf, startTurn, type Match } from "../src/shared/rules.js";
 
 const OWN = { card: "cafe-m3", look: "" };
 const start = (seed: number, level = 0, planet = PLANET_IDS[seed % 4]) => createRun({ seed, level, crew: [{ planet, own: OWN }] });
@@ -210,6 +210,30 @@ describe("The Long Night", () => {
     assert.ok(decide(smith, 0, { pick: 0 }));
     assert.strictEqual(decide(smith, 0, { pick: -1 }), undefined);
     assert.strictEqual(who.deck.length, LEAST_CARDS);
+  });
+
+  it("carries what's polished into the next fight, also for cards that only get cheaper in Power", () => {
+    const run = facing({ kind: "deck", what: "polish" }), [who] = run.crew;
+    assert.ok(!canPolish(who, "cafe-t1"), "1 energy and no Power can't get cheaper");
+    who.deck.push("vitrix-charts");
+    assert.strictEqual(decide(run, 0, { pick: who.deck.length - 1 }), undefined);
+    who.tasks = [{ kind: "deck", what: "polish" }];
+    assert.strictEqual(decide(run, 0, { pick: who.deck.indexOf(OWN.card) }), undefined);
+    travel(run, roads(run)[0]);
+    const match = dealFight(run);
+    startTurn(match);
+    assert.deepStrictEqual(match.sides[0].polished, ["vitrix-charts", OWN.card]);
+    assert.deepStrictEqual(priceOf(match, 0, CARDS["vitrix-charts"]), { cost: 1, recycle: undefined });
+    assert.deepStrictEqual(match.sides[1].polished, []);
+    const id = match.nextId++;
+    match.sides[0].hand.push({ id, card: OWN.card, look: "" });
+    match.sides[0].energy = 20;
+    act(match, 0, { type: "play", card: id });
+    const hound = match.monsters.find(({ card, owner }) => card === OWN.card && owner === 0);
+    match.sides[0].polished = [];
+    const plain = powerOf(match, hound);
+    match.sides[0].polished = [OWN.card];
+    assert.strictEqual(powerOf(match, hound), plain + 1);
   });
 
   it("keeps the promises on the buttons of encounters, and never takes the last Light", () => {

@@ -229,7 +229,7 @@ Runs against bots, alone or for two, with the pull of a game like Slay the Spire
 | Strong enemy | 5, 7 and 8 points, and a rule of its own. Brings a charm too, and better cards |
 | Boss | 7, 9 and 10 points and a rule that changes the match. Then 1 of 3 rares and 1 of 3 strong charms. The first boss also brings a second planet, and the second boss lets you add a third (or stay with two) |
 | Trader | Sells 5 cards and 2 charms, and takes a card out of your deck, for stardust. That's what enemies leave behind, and it's only good for this run |
-| Campfire | 8 Light back, or polish a card: +1 Power for a monster, 1 energy less for a Trick or Gear, on all its copies |
+| Campfire | 8 Light back, or polish a card: +1 Power for a monster; a Trick or Gear costs 1 energy less (at least 1) and 1 Power less (down to none), on all its copies |
 | Encounter | One of 12 short stories with 2 or 3 choices. What each brings and costs is on its button |
 | Treasure | A charm |
 
@@ -458,7 +458,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Revolving Door, rare | Showdown Trick | 3 |  |  | Move 1 of your monsters from your dock into this showdown, or out of it to your dock. |
 
 - **When a Trick can be played:** a Trick is for your own turn outside showdowns; a Showdown Trick works there too, on either player's turn. Every Trick shows which it is in its top right corner: a bright bolt for a Showdown Trick, a quiet clock for the others (`drawTiming` in `theme.ts`). Its explanation says the same in words.
-- **In the hand** cards that can't be played are dim, and pointing at one says why first, in red ("Not enough energy", "You aren't attacking"). A Trick that costs less right now shows that number in green over the printed one (`costOf()` in `rules.ts`; everything that needs a card's price has to ask it).
+- **In the hand** cards that can't be played are dim, and pointing at one says why first, in red ("Not enough energy", "You aren't attacking"). A Trick that costs less right now shows that number in green over the printed one (`costOf()` in `rules.ts`; everything that needs a card's price has to ask it). A polished Trick or Gear has the Power it doesn't cost anymore crossed out in green (`priceOf()` gives both).
 - **Colors:** Cindra deals damage and pushes attackers, more of it for each Trick in a turn. Vitrix dazes, stops and redirects, and makes the next Trick cheaper. Mosshara protects with Armor, grows and brings company. Nocthra uses things twice: Tricks from the discard, losses, and Power borrowed from later. The café's three fit any deck and need no Power.
 - **Checked by what they do:** no card changed its color. Close calls: Scapegoat dazes, which is Vitrix's, but pays with a monster of its own, so it's violet. Paper Plane moves without being Ready, which would be red. Potluck draws for having many monsters, so it's green, not blue. Loan Shark's energy is gone by your next turn, while Compost's planet stays: violet and green.
 - **Decks it makes possible:** Cindra with many small Tricks (Sparkler, Popcorn Golem, Grand Finale), Vitrix that keeps its energy for the enemy's turn (Hourglass, Cold Brew, Origami Crane), Mosshara that can't be pushed off a moon (Tea Cozy, Group Hug, Safety Net), Nocthra that plays the same Trick again (Bookworm, Leftovers, Loan Shark).

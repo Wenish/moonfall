@@ -1,4 +1,4 @@
-import { CARDS, PLANET_IDS, baseOf, type PlanetId, type Rarity } from "./cards.js";
+import { CARDS, PLANET_IDS, baseOf, recycled, type PlanetId, type Rarity } from "./cards.js";
 import { CHARMS, charmsOf, type CharmRarity } from "./charms.js";
 import { autoEnergy, isCard, isEnergy, planetsOf, type Profile } from "./collection.js";
 import { ENCOUNTERS, type Effect } from "./encounters.js";
@@ -334,8 +334,8 @@ function apply(run: Run, who: Traveller, does: Effect, random: () => number) {
   who.tasks.splice(1, 0, ...next);
 }
 
-/** Whether a card of the deck can be polished: once each. Energy cards never are in there. */
-export const canPolish = (who: Pick<Traveller, "polished">, card: string) => !who.polished.includes(baseOf(card)) && (CARDS[card].type === "monster" || CARDS[card].cost > 1);
+/** Whether a card of the deck can be polished: once each, and only if it gets stronger or cheaper. Energy cards never are in there. */
+export const canPolish = (who: Pick<Traveller, "polished">, card: string) => !who.polished.includes(baseOf(card)) && (CARDS[card].type === "monster" || CARDS[card].cost > 1 || recycled(CARDS[card]).length > 0);
 
 /** Changes one card of the deck, by its place in it. */
 function changeDeck(who: Traveller, what: "remove" | "polish" | "copy", index: unknown): string | void {

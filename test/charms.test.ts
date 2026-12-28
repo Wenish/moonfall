@@ -3,7 +3,7 @@ import { nextAction, playTurn } from "../src/shared/bot.js";
 import { CARDS, KEYWORDS, PLANET_IDS } from "../src/shared/cards.js";
 import { CHARMS, charmsOf } from "../src/shared/charms.js";
 import { buildDeck, autoEnergy } from "../src/shared/collection.js";
-import { DOCK, act, clash, costOf, createMatch, finishTurn, flippedOf, holdCap, movesLeft, passThrough, powerOf, startTurn, whyNot, type Match } from "../src/shared/rules.js";
+import { DOCK, act, clash, costOf, createMatch, finishTurn, flippedOf, holdCap, movesLeft, passThrough, powerOf, priceOf, startTurn, whyNot, whyNotCard, type Match } from "../src/shared/rules.js";
 
 const CHICK = "cindra-m1", FILL = "cafe-m6";
 /** A match before its first turn. Seat 0 begins, and has these charms. */
@@ -162,6 +162,24 @@ describe("charms", () => {
     assert.deepStrictEqual([powerOf(match, put(match, 0, CHICK)), powerOf(match, put(match, 1, CHICK))], [3, 2]);
     assert.deepStrictEqual([0, 1].map((seat) => costOf(match, seat, CARDS["vitrix-slip"])), [1, 2]);
     assert.strictEqual(costOf(match, 0, CARDS["vitrix-charts"]), 1, "never for nothing");
+  });
+
+  it("takes 1 Power off polished Tricks and Gear, down to none", () => {
+    const match = table(), [mine] = match.sides, turtle = put(match, 0, "vitrix-turtle");
+    Object.assign(mine, { energies: Array(12).fill("cindra-e1"), pile: [], polished: ["vitrix-charts", "cindra-furnace", "vitrix-turtle"] });
+    assert.strictEqual(whyNotCard(match, 0, "vitrix-charts"), null, "needs no Vitrix planet anymore");
+    assert.deepStrictEqual(priceOf(match, 0, CARDS["vitrix-charts"]), { cost: 1, recycle: undefined });
+    assert.deepStrictEqual(priceOf(match, 1, CARDS["vitrix-charts"]), { cost: 1, recycle: { vitrix: 1 } }, "the enemy pays it all");
+    assert.deepStrictEqual(priceOf(match, 0, CARDS["vitrix-turtle"]).recycle, { vitrix: 1 }, "monsters pay as before");
+    assert.deepStrictEqual(CARDS["vitrix-charts"].recycle, { vitrix: 1 }, "the printed card stays as it is");
+
+    const cast = (card: string) => { const id = match.nextId++; mine.hand.push({ id, card }); act(match, 0, { type: "play", card: id }); };
+    cast("vitrix-charts");
+    assert.strictEqual(turtle.shielded, false, "nothing was recycled");
+    assert.deepStrictEqual(priceOf(match, 0, CARDS["cindra-furnace"]), { cost: 3, recycle: { cindra: 1 } });
+    const before = mine.energy;
+    cast("cindra-furnace");
+    assert.deepStrictEqual([before - mine.energy, mine.pile.length, turtle.shielded], [3, 1, true]);
   });
 
   it("lets bots play with any charms to the end, without looking into the player's hand", function () {

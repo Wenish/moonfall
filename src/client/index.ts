@@ -4,10 +4,10 @@ import type { default as server } from "../app.config.js";
 import type { CafeState, SideState } from "../rooms/schema/CafeState.js";
 import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { LobbyState } from "../rooms/schema/LobbyState.js";
-import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, isEquipment, type PlanetId } from "../shared/cards.js";
+import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, isEquipment, recycled, type Card, type Cost, type PlanetId } from "../shared/cards.js";
 import { MOONS } from "../shared/constants.js";
 import {
-  DOCK, at, movesLeft, powerOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf,
+  DOCK, at, movesLeft, powerOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
   type Action, type GameEvent, type Gear, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
@@ -122,7 +122,7 @@ function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: Ha
   };
 }
 
-interface HandSprite { id: number; card: string; look?: string; sprite: CardView; x: number; y: number; scale: number; price: { cost: number; node: Container } | null; }
+interface HandSprite { id: number; card: string; look?: string; sprite: CardView; x: number; y: number; scale: number; price: { key: string; node: Container } | null; }
 type PlayAction = Extract<Action, { type: "play" }>;
 /** `side` is how fast it flies sideways. Damage numbers do, and land with a pop. */
 interface Floater { text: Text; life: number; side: number; pop: number; }
@@ -149,6 +149,7 @@ async function main() {
     previewCard.show(id, readLook(look));
     previewCard.scale.set(scale);
     previewCard.position.set((CARD_WIDTH * scale) / 2, (CARD_HEIGHT * scale) / 2);
+    previewPrice.visible = false;
   };
   /** What the Gears of the enlarged monster give it, stacked cleanly under its card. */
   let slips: ReturnType<typeof art.gearSlip>[] = [], slipsKey = "";
@@ -172,7 +173,10 @@ async function main() {
     return offset;
   }
   const previewNote = label("", 17, { fontWeight: "700", wordWrap: true, wordWrapWidth: 230, lineHeight: 23, stroke: { color: COLORS.space, width: 6 } });
-  preview.addChild(previewCard, previewNote);
+  /** What a card of the hand costs right now, over the preview's printed cost. */
+  const previewPrice = new Container();
+  let previewPriceKey = "";
+  preview.addChild(previewCard, previewPrice, previewNote);
   /** Next to an enlarged card: what its trigger and keyword mean. */
   const terms = new Container({ eventMode: "none", visible: false });
   const termsBack = new Graphics();
@@ -1818,18 +1822,48 @@ async function main() {
     for (const h of handSprites) {
       h.sprite.tint = playable(h) ? 0xffffff : 0x8a8098;
       // a Trick that's cheaper right now shows that over its printed cost
-      const card = CARDS[h.card], cost = watching ? card.cost : costOf(match, seat, card);
-      if ((h.price?.cost ?? card.cost) === cost) { continue; }
+      const card = CARDS[h.card], price: Cost = watching ? card : priceOf(match, seat, card), key = priceKey(card, price);
+      if ((h.price?.key ?? "") === key) { continue; }
       h.price?.node.destroy({ children: true });
       h.price = null;
-      if (cost === card.cost) { continue; }
-      const node = new Container({ x: 42 - CARD_WIDTH / 2, y: 42 - CARD_HEIGHT / 2 });
-      const text = label(String(cost), 38, { fontWeight: "900", fill: COLORS.ink });
-      text.anchor.set(0.5);
-      node.addChild(new Graphics().circle(0, 0, 32).fill(COLORS.panel).circle(0, 0, 28).fill(CHEAPER), text);
+      if (!key) { continue; }
+      const node = cheaperPrice(card, price);
       h.sprite.addChild(node);
-      h.price = { cost, node };
+      h.price = { key, node };
     }
+  }
+
+  /** Which planet of a card's printed Power cost it doesn't have to pay right now: its place in the column, or -1. */
+  function sparedOf(card: Card, price: Cost): number {
+    let place = 0;
+    for (const [planet, count] of recycled(card)) {
+      place += count;
+      if ((price.recycle?.[planet] ?? 0) < count) { return place - 1; }
+    }
+    return -1;
+  }
+  /** What's different about a price from the printed one, "" for nothing. */
+  const priceKey = (card: Card, price: Cost) => {
+    const spared = sparedOf(card, price);
+    return price.cost === card.cost && spared < 0 ? "" : `${price.cost}/${spared}`;
+  };
+  /** Around the middle of a card: its cheaper energy, and the Power it doesn't cost anymore crossed out. */
+  function cheaperPrice(card: Card, price: Cost): Container {
+    const node = new Container({ x: 42 - CARD_WIDTH / 2, y: 42 - CARD_HEIGHT / 2 }), g = new Graphics();
+    node.addChild(g);
+    const spared = sparedOf(card, price);
+    if (spared >= 0) {
+      const y = 52 + spared * 37;
+      g.circle(0, y, 18).fill({ color: COLORS.panel, alpha: 0.72 }).circle(0, y, 16).stroke({ width: 3, color: CHEAPER })
+        .moveTo(-12, y + 12).lineTo(12, y - 12).stroke({ width: 4.5, color: CHEAPER, cap: "round" });
+    }
+    if (price.cost !== card.cost) {
+      const text = label(String(price.cost), 38, { fontWeight: "900", fill: COLORS.ink });
+      text.anchor.set(0.5);
+      g.circle(0, 0, 32).fill(COLORS.panel).circle(0, 0, 28).fill(CHEAPER);
+      node.addChild(text);
+    }
+    return node;
   }
 
   function syncLabels() {
@@ -2432,8 +2466,10 @@ async function main() {
   }
   handLayer.sortableChildren = true;
 
-  function placeTerms(id: string | null, left: number, right: number, bottom: number, note = "", gears: Gear[] = []) {
-    const card = id !== null && CARDS[id];
+  /** `inHand` is for a card of your own hand: it says what its Power costs right now. */
+  function placeTerms(id: string | null, left: number, right: number, bottom: number, note = "", gears: Gear[] = [], inHand = false) {
+    const printed = id !== null && CARDS[id];
+    const card = printed && inHand && !watching ? { ...printed, recycle: priceOf(match, seat, printed).recycle } : printed;
     const text = [note, card ? explainText(card) : "", card && gears.length ? explainGear(gears.map((g) => CARDS[g.card]), card) : ""].filter(Boolean).join("\n");
     terms.visible = text !== "" && !actionPanel.root.visible; // the panel needs the room
     if (!terms.visible) { return; }
@@ -2446,7 +2482,7 @@ async function main() {
   }
 
   /** A card as large as fits above, below or beside the finger, whichever is largest. */
-  function placeTouchPreview(id: string, look: string | undefined, note: string, finger: { x: number; y: number }, gears: Gear[] = []) {
+  function placeTouchPreview(id: string, look: string | undefined, note: string, finger: { x: number; y: number }, gears: Gear[] = [], inHand = false) {
     const { width, height } = size;
     const at = ui.toLocal(finger);
     const rim = caseEdge(look, 1), gap = FINGER / ui.scale.x + rim, edge = 16 + rim;
@@ -2469,8 +2505,19 @@ async function main() {
     preview.visible = true;
     preview.position.set(x, y);
     showPreview(id, look, scale);
+    if (inHand && !watching) {
+      const card = CARDS[id], price = priceOf(match, seat, card), key = priceKey(card, price) && `${id}/${priceKey(card, price)}`;
+      if (key !== previewPriceKey) {
+        for (const child of previewPrice.removeChildren()) { child.destroy({ children: true }); }
+        if (key) { previewPrice.addChild(cheaperPrice(card, price)); }
+        previewPriceKey = key;
+      }
+      previewPrice.visible = !!key;
+      previewPrice.position.copyFrom(previewCard.position);
+      previewPrice.scale.set(scale);
+    }
     showSlips(gears, look, scale);
-    placeTerms(id, x - rim, x + w + rim, y, note, gears);
+    placeTerms(id, x - rim, x + w + rim, y, note, gears, inHand);
     terms.y = Math.max(16, Math.min(height - (termsText.height + 22) - 16, y));
   }
 
@@ -2500,7 +2547,7 @@ async function main() {
       if (press && id) {
         const look = hovered.card ? hovered.card.look : m ? m.look : g.look;
         const note = m ? describe(m) : g ? describeGear(g) : hovered.card ? handNote(hovered.card) : "";
-        return placeTouchPreview(id, look, note, press, m ? gearsOn(match, m) : []);
+        return placeTouchPreview(id, look, note, press, m ? gearsOn(match, m) : [], !!hovered.card);
       }
       preview.visible = terms.visible = false;
       return;
@@ -2511,7 +2558,7 @@ async function main() {
     preview.visible = Boolean(m || g);
     if (!m && !g) {
       const half = (CARD_WIDTH * 0.84) / 2 + (card ? caseEdge(card.look, 0.84) : 0);
-      return placeTerms(card ? card.card : null, card ? card.x - half : 0, card ? card.x + half : 0, size.height - 24, card ? handNote(card) : "");
+      return placeTerms(card ? card.card : null, card ? card.x - half : 0, card ? card.x + half : 0, size.height - 24, card ? handNote(card) : "", [], true);
     }
     const shownId = m ? m.card : g.card;
     const shownLook = m ? m.look : g.look;

@@ -86,7 +86,7 @@ export interface Side {
   goal: number;
   /** Rules that only The Long Night has: see `charms.ts`. */
   charms: string[];
-  /** Cards that were polished on the way: all their copies have 1 Power more, or cost 1 energy less. */
+  /** Cards that were polished on the way: all their copies have 1 Power more, or cost 1 energy and 1 Power less. */
   polished: string[];
   /** The charms that worked already this turn, of those that only do so once. */
   fired: string[];
@@ -359,6 +359,16 @@ export function costOf(match: Match, seat: number, card: Card): number {
   return Math.max(Math.min(1, card.cost), card.cost - less);
 }
 
+/** What a card costs its player right now, energy and Power together. Polished Tricks and Gear recycle 1 energy card less, down to none. */
+export function priceOf(match: Match, seat: number, card: Card): Cost {
+  const cost = costOf(match, seat, card), powers = recycled(card);
+  if (!powers.length || card.type === "monster" || !match.sides[seat].polished.includes(baseOf(card.id))) { return { cost, recycle: card.recycle }; }
+  // of the color there's most of
+  const [most] = powers.reduce((a, b) => (b[1] > a[1] ? b : a));
+  const recycle = Object.fromEntries(powers.map(([planet, count]) => [planet, planet === most ? count - 1 : count] as const).filter(([, count]) => count > 0));
+  return { cost, recycle: Object.keys(recycle).length ? recycle : undefined };
+}
+
 /** Why this side can't pay for a card, or null. Energy and Power are paid apart: the same planet can give both. */
 export function whyNotPay(side: Side, card: Cost): string | null {
   for (const [planet, count] of recycled(card)) {
@@ -378,9 +388,9 @@ export function whyNotCard(match: Match, seat: number, id: string): string | nul
   const card = CARDS[id];
   if (match.showdown && !card.showdown) { return "Only Showdown Tricks can be played now"; }
   if (id === "mosshara-deny" && !(match.cast & (1 << other(seat)))) { return "Your opponent hasn't played a Showdown Trick this turn"; }
-  const cost = costOf(match, seat, card);
-  if (id === "cindra-tank" && match.sides[seat].energy === cost) { return "Keep some energy: that's what deals the damage"; }
-  return whyNotPay(match.sides[seat], { ...card, cost });
+  const price = priceOf(match, seat, card);
+  if (id === "cindra-tank" && match.sides[seat].energy === price.cost) { return "Keep some energy: that's what deals the damage"; }
+  return whyNotPay(match.sides[seat], price);
 }
 
 /** The Action printed on a card, or null. */
@@ -1901,9 +1911,10 @@ export function act(match: Match, seat: number, action: Action, crew?: number): 
       const index = side.hand.findIndex((c) => c.id === action.card);
       const [{ card: id, look }] = side.hand.splice(index, 1);
       const card = CARDS[id];
-      pay(side, { ...card, cost: costOf(match, seat, card) });
+      const price = priceOf(match, seat, card);
+      pay(side, price);
       const fires: GameEvent[] = [];
-      if (card.recycle) {
+      if (price.recycle) {
         for (const m of allOf(match, seat)) { fire(match, "recycling", m, fires); }
         fireDockGears(match, seat, "recycling", fires);
       }
