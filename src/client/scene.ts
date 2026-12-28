@@ -27,6 +27,8 @@ import { COLORS, sideColor } from "./theme.js";
 
 const TABLE = { width: 4, depth: 2.6 };
 const MOON_X = [-0.95, 0.95];
+/** Height above the table at which dragged monsters and dock Gear float. */
+export const HOLD_Y = 0.22;
 /** Monsters that cost more stand taller. */
 const heightOf = (card: Card) => 0.32 + 0.28 * Math.min(1, Math.max(0, totalCost(card) - 2) / 8);
 
@@ -752,9 +754,10 @@ export async function createScene() {
     pointOnScreen: (x: number, y: number, z: number) => view.worldToScreen(scratch.set(x, y, z), screen),
 
     /** Which zone a screen position is over: a moon, your dock, or null. */
-    zoneAt(global: Point): number | null {
+    zoneAt(global: Point, height = 0): number | null {
       const ray = view.screenToRay(global);
-      const t = -ray.origin.y / ray.direction.y;
+      if (ray.direction.y >= 0) { return null; }
+      const t = (height - ray.origin.y) / ray.direction.y;
       if (!(t > 0)) { return null; }
       const x = ray.origin.x + ray.direction.x * t;
       const z = ray.origin.z + ray.direction.z * t;
@@ -768,8 +771,8 @@ export async function createScene() {
       const piece = pieces.get(id);
       const ray = view.screenToRay(global);
       if (!piece || ray.direction.y >= 0) { return; }
-      const t = (0.22 - ray.origin.y) / ray.direction.y;
-      piece.node.position.set(ray.origin.x + ray.direction.x * t, 0.22, ray.origin.z + ray.direction.z * t);
+      const t = (HOLD_Y - ray.origin.y) / ray.direction.y;
+      piece.node.position.set(ray.origin.x + ray.direction.x * t, HOLD_Y, ray.origin.z + ray.direction.z * t);
     },
 
     /** Holds an unattached Equipment under the pointer while dragging it onto an ally. */
@@ -777,8 +780,8 @@ export async function createScene() {
       const gp = gearPieces.get(id);
       const ray = view.screenToRay(global);
       if (!gp || ray.direction.y >= 0) { return; }
-      const t = (0.22 - ray.origin.y) / ray.direction.y;
-      gp.node.position.set(ray.origin.x + ray.direction.x * t, 0.22, ray.origin.z + ray.direction.z * t);
+      const t = (HOLD_Y - ray.origin.y) / ray.direction.y;
+      gp.node.position.set(ray.origin.x + ray.direction.x * t, HOLD_Y, ray.origin.z + ray.direction.z * t);
     },
 
     /** The loading screen opens: the camera moves in. */

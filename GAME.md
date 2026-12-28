@@ -282,7 +282,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - Costs of two colors work in the rules, but no card has one: it would only fit one of the six pairs of planets.
 
 **Actions**: a monster or Gear can have an Action, used again and again for a price of its own, apart from what the card cost.
-- **Using one:** click or tap your monster. A panel beside it shows its Action and that of its Gear, each with its price, and says why when it can't be used. Then pick a target if it needs one. A spark by a monster's Power means it has an Action, and is lit while that can be used. On the card the price is in a lamp-colored label.
+- **Using one:** click or tap your monster (or its spark). A panel beside it shows its Action and that of its Gear, each with its price, and says why when it can't be used. Then pick a target if it needs one. A spark by a monster's Power means it has an Action, and is lit while that can be used. On the card the price is in a lamp-colored label.
 - **Price:** energy, Power of its color (which recycles planets, as always), **Exhaust** (it can't move any more this turn, so it has to be able to) and **Sacrifice** (itself or another of yours is destroyed first), or several of them. It's paid at once and in full, also if the Action then does nothing.
 - **When:** on your own turn, from the turn it's played, in the dock or on a moon. Exhaust needs a monster that could still move, so not one that just arrived. Once per turn unless the card says more; it counts again from each turn's start, the enemy's too.
 - **In a showdown** only Showdown Actions work, for both players. They wait on the chain like a Trick and can be answered. If who used it or its target is gone by then, nothing happens.

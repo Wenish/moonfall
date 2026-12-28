@@ -51,7 +51,7 @@ import { createMenu } from "./menu.js";
 import { createPlayedCards, type Spot } from "./played.js";
 import { createPlayLog } from "./playLog.js";
 import { createEnemyHand } from "./enemyHand.js";
-import { createScene } from "./scene.js";
+import { createScene, HOLD_Y } from "./scene.js";
 import { audio } from "./sound.js";
 import { THEIRS, TIMER_SECONDS } from "./soundConfig.js";
 import { createSoundPanel } from "./soundPanel.js";
@@ -1075,6 +1075,7 @@ async function main() {
     hud.setReward("");
     drag = null;
     acting = null;
+    clicked = null;
     clashing = -1;
     verdict = null;
     lastPhase = "";
@@ -1374,7 +1375,7 @@ async function main() {
         }
       }
       if (state.phase === "over" && lastPhase) { audio.play(watching || match.winner === seat ? "victory" : "defeat"); }
-      if (state.phase !== "playing") { drag = null; press = null; if (touch) { hovered = {}; } }
+      if (state.phase !== "playing") { drag = null; press = null; clicked = null; if (touch) { hovered = {}; } }
     }
     if (!canAct()) { pendingCards.clear(); }
     scene.sync(match, seat, movable, dockGearReady);
@@ -1963,6 +1964,38 @@ async function main() {
     return best;
   }
 
+  /** UI pixels the mouse must move on a monster or dock Gear before a click turns into a drag. */
+  const MOUSE_DRAG = 16;
+
+  function boltUnder(p: Point): { monster?: number; gear?: number } | null {
+    if (!match || watching || choosing() || lastPhase === "over" || lastPhase === "finisher") { return null; }
+    const at = ui.toLocal(p);
+    let best: { monster?: number; gear?: number } | null = null;
+    let bestDistance = Infinity;
+    for (const [id, entry] of powers) {
+      if (!entry.root.visible || !entry.bolt.visible) { continue; }
+      const m = match.monsters.find((m) => m.id === id);
+      if (!m || m.owner !== seat || !acts(m)) { continue; }
+      const distance = Math.hypot(at.x - (entry.root.x + entry.bolt.x), at.y - (entry.root.y + entry.bolt.y));
+      if (distance < 18 && distance < bestDistance) { best = { monster: id }; bestDistance = distance; }
+    }
+    for (const [id, bolt] of gearBolts) {
+      if (!bolt.visible) { continue; }
+      const g = findGear(match, id);
+      if (!g || !dockGearInteractable(g)) { continue; }
+      const distance = Math.hypot(at.x - bolt.x, at.y - bolt.y);
+      if (distance < 16 && distance < bestDistance) { best = { gear: id }; bestDistance = distance; }
+    }
+    return best;
+  }
+
+  function moveRefusal(m: Monster): string | null {
+    const reason = waits() && match.showdown?.opening ? "Only the attacker can add monsters"
+      : whyNot(match, seat, { type: "move", monster: m.id, to: match.showdown?.moon ?? (m.zone === DOCK ? 0 : DOCK) });
+    // a full left moon is no reason to refuse picking the monster up
+    return reason && (!canAct() || match.showdown || movesLeft(match, m) === 0) ? reason : null;
+  }
+
   app.stage.eventMode = "static";
   app.stage.on("globalpointermove", (e) => {
     if (!e.isPrimary) { return; }
@@ -1971,6 +2004,17 @@ async function main() {
     if (!match || deckView.isOpen()) { return; }
     if (e.pointerType === "touch") { return slide(); }
     touch = false;
+    if (clicked && !drag) {
+      if ((e.buttons & 1) === 0) {
+        clicked = null;
+      } else {
+        if (Math.hypot(pointer.x - clicked.x, pointer.y - clicked.y) / ui.scale.x > MOUSE_DRAG) {
+          clicked = null;
+          startDrag();
+        }
+        return;
+      }
+    }
     if (!drag && match && !(acting && !acting.aiming)) { hovered = pick(); }
   });
   /** A held finger reads cards: sideways goes to the next card, up picks it up. */
@@ -1983,6 +2027,7 @@ async function main() {
       if (next && next !== hovered.card) { hovered = { card: next }; press.copyFrom(pointer); }
     } else if ((hovered.monster !== undefined || hovered.gear !== undefined) && Math.hypot(up, side) > 24) {
       press = null;
+      clicked = null;
       startDrag();
     }
   }
@@ -1991,6 +2036,8 @@ async function main() {
     const card = cardUnder(pointer);
     if (card) { return { card }; }
     if (choosing()) { return {}; }
+    const bolt = boltUnder(pointer);
+    if (bolt) { return bolt; }
     const monster = monsterUnder(pointer);
     if (monster !== undefined) { return { monster }; }
     const gear = gearUnder(pointer);
@@ -2029,12 +2076,22 @@ async function main() {
       if (use) { send(use); }
       return;
     }
+    const bolt = !cardUnder(pointer) ? boltUnder(pointer) : null;
+    if (bolt) {
+      const same = !acting?.aiming && acting?.monster === bolt.monster && acting?.gear === bolt.gear;
+      acting = same ? null : { ...bolt, aiming: false };
+      if (!touch) { hovered = bolt; }
+      clicked = null;
+      press = null;
+      dirty = true;
+      return;
+    }
     acting = null;
     hovered = pick();
     clicked = hovered.monster !== undefined ? { monster: hovered.monster, x: pointer.x, y: pointer.y, time }
       : hovered.gear !== undefined ? { gear: hovered.gear, x: pointer.x, y: pointer.y, time } : null;
     if (touch && (hovered.card || hovered.monster !== undefined || hovered.gear !== undefined)) { press = pointer.clone(); return; }
-    startDrag();
+    if (hovered.card) { startDrag(); }
   });
   function startDrag() {
     if (watching) { return; }
@@ -2048,11 +2105,9 @@ async function main() {
     } else if (hovered.monster !== undefined) {
       const m = match.monsters.find((m) => m.id === hovered.monster);
       if (!m || m.owner !== seat) { return; }
-      const reason = waits() && match.showdown?.opening ? "Only the attacker can add monsters"
-        : whyNot(match, seat, { type: "move", monster: m.id, to: match.showdown?.moon ?? (m.zone === DOCK ? 0 : DOCK) });
-      // a full left moon is no reason to refuse picking the monster up
-      if (reason && (!canAct() || match.showdown || movesLeft(match, m) === 0)) {
-        if (!acts(m)) { refuse(reason); } // a click opens its Actions, which say what's possible
+      const reason = moveRefusal(m);
+      if (reason) {
+        refuse(reason);
         return;
       }
       drag = { kind: "monster", id: m.id };
@@ -2071,7 +2126,7 @@ async function main() {
     drag = null;
     hovered = {};
     if (dropped.kind === "monster") {
-      const to = scene.zoneAt(pointer);
+      const to = scene.zoneAt(pointer, HOLD_Y);
       const m = match.monsters.find((m) => m.id === dropped.id);
       if (m && to !== null && to !== m.zone) { send({ type: "move", monster: m.id, to }); }
       return;
@@ -2097,10 +2152,15 @@ async function main() {
     letGo();
     const start = clicked;
     clicked = null;
-    if (!start || !match || watching || Math.hypot(pointer.x - start.x, pointer.y - start.y) > 12 || (touch && time - start.time > 0.6)) { return; }
+    if (!start || !match || watching || Math.hypot(pointer.x - start.x, pointer.y - start.y) / ui.scale.x > (touch ? 24 : MOUSE_DRAG) || (touch && time - start.time > 0.6)) { return; }
     if (start.monster !== undefined) {
       const m = match.monsters.find((m) => m.id === start.monster);
-      if (!m || m.owner !== seat || !acts(m)) { return; }
+      if (!m || m.owner !== seat) { return; }
+      if (!acts(m)) {
+        const reason = moveRefusal(m);
+        if (reason) { refuse(reason); }
+        return;
+      }
       acting = { monster: m.id, aiming: false };
       if (!touch) { hovered = { monster: m.id }; }
       dirty = true;
@@ -2123,6 +2183,7 @@ async function main() {
   addEventListener("pointercancel", (e) => {
     if (!e.isPrimary) { return; }
     drag = null;
+    clicked = null;
     choice.release();
     letGo();
   });
@@ -2284,7 +2345,7 @@ async function main() {
       return;
     }
     if (drag.kind === "monster") {
-      const over = scene.zoneAt(pointer);
+      const over = scene.zoneAt(pointer, HOLD_Y);
       const { id } = drag;
       for (const to of [0, 1]) {
         if (whyNot(match, seat, { type: "move", monster: id, to }) === null) { mark(scene.moonOnScreen(to), 118, over === to); }
@@ -2520,7 +2581,8 @@ async function main() {
     wardrobe.update(dt);
     app.canvas.style.cursor = drag ? "grabbing" : "";
     const ware = scene.floor().wareUnder(walking() && !touch ? pointer : null);
-    app.stage.cursor = ware || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, true, true) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined || hovered.gear !== undefined ? "grab" : "default";
+    const overBolt = !drag && !watching && !acting?.aiming && !deckView.isOpen() && !hovered.card && boltUnder(pointer) !== null;
+    app.stage.cursor = ware || overBolt || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, true, true) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined || hovered.gear !== undefined ? "grab" : "default";
 
     const user = acting && !acting.aiming && match
       ? (acting.monster !== undefined ? scene.pieceOnScreen(acting.monster, 0.6) : acting.gear !== undefined ? scene.gearOnScreen(acting.gear, 0.35) : null) : null;
