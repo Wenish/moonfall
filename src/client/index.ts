@@ -1451,6 +1451,12 @@ async function main() {
       if (!canAct() || aimingTargets().length === 0) { acting = null; }
       return;
     }
+    const actionProblem = (aim: string, base: { type: "activate"; monster?: number; gear?: number }, self?: Monster) => {
+      if (aim === "table") { return whyNot(match, seat, base); }
+      const mine = aim === "ally" || aim === "other";
+      const sample = match.monsters.find((t) => (t.owner === seat) === mine && !(aim === "other" && t === self) && !(aim === "enemyOnMoon" && t.zone === DOCK) && !hidden(match, t, seat));
+      return sample ? whyNot(match, seat, { ...base, target: sample.id }) : "There's no target for it right now";
+    };
     if (acting.monster !== undefined) {
       const m = match.monsters.find((m) => m.id === acting.monster);
       if (!m || m.owner !== seat || !acts(m)) { acting = null; return; }
@@ -1458,14 +1464,14 @@ async function main() {
       const selfAct = actionOf(m.card);
       if (selfAct) {
         const problem = !canAct() ? waitReason() : whyNotUse(match, seat, m) ?? (usesOf(match, seat, m).length > 0 ? null
-          : selfAct.action.aim === "table" ? whyNot(match, seat, { type: "activate", monster: m.id }) : "There's no target for it right now");
+          : actionProblem(selfAct.action.aim, { type: "activate", monster: m.id }, m));
         rows.push({ gearId: null, kind: "action", id: selfAct.id, problem });
       }
       for (const g of gearsOn(match, m)) {
         const gearAct = actionOf(g.card);
         if (!gearAct) { continue; }
         const problem = !canAct() ? waitReason() : whyNotUseGear(match, seat, g) ?? (gearUsesOf(match, seat, g).length > 0 ? null
-          : gearAct.action.aim === "table" ? whyNot(match, seat, { type: "activate", gear: g.id }) : "There's no target for it right now");
+          : actionProblem(gearAct.action.aim, { type: "activate", gear: g.id }, m));
         rows.push({ gearId: g.id, kind: "action", id: gearAct.id, problem });
       }
       if (!rows.length) { acting = null; return; }
@@ -1483,7 +1489,7 @@ async function main() {
       } else if (actionOf(g.card)) {
         const gearAct = actionOf(g.card);
         const problem = !canAct() ? waitReason() : whyNotUseGear(match, seat, g) ?? (gearUsesOf(match, seat, g).length > 0 ? null
-          : gearAct.action.aim === "table" ? whyNot(match, seat, { type: "activate", gear: g.id }) : "There's no target for it right now");
+          : actionProblem(gearAct.action.aim, { type: "activate", gear: g.id }));
         rows.push({ gearId: g.id, kind: "action", id: gearAct.id, problem });
       }
       if (!rows.length) { acting = null; return; }

@@ -678,6 +678,7 @@ const ACTION_NEEDS: Record<string, Need> = {
   "nocthra-gopher": (match, seat) => match.sides[seat].lost ? null : "You haven't lost a monster yet",
   "nocthra-lantern": enemiesThere,
   "nocthra-sheep": (_match, _seat, _self, target) => target.pinned ? "It's already pinned" : null,
+  "nocthra-magpie": (match, seat) => allOf(match, seat).length > 1 ? null : "You have no other monsters",
   "nocthra-mask": enemiesThere,
   "cafe-mug": somethingToDraw,
   "cafe-turret": (_match, _seat, self, target) => target.zone === self.zone ? null : "Pick an enemy on its moon",
@@ -1707,8 +1708,10 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
   "nocthra-vole": (_match, self, _target, _events, worth) => boost(self, worth),
   "nocthra-magpie": (match, self, target) => {
     const seat = self.owner;
+    const given = byPower(match, allOf(match, seat).filter((m) => m !== self)).at(-1);
+    if (!given) { return; }
     take(match, target, seat);
-    take(match, self, other(seat));
+    take(match, given, other(seat));
   },
   "nocthra-mask": (match, self) => { for (const m of at(match, self.zone, other(self.owner))) { weaken(m, 2); } },
 

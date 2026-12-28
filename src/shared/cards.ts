@@ -445,7 +445,7 @@ fourth("mosshara", "deny", "trick", "super", 1, 3, 0, "Deny", {
   trigger: "played", aim: "enemy", showdown: true, effect: "If your opponent played a Showdown Trick this turn, destroy 1 enemy.", flavor: "Nice spell. Anyway, say goodbye to your unit.",
 });
 
-// Violet pays with what others wouldn't: its planets, its own monsters, even the one that made the deal
+// Violet pays with what others wouldn't: its planets and its own monsters
 fourth("nocthra", "rat", "monster", "common", 2, 1, 2, "Candle Rat", { action: { cost: 0, sacrifice: "other", aim: "other", effect: "Draw 1 card." } });
 fourth("nocthra", "possum", "monster", "common", 3, 1, 3, "Pawnshop Possum", { action: { cost: 0, recycle: { nocthra: 1 }, aim: "table", effect: "Gain 3 energy." } });
 fourth("nocthra", "hen", "monster", "common", 4, 1, 3, "Jinx Raven", { action: { cost: 1, exhaust: true, aim: "enemy", effect: "Give 1 enemy {weaken:1}." } });
@@ -454,7 +454,7 @@ fourth("nocthra", "lantern", "gear", "common", 2, 1, 1, "Leech Lantern", { equip
 fourth("nocthra", "sheep", "monster", "uncommon", 5, 2, 5, "Pillow Sheep", { action: { cost: 2, exhaust: true, aim: "enemy", effect: "{pin} 1 enemy." } });
 fourth("nocthra", "vole", "monster", "uncommon", 5, 2, 4, "Count Vole", { action: { cost: 1, sacrifice: "other", aim: "other", effect: "Give this monster Boosts equal to the other one's Power." } });
 fourth("nocthra", "seance", "trick", "uncommon", 4, 2, 0, "Moonlight Séance", { trigger: "played", effect: "Put the last monster you lost into your dock and {ready} it." });
-fourth("nocthra", "magpie", "monster", "rare", 6, 2, 5, "Magpie Baron", { action: { cost: 3, recycle: { nocthra: 2 }, aim: "enemy", effect: "Trade this monster for 1 enemy. Both go to their new owner's dock." } });
+fourth("nocthra", "magpie", "monster", "rare", 5, 1, 4, "Magpie Baron", { action: { cost: 2, recycle: { nocthra: 1 }, exhaust: true, aim: "enemy", effect: "Trade your weakest other monster for 1 enemy. Both go to their new owner's dock." } });
 fourth("nocthra", "mask", "gear", "rare", 3, 2, 2, "Eclipse Mask", { equip: { cost: 2, recycle: { nocthra: 1 } }, action: { cost: 0, sacrifice: "other", aim: "other", showdown: true, effect: "Give all enemies there {weaken:2}." } });
 
 // The café's: for any deck, without Power

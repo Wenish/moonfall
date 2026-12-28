@@ -1047,12 +1047,25 @@ describe("rules", () => {
     use(match, vole, slime);
     assert.deepStrictEqual([find(match, vole).bonus, find(match, slime), find(match, cat).bonus], [5, undefined, 1]);
     assert.ok(match.monsters.some((m) => m.card === "nocthra-m1"), "On Death works");
-    const magpie = put(match, 0, "nocthra-magpie", 0), titan = put(match, 1, "mosshara-m6", 1);
-    use(match, magpie, titan);
-    assert.deepStrictEqual([find(match, magpie), find(match, titan)].map((m) => [m.owner, m.zone]), [[1, DOCK], [0, DOCK]]);
     const crab = put(match, 0, "cindra-crab", DOCK), front = put(match, 1, "nocthra-m1", 0);
     use(match, crab, front);
     assert.deepStrictEqual([find(match, crab), find(match, front)], [undefined, undefined]);
+  });
+
+  it("trades your weakest other monster with Magpie Baron, keeping the Baron", () => {
+    const match = rich("nocthra");
+    const magpie = put(match, 0, "nocthra-magpie", 0), titan = put(match, 1, "mosshara-m6", 1);
+    assert.match(cannot(match, magpie, titan), /no other monsters/);
+    const older = put(match, 0, "nocthra-m1", DOCK), newer = put(match, 0, "nocthra-m1", 0), guard = put(match, 0, "nocthra-m6", DOCK);
+    find(match, magpie).tired = true;
+    assert.match(cannot(match, magpie, titan), /able to move/);
+    ready(find(match, magpie));
+    use(match, magpie, titan);
+    assert.deepStrictEqual(
+      [find(match, magpie), find(match, titan), find(match, newer), find(match, older), find(match, guard)].map((m) => [m.owner, m.zone]),
+      [[0, 0], [0, DOCK], [1, DOCK], [0, DOCK], [0, DOCK]],
+    );
+    assert.strictEqual(movesLeft(match, find(match, magpie)), 0, "exhausted");
   });
 
   it("puts Actions on the chain in a showdown, where they can be answered", () => {

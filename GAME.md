@@ -551,7 +551,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Pillow Sheep, uncommon | Monster | 5 | 2 | 5 | Action, 2 energy + exhaust: Pin 1 enemy. |
 | Count Vole, uncommon | Monster | 5 | 2 | 4 | Action, 1 energy + sacrifice another: Give this monster Boosts equal to the other one's Power. |
 | Moonlight Séance, uncommon | Trick | 4 | 2 |  | Put the last monster you lost into your dock and Ready it. |
-| Magpie Baron, rare | Monster | 6 | 2 | 5 | Action, 3 energy + 2 Nocthra Power: Trade this monster for 1 enemy. Both go to their new owner's dock. |
+| Magpie Baron, rare | Monster | 5 | 1 | 4 | Action, 2 energy + 1 Nocthra Power + exhaust: Trade your weakest other monster for 1 enemy. Both go to their new owner's dock. |
 | Eclipse Mask, rare | Gear | 3 | 2 | +2 | Showdown Action, sacrifice another: Give all enemies there Weaken 2. |
 
 *Café*
