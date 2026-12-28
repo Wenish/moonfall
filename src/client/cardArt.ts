@@ -1,5 +1,5 @@
 import { Assets, Container, FillGradient, Graphics, Mesh, Point, RenderTexture, Sprite, Text, Texture, type Application, type WebGLRenderer } from "pixi.js";
-import { CARDS, PLANETS, TRIGGERS, abilitiesOf, colorOf, effectText, gearText, keywordName, recycled, type Card } from "../shared/cards.js";
+import { CARDS, PLANETS, TRIGGERS, abilitiesOf, colorOf, effectText, gearText, isEquipment, keywordName, recycled, type Card, type Cost } from "../shared/cards.js";
 import { TOP_GRADE, WEAR_LOOKS, type Copy } from "../shared/grading.js";
 import { LEAN, createFoil, foilGeometry, hasFoil } from "./foil.js";
 import { Leaf, half } from "./leaf.js";
@@ -82,6 +82,35 @@ function addPrice(row: Container, { action }: Card, from: number) {
   parts.addChildAt(new Graphics().roundRect(0, 0, x + 7, 44, 16).fill(0x3a2a20).stroke({ width: 3, color: COLORS.lamp }), 0);
   parts.x = from;
   row.addChild(parts);
+  return from + x + 15;
+}
+
+/** An Equipment's Equip cost pill, so re-equipping from the dock is always legible. */
+function addEquip(row: Container, equip: Cost, from: number): number {
+  const parts = new Container();
+  let x = 16;
+  const word = label("Equip", 25, { fontWeight: "900", fill: COLORS.text });
+  word.anchor.set(0, 0.5);
+  word.position.set(x, 22);
+  parts.addChild(word);
+  x += word.width + 9;
+  if (equip.cost) {
+    const cost = label(String(equip.cost), 25, { fontWeight: "900", fill: 0x2a1a20 });
+    cost.anchor.set(0.5);
+    cost.position.set(x + 16, 22);
+    parts.addChild(new Graphics().circle(x + 16, 22, 17).fill(COLORS.lamp), cost);
+    x += 41;
+  }
+  for (const [planet, count] of recycled(equip)) {
+    for (let i = 0; i < count; i++) {
+      parts.addChild(new Graphics().circle(x + 14, 22, 14).fill(PLANETS[planet].color).stroke({ width: 2.5, color: mix(PLANETS[planet].color, 0xffffff, 0.6) }).circle(x + 9, 17, 4.5).fill({ color: 0xffffff, alpha: 0.7 }));
+      x += 36;
+    }
+  }
+  parts.addChildAt(new Graphics().roundRect(0, 0, x + 7, 44, 16).fill(0x28223d).stroke({ width: 3, color: mix(COLORS.lamp, 0xffffff, 0.35) }), 0);
+  parts.x = from;
+  row.addChild(parts);
+  return from + x + 15;
 }
 
 export function createCardArt(app: Application) {
@@ -183,7 +212,7 @@ export function createCardArt(app: Application) {
       node.scale.set(Math.min(1, READ / node.width));
     };
     write(card.name, 30, 259, { fontWeight: "800" });
-    const type = card.type === "monster" ? "Monster" : card.type === "gear" ? "Gear" : card.type === "energy" ? "Energy" : card.showdown ? "Showdown Trick" : "Trick";
+    const type = card.type === "monster" ? "Monster" : card.type === "gear" ? (isEquipment(card) ? "Equipment" : "Gear") : card.type === "energy" ? "Energy" : card.showdown ? "Showdown Trick" : "Trick";
     // only what it is: which planet it's from shows in its colors
     write(type, 18, 283, { fill: mix(color, 0xffffff, 0.5) });
     // what's below that shares the room down to the edge: keywords as labels, then the text
@@ -197,10 +226,11 @@ export function createCardArt(app: Application) {
       lines.push(holder);
     };
     const pills = (card.type === "monster" || card.action) && card.abilities;
-    if (pills || card.action) {
+    if (pills || card.action || card.equip) {
       const row = new Container();
-      const x = pills ? addKeywords(row, card, 0) : 0;
-      if (card.action) { addPrice(row, card, x); }
+      let x = pills ? addKeywords(row, card, 0) : 0;
+      if (card.action) { x = addPrice(row, card, x); }
+      if (card.equip) { addEquip(row, card.equip, x); }
       addRow(row);
     }
     if (card.action) { lines.push(sentence(effectText(card.action.effect, spaced), keyword)); }
@@ -248,10 +278,10 @@ export function createCardArt(app: Application) {
       g.circle(42, 42, 27).fill(COLORS.lamp);
       root.addChildAt(g, root.children.length - 1);
     }
-    if (card.type !== "trick") {
+    if (card.type === "monster" || isEquipment(card)) {
       root.addChild(new Graphics().roundRect(227, 11, 62, 62, 18).fill(COLORS.panel).roundRect(231, 15, 54, 54, 15).fill(color));
       add(card.type === "gear" ? `+${card.power}` : String(card.power), card.type === "gear" ? 30 : 36, 258, 42, { fill: 0xffffff, fontWeight: "900", stroke: { color: 0x1a1326, width: 5 } });
-    } else {
+    } else if (card.type === "trick") {
       const badge = drawTiming(new Graphics(), card.showdown);
       badge.position.set(258, 42);
       root.addChild(badge);

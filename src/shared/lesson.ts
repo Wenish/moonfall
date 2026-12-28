@@ -24,7 +24,7 @@ export function createLesson(nextId?: number): Match {
   match.sides.forEach((side, seat) => { side.score = LESSON_SCORES[seat]; });
   match.monsters.push({
     id: match.nextId, owner: 1, card: RAY, zone: 1, order: match.nextId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false,
-    fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0,
+    fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0,
   });
   match.nextId++;
   Object.assign(match.moons[1], { holder: 1, heldAtStart: 1 });

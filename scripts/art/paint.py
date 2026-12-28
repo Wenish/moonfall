@@ -95,10 +95,17 @@ def shoot(path, w, h, samples):
     """Renders to linear color with alpha, and how far away each point is."""
     s = bpy.context.scene; r = s.render; r.engine = "CYCLES"; s.cycles.device = "CPU"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.denoiser = "OPENIMAGEDENOISE"; s.cycles.max_bounces = 5; s.cycles.transparent_max_bounces = 12; s.cycles.sample_clamp_indirect = 4; s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = 0.03
     r.resolution_x, r.resolution_y, r.resolution_percentage = w, h, 100; r.film_transparent = True; r.threads_mode = "FIXED"; r.threads = max(2, ((os.cpu_count() or 4) - 2) // PARTS); s.view_settings.view_transform = "Raw"; bpy.context.view_layer.use_pass_z = True
+    path = os.path.abspath(path)
+    if "media_type" in r.image_settings.bl_rna.properties: r.image_settings.media_type = "MULTI_LAYER_IMAGE"
     r.image_settings.file_format = "OPEN_EXR_MULTILAYER"; r.image_settings.color_depth = "16"; r.filepath = path; bpy.ops.render.render(write_still=True)
     import OpenImageIO as oiio
-    f = oiio.ImageInput.open(path); spec = f.spec(); px = np.asarray(f.read_image(oiio.FLOAT)).reshape(spec.height, spec.width, spec.nchannels); names = list(spec.channelnames); f.close(); os.remove(path)
-    pick = lambda end: px[..., next(i for i, n in enumerate(names) if n.endswith(end))]
+    f = oiio.ImageInput.open(path); channels = {}; i = 0
+    while f.seek_subimage(i, 0):
+        spec = f.spec(); px = np.asarray(f.read_image(oiio.FLOAT)).reshape(spec.height, spec.width, spec.nchannels)
+        for j, n in enumerate(spec.channelnames): channels[n] = px[..., j]
+        i += 1
+    f.close(); os.remove(path)
+    names = list(channels); pick = lambda end: channels[next(n for n in names if n.endswith(end))]
     return np.dstack([pick(f"Combined.{c}") for c in "RGBA"]).astype(np.float16), pick("Depth.Z" if any(n.endswith("Depth.Z") for n in names) else ".Z").astype(np.float16) if any(n.endswith(".Z") for n in names) else pick("Depth.V").astype(np.float16)
 
 def camera(points, turn, pitch, fill, aspect, shift=(0, 0)):

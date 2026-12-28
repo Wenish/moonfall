@@ -1,7 +1,7 @@
-import { CARDS, totalCost } from "./cards.js";
+import { CARDS, isDockGear, totalCost } from "./cards.js";
 import { CHANNEL, MOONS } from "./constants.js";
 import {
-  DOCK, act, activeSeat, at, clash, finishTurn, flippedOf, movesLeft, other, abilityOf, passThrough, powerOf, usesOf, whyNot, whyNotCard, holdCap,
+  DOCK, act, activeSeat, at, clash, equipUsesOf, finishTurn, flippedOf, gearUsesOf, movesLeft, other, abilityOf, passThrough, powerOf, usesOf, whyNot, whyNotCard, holdCap,
   type Action, type HandCard, type Match,
 } from "./rules.js";
 
@@ -18,6 +18,7 @@ function copy(match: Match, seat: number): Match {
     })),
     moons: match.moons.map((moon) => ({ ...moon })),
     monsters: match.monsters.map((m) => ({ ...m })),
+    gears: match.gears.map((g) => ({ ...g })),
     showdown: match.showdown && { ...match.showdown, chain: [...match.showdown.chain] },
   };
 }
@@ -46,6 +47,11 @@ function judge(before: Match, seat: number): number {
       if (m.owner !== s) { continue; }
       value += sign * (1 + powerOf(match, m) * (m.zone === DOCK ? 1 : 1.25) - (m.pinned ? 2 : 0) + (m.shielded ? 2 : 0) + m.armor * 0.6);
     }
+    for (const g of match.gears) {
+      if (g.owner !== s) { continue; }
+      const card = CARDS[g.card];
+      value += sign * (isDockGear(card) ? 1.2 + totalCost(card) * 0.45 : g.on === DOCK ? 0.5 + card.power * 0.3 : 0.4);
+    }
   }
   for (const { card } of match.sides[seat].hand) { value += 0.6 + (CARDS[card] ? totalCost(CARDS[card]) : 5) * 0.25; } // unknown cards count as average
   return value;
@@ -67,10 +73,15 @@ function plans(match: Match, seat: number): Action[][] {
       for (const m of match.monsters) { result.push([{ type: "play", card: id, monster: m.id }]); }
     }
   }
-  const movable = match.monsters.filter((m) => m.owner === seat && movesLeft(m) > 0);
+  for (const g of match.gears) {
+    if (g.owner === seat && g.on === DOCK) {
+      for (const eq of equipUsesOf(match, seat, g)) { result.push([eq]); }
+    }
+  }
+  const movable = match.monsters.filter((m) => m.owner === seat && movesLeft(match, m) > 0);
   for (const m of movable) {
     if (m.zone !== DOCK) { result.push([{ type: "move", monster: m.id, to: DOCK }]); }
-    if (m.zone !== DOCK && abilityOf(m, "warp")) { result.push([{ type: "move", monster: m.id, to: 1 - m.zone }]); }
+    if (m.zone !== DOCK && abilityOf(match, m, "warp")) { result.push([{ type: "move", monster: m.id, to: 1 - m.zone }]); }
   }
   const ready = movable.filter((m) => m.zone === DOCK).sort((a, b) => powerOf(match, b) - powerOf(match, a));
   for (let moon = 0; moon < MOONS; moon++) {
@@ -79,10 +90,10 @@ function plans(match: Match, seat: number): Action[][] {
       result.push(ready.slice(0, n).map((m) => ({ type: "move", monster: m.id, to: moon })));
     }
   }
-  for (const m of match.monsters) for (const gear of [false, true]) for (const use of usesOf(match, seat, m, gear)) {
+  const addUse = (use: Extract<Action, { type: "activate" }>, cardId: string) => {
     result.push([use]);
     // some only pay off with what comes after them
-    const { effect } = CARDS[gear ? m.gear : m.card].action;
+    const { effect } = CARDS[cardId].action;
     if (effect.includes("{ready}")) {
       for (const friend of match.monsters.filter((o) => o.owner === seat)) {
         for (let to = 0; to < MOONS; to++) { result.push([use, { type: "move", monster: friend.id, to }]); }
@@ -90,7 +101,9 @@ function plans(match: Match, seat: number): Action[][] {
     } else if (effect.startsWith("Gain")) {
       for (const { id, card } of match.sides[seat].hand) { if (CARDS[card].aim === "table") { result.push([use, { type: "play", card: id }]); } }
     }
-  }
+  };
+  for (const m of match.monsters) for (const use of usesOf(match, seat, m)) { addUse(use, m.card); }
+  for (const g of match.gears) for (const use of gearUsesOf(match, seat, g)) { addUse(use, g.card); }
   const star = match.sides[seat].hand.find(({ card }) => card === "vitrix-star");
   if (star && ready.length > 0) {
     // clear the moons, then take them with who's waiting in the dock

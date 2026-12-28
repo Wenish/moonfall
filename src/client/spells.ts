@@ -68,8 +68,8 @@ export function createSpells(table: Table, places: Places, calm: boolean) {
     const seen = (at: Vector3, to: Vector3): Point => [to.x - at.x, 0, to.z - at.z];
     const one = scope === "target" && spots.length ? spots[0] : null, tall = one ? table.tall(one.id) : 0.42;
 
-    // most scenes on the table are about all of it
-    const site = one ? one.at : !look.scene || look.scene === "mosshara-t3" ? base : moon >= 0 ? places.moons[moon] : middle;
+    // most scenes on the table are about all of it; Gears played to the dock open at the dock
+    const site = one ? one.at : look.kind === "gear" ? places.dock(near) : !look.scene || look.scene === "mosshara-t3" ? base : moon >= 0 ? places.moons[moon] : middle;
 
     if (calm) {
       for (const spot of one ? [one] : spots.length && spots.length <= MOST && tier < 3 ? spots : [null]) { stage.open(spot ? spot.at : site, (s) => quiet(s, look), spot && (() => table.foot(spot.id))); }
@@ -84,6 +84,7 @@ export function createSpells(table: Table, places: Places, calm: boolean) {
     }
     if (look.kind === "gear") {
       if (one) { stage.open(one.at, (s) => wear(s, look, tall), () => table.foot(one.id)); }
+      else { stage.open(places.dock(near), (s) => wear(s, look, 0.32)); }
       return;
     }
 

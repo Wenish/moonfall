@@ -4,7 +4,7 @@ import { CARDS, PLANET_IDS, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MAX, autoEnergy } from "../src/shared/collection.js";
 import { PLANET_PILE } from "../src/shared/constants.js";
 import {
-  DOCK, act, activeSeat, clash, costOf, createMatch, finishTurn, flippedOf, passThrough, powerOf, startTurn, totalPower, whyNot, whyNotCard, type Match,
+  DOCK, act, activeSeat, clash, costOf, createMatch, finishTurn, flippedOf, gearsOn, passThrough, powerOf, startTurn, totalPower, whyNot, whyNotCard, type Match,
 } from "../src/shared/rules.js";
 
 /** The 6th century: Tricks that answer Tricks. */
@@ -22,12 +22,14 @@ describe("6th century", () => {
       side.hand = [];
     }
   }
-  const put = (owner: number, card: string, zone: number, extra = {}) => {
+  const put = (owner: number, card: string, zone: number, extra: Record<string, any> = {}) => {
     const id = match.nextId++;
+    const { gear, ...rest } = extra;
     match.monsters.push({
-      id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0,
-      pinned: false, acts: 0, gearActs: 0, look: "", gearLook: "", ...extra,
+      id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0,
+      pinned: false, acts: 0, look: "", ...rest,
     });
+    if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0, look: "" }); }
     return id;
   };
   const find = (id: number) => match.monsters.find((m) => m.id === id);
@@ -50,7 +52,8 @@ describe("6th century", () => {
     return reason ?? "";
   };
   const use = (monster: number, target?: number, gear = false) => {
-    const action = { type: "activate" as const, monster, target, gear };
+    const gearId = gear ? gearsOn(match, find(monster))[0]?.id : undefined;
+    const action = gear ? { type: "activate" as const, gear: gearId, target } : { type: "activate" as const, monster, target };
     assert.strictEqual(whyNot(match, activeSeat(match), action), null);
     return act(match, activeSeat(match), action);
   };
@@ -366,7 +369,7 @@ describe("6th century", () => {
     assert.deepStrictEqual([find(fighter).armor, find(crane).armor], [1, 0]);
     settle();
     match.sides[0].planets = ["nocthra", "nocthra"];
-    find(fighter).gear = "nocthra-hat";
+    match.gears.push({ id: match.nextId++, owner: 0, card: "nocthra-hat", on: fighter, acts: 0, look: "" });
     while (activeSeat(match) !== 0) { pass(); }
     play("cafe-tray", { monster: fighter });
     assert.strictEqual(find(foe).bonus, -1);

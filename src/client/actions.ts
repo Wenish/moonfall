@@ -1,14 +1,14 @@
 import { Container, Graphics } from "pixi.js";
-import { CARDS, actionPrice, effectText } from "../shared/cards.js";
+import { CARDS, actionPrice, effectText, equipPrice } from "../shared/cards.js";
 import { COLORS, frame, label, term, termTags } from "./theme.js";
 import { Button } from "./widgets.js";
 
-/** An Action to show: of the monster or its Gear, with the card it's on and why it can't be used now. */
-export interface ActionRow { gear: boolean; id: string; problem: string | null; }
+/** An Action or Equip option to show: of a monster, an attached Gear, or a Dock Gear. */
+export interface ActionRow { gearId: number | null; kind: "action" | "equip"; id: string; problem: string | null; }
 const WIDTH = 300;
 
-/** What a monster and its Gear can do, next to it, each with a button that names its price. */
-export function createActionPanel(onUse: (gear: boolean) => void) {
+/** What a monster or Gear can do, next to it, each with a button that names its price. */
+export function createActionPanel(onUse: (row: ActionRow) => void) {
   const root = new Container({ visible: false, eventMode: "static" });
   // a press in here isn't one on the table
   root.on("pointerdown", (e) => e.stopPropagation());
@@ -23,16 +23,19 @@ export function createActionPanel(onUse: (gear: boolean) => void) {
       const back = new Graphics();
       root.addChild(back);
       let y = 14;
-      for (const { gear, id, problem } of rows) {
-        const { action, name } = CARDS[id];
-        const text = label(`<t>${name}:</t> ${effectText(action.effect, term)}`, 17, {
+      for (const row of rows) {
+        const { kind, id, problem } = row;
+        const { action, equip, name } = CARDS[id];
+        const desc = kind === "equip" ? `<t>${name}:</t> Attach to 1 of your monsters.` : `<t>${name}:</t> ${effectText(action.effect, term)}`;
+        const caption = kind === "equip" ? `Equip: ${equipPrice(equip)}` : `Use: ${actionPrice(action)}`;
+        const text = label(desc, 17, {
           fontWeight: "600", wordWrap: true, wordWrapWidth: WIDTH - 32, lineHeight: 22,
           tagStyles: { ...termTags(COLORS.lamp), t: { fill: COLORS.lamp, fontWeight: "800" } },
         });
         text.position.set(16, y);
         y += text.height + 8;
-        const button = new Button(`Use: ${actionPrice(action)}`, WIDTH - 32, 46, "quiet", () => onUse(gear));
-        button.set(`Use: ${actionPrice(action)}`, problem === null);
+        const button = new Button(caption, WIDTH - 32, 46, "quiet", () => onUse(row));
+        button.set(caption, problem === null);
         button.position.set(16, y);
         y += 54;
         root.addChild(text, button);

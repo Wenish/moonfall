@@ -3,7 +3,7 @@ import { nextAction } from "../src/shared/bot.js";
 import { CARDS, PLANET_IDS, baseOf, totalCost, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MIN, autoDeck, boosterPool, buildDeck, copiesIn, copiesOf, whyNotAdd, whyNotDeck } from "../src/shared/collection.js";
 import {
-  DOCK, act, activeSeat, clash, createMatch, finishTurn, hidden, movesLeft, passThrough, powerOf, startTurn, whyNot, type Match,
+  DOCK, act, activeSeat, clash, createMatch, finishTurn, gearsOn, hidden, movesLeft, passThrough, powerOf, startTurn, whyNot, type Match,
 } from "../src/shared/rules.js";
 
 /** The 7th century: space ninjas and samurai, with Stealth and alternate pictures. */
@@ -24,12 +24,14 @@ describe("7th century", () => {
       side.hand = [];
     }
   };
-  const put = (owner: number, card: string, zone: number, extra = {}) => {
+  const put = (owner: number, card: string, zone: number, extra: Record<string, any> = {}) => {
     const id = match.nextId++;
+    const { gear, ...rest } = extra;
     match.monsters.push({
-      id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0,
-      pinned: false, acts: 0, gearActs: 0, look: "", gearLook: "", ...extra,
+      id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0,
+      pinned: false, acts: 0, look: "", ...rest,
     });
+    if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0, look: "" }); }
     return id;
   };
   const find = (id: number) => match.monsters.find((m) => m.id === id);
@@ -53,7 +55,8 @@ describe("7th century", () => {
     return reason ?? "";
   };
   const use = (monster: number, target?: number, gear = false) => {
-    const action = { type: "activate" as const, monster, target, gear };
+    const gearId = gear ? gearsOn(match, find(monster))[0]?.id : undefined;
+    const action = gear ? { type: "activate" as const, gear: gearId, target } : { type: "activate" as const, monster, target };
     assert.strictEqual(whyNot(match, activeSeat(match), action), null);
     return act(match, activeSeat(match), action);
   };
@@ -159,7 +162,7 @@ describe("7th century", () => {
       const ninja = put(1, "nocthra-kitten", DOCK), gecko = put(0, "cindra-gecko", DOCK);
       assert.match(refused("cindra-t2", { monster: ninja }), /Stealth/);
       assert.match(whyNot(match, 0, { type: "activate", monster: gecko, target: ninja }), /Stealth/);
-      assert.ok(hidden(find(ninja), 0) && !hidden(find(ninja), 1));
+      assert.ok(hidden(match, find(ninja), 0) && !hidden(match, find(ninja), 1));
       find(ninja).zone = 1;
       assert.strictEqual(refused("cindra-t2", { monster: ninja }), "");
       use(gecko, ninja);
@@ -175,14 +178,14 @@ describe("7th century", () => {
       play("cafe-m2"); // Espresso Cat: your strongest other monster
       assert.strictEqual(find(ninja).surge, 2);
       play("mosshara-crown", { monster: ninja });
-      assert.strictEqual(find(ninja).gear, "mosshara-crown");
+      assert.deepStrictEqual(gearsOn(match, find(ninja)).map((g) => g.card), ["mosshara-crown"]);
     });
 
     it("comes from Gear as well", () => {
       table();
       const crab = put(1, "nocthra-m2", DOCK, { gear: "vitrix-scarf" });
       assert.match(refused("cindra-t2", { monster: crab }), /Stealth/);
-      find(crab).gear = "";
+      match.gears = match.gears.filter((g) => g.on !== crab);
       assert.strictEqual(refused("cindra-t2", { monster: crab }), "");
     });
 
@@ -260,7 +263,7 @@ describe("7th century", () => {
   it("Cindra: Ambush, On Kill, On Loss, and a duel", () => {
     table();
     const chick = put(1, "cindra-m1", 0), akita = play("cindra-akita");
-    assert.strictEqual(movesLeft(find(akita)), 1);
+    assert.strictEqual(movesLeft(match, find(akita)), 1);
     put(0, "cindra-m2", DOCK, { gear: "cindra-naginata" });
     const spear = match.monsters.at(-1).id;
     attack(akita);
@@ -268,7 +271,7 @@ describe("7th century", () => {
     passThrough(match);
     assert.strictEqual(find(chick), undefined);
     assert.deepStrictEqual(hand(), ["cindra-m1"]);
-    assert.strictEqual(movesLeft(find(spear)), 1, "Flare Naginata readies it");
+    assert.strictEqual(movesLeft(match, find(spear)), 1, "Flare Naginata readies it");
 
     table();
     const enemy = put(1, "nocthra-m6", 0);
@@ -308,7 +311,7 @@ describe("7th century", () => {
     match.showdown.priority = 0;
     attack(kunoichi);
     assert.deepStrictEqual([find(enemy).dazed, find(weak).dazed], [true, true]);
-    assert.strictEqual(movesLeft(find(kunoichi)), 1, "Drift");
+    assert.strictEqual(movesLeft(match, find(kunoichi)), 1, "Drift");
     passThrough(match);
     assert.deepStrictEqual([find(koi).damage, find(kunoichi).damage], [0, 0]);
   });
@@ -389,7 +392,7 @@ describe("7th century", () => {
     assert.strictEqual(match.sides[0].lost, "nocthra-m6");
     play("nocthra-parade");
     assert.strictEqual(docked().filter((card) => card === "nocthra-m1").length, 3, "with its Encore");
-    find(kitten).gear = "nocthra-kabuto";
+    match.gears.push({ id: match.nextId++, owner: 0, card: "nocthra-kabuto", on: kitten, acts: 0, look: "" });
     const worn = power(kitten);
     assert.strictEqual(worn, CARDS["nocthra-kitten"].power + 4 + 4, "Boosts and Gear");
     finishTurn(match);

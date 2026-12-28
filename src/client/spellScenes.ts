@@ -550,6 +550,55 @@ export const SCENE: Record<SceneId, Scene> = {
     ring(s, NIGHT.light, 1.5, 0.5, 1.15);
     wind(s, "star", NIGHT.pale, 10, 0.4, 1.5, { size: 0.13, radius: 0.5, high: 0.9, glow: 1 });
   },
+
+  // 5th century rare Dock Gears: forged and anchored in the dock
+  "cindra-furnace"(s, { quake }) {
+    s.dusk(0.55, 0, 1.45);
+    s.lamp(0xff7a34, 11, 0.08, 1.4, [0, 0.85, 0.25]);
+    seal(s, "seal-cindra", FIRE.main, 0.68, 0, 1.4);
+    s.put("furnace", 0xffffff, 0, 1.35, ({ node, material }, k) => { const down = smooth(k / 0.26); node.position.set(0, 0.42 + (1 - down) * 0.95, 0); node.rotation.set(-0.18, k * 2.4, 0); node.scale = 0.6 * spring(k / 0.16); material.data.reveal = [k > 0.72 ? smooth((k - 0.72) / 0.28) * 1.1 : -1, 2, 0.25, 0]; });
+    s.cue(0.32, () => { quake(0.42); });
+    rays(s, FIRE.light, 11, 0.75, 0.32, 0.95, [0, 0.42, 0.05]);
+    ring(s, FIRE.light, 1.5, 0.32, 1.05);
+    scatter(s, "flame", FIRE.light, 12, 0.32, 1.25, [0, 0.42, 0], { size: 0.15, speed: 1.5, up: 1.4, glow: 0.85 });
+    pool(s, FIRE.main, 1.35, 0.1, 1.35);
+  },
+
+  "vitrix-orrery"(s, { quake }) {
+    s.dusk(0.5, 0, 1.5);
+    s.lamp(0x64b8ff, 11, 0.08, 1.45, [0, 0.9, 0.25]);
+    seal(s, "seal-vitrix", ICE.light, 0.68, 0, 1.45);
+    s.put("orrery", 0xffffff, 0, 1.4, ({ node, material }, k) => { const down = smooth(k / 0.28); node.position.set(0, 0.45 + (1 - down) * 0.85, 0); node.rotation.set(-0.22, k * 4.5, 0); node.scale = 0.62 * spring(k / 0.18); material.data.reveal = [k > 0.72 ? smooth((k - 0.72) / 0.28) * 1.1 : -1, 2, 0.25, 0]; });
+    s.cue(0.36, () => { quake(0.28); });
+    [ICE.pale, GOLD].forEach((color, i) => swirl(s, color, 0.2 + i * 0.1, 1.35, { radius: 0.48 + i * 0.12, high: 0.75, turn: i * Math.PI, spinning: 4.5 }));
+    ring(s, ICE.light, 1.45, 0.36, 1.1);
+    wind(s, "star", ICE.pale, 10, 0.3, 1.45, { radius: 0.56, high: 0.85, size: 0.12, turns: 1.3, glow: 1 });
+    pool(s, ICE.main, 1.35, 0.1, 1.4);
+  },
+
+  "mosshara-greenhouse"(s, { quake }) {
+    s.dusk(0.5, 0, 1.5);
+    s.lamp(0x78e898, 11, 0.08, 1.45, [0, 0.9, 0.25]);
+    column(s, 0xc8ffd8, 0.42, 1.55, 0, 1.4, undefined, 0.5);
+    seal(s, "seal-mosshara", GREEN.light, 0.68, 0, 1.45);
+    s.put("greenhouse", 0xffffff, 0, 1.4, ({ node, material }, k) => { const up = spring(k / 0.26); node.position.set(0, 0.42 * up, 0); node.rotation.set(-0.2, k * 2.2, 0); node.scale = 0.62 * up; material.data.reveal = [k > 0.74 ? smooth((k - 0.74) / 0.26) * 1.1 : -1, 2, 0.22, 0]; });
+    s.cue(0.34, () => { quake(0.28); });
+    grow(s, "leaf", GREEN.light, 10, 0.28, 1.45, { radius: 0.38, size: 0.34, lean: 0.8, thin: 0.9 });
+    ring(s, GREEN.light, 1.45, 0.34, 1.1);
+    wind(s, "leaf", GOLD, 12, 0.3, 1.45, { radius: 0.52, high: 0.9, size: 0.17, turns: 1, glow: 0.4 });
+  },
+
+  "nocthra-shrine"(s, { quake }) {
+    s.dusk(0.85, 0, 1.5);
+    s.lamp(0xa468ff, 10, 0.08, 1.45, [0, 0.9, 0.35]);
+    seal(s, "seal-nocthra", NIGHT.main, 0.7, 0, 1.45);
+    s.put("reliquary", 0xffffff, 0, 1.4, ({ node, material }, k) => { const down = smooth(k / 0.3); node.position.set(0, 0.45 + (1 - down) * 0.75, 0); node.rotation.set(-0.2, (1 - down) * Math.PI, 0); node.scale = 0.62 * spring(k / 0.2); material.data.reveal = [k > 0.72 ? smooth((k - 0.72) / 0.28) * 1.1 : -1, 2, 0.22, 0]; });
+    s.cue(0.4, () => { quake(0.34); });
+    [NIGHT.light, GOLD].forEach((color, i) => swirl(s, color, 0.25 + i * 0.1, 1.4, { radius: 0.46 + i * 0.1, high: 0.85, turn: i * 3, spinning: 3.6 }));
+    rays(s, NIGHT.light, 10, 0.7, 0.4, 1.0, [0, 0.45, 0.08]);
+    ring(s, NIGHT.light, 1.5, 0.4, 1.15);
+    wind(s, "star", NIGHT.pale, 10, 0.35, 1.5, { size: 0.13, radius: 0.54, high: 0.95, glow: 1 });
+  },
 };
 
 /** What rare Gear does for a moment as its wearer attacks. `reach` is toward the enemy. */

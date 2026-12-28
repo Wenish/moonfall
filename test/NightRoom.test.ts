@@ -162,7 +162,7 @@ describe("NightRoom", () => {
       match.sides[0].score = match.sides[0].goal - 1;
       match.monsters = [];
       Object.assign(match.moons[0], { holder: -1, heldAtStart: -1 });
-      match.monsters.push({ id: match.nextId++, owner: 0, card: "cafe-m6", zone: 0, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0, look: "", gearLook: "" } as any);
+      match.monsters.push({ id: match.nextId++, owner: 0, card: "cafe-m6", zone: 0, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "" } as any);
     } else {
       match.dark = 1;
       match.round = 20;

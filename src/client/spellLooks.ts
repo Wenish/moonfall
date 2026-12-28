@@ -3,7 +3,7 @@
  * read it. It's worked out from the card: its planet says what it's made of, its text what happens, its rarity how grand it is. So a new
  * card has an effect without anyone thinking of it, and a line in `OBJECTS` gives it a thing of its own. `spells.ts` shows it all.
  */
-import { CARDS, baseOf, type Card, type PlanetId, type Rarity } from "../shared/cards.js";
+import { CARDS, baseOf, isDockGear, type Card, type PlanetId, type Rarity } from "../shared/cards.js";
 import { DOCK, type GameEvent, type Match, type Monster } from "../shared/rules.js";
 import type { ShapeId } from "./spellShapes.js";
 
@@ -23,6 +23,7 @@ export const SCENES = [
   "cindra-t3", "vitrix-t3", "mosshara-t3", "nocthra-t3", "cafe-t1", "vitrix-swap", "nocthra-invite", "cindra-chain", "mosshara-bloom", "vitrix-null", "nocthra-eclipse", "cindra-finale",
   "vitrix-sender", "vitrix-echo", "mosshara-net", "nocthra-shells", "cafe-door", "cindra-duel", "vitrix-cranes", "mosshara-doubles", "nocthra-bow",
   "cindra-skillet", "mosshara-acorn", "nocthra-mask",
+  "cindra-furnace", "vitrix-orrery", "mosshara-greenhouse", "nocthra-shrine",
 ] as const;
 export type SceneId = (typeof SCENES)[number];
 /** Shown by modules of their own since before this one: `denial.ts`, `thunder.ts` and `starlight()` in `scene.ts`. */
@@ -41,6 +42,10 @@ export const OBJECTS: Record<string, ShapeId> = {
   "cindra-g": "kettle", "vitrix-g": "fins", "mosshara-g": "mantle", "nocthra-g": "obsidian", "vitrix-helm": "fishbowl", "mosshara-crown": "crown", "vitrix-belt": "belt", "cindra-grinder": "grinder", "vitrix-skates": "skates",
   "vitrix-umbrella": "umbrella", "mosshara-pot": "flowerpot", "nocthra-lantern": "lantern", "cafe-mug": "travelmug", "cindra-wand": "sparkler", "vitrix-glass": "hourglass", "mosshara-cozy": "cozy", "nocthra-hat": "witchhat",
   "cindra-naginata": "naginata", "vitrix-scarf": "scarf", "mosshara-bonsai": "bonsai", "nocthra-kabuto": "kabuto", "cindra-skillet": "skillet", "mosshara-acorn": "acorn", "nocthra-mask": "mask", "cafe-sword": "sword",
+  "cindra-brazier": "brazier", "cindra-cannon": "mortar", "cindra-furnace": "furnace",
+  "vitrix-astrolabe": "astrolabe", "vitrix-beacon": "beacon", "vitrix-orrery": "orrery",
+  "mosshara-watering": "watering", "mosshara-trellis": "trellis", "mosshara-greenhouse": "greenhouse",
+  "nocthra-chime": "chime", "nocthra-censer": "censer", "nocthra-shrine": "reliquary",
 };
 /** Where the text alone would lead to something else. */
 export const ACTS: Record<string, Act> = {
@@ -87,7 +92,7 @@ export function lookOf(id: string): Look | null {
     if (card?.type !== "trick" && card?.type !== "gear") { looks.set(id, null); return null; }
     const world = card.planet ?? "cafe", gear = card.type === "gear", act = gear ? "close" : actOf(card);
     looks.set(id, {
-      card: card.id, kind: card.type, world, tier: TIER_OF[card.rarity], act, scope: gear ? "target" : scopeOf(card, act), matter: MATTER[world], object: OBJECTS[card.id] ?? MATTER[world],
+      card: card.id, kind: card.type, world, tier: TIER_OF[card.rarity], act, scope: gear ? (isDockGear(card) ? "dock" : "target") : scopeOf(card, act), matter: MATTER[world], object: OBJECTS[card.id] ?? MATTER[world],
       scene: SCENES.find((scene) => scene === card.id) ?? null, elsewhere: ELSEWHERE.has(card.id),
     });
   }
@@ -100,7 +105,8 @@ export interface Cast { seat: number; ids: number[]; hits: number[]; moon: numbe
 /** The Trick or Gear that takes effect with this event, or null. Those that only go on the chain of a showdown wait until they leave it. */
 export function spellIn(event: GameEvent, inShowdown: boolean): Look | null {
   if (event.type === "play") { const look = lookOf(event.card); return look && (look.kind === "gear" || !inShowdown) ? look : null; }
-  if (event.type === "resolve") { return event.fizzled || event.source !== -1 ? null : lookOf(event.card); }
+  if (event.type === "equip") { return lookOf(event.card); }
+  if (event.type === "resolve") { return event.fizzled || event.source !== -1 || (event.gear ?? -1) !== -1 ? null : lookOf(event.card); }
   return event.type === "echo" ? lookOf(event.card) : null;
 }
 

@@ -76,9 +76,20 @@ export const explainText = (card: Card) => [
   ...(card.flavor ? [`“${card.flavor}”`] : []),
 ].join("\n");
 /** What a worn Gear adds to that: the keywords and moments its wearer's card doesn't have. */
-export function explainGear(gear: Card, wearer: Card): string {
-  const known = keywordsOn(wearer).map(([keyword]) => keyword);
-  const news = keywordsOn(gear).filter(([keyword]) => !known.includes(keyword)).map(([keyword, value]) => keywordTerm(keyword, value));
-  if (gear.trigger && gear.trigger !== "worn" && gear.trigger !== wearer.trigger) { news.push(TRIGGERS[gear.trigger]); }
+export function explainGear(gears: Card[], wearer: Card): string {
+  const seen = new Set<string>(keywordsOn(wearer).map(([keyword]) => `k:${keyword}`));
+  if (wearer.trigger) { seen.add(`t:${wearer.trigger}`); }
+  const news: { name: string; meaning: string }[] = [];
+  for (const gear of gears) {
+    for (const [keyword, value] of keywordsOn(gear)) {
+      if (keyword === "equip" || seen.has(`k:${keyword}`)) { continue; }
+      seen.add(`k:${keyword}`);
+      news.push(keywordTerm(keyword, value));
+    }
+    if (gear.trigger && gear.trigger !== "worn" && !seen.has(`t:${gear.trigger}`)) {
+      seen.add(`t:${gear.trigger}`);
+      news.push(TRIGGERS[gear.trigger]);
+    }
+  }
   return news.map(({ name, meaning }) => `${term(`${name}:`)} ${meaning}`).join("\n");
 }

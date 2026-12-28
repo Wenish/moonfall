@@ -1,5 +1,5 @@
 import { CloseCode, Room, type Client, type Delayed } from "colyseus";
-import { CafeState, ChainState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
+import { CafeState, ChainState, GearState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
 import { nextAction } from "../shared/bot.js";
 import { discordName, loadProfile, updateProfile } from "../profiles.js";
 import { settled, whatFailed } from "../storage.js";
@@ -45,8 +45,16 @@ function readAction(data: any): Action | null {
   }
   if (data?.type === "pass") { return { type: "pass" }; }
   if (data?.type === "pick" && isId(data.card)) { return { type: "pick", card: data.card }; }
-  if (data?.type === "activate" && isId(data.monster)) {
-    return { type: "activate", monster: data.monster, gear: data.gear === true, target: isId(data.target) ? data.target : undefined };
+  if (data?.type === "equip" && isId(data.gear) && isId(data.monster)) {
+    return { type: "equip", gear: data.gear, monster: data.monster };
+  }
+  if (data?.type === "activate" && (isId(data.monster) || isId(data.gear))) {
+    return {
+      type: "activate",
+      monster: isId(data.monster) ? data.monster : undefined,
+      gear: isId(data.gear) ? data.gear : undefined,
+      target: isId(data.target) ? data.target : undefined,
+    };
   }
   if (data?.type === "play" && isId(data.card)) {
     return {
@@ -467,9 +475,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private log(events: GameEvent[]) {
     const { plays, monsters } = this.state;
     for (const event of events) {
-      if (event.type === "play" || event.type === "activate") {
-        const { type, seat, card, look = "" } = event, target = type === "play" ? event.monster : event.target;
-        plays.push(new PlayState({ seat, card, look, round: this.match.round, action: type === "activate", onto: monsters.get(String(target))?.card ?? "", by: this.match.partner && seat === 0 ? this.state.sides[0].name : "" }));
+      if (event.type === "play" || event.type === "activate" || event.type === "equip") {
+        const { type, seat, card, look = "" } = event, target = type === "activate" ? event.target : event.monster;
+        plays.push(new PlayState({ seat, card, look, round: this.match.round, action: type !== "play", onto: monsters.get(String(target))?.card ?? "", by: this.match.partner && seat === 0 ? this.state.sides[0].name : "" }));
       } else if (event.type === "resolve" && event.fizzled) {
         const play = [...plays].reverse().find(({ seat, card, lost }) => seat === event.seat && card === event.card && !lost);
         if (play) { play.lost = true; }
@@ -501,12 +509,21 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       const known = state.monsters.get(id);
       if (known) { Object.assign(known, m); } else { state.monsters.set(id, new MonsterState(m)); }
     }
+    const gearIds = new Set(match.gears.map((g) => String(g.id)));
+    for (const id of [...state.gears.keys()]) {
+      if (!gearIds.has(id)) { state.gears.delete(id); }
+    }
+    for (const g of match.gears) {
+      const id = String(g.id);
+      const known = state.gears.get(id);
+      if (known) { Object.assign(known, g); } else { state.gears.set(id, new GearState(g)); }
+    }
     const { chain, ...showdown } = match.showdown ?? { moon: -1, opening: false, done: false, chain: [] as ChainItem[] };
     Object.assign(state.showdown, showdown);
     // Tricks and Actions are only ever added to and taken from the end
     while (state.showdown.chain.length > chain.length) { state.showdown.chain.pop(); }
-    for (const { id, seat, card, monster = -1, moon = -1, source, look = "" } of chain.slice(state.showdown.chain.length)) {
-      state.showdown.chain.push(new ChainState({ id, seat, card, monster, moon, source, look }));
+    for (const { id, seat, card, monster = -1, moon = -1, source, gear = -1, look = "" } of chain.slice(state.showdown.chain.length)) {
+      state.showdown.chain.push(new ChainState({ id, seat, card, monster, moon, source, gear, look }));
     }
     if (events.length > 0) { this.broadcast("events", events); }
     for (const client of this.clients) { this.sendHand(client); }

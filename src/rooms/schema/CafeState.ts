@@ -15,18 +15,26 @@ export const MonsterState = schema({
   armor: t.uint8().default(0),
   dazed: t.boolean().default(false),
   fate: t.uint8().default(0),
-  gear: t.string().default(""),
   damage: t.uint8(),
   tired: t.boolean(),
   used: t.uint8(),
   pinned: t.boolean(),
   acts: t.uint8().default(0),
-  gearActs: t.uint8().default(0),
-  /** The condition of its card and of its Gear, see `lookOf` in `src/shared/grading.ts`. */
+  /** The condition of its card, see `lookOf` in `src/shared/grading.ts`. */
   look: t.string().default(""),
-  gearLook: t.string().default(""),
 }, "MonsterState");
 export type MonsterState = SchemaType<typeof MonsterState>;
+
+/** A Gear standing in its owner's dock (`on === -1`) or attached to a monster (`on === monster.id`). */
+export const GearState = schema({
+  id: t.uint16(),
+  owner: t.uint8(),
+  card: t.string(),
+  on: t.int32().default(-1),
+  acts: t.uint8().default(0),
+  look: t.string().default(""),
+}, "GearState");
+export type GearState = SchemaType<typeof GearState>;
 
 export const MoonState = schema({
   holder: t.int8().default(-1),
@@ -42,8 +50,10 @@ export const ChainState = schema({
   /** What it's aimed at, or -1. */
   monster: t.int32().default(-1),
   moon: t.int8().default(-1),
-  /** Who uses it, when it's an Action. -1 for Tricks. */
+  /** Who uses it, when it's an Action. -1 for Tricks and standalone Dock Gears. */
   source: t.int32().default(-1),
+  /** Which Gear uses it, when it's a Gear Action. -1 otherwise. */
+  gear: t.int32().default(-1),
   look: t.string().default(""),
 }, "ChainState");
 export type ChainState = SchemaType<typeof ChainState>;
@@ -122,6 +132,7 @@ export const CafeState = schema({
   lead: t.uint8().default(0),
   moons: t.array(MoonState),
   monsters: t.map(MonsterState),
+  gears: t.map(GearState),
   showdown: ShowdownState,
   /** Everything played so far, the latest last. */
   plays: t.array(PlayState),

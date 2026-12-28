@@ -2,7 +2,7 @@ import { CARDS } from "./cards.js";
 import { HOLD_CAP } from "./constants.js";
 import type { Hint } from "./lesson.js";
 import {
-  DOCK, activeSeat, at, createMatch, movesLeft, powerOf, totalPower, whyNot, type Action, type Match, type Monster,
+  DOCK, activeSeat, at, createMatch, gearsOn, movesLeft, powerOf, totalPower, whyNot, type Action, type Match, type Monster,
 } from "./rules.js";
 
 /**
@@ -28,7 +28,7 @@ export interface TacticHint extends Hint { lost?: true; }
 
 const ME = 0, BOT = 1;
 
-type Piece = [card: string, owner: number, zone: number, more?: Partial<Monster>];
+type Piece = [card: string, owner: number, zone: number, more?: Partial<Monster> & { gear?: string }];
 interface Situation { scores: [number, number]; energy: [mine: number, theirs: number]; hands: [string[], string[]]; pieces: Piece[]; }
 /** Drawn along the way: too expensive to get in the way, for as long as these lessons are. */
 const DRAWS = ["cafe-m6", "cafe-m5", "cafe-m6", "cafe-m5"];
@@ -43,12 +43,14 @@ function situation({ scores, energy, hands, pieces }: Situation, nextId?: number
     // two more flip as the turn begins
     side.pile = side.pile.slice(side.pile.length - (12 - energy[seat] + 2));
   });
-  for (const [card, owner, zone, more] of pieces) {
+  for (const [card, owner, zone, extra] of pieces) {
+    const { gear, ...more } = extra ?? {};
+    const id = match.nextId++;
     match.monsters.push({
-      id: match.nextId, owner, card, zone, order: match.nextId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false,
-      fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0, ...more,
+      id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false,
+      fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, ...more,
     });
-    match.nextId++;
+    if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0 }); }
     if (zone !== DOCK) { Object.assign(match.moons[zone], { holder: owner, heldAtStart: owner }); }
   }
   return match;
@@ -132,7 +134,8 @@ const shield: Tactic = {
     if (guard.shielded) {
       const both = CARDS[RAIN].cost + CARDS[FLARE].cost;
       if (!allowed(match, rain) || !allowed(match, flare) || match.sides[ME].energy < both || powerOf(match, guard) > 3) { return lost(match); }
-      return { action: rain, text: `My ${nameOf(guard.card)} wears a ${nameOf(guard.gear)}: its Shield blocks the next hit, all of it. Waste a small one on that. Play ${nameOf(RAIN)} for 1 damage.` };
+      const [worn] = gearsOn(match, guard);
+      return { action: rain, text: `My ${nameOf(guard.card)} wears a ${nameOf(worn.card)}: its Shield blocks the next hit, all of it. Waste a small one on that. Play ${nameOf(RAIN)} for 1 damage.` };
     }
     if (left(match, guard) > 3 || !allowed(match, flare)) { return lost(match); }
     return { action: flare, text: `The Shield is gone, and ${left(match, guard)} Power is left. That's exactly what ${nameOf(FLARE)} deals: drop it on ${nameOf(guard.card)}.` };
@@ -199,7 +202,7 @@ const stepBack: Tactic = {
     if (match.showdown) { return null; }
     const boar = match.monsters.find((m) => m.owner === BOT && m.card === BOAR && m.zone === DOCK);
     const free = [1, 0].find((moon) => at(match, moon, ME).length + at(match, moon, BOT).length === 0);
-    return boar && free !== undefined && movesLeft(boar) > 0 ? move(boar, free) : null;
+    return boar && free !== undefined && movesLeft(match, boar) > 0 ? move(boar, free) : null;
   },
   hint(match) {
     if (activeSeat(match) === BOT) { return match.showdown ? null : { action: null, text: "An empty moon? Don't mind if I do!" }; }
@@ -208,7 +211,7 @@ const stepBack: Tactic = {
     if (showdown) {
       const power = totalPower(match, showdown.moon, ME), theirs = totalPower(match, showdown.moon, BOT);
       if (power > theirs && match.moons[showdown.moon].heldAtStart !== ME) { return { action: "end", text: `${power} Power against ${theirs}. It never had a chance: pass!` }; }
-      const second = match.round > 1 && big.zone === DOCK && movesLeft(big) > 0 && match.moons[showdown.moon].heldAtStart !== ME && powerOf(match, big) > theirs;
+      const second = match.round > 1 && big.zone === DOCK && movesLeft(match, big) > 0 && match.moons[showdown.moon].heldAtStart !== ME && powerOf(match, big) > theirs;
       return second ? { action: "end", text: `${power} Power against ${theirs}: this one is lost. But ${nameOf(COLOSSUS)} is still rested. Pass, and send it in next.` } : LOST_FIGHT;
     }
     if (match.round === 1) {
@@ -236,7 +239,7 @@ const answer: Tactic = {
   /** It attacks with its little one, and shoots. */
   bot(match) {
     const chick = match.monsters.find((m) => m.owner === BOT && m.card === CHICK), [guard] = at(match, 0, ME).sort((a, b) => powerOf(match, b) - powerOf(match, a));
-    if (!match.showdown) { return chick?.zone === DOCK && movesLeft(chick) > 0 && at(match, 0, BOT).length === 0 ? move(chick, 0) : null; }
+    if (!match.showdown) { return chick?.zone === DOCK && movesLeft(match, chick) > 0 && at(match, 0, BOT).length === 0 ? move(chick, 0) : null; }
     const flare = match.sides[BOT].hand.find(({ card }) => card === FLARE);
     const shot: Action | null = flare && guard && match.turn === BOT ? { type: "play", card: flare.id, monster: guard.id } : null;
     return shot && whyNot(match, BOT, shot) === null ? shot : null;

@@ -112,12 +112,12 @@ if (view === "cards") {
   // 0 and 1 are the moons, -1 the docks
   const zones = (query.get("zones") ?? "").split(",").filter(Boolean).map(Number);
   const monsters = cast.map((card, i) => ({
-    id: i + 1, card, owner: i < cast.length / 2 ? 0 : 1, zone: zones[i] ?? [0, 0, -1][i % 3], power: CARDS[card].power, damage: 0, tired: i % 3 === 2, pinned: false, shielded: i === 1, gear: "",
+    id: i + 1, card, owner: i < cast.length / 2 ? 0 : 1, zone: zones[i] ?? [0, 0, -1][i % 3], power: CARDS[card].power, damage: 0, tired: i % 3 === 2, pinned: false, shielded: i === 1,
   })) as unknown as Monster[];
   const side = (planets: string[]) => ({ planets, deck: Array(18).fill(""), hand: [], looking: [], energies: Array.from({ length: 12 }, (_, i) => `${planets[i % 2]}-e${1 + (i % 4)}`), pile: [], energy: 4, score: 2, lost: "", looks: {} });
   const match = {
     round: 3, turn: 0, first: 0, sudden: false, winner: -1, winMoon: -1, nextId: 99, sides: [side(["cindra", "vitrix"]), side(["mosshara", "nocthra"])],
-    moons: [{ holder: 1, heldAtStart: 1, shadow: 0 }, { holder: 0, heldAtStart: 0, shadow: 0 }], monsters, showdown: null,
+    moons: [{ holder: 1, heldAtStart: 1, shadow: 0 }, { holder: 0, heldAtStart: 0, shadow: 0 }], monsters, gears: [], showdown: null,
   } as unknown as Match;
   (match.sides as any)[0].pile = [0, 1, 2, 3, 4]; (match.sides as any)[1].pile = [0, 1, 2];
   scene.sync(match, 0, (m) => m.owner === 0 && !m.tired);

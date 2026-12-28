@@ -81,6 +81,13 @@ function geometryOf(id: ShapeId): Geometry3D {
   return geometries.get(id);
 }
 export const hueOf = (color: number): [number, number, number, number] => [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255, 1];
+/** Builds a standing 3D mesh for any procedural shape in `spellShapes.ts` (used for Gear relics in the dock). */
+export function shapeMesh(id: ShapeId, glow = 0.2): Mesh3D {
+  const material = new FlatMaterial({ baseColor: 0xffffff, doubleSided: true, extraBits: [paintBit] });
+  material.data.hue = hueOf(0xffffff);
+  material.data.reveal = [-1, 2, glow, TINTED.has(id) ? 1 : 0];
+  return new Mesh3D({ geometry: geometryOf(id), material, castShadow: false });
+}
 /** Materials that nobody uses right now, by kind. */
 const idle: Record<"paint" | "veil" | "halo" | "dusk", FlatMaterial[]> = { paint: [], veil: [], halo: [], dusk: [] };
 

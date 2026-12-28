@@ -60,7 +60,7 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
           new Graphics().roundRect(-8, -8, CARD_WIDTH + 16, CARD_HEIGHT + 16, 30).fill(sideColor(item.seat === seat)),
           face,
         );
-        if (item.source !== -1) {
+        if (item.source !== -1 || (item.gear ?? -1) !== -1) {
           const tag = label("Action", 34, { fontWeight: "900", fill: COLORS.lamp, stroke: { color: COLORS.space, width: 9 } });
           tag.position.set(82, 14);
           card.addChild(tag);

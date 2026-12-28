@@ -107,7 +107,7 @@ describe("CafeRoom", () => {
     const { room, clients } = await seatTwo();
     const { match } = room;
     const { turn } = match;
-    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0 };
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
     match.monsters.push(
       { ...monster, id: 901, owner: turn, card: "cindra-m4", order: 901 },
       { ...monster, id: 902, owner: 1 - turn, card: "nocthra-m1", order: 902, zone: 0, bonus: 2 },
@@ -138,7 +138,7 @@ describe("CafeRoom", () => {
     const { room, clients } = await seatTwo();
     const { match } = room;
     const { turn } = match;
-    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0 };
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
     match.monsters.push(
       { ...monster, id: 901, owner: turn, card: "cindra-gecko", order: 901, bonus: 3 },
       { ...monster, id: 902, owner: 1 - turn, card: "cindra-wombat", order: 902, zone: 0 },
@@ -161,6 +161,33 @@ describe("CafeRoom", () => {
     await until("it resolved", () => match.monsters.find((m) => m.id === 902)?.surge === 2);
     await until("the clash is over", () => clients[turn].state.showdown.moon === -1 && clients[turn].state.phase === "playing");
     assert.strictEqual(match.sides[1 - turn].energy, 0);
+  });
+
+  it("syncs Gear objects across dock, Equip, and Dock Gear Actions", async () => {
+    const { room, clients } = await seatTwo();
+    const { match } = room, { turn } = match;
+    const ally = { id: 910, owner: turn, card: "cindra-m1", zone: -1, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "" };
+    const foe = { ...ally, id: 911, owner: 1 - turn, card: "nocthra-m6", zone: 0 };
+    match.monsters.push(ally, foe);
+    match.sides[turn].energies = Array(12).fill("cindra-e1");
+    match.sides[turn].pile = [];
+    match.sides[turn].energy = 15;
+    match.sides[turn].hand.push({ id: 920, card: "cindra-g" }, { id: 921, card: "cindra-cannon" });
+    (room as any).publish([]);
+
+    // Play Equipment to dock, then Equip it onto ally
+    clients[turn].send("act", { type: "play", card: 920 });
+    await until("Equipment stands in dock", () => [...clients[turn].state.gears.values()].some((g) => g.card === "cindra-g" && g.on === -1));
+    const kettle = [...clients[turn].state.gears.values()].find((g) => g.card === "cindra-g");
+    clients[turn].send("act", { type: "equip", gear: kettle.id, monster: 910 });
+    await until("Equipment attaches to ally", () => clients[turn].state.gears.get(String(kettle.id))?.on === 910);
+
+    // Play standalone Dock Gear and activate its Action targeting enemy on moon
+    clients[turn].send("act", { type: "play", card: 921 });
+    await until("Mortar stands in dock", () => [...clients[turn].state.gears.values()].some((g) => g.card === "cindra-cannon" && g.on === -1));
+    const mortar = [...clients[turn].state.gears.values()].find((g) => g.card === "cindra-cannon");
+    clients[turn].send("act", { type: "activate", gear: mortar.id, target: 911 });
+    await until("Mortar damaged foe", () => clients[turn].state.monsters.get("911")?.damage === 1);
   });
 
   it("seats a bot when nobody comes, and plays a whole match and a rematch", async () => {

@@ -1,9 +1,9 @@
 import assert from "assert";
 import { nextAction } from "../src/shared/bot.js";
-import { CARDS, CENTURIES, KEYWORDS, PLANET_IDS, TRIGGERS, abilitiesOf, effectText, explain, keywordsOn, type Keyword, type PlanetId } from "../src/shared/cards.js";
+import { CARDS, CENTURIES, KEYWORDS, PLANET_IDS, TRIGGERS, abilitiesOf, effectText, explain, isDockGear, isEquipment, keywordsOn, type Keyword, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MAX, autoEnergy, buildDeck, starterDeck } from "../src/shared/collection.js";
 import { PLANET_PILE } from "../src/shared/constants.js";
-import { DOCK, act, activeSeat, clash, createMatch, finishTurn, flippedOf, glowing, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
+import { DOCK, act, activeSeat, clash, costOf, createMatch, dockGears, equipUsesOf, finishTurn, flippedOf, gearUsesOf, gearsOn, glowing, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
 
 /** A match on seat 0's turn with plenty of energy and empty hands. */
 function table(): Match {
@@ -14,11 +14,13 @@ function table(): Match {
   return match;
 }
 
-function put(match: Match, owner: number, card: string, zone: number, extra = {}) {
+function put(match: Match, owner: number, card: string, zone: number, extra: Record<string, any> = {}) {
   const id = match.nextId++;
+  const { gear, ...rest } = extra;
   match.monsters.push({
-    id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, gear: "", damage: 0, tired: false, used: 0, pinned: false, acts: 0, gearActs: 0, look: "", gearLook: "", ...extra,
+    id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", ...rest,
   });
+  if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0, look: "" }); }
   return id;
 }
 
@@ -173,9 +175,9 @@ describe("rules", () => {
   it("applies keywords", () => {
     const match = table();
     act(match, 0, { type: "play", card: give(match, 0, "cindra-m2") });
-    assert.strictEqual(movesLeft(match.monsters[0]), 1, "Ambush enters ready");
+    assert.strictEqual(movesLeft(match, match.monsters[0]), 1, "Ambush enters ready");
     act(match, 0, { type: "play", card: give(match, 0, "vitrix-m2") });
-    assert.strictEqual(movesLeft(match.monsters[1]), 0, "others enter tired");
+    assert.strictEqual(movesLeft(match, match.monsters[1]), 0, "others enter tired");
     const crab = put(match, 1, "nocthra-m2", 0);
     assert.strictEqual(powerOf(match, find(match, crab)), 5, "Shell defends");
     finishTurn(match);
@@ -184,7 +186,7 @@ describe("rules", () => {
     const snail = put(match, 1, "mosshara-m2", DOCK);
     for (let i = 0; i < 10; i++) { finishTurn(match); startTurn(match); }
     assert.strictEqual(find(match, snail).grown, 3);
-    if (match.turn === 0) { assert.strictEqual(movesLeft(match.monsters.find((m) => m.card === "vitrix-m2")), 2, "Drift"); }
+    if (match.turn === 0) { assert.strictEqual(movesLeft(match, match.monsters.find((m) => m.card === "vitrix-m2")), 2, "Drift"); }
   });
 
   it("gives every card an effect with a trigger, keywords or both, all of them explained", () => {
@@ -216,14 +218,14 @@ describe("rules", () => {
   it("gives keywords from Gear, which don't add up with the monster's own", () => {
     const match = table();
     const ray = put(match, 0, "vitrix-m2", DOCK, { gear: "vitrix-g" });
-    assert.strictEqual(movesLeft(find(match, ray)), 2);
+    assert.strictEqual(movesLeft(match, find(match, ray)), 2);
     const crab = put(match, 1, "nocthra-m2", 0, { gear: "nocthra-g" });
     assert.strictEqual(powerOf(match, find(match, crab)), 7, "3, +2 from Gear and one Shell 2");
     act(match, 0, { type: "play", card: give(match, 0, "vitrix-m1") });
     const dewdrop = match.monsters.at(-1).id;
-    assert.strictEqual(movesLeft(find(match, dewdrop)), 0);
+    assert.strictEqual(movesLeft(match, find(match, dewdrop)), 0);
     const events = act(match, 0, { type: "play", card: give(match, 0, "cindra-g"), monster: dewdrop });
-    assert.strictEqual(movesLeft(find(match, dewdrop)), 1);
+    assert.strictEqual(movesLeft(match, find(match, dewdrop)), 1);
     assert.deepStrictEqual(events.at(-1), { type: "trigger", monster: dewdrop, seat: 0, card: "vitrix-m1", look: "", trigger: "played", ability: "ambush" });
   });
 
@@ -236,7 +238,7 @@ describe("rules", () => {
     match.sides[1].energy = 9;
     assert.match(whyNot(match, 1, { type: "move", monster: bean, to: 0 }), /Pinned/);
     act(match, 1, { type: "play", card: give(match, 1, "vitrix-t3"), monster: bean });
-    assert.strictEqual(movesLeft(find(match, bean)), 0);
+    assert.strictEqual(movesLeft(match, find(match, bean)), 0);
     finishTurn(match);
     assert.strictEqual(find(match, bean).pinned, false);
   });
@@ -517,7 +519,7 @@ describe("rules", () => {
     attack(match, boar);
     assert.strictEqual(match.sides[0].energy, 23);
     attack(match, rhino, 1);
-    assert.strictEqual(movesLeft(find(match, boar)), 1, "ready again");
+    assert.strictEqual(movesLeft(match, find(match, boar)), 1, "ready again");
     put(match, 1, "nocthra-m1", 0);
     act(match, 0, { type: "move", monster: boar, to: DOCK });
     attack(match, bull);
@@ -575,7 +577,7 @@ describe("rules", () => {
     put(match, 0, "vitrix-kraken", DOCK);
     const cards = match.sides[0].hand.length;
     play(match, "vitrix-slip", { monster: shrimp });
-    assert.deepStrictEqual([find(match, shrimp).zone, movesLeft(find(match, shrimp)), power(match, shrimp)], [DOCK, 1, 2]);
+    assert.deepStrictEqual([find(match, shrimp).zone, movesLeft(match, find(match, shrimp)), power(match, shrimp)], [DOCK, 1, 2]);
     assert.strictEqual(match.sides[0].hand.length, cards + 1, "the kraken draws");
     const weak = put(match, 1, "nocthra-m1", 0);
     put(match, 0, "vitrix-m1", 1);
@@ -879,11 +881,15 @@ describe("rules", () => {
   });
 
   const use = (match: Match, monster: number, target?: number, gear = false) => {
-    const action = { type: "activate" as const, monster, target, gear };
-    assert.strictEqual(whyNot(match, activeSeat(match), action), null, CARDS[find(match, monster)[gear ? "gear" : "card"]].name);
+    const g = gear ? gearsOn(match, find(match, monster))[0] : undefined;
+    const action = gear ? { type: "activate" as const, gear: g?.id, target } : { type: "activate" as const, monster, target };
+    assert.strictEqual(whyNot(match, activeSeat(match), action), null, CARDS[gear ? g?.card : find(match, monster).card].name);
     return act(match, activeSeat(match), action);
   };
-  const cannot = (match: Match, monster: number, target?: number, gear = false) => whyNot(match, activeSeat(match), { type: "activate", monster, target, gear });
+  const cannot = (match: Match, monster: number, target?: number, gear = false) => {
+    const g = gear ? gearsOn(match, find(match, monster))[0] : undefined;
+    return whyNot(match, activeSeat(match), gear ? { type: "activate", gear: g?.id, target } : { type: "activate", monster, target });
+  };
 
   it("gives every 4th and 6th century monster and Gear an Action with a price, that does something", () => {
     for (const card of Object.values(CARDS)) {
@@ -896,27 +902,32 @@ describe("rules", () => {
       // somewhere on a table like this it can be used
       const match = rich(card.planet ?? "cindra");
       const tired = card.id === "cindra-goat" || card.id === "vitrix-octopus";
-      const self = put(match, 0, card.type === "gear" ? "cindra-m2" : card.id, 0, { gear: card.type === "gear" ? card.id : "", bonus: 1, surge: 1, tired: card.id === "cindra-goat" });
+      const dockedGear = isDockGear(card);
+      const self = put(match, 0, card.type === "gear" ? "cindra-m2" : card.id, 0, { gear: isEquipment(card) ? card.id : "", bonus: 1, surge: 1, tired: card.id === "cindra-goat" });
+      if (dockedGear) { match.gears.push({ id: match.nextId++, owner: 0, card: card.id, on: DOCK, acts: 0, look: "" }); }
       put(match, 0, "cindra-m1", 0, { tired });
       put(match, 1, "nocthra-m1", showdown ? 0 : 1);
       match.sides[0].deck = ["cindra-m1", "cindra-m1"];
       Object.assign(match.sides[0], { lost: "cindra-m1", spent: "nocthra-goat", tricks: 1 });
       if (card.id === "nocthra-hat") { flipTo(match.sides[0], PLANET_PILE - 1); } // it flips the last one
       if (showdown) { match.showdown = { moon: 0, focus: 0, priority: 0, passes: 0, opening: true, done: false, chain: card.id === "vitrix-narwhal" ? [{ id: 0, seat: 1, card: "nocthra-dim", monster: self, source: -1 }] : [] }; }
-      const uses = usesOf(match, 0, find(match, self), card.type === "gear");
+      const uses = card.type === "gear" ? gearUsesOf(match, 0, match.gears[0]) : usesOf(match, 0, find(match, self));
       assert.ok(uses.length > 0, `${card.name} can't be used`);
       const before = JSON.stringify({ ...match, showdown: null });
       act(match, 0, uses[0]);
       if (showdown) { act(match, 1, { type: "pass" }); assert.strictEqual(match.showdown?.chain.length ?? 0, 0); }
       assert.notStrictEqual(JSON.stringify({ ...match, showdown: null }), before, card.name);
-      assert.ok(match.sides[0].energy === 20 - cost + (card.id === "nocthra-possum" ? 3 : 0), card.name);
+      const gain = card.id === "nocthra-possum" ? 3 : card.id === "nocthra-censer" ? 2 : 0;
+      assert.ok(match.sides[0].energy === 20 - cost + gain, card.name);
       assert.strictEqual(match.sides[0].pile.length, recycle?.[card.planet] ?? 0, card.name);
     }
   });
 
-  it("5th century: travellers that look ahead, warp in and leave something behind", () => {
+  it("5th century: travellers that look ahead, warp in, leave something behind, and Dock Gears", () => {
     const fresh = Object.values(CARDS).filter(({ century }) => century === 5);
-    assert.deepStrictEqual(fresh.map(({ type }) => type), Array(7).fill("monster"));
+    assert.strictEqual(fresh.filter(({ type }) => type === "monster").length, 7);
+    assert.strictEqual(fresh.filter(({ type }) => type === "gear").length, 12);
+    assert.ok(fresh.filter(({ type }) => type === "gear").every((c) => isDockGear(c)), "all 5th century Gears are standalone Dock Gears");
     assert.ok(fresh.every(({ planet, rarity }) => planet || rarity !== "common"), "the free cards stay as they are");
 
     let match = rich("cindra", "vitrix");
@@ -940,7 +951,7 @@ describe("rules", () => {
 
     const drone = put(match, 0, "vitrix-drone", 0);
     use(match, drone, big);
-    assert.deepStrictEqual([find(match, big).damage, movesLeft(find(match, drone))], [1, 0]);
+    assert.deepStrictEqual([find(match, big).damage, movesLeft(match, find(match, drone))], [1, 0]);
 
     match = rich("cindra");
     const turret = put(match, 0, "cafe-turret", 0), near = put(match, 1, "nocthra-m6", 0), far = put(match, 1, "nocthra-m6", 1);
@@ -995,10 +1006,10 @@ describe("rules", () => {
     assert.match(cannot(match, hen, enemy), /able to move/, "it just arrived");
     ready(find(match, hen));
     use(match, hen, enemy);
-    assert.deepStrictEqual([movesLeft(find(match, hen)), find(match, enemy).bonus], [0, -1]);
+    assert.deepStrictEqual([movesLeft(match, find(match, hen)), find(match, enemy).bonus], [0, -1]);
     const barista = put(match, 0, "cafe-barista", DOCK);
     use(match, barista, hen);
-    assert.strictEqual(movesLeft(find(match, hen)), 1);
+    assert.strictEqual(movesLeft(match, find(match, hen)), 1);
     use(match, hen, enemy);
     assert.strictEqual(find(match, enemy).bonus, -2);
     const wearer = put(match, 0, "nocthra-m2", DOCK, { gear: "cafe-mug", pinned: true });
@@ -1054,7 +1065,7 @@ describe("rules", () => {
     passThrough(match);
     assert.deepStrictEqual([find(match, enemy), find(match, minnow).zone], [undefined, 1]);
     use(match, minnow, undefined, true);
-    assert.deepStrictEqual([find(match, minnow).zone, movesLeft(find(match, minnow))], [DOCK, 2]);
+    assert.deepStrictEqual([find(match, minnow).zone, movesLeft(match, find(match, minnow))], [DOCK, 2]);
   });
 
   it("gives the 1-cost monsters small effects of their planet", () => {
@@ -1065,12 +1076,12 @@ describe("rules", () => {
 
     play(match, "vitrix-m1");
     const dewdrop = match.monsters.at(-1).id;
-    assert.strictEqual(movesLeft(find(match, dewdrop)), 0);
+    assert.strictEqual(movesLeft(match, find(match, dewdrop)), 0);
     play(match, "mosshara-seeds");
-    assert.strictEqual(movesLeft(find(match, dewdrop)), 1, "a Trick readies it");
+    assert.strictEqual(movesLeft(match, find(match, dewdrop)), 1, "a Trick readies it");
     act(match, 0, { type: "move", monster: dewdrop, to: 1 });
     play(match, "cindra-rain");
-    assert.strictEqual(movesLeft(find(match, dewdrop)), 1, "and again after a move");
+    assert.strictEqual(movesLeft(match, find(match, dewdrop)), 1, "and again after a move");
 
     const inkling = put(match, 0, "nocthra-m1", DOCK);
     play(match, "nocthra-roast", { monster: inkling });
@@ -1108,6 +1119,151 @@ describe("rules", () => {
     finishTurn(match);
     startTurn(match);
     assert.strictEqual(find(match, shell), undefined);
+  });
+
+  it("Equipment: stacks multiple Gears, plays to ally or dock, detaches on death/return, and re-equips", () => {
+    const match = rich("cindra", "vitrix");
+    const ally = put(match, 0, "cindra-m1", DOCK);
+    // Play Equipment directly onto ally, then stack a second Equipment on the same monster
+    play(match, "cindra-g", { monster: ally });
+    play(match, "vitrix-helm", { monster: ally });
+    assert.strictEqual(gearsOn(match, find(match, ally)).length, 2);
+    assert.strictEqual(power(match, ally), CARDS["cindra-m1"].power + CARDS["cindra-g"].power + CARDS["vitrix-helm"].power);
+    assert.strictEqual(find(match, ally).shielded, true);
+
+    // Play a third Equipment unattached into the dock: inactive until equipped
+    play(match, "vitrix-glass");
+    const dockedGlass = dockGears(match, 0).find((g) => g.card === "vitrix-glass");
+    assert.ok(dockedGlass && dockedGlass.on === DOCK);
+    assert.strictEqual(costOf(match, 0, CARDS["cindra-t2"]), CARDS["cindra-t2"].cost, "unattached Equipment is inactive");
+
+    // Equip from dock onto ally
+    const energyBefore = match.sides[0].energy;
+    act(match, 0, { type: "equip", gear: dockedGlass.id, monster: ally });
+    assert.strictEqual(dockedGlass.on, ally);
+    assert.strictEqual(match.sides[0].energy, energyBefore - CARDS["vitrix-glass"].equip.cost);
+    assert.strictEqual(costOf(match, 0, CARDS["cindra-t2"]), CARDS["cindra-t2"].cost - 1, "active once equipped");
+    // Cannot re-equip already attached Equipment
+    assert.match(whyNot(match, 0, { type: "equip", gear: dockedGlass.id, monster: ally }), /already attached/);
+
+    // When wearer dies, all 3 attached Gears detach into their owner's dock
+    play(match, "nocthra-roast", { monster: ally });
+    assert.strictEqual(find(match, ally), undefined);
+    assert.strictEqual(dockGears(match, 0).length, 3);
+    assert.strictEqual(costOf(match, 0, CARDS["cindra-t2"]), CARDS["cindra-t2"].cost, "inactive again after detaching");
+
+    // Safety Net keeps Equipment attached when returning to dock; Return Ticket detaches Equipment
+    const survivor = put(match, 0, "cindra-m1", 0);
+    act(match, 0, { type: "equip", gear: dockedGlass.id, monster: survivor });
+    play(match, "mosshara-net", { moon: 0 });
+    play(match, "nocthra-roast", { monster: survivor });
+    assert.strictEqual(find(match, survivor).zone, DOCK);
+    assert.strictEqual(dockedGlass.on, survivor, "Safety Net preserves attached Equipment");
+    play(match, "nocthra-ticket", { monster: survivor });
+    play(match, "nocthra-roast", { monster: survivor });
+    assert.strictEqual(find(match, survivor), undefined);
+    assert.strictEqual(dockedGlass.on, DOCK, "Return Ticket detaches Equipment to dock");
+
+    // Stolen monster returns Equipment to original owner's dock on death
+    const stolen = put(match, 0, "cindra-m1", DOCK);
+    act(match, 0, { type: "equip", gear: dockedGlass.id, monster: stolen });
+    assert.strictEqual(dockedGlass.owner, 0);
+    finishTurn(match);
+    startTurn(match);
+    match.sides[1].energy = 20;
+    fund(match.sides[1], "nocthra");
+    act(match, 1, { type: "play", card: give(match, 1, "nocthra-spider") });
+    assert.strictEqual(find(match, stolen).owner, 1);
+    act(match, 1, { type: "play", card: give(match, 1, "nocthra-roast"), monster: stolen });
+    assert.strictEqual(dockedGlass.on, DOCK);
+    assert.strictEqual(dockedGlass.owner, 0, "Equipment returns to its original owner's dock");
+
+    // Equip is forbidden during a showdown
+    finishTurn(match);
+    startTurn(match);
+    match.sides[0].energy = 20;
+    const fighter = put(match, 0, "cindra-m2", DOCK);
+    put(match, 1, "nocthra-m6", 0);
+    act(match, 0, { type: "move", monster: fighter, to: 0 });
+    assert.ok(match.showdown);
+    assert.strictEqual(equipUsesOf(match, 0, dockedGlass).length, 0);
+    assert.match(whyNot(match, 0, { type: "equip", gear: dockedGlass.id, monster: fighter }), /showdown/);
+  });
+
+  it("5th century Dock Gears: all 12 standalone Dock Gears work from the dock", () => {
+    // Cindra: Ember Brazier, Starlight Mortar, Nova Furnace
+    let match = rich("cindra");
+    play(match, "cindra-brazier");
+    play(match, "cindra-cannon");
+    play(match, "cindra-furnace");
+    const attacker = put(match, 0, "cindra-m2", DOCK), enemy = put(match, 1, "nocthra-m6", 0);
+    const mortar = dockGears(match, 0).find((g) => g.card === "cindra-cannon");
+    act(match, 0, { type: "activate", gear: mortar.id, target: enemy });
+    assert.strictEqual(find(match, enemy).damage, 1, "Starlight Mortar pings an enemy on a moon");
+    act(match, 0, { type: "move", monster: attacker, to: 0 });
+    assert.strictEqual(find(match, attacker).surge, 1, "Ember Brazier gives attacking monster Surge 1");
+    passThrough(match);
+    // Nova Furnace triggers on recycling Power
+    match.monsters = match.monsters.filter((m) => m.owner === 0);
+    const enemy2 = put(match, 1, "nocthra-m6", 1), onMoon = put(match, 0, "cindra-m1", 0);
+    play(match, "cindra-brazier"); // recycles 1 Cindra Power -> fires Nova Furnace
+    assert.strictEqual(find(match, enemy2).damage, 1, "Nova Furnace damages strongest enemy");
+    assert.strictEqual(find(match, onMoon).surge, 1, "Nova Furnace gives monsters on moons Surge 1");
+
+    // Vitrix: Pocket Astrolabe, Tide Beacon, Lunar Orrery
+    match = rich("vitrix");
+    play(match, "vitrix-astrolabe");
+    play(match, "vitrix-beacon");
+    play(match, "vitrix-orrery");
+    const astrolabe = dockGears(match, 0).find((g) => g.card === "vitrix-astrolabe");
+    match.sides[0].deck = ["cindra-m1", "cindra-m2", "cindra-m4"];
+    act(match, 0, { type: "activate", gear: astrolabe.id });
+    assert.strictEqual(match.sides[0].looking.length, 2, "Pocket Astrolabe looks at top 2");
+    act(match, 0, { type: "pick", card: match.sides[0].looking[0].id });
+    assert.strictEqual(costOf(match, 0, CARDS["vitrix-slip"]), CARDS["vitrix-slip"].cost - 1, "Tide Beacon discounts first Trick");
+    assert.strictEqual(costOf(match, 0, CARDS["vitrix-t2"]), 1, "Tide Beacon minimum cost is 1");
+    const allyMoon = put(match, 0, "vitrix-m1", 0);
+    put(match, 1, "nocthra-m6", 0);
+    match.showdown = { moon: 0, focus: 0, priority: 0, passes: 0, opening: false, done: false, chain: [] };
+    const handBefore = match.sides[0].hand.length;
+    play(match, "vitrix-slip", { monster: allyMoon });
+    assert.strictEqual(find(match, allyMoon).shielded, true, "Lunar Orrery shields weakest ally on that moon");
+    assert.strictEqual(match.sides[0].hand.length, handBefore + 1, "Lunar Orrery draws 1 on showdown Trick");
+
+    // Mosshara: Starlight Sprinkler, Moonvine Trellis, Orbital Greenhouse
+    match = rich("mosshara");
+    play(match, "mosshara-watering");
+    play(match, "mosshara-trellis");
+    play(match, "mosshara-greenhouse");
+    const weak = put(match, 0, "mosshara-m1", 0), strong = put(match, 0, "mosshara-m4", 0);
+    assert.strictEqual(power(match, weak), CARDS["mosshara-m1"].power + 1, "Moonvine Trellis gives +1 when 2+ allies on moons");
+    assert.strictEqual(power(match, strong), CARDS["mosshara-m4"].power + 1);
+    finishTurn(match);
+    const thorn = match.monsters.find((m) => m.card === "mosshara-m1" && m.zone === DOCK);
+    assert.ok(thorn && thorn.armor === 1, "Orbital Greenhouse summons Thornling with Armor 1 at turn end");
+    startTurn(match);
+    finishTurn(match);
+    startTurn(match);
+    assert.strictEqual(find(match, weak).bonus + thorn.bonus, 1, "Starlight Sprinkler boosts weakest monster at turn start");
+
+    // Nocthra: Shadow Chime, Eclipse Censer, Hollow Reliquary
+    match = rich("nocthra");
+    play(match, "nocthra-chime");
+    play(match, "nocthra-censer");
+    play(match, "nocthra-shrine");
+    const foeMoon = put(match, 1, "cindra-m4", 0), foeTiny = put(match, 1, "cindra-m1", 0), foeDock = put(match, 1, "cindra-m4", DOCK);
+    assert.strictEqual(power(match, foeMoon), CARDS["cindra-m4"].power - 1, "Hollow Reliquary gives -1 Power to enemies on moons");
+    assert.strictEqual(power(match, foeTiny), 1, "Hollow Reliquary minimum Power is 1");
+    assert.strictEqual(power(match, foeDock), CARDS["cindra-m4"].power, "Hollow Reliquary does not affect docked enemies");
+    const sacrifice = put(match, 0, "nocthra-m1", DOCK);
+    const censer = dockGears(match, 0).find((g) => g.card === "nocthra-censer");
+    match.sides[0].deck = ["nocthra-m2"];
+    const eBefore = match.sides[0].energy, hBefore = match.sides[0].hand.length;
+    act(match, 0, { type: "activate", gear: censer.id, target: sacrifice });
+    assert.strictEqual(find(match, sacrifice), undefined, "Eclipse Censer destroys the chosen ally");
+    assert.strictEqual(match.sides[0].energy, eBefore - 1 + 2, "Eclipse Censer nets +1 energy (costs 1, gains 2)");
+    assert.strictEqual(match.sides[0].hand.length, hBefore + 1, "Eclipse Censer draws 1");
+    assert.strictEqual(find(match, foeDock).bonus, -1, "Shadow Chime weakens strongest enemy when an ally falls");
   });
 
   it("always ends when two bots play", () => {

@@ -155,7 +155,9 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 **Decks:** up to 6, each with 20 to 25 cards you own, at most 2 copies of each and at most 2 planet colors. Shuffled once; no deck searching. Three card types:
 - **Monster:** has a cost and one number, Power.
 - **Trick:** a one-time effect.
-- **Gear:** stays on one monster. A monster wears one at most. Whoever reads its card sees the Gear tucked under it (as in Riftbound), with only what it gives: Power, keywords, its effect and its Action.
+- **Gear:** a permanent object on the table (`Match.gears`). There are two kinds:
+  - **Equipment** (`equip` cost): attaches to one of your monsters (or can be played unattached into your dock). A monster can wear any number of Equipment — Power bonuses add up, shared keywords use the highest number, and all worn triggers and Actions apply. Equipment stays attached until its wearer is destroyed or returned to hand, at which point it detaches into its original owner's dock (even if the monster was stolen). While unattached in your dock it is inactive, and on your turn outside a showdown you can pay its **Equip** cost to attach it to one of your monsters (click it or drag it onto the monster). Whoever reads a monster's card sees all attached Equipment tucked underneath it.
+  - **Dock Gear** (no `equip` cost, `aim: "table"`): stands directly in your dock as a 3D relic, enters ready, and provides lasting (`In Dock`), triggered, or activated (`Action`) effects from the dock.
 
 **Energy cards** are the resource, in an energy deck of their own (after Riftbound's runes): 12 cards, shuffled. 2 flip at the start of each turn and become planets on the table. Each gives 1 energy per turn, whatever its color, and glows until that is spent. Power costs recycle them (see there). The second player flips 3 on their first turn. Energy refills at the start of your turn; what you keep can pay for Showdown Tricks on the enemy's turn.
 
@@ -375,7 +377,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 - **Flagships:** one rare per planet costs 9 to 11 energy and 3 Power (Enkai, Tsurumi, Midori, Gasha), nearly a whole late turn. No other monster of the set costs more than 5.
 - **Alternate pictures:** each flagship is also a super rare with a model, a painting and a world of its own (`altOf` on the card, made by `alternate()`, so cost, Power and effects are always the same). In a deck both count as one card: at most 2 together (`copiesOf()`). In the collection they're two. Effects are found with `baseOf()`.
-- **Horizon's Edge** (super rare Gear, 9 energy, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and it's lost with whoever wears it, so the answer is to get rid of them first. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
+- **Horizon's Edge** (super rare Equipment, 9 energy, Equip 4, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and when its wearer falls it detaches to your dock until you pay Equip 4 to hand it to someone else. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
 - **Thunder Bolt** (super rare Showdown Trick, 5 energy, no Power, any deck): destroy 1 enemy, whatever Shield or Armor it has. On a moon it finds anyone, in its dock Stealth protects. It says what it does and does it for a fair price: with two copies a bot won about as often as with two Kettle Hounds (54.7% and 54.0% of 432 games). For 6 or 7 energy it was a little behind them.
 - **Mofus** (one super rare for exactly 2 energy per planet) are small, round and fluffy, from Japanese "mofu mofu", and the cute side of the super rares. Each does in small what its planet does, costs no Power, and is playable on the first turn. Won with two copies in the deck, bot against bot, 108 games each: Hinoko 62%, Koyuki 55%, Wakaba 61%, Kage 58%, next to 56% for two Kettle Hounds. That's good for its cost but no must, about ±9 of it is chance. Bots never have them.
 - **Colors:** Cindra attacks and deals damage. Vitrix steps aside, draws and dazes. Mosshara stands together, with Armor and Boosts. Nocthra weakens, and uses who it lost.
@@ -465,17 +467,29 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Balance**, bot against bot with all six centuries: Cindra 50%, Vitrix 49.5%, Mosshara 50%, Nocthra 50%. One run of `balance.ts … cards` is off by up to 5 points for a single card, so these are averages of six: all 43 are between +2.9 (Grease Fire) and -3.6 (Note to Self, Midnight Oil), within what older cards do (Seed Bomb +3.7, Star Charts -3.8). Two were changed for it: Borrowed Time has Weaken 2 instead of 1, Midnight Oil costs 2 with Weaken 1 instead of 1 with Weaken 2. Bots hardly ever play Return to Sender, Echo Chamber, Last Call, Loan Shark or Gear with an Action, and don't keep energy for the enemy's turn, so their numbers say little: watch those with real players.
 - **Not there yet:** own worlds for the 9 rares, which borrow those of older ones.
 
-**The 5th century** is a small set of travellers, 7 monsters: 3 of the planets and 4 of the café, which fit any deck.
+**The 5th century** is a set of 19 cards: 7 travelling monsters (3 of the planets and 4 of the café) and 12 standalone Dock Gears (3 per planet: 1 common, 1 uncommon, 1 rare).
 
-| Card | Planet | Energy | Power cost | Power | Text or Action |
-|---|---|---|---|---|---|
-| Crystal Drone, common | Cindra | 3 | 1 | 3 | On Death: Deal 2 damage to the weakest enemy. |
-| Cosmic Slime, common | Vitrix | 3 | 1 | 2 | On Death: Draw 1 card. |
-| Nebula Drone, uncommon | Vitrix | 4 | 1 | 3 | Warp. Action, exhaust: Deal 1 damage to 1 enemy on a moon. |
-| Void Scout, uncommon | Café | 3 |  | 2 | Drift. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
-| Tea Turret, uncommon | Café | 4 |  | 3 | Showdown Action, 2 energy: Deal 1 damage to 1 enemy there. |
-| Astral Wraith, rare | Café | 6 |  | 4 | Warp. On Attack: Weaken 1 for the strongest enemy there. |
-| Astro Golem, rare | Café | 8 |  | 6 | Shell 2. Action, 2 energy: Give this monster Shield. |
+| Card | Type | Planet | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|---|
+| Crystal Drone, common | Monster | Cindra | 3 | 1 | 3 | On Death: Deal 2 damage to the weakest enemy. |
+| Cosmic Slime, common | Monster | Vitrix | 3 | 1 | 2 | On Death: Draw 1 card. |
+| Nebula Drone, uncommon | Monster | Vitrix | 4 | 1 | 3 | Warp. Action, exhaust: Deal 1 damage to 1 enemy on a moon. |
+| Void Scout, uncommon | Monster | Café | 3 |  | 2 | Drift. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Tea Turret, uncommon | Monster | Café | 4 |  | 3 | Showdown Action, 2 energy: Deal 1 damage to 1 enemy there. |
+| Astral Wraith, rare | Monster | Café | 6 |  | 4 | Warp. On Attack: Weaken 1 for the strongest enemy there. |
+| Astro Golem, rare | Monster | Café | 8 |  | 6 | Shell 2. Action, 2 energy: Give this monster Shield. |
+| Ember Brazier, common | Gear | Cindra | 2 | 1 | — | On Attack: Give your attacking monster Surge 1. |
+| Starlight Mortar, uncommon | Gear | Cindra | 3 | 1 | — | Action, 2 energy: Deal 1 damage to 1 enemy on a moon. |
+| Nova Furnace, rare | Gear | Cindra | 4 | 2 | — | On Recycle: Deal 1 damage to the strongest enemy and give your monsters on moons Surge 1. |
+| Pocket Astrolabe, common | Gear | Vitrix | 2 | 1 | — | Action, 2 energy: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Tide Beacon, uncommon | Gear | Vitrix | 3 | 1 | — | In Dock: Your first Trick each turn costs 1 energy less, but at least 1. |
+| Lunar Orrery, rare | Gear | Vitrix | 4 | 2 | — | On Reaction: Draw 1 card and give your weakest monster on that moon Shield. |
+| Starlight Sprinkler, common | Gear | Mosshara | 2 | 1 | — | Start of Turn: Give your weakest monster Boost 1. |
+| Moonvine Trellis, uncommon | Gear | Mosshara | 3 | 1 | — | In Dock: Your monsters on moons have +1 Power while you have 2 or more monsters there. |
+| Orbital Greenhouse, rare | Gear | Mosshara | 5 | 2 | — | End of Turn: Put 1 Thornling in your dock and give it Armor 1. |
+| Shadow Chime, common | Gear | Nocthra | 2 | 1 | — | On Loss: Give the strongest enemy Weaken 1. |
+| Eclipse Censer, uncommon | Gear | Nocthra | 3 | 1 | — | Action, 1 energy: Destroy 1 of your monsters. Gain 2 energy and draw 1 card. |
+| Hollow Reliquary, rare | Gear | Nocthra | 4 | 2 | — | In Dock: Enemies on moons have -1 Power, to a minimum of 1. |
 
 **The 4th century** adds 42 cards: 10 per planet (5 commons, 3 uncommons, 2 rares) and 2 for the café, an uncommon and a rare. Dose of Insanity (see "Café cards") came to it later. Every monster and Gear has an Action.
 
@@ -714,7 +728,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Encore | What follows happens if you've played another Trick this turn, before this one or after it on the chain | Hot Sauce, Note to Self |
 | Pin | Can't move until its owner's next turn is over | Hush |
 | Ready | Can move again this turn; doesn't undo Pin | Second Wind |
-| Action | Click the monster, or who wears the Gear, to pay the price and use it, once per turn | Lighter Gecko, Travel Mug |
+| Action | Click the monster, who wears the Gear, or the Dock Gear to pay the price and use it, once per turn | Lighter Gecko, Travel Mug, Starlight Mortar |
+| Equip | Pay this price on your turn (outside a showdown) to attach an unattached Equipment from your dock to one of your monsters | Rocket Kettle, Horizon's Edge |
 | Exhaust | Part of a price: can't move any more this turn | Ember Archer |
 | Sacrifice | Part of a price: the monster is destroyed first | Candle Rat |
 
@@ -739,7 +754,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | On Loss | another of its owner's monsters is destroyed | Umbra Cat, Trashcan Raccoon |
 | End of Turn | end of its owner's turn, after captures | Sprinkler Axolotl, Mushroom Queen |
 | On a Moon | lasting: while it stands on one | Hedgehog Marshal, Great Grove Bear |
-| While Worn | lasting: on the monster wearing it | every Gear |
+| While Worn | lasting: on the monster wearing it | Equipment |
+| In Dock | lasting: while this Gear stands in your dock | Tide Beacon, Moonvine Trellis, Hollow Reliquary |
 
 New ones follow the same pattern, like On Damage.
 

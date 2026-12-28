@@ -6,7 +6,7 @@
 //   originals.py      the cards that follow a real picture, stroke by stroke
 // BLENDER is the program, PYTHON one that has numpy, scipy and pillow, ART_WORK the folder for renders.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createServer } from "vite";
 
@@ -43,7 +43,7 @@ if (staged.length) {
   if (stale.length) { await run("node", ["scripts/creatures/make.mjs", ...stale]); }
   // worlds stay for the next time, figures are too big to keep: 10 to 30 MB each
   for (const id of staged) { renameSync(`${CREATURES}/ply/${id}.ply`, `${WORK}/ply/${id}.ply`); }
-  for (const id of sets) { const link = `${WORK}/ply/${id}.ply`; rmSync(link, { force: true }); symlinkSync(resolve(`${CREATURES}/ply/${id}.ply`), link); }
+  for (const id of sets) { const src = resolve(`${CREATURES}/ply/${id}.ply`), link = `${WORK}/ply/${id}.ply`; rmSync(link, { force: true }); try { symlinkSync(src, link); } catch { copyFileSync(src, link); } }
   await Promise.all([0, 1].map((part) => run(BLENDER, ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "scripts/art/paint.py", "--", WORK, "--part", `${part}/2`, ...staged])));
   await run(PYTHON, ["scripts/art/cards.py", WORK, OUT, ...staged]);
   for (const id of staged) { rmSync(`${WORK}/ply/${id}.ply`, { force: true }); }

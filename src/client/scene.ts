@@ -3,9 +3,9 @@ import {
 } from "@pixi/3d";
 import { BloomEffect } from "@pixi/3d/extras";
 import { Application, Assets, Point, type Texture } from "pixi.js";
-import { CARDS, PLANETS, colorOf, totalCost, type Card, type Rarity } from "../shared/cards.js";
+import { CARDS, PLANETS, baseOf, colorOf, totalCost, type Card, type Rarity } from "../shared/cards.js";
 import { MOONS, PLANET_PILE } from "../shared/constants.js";
-import { DOCK, at, flippedOf, glowing, hidden, other, planetAt, type Match, type Monster } from "../shared/rules.js";
+import { DOCK, at, dockGears, flippedOf, gearsOn, glowing, hidden, other, planetAt, type Gear, type Match, type Monster } from "../shared/rules.js";
 import { createAmbience } from "./ambience.js";
 import { bubble, dissolving, halo, mote, planetSkin, starsBit, veiled } from "./artDirection.js";
 import { cardBack } from "./booster.js";
@@ -17,7 +17,8 @@ import { createLobby } from "./lobby.js";
 import { build, bareTree, buildModel, loadModels, paint, skullet, type Part } from "./models.js";
 import { createSevering } from "./severing.js";
 import { createShips, type Outlook } from "./ships.js";
-import type { Cast, Look } from "./spellLooks.js";
+import { OBJECTS, type Cast, type Look } from "./spellLooks.js";
+import { shapeMesh } from "./spellStage.js";
 import { createSpells } from "./spells.js";
 import { audio } from "./sound.js";
 import { createSwarm } from "./swarm.js";
@@ -34,7 +35,7 @@ interface Piece {
   model: Container3D;
   base: Mesh3D;
   disc: Mesh3D;
-  gear: Mesh3D | null;
+  gears: Map<number, Mesh3D>;
   /** The bubble around a shielded monster. */
   bubble: Container3D | null;
   /** The small skulls that circle Deathskull in Space Wood. */
@@ -68,6 +69,17 @@ interface Piece {
 }
 
 interface Spark { mesh: Mesh3D; velocity: Vector3; life: number; size: number; }
+interface GearPiece {
+  node: Container3D;
+  shape: Mesh3D;
+  base: Mesh3D;
+  disc: Mesh3D;
+  gear: Gear;
+  target: Vector3;
+  born: number;
+  phase: number;
+  ready: boolean;
+}
 /** One planet of a pile. `glow` eases between 0, dark, and 1, ready to be spent. */
 interface Orb { ball: Mesh3D; halo: Mesh3D; pool: Mesh3D; lit: boolean; flipped: boolean; glow: number; pop: number; card: string; trim: Container3D | null; }
 interface Ripple { mesh: Mesh3D; material: FlatMaterial; life: number; size: number; }
@@ -211,6 +223,10 @@ export async function createScene() {
   });
 
   const pieces = new Map<number, Piece>();
+  const gearPieces = new Map<number, GearPiece>();
+  /** Previous monster id each Gear was attached to, so detaching glides it from the monster to the dock. */
+  const gearFrom = new Map<number, number>();
+  let lastMatch: Match | null = null;
   /** Destroyed monsters, for the moment before they burst. */
   const dying: Piece[] = [];
   const sparks: Spark[] = [];
@@ -255,6 +271,9 @@ export async function createScene() {
       const docked = at(match, DOCK, seat);
       const gap = Math.min(0.46, 2.7 / Math.max(1, docked.length - 1));
       docked.forEach((m, i) => pieces.get(m.id)?.target.set((i - (docked.length - 1) / 2) * gap, 0, near(seat) * 1.02));
+      const gears = dockGears(match, seat);
+      const gearGap = Math.min(0.38, 2.2 / Math.max(1, gears.length - 1));
+      gears.forEach((g, i) => gearPieces.get(g.id)?.target.set((i - (gears.length - 1) / 2) * gearGap, 0, near(seat) * 1.26));
       for (let moon = 0; moon < MOONS; moon++) {
         const landed = at(match, moon, seat);
         landed.forEach((m, i) =>
@@ -383,7 +402,7 @@ export async function createScene() {
     const doom = piece.dying > 0 && !piece.dissolve ? Math.max(0, 1 - piece.dying / DEATH_SECONDS) : 0;
     // about to burst, it flickers instead of flashing once
     setFlash(piece, piece.flash > 0 || (doom > 0.55 && Math.floor(piece.dying * 24) % 2 === 0));
-    setVeil(piece, hidden(m, other(m.owner)) && !piece.dying);
+    setVeil(piece, Boolean(lastMatch && hidden(lastMatch, m, other(m.owner))) && !piece.dying);
     const tremble = Math.max(piece.shiver ** 2, doom * 0.7) * MOTION;
     const pop = (piece.born < 1 ? 1 + Math.sin(piece.born * Math.PI) * 0.35 : 1) * (1 + doom * 0.25);
     const breathe = 1 + Math.sin(time * 2.2 + piece.phase) * (m.tired ? 0.015 : 0.035);
@@ -399,11 +418,12 @@ export async function createScene() {
     // they lean back a little, so you see their faces from above
     model.rotation.set((m.tired ? 0.06 : -0.2) - (piece.swarm ? 0.4 : 0) + back * 1.3, -node.position.x * 0.16 + (m.owner === mySeat ? 0.35 : -0.1), Math.sin(time * 71 + piece.phase) * tremble * 0.22);
     if (piece.dissolve && piece.dying < DISSOLVE_SECONDS) {
-      if (piece.gear) { piece.gear.visible = false; }
+      for (const ring of piece.gears.values()) { ring.visible = false; }
       if (piece.bubble) { piece.bubble.visible = false; }
       dissolve(piece, dt);
     }
-    if (piece.gear) { piece.gear.rotation.y += dt; }
+    let idx = 0;
+    for (const ring of piece.gears.values()) { ring.rotation.y += dt * (idx++ % 2 === 0 ? 1 : -0.8); }
     if (piece.bubble) { piece.bubble.rotation.y += dt * 0.6; }
     if (piece.swarm) {
       piece.swarm.position.y = piece.height * 0.62;
@@ -419,6 +439,7 @@ export async function createScene() {
     app,
     view,
     pieces,
+    gearPieces,
     lobby,
     home,
     floor,
@@ -448,18 +469,23 @@ export async function createScene() {
 
     clear() {
       for (const { node, ash } of [...pieces.values(), ...dying]) { node.destroy({ children: true }); ash?.destroy(); }
+      for (const { node } of gearPieces.values()) { node.destroy({ children: true }); }
       swarm.stop();
       denial.stop();
       severing.stop();
       thunder.stop();
       spells.stop();
       pieces.clear();
+      gearPieces.clear();
+      gearFrom.clear();
+      lastMatch = null;
       dying.length = 0;
     },
 
     /** Matches the table to the state. */
-    sync(match: Match, seat: number, movable: (m: Monster) => boolean) {
+    sync(match: Match, seat: number, movable: (m: Monster) => boolean, gearReady: (g: Gear) => boolean = () => false) {
       mySeat = seat;
+      lastMatch = match;
       const alive = new Set(match.monsters.map((m) => m.id));
       for (const [id, piece] of pieces) {
         if (alive.has(id)) { continue; }
@@ -481,7 +507,7 @@ export async function createScene() {
           const base = shine(gleam(COLORS.line, 1, 1), 0.5, 0, 0.022), disc = shine(gleam(COLORS.line, 0.5, 0), 0.62, 0, 0.018);
           node.addChild(model, base, disc);
           piece = {
-            node, model, base, disc, gear: null, bubble: null, swarm: null, monster: m, target: new Vector3(), height, born: 0, lunge: -1, phase: Math.random() * 6,
+            node, model, base, disc, gears: new Map(), bubble: null, swarm: null, monster: m, target: new Vector3(), height, born: 0, lunge: -1, phase: Math.random() * 6,
             push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null,
           };
           node.position.set(0, 0.5, near(m.owner) * 1.4);
@@ -506,10 +532,22 @@ export async function createScene() {
         const color = ready ? COLORS.lamp : sideColor(m.owner === seat);
         piece.base.material = gleam(color, ready ? 1 : 0.85, 1);
         piece.disc.material = gleam(color, ready ? 0.62 : 0.4, 0);
-        if (m.gear && !piece.gear) {
-          piece.gear = build([["ring", colorOf(CARDS[m.gear]), [0, 0.06, 0], [0.38, 0.4, 0.38], undefined, 1.4]]).children[0] as Mesh3D;
-          piece.node.addChild(piece.gear);
+        const worn = gearsOn(match, m);
+        const wornIds = new Set(worn.map((g) => g.id));
+        for (const [gid, ring] of piece.gears) {
+          if (!wornIds.has(gid)) { ring.destroy({ children: true }); piece.gears.delete(gid); }
         }
+        worn.forEach((g, index) => {
+          let ring = piece.gears.get(g.id);
+          if (!ring) {
+            ring = build([["ring", colorOf(CARDS[g.card]), [0, 0, 0], [1, 1, 1], undefined, 1.4]]).children[0] as Mesh3D;
+            piece.node.addChild(ring);
+            piece.gears.set(g.id, ring);
+          }
+          const wide = 0.38 + index * 0.055;
+          ring.position.y = 0.06 + index * 0.045;
+          ring.scale.set(wide, 0.4, wide);
+        });
         if (m.shielded && !piece.bubble) {
           const wide = piece.height * 1.3;
           piece.bubble = build([[0.35, 0.2], [Math.PI / 2 - 0.3, 0.5]].map(([x, z]): Part => ["hoop", COLORS.shield, [0, 0, 0], [wide, wide, wide], [x, 0, z], 0.8]));
@@ -522,6 +560,36 @@ export async function createScene() {
           piece.bubble = null;
         }
       }
+      // Dock Gears (unattached Equipment and standalone Dock Gears)
+      const dockedIds = new Set<number>();
+      for (const g of match.gears) {
+        if (g.on !== DOCK) { continue; }
+        dockedIds.add(g.id);
+        let gp = gearPieces.get(g.id);
+        if (!gp) {
+          const node = new Container3D({ parent: world });
+          const shape = shapeMesh(OBJECTS[baseOf(g.card)] ?? "star", 0.22);
+          const color = colorOf(CARDS[g.card]);
+          const base = shine(gleam(color, 0.8, 1), 0.34, 0, 0.022), disc = shine(gleam(color, 0.4, 0), 0.44, 0, 0.018);
+          node.addChild(shape, base, disc);
+          const from = gearFrom.get(g.id);
+          const origin = from !== undefined && from !== DOCK ? standing(from)?.node.position : null;
+          if (origin) { node.position.copyFrom(origin); }
+          else { node.position.set(0, 0.35, near(g.owner) * 1.45); }
+          gp = { node, shape, base, disc, gear: g, target: new Vector3(), born: origin ? 1 : 0, phase: Math.random() * 6, ready: false };
+          gearPieces.set(g.id, gp);
+        }
+        gp.gear = g;
+        gp.ready = gearReady(g);
+        const color = gp.ready ? COLORS.lamp : colorOf(CARDS[g.card]);
+        gp.base.material = gleam(color, gp.ready ? 1 : 0.72, 1);
+        gp.disc.material = gleam(color, gp.ready ? 0.58 : 0.32, 0);
+      }
+      for (const [id, gp] of gearPieces) {
+        if (!dockedIds.has(id)) { gp.node.destroy({ children: true }); gearPieces.delete(id); }
+      }
+      gearFrom.clear();
+      for (const g of match.gears) { gearFrom.set(g.id, g.on); }
       layout(match);
       match.moons.forEach((moon, i) => {
         const color = moon.holder === -1 ? 0x6a5a92 : sideColor(moon.holder === seat);
@@ -559,7 +627,12 @@ export async function createScene() {
 
     lunge(match: Match, moon: number) {
       audio.play("attack", { delay: 0.1 });
-      for (const m of match.monsters) { if (m.zone === moon && pieces.has(m.id)) { pieces.get(m.id).lunge = 0; if (m.gear) { spells.attack(m.gear, m.id, -near(m.owner)); } } }
+      for (const m of match.monsters) {
+        if (m.zone === moon && pieces.has(m.id)) {
+          pieces.get(m.id).lunge = 0;
+          for (const g of gearsOn(match, m)) { spells.attack(g.card, m.id, -near(m.owner)); }
+        }
+      }
     },
 
     /** One monster strikes at once, without leaning back first. */
@@ -666,10 +739,14 @@ export async function createScene() {
     /** 0 to 1 while speed lines should show. */
     finisherFreeze: () => (finisher && finisher.time > 0.5 && !finisher.burst ? Math.min(1, (finisher.time - 0.5) * 5) : 0),
 
-    /** Canvas position of a point above a monster's head, or of a moon. */
+    /** Canvas position of a point above a monster's head, a dock Gear, or a moon. */
     pieceOnScreen(id: number, up = 1.25): Point | null {
       const piece = standing(id);
       return piece ? view.worldToScreen(scratch.copyFrom(piece.node.position).add({ x: 0, y: piece.height * up, z: 0 }), screen) : null;
+    },
+    gearOnScreen(id: number, up = 0.36): Point | null {
+      const gp = gearPieces.get(id);
+      return gp ? view.worldToScreen(scratch.copyFrom(gp.node.position).add({ x: 0, y: up, z: 0 }), screen) : null;
     },
     moonOnScreen: (moon: number) => view.worldToScreen(scratch.set(MOON_X[moon], 0.1, 0), screen),
     pointOnScreen: (x: number, y: number, z: number) => view.worldToScreen(scratch.set(x, y, z), screen),
@@ -695,10 +772,19 @@ export async function createScene() {
       piece.node.position.set(ray.origin.x + ray.direction.x * t, 0.22, ray.origin.z + ray.direction.z * t);
     },
 
+    /** Holds an unattached Equipment under the pointer while dragging it onto an ally. */
+    holdGear(id: number, global: Point) {
+      const gp = gearPieces.get(id);
+      const ray = view.screenToRay(global);
+      if (!gp || ray.direction.y >= 0) { return; }
+      const t = (0.22 - ray.origin.y) / ray.direction.y;
+      gp.node.position.set(ray.origin.x + ray.direction.x * t, 0.22, ray.origin.z + ray.direction.z * t);
+    },
+
     /** The loading screen opens: the camera moves in. */
     arrive() { entering = true; },
 
-    update(dt: number, held: number | null) {
+    update(dt: number, held: number | null, heldGear: number | null = null) {
       time += dt;
       if (entering) { entrance = Math.max(0, entrance - dt / 1.8); }
       const ease = (speed: number) => 1 - Math.exp(-speed * dt);
@@ -714,6 +800,16 @@ export async function createScene() {
           piece.node.position.addScaledVector(piece.target.subtract(piece.node.position, scratch), ease(9));
         }
         animate(piece, slow, dt);
+      }
+      for (const [id, gp] of gearPieces) {
+        if (id !== heldGear) {
+          gp.node.position.addScaledVector(gp.target.subtract(gp.node.position, scratch), ease(9));
+        }
+        gp.born = Math.min(1, gp.born + dt * 3.5);
+        const pop = (gp.born < 1 ? 1 + Math.sin(gp.born * Math.PI) * 0.3 : 1) * (0.3 + 0.7 * gp.born);
+        gp.shape.scale.set(0.28 * pop, 0.28 * pop, 0.28 * pop);
+        gp.shape.position.y = 0.2 + Math.sin(time * 2.4 + gp.phase) * 0.022 * MOTION;
+        gp.shape.rotation.set(-0.22, gp.shape.rotation.y + dt * (gp.ready ? 1.15 : 0.45) * MOTION, 0);
       }
       for (let i = dying.length - 1; i >= 0; i--) {
         const piece = dying[i];
