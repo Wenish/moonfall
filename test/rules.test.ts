@@ -3,7 +3,7 @@ import { nextAction } from "../src/shared/bot.js";
 import { CARDS, CENTURIES, KEYWORDS, PLANET_IDS, TRIGGERS, abilitiesOf, effectText, explain, isDockGear, isEquipment, keywordsOn, type Keyword, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MAX, autoEnergy, buildDeck, starterDeck } from "../src/shared/collection.js";
 import { PLANET_PILE } from "../src/shared/constants.js";
-import { DOCK, act, activeSeat, clash, costOf, createMatch, dockGears, equipUsesOf, finishTurn, flippedOf, gearUsesOf, gearsOn, glowing, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
+import { DOCK, act, activeSeat, clash, costOf, createMatch, dockGears, equipUsesOf, finishTurn, flippedOf, gearUsesOf, gearsOn, glowing, leavePartner, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
 
 /** A match on seat 0's turn with plenty of energy and empty hands. */
 function table(): Match {
@@ -910,7 +910,7 @@ describe("rules", () => {
       match.sides[0].deck = ["cindra-m1", "cindra-m1"];
       Object.assign(match.sides[0], { lost: "cindra-m1", spent: "nocthra-goat", tricks: 1 });
       if (card.id === "nocthra-hat") { flipTo(match.sides[0], PLANET_PILE - 1); } // it flips the last one
-      if (showdown) { match.showdown = { moon: 0, focus: 0, priority: 0, passes: 0, opening: true, done: false, chain: card.id === "vitrix-narwhal" ? [{ id: 0, seat: 1, card: "nocthra-dim", monster: self, source: -1 }] : [] }; }
+      if (showdown) { match.showdown = { moon: 0, focus: 0, priority: 0, passes: 0, opening: true, done: false, passed: 0, chain: card.id === "vitrix-narwhal" ? [{ id: 0, seat: 1, card: "nocthra-dim", monster: self, source: -1 }] : [] }; }
       const uses = card.type === "gear" ? gearUsesOf(match, 0, match.gears[0]) : usesOf(match, 0, find(match, self));
       assert.ok(uses.length > 0, `${card.name} can't be used`);
       const before = JSON.stringify({ ...match, showdown: null });
@@ -1224,7 +1224,7 @@ describe("rules", () => {
     assert.strictEqual(costOf(match, 0, CARDS["vitrix-t2"]), 1, "Tide Beacon minimum cost is 1");
     const allyMoon = put(match, 0, "vitrix-m1", 0);
     put(match, 1, "nocthra-m6", 0);
-    match.showdown = { moon: 0, focus: 0, priority: 0, passes: 0, opening: false, done: false, chain: [] };
+    match.showdown = { moon: 0, focus: 0, priority: 0, passes: 0, opening: false, done: false, passed: 0, chain: [] };
     const handBefore = match.sides[0].hand.length;
     play(match, "vitrix-slip", { monster: allyMoon });
     assert.strictEqual(find(match, allyMoon).shielded, true, "Lunar Orrery shields weakest ally on that moon");
@@ -1264,6 +1264,114 @@ describe("rules", () => {
     assert.strictEqual(match.sides[0].energy, eBefore - 1 + 2, "Eclipse Censer nets +1 energy (costs 1, gains 2)");
     assert.strictEqual(match.sides[0].hand.length, hBefore + 1, "Eclipse Censer draws 1");
     assert.strictEqual(find(match, foeDock).bonus, -1, "Shadow Chime weakens strongest enemy when an ally falls");
+  });
+
+  it("lets both co-op players share focus and priority in showdowns, requiring both to pass", () => {
+    const base = createMatch([["cindra", "vitrix"], ["mosshara", "nocthra"]], [["cindra-m1", "cindra-m2"], ["mosshara-m1", "mosshara-m2"]], 0);
+    const partnerDeal = createMatch([["vitrix", "cindra"], ["mosshara", "nocthra"]], [["vitrix-m1", "vitrix-m2"], []], 0);
+    base.partner = partnerDeal.sides[0];
+    base.partner.hand = [];
+    base.partner.deck = ["vitrix-m1", "vitrix-m2"];
+    base.partner.pile = base.partner.pile.slice(6); // 6 flipped planets
+    base.partner.energy = 10;
+    base.sides[0].hand = [];
+    base.sides[0].deck = ["cindra-m1", "cindra-m2"];
+    base.sides[0].pile = base.sides[0].pile.slice(6);
+    base.sides[0].energy = 10;
+    base.sides[1].energy = 10;
+    base.sides[0].charms = ["spring"];
+    base.partner.charms = ["spring"];
+
+    const a1 = put(base, 0, "cindra-m2", DOCK);
+    const a2 = put(base, 0, "cindra-m1", DOCK);
+    const e1 = put(base, 1, "mosshara-m4", 0);
+    const leadWrap = base.nextId++;
+    base.sides[0].hand.push({ id: leadWrap, card: "vitrix-wrap" });
+    const partnerWrap = base.nextId++;
+    base.partner.hand.push({ id: partnerWrap, card: "vitrix-wrap" });
+    const partnerTank = base.nextId++;
+    base.partner.hand.push({ id: partnerTank, card: "cindra-tank" });
+
+    // Outside a showdown, partner (crew 1) cannot act while lead (crew 0) plays
+    assert.ok(whyNot(base, 0, { type: "play", card: partnerWrap, monster: a1 }, 1));
+
+    // Lead attacks -> starts showdown with shared focus/priority on seat 0
+    act(base, 0, { type: "move", monster: a1, to: 0 }, 0);
+    assert.ok(base.showdown && base.showdown.passed === 0 && base.showdown.opening);
+
+    // Partner cannot drag in extra attackers during opening, but lead can
+    assert.ok(whyNot(base, 0, { type: "move", monster: a2, to: 0 }, 1));
+    assert.strictEqual(whyNot(base, 0, { type: "move", monster: a2, to: 0 }, 0), null);
+
+    // Partner passes first: showdown stays on seat 0, opening stays true, partner cannot pass twice
+    act(base, 0, { type: "pass" }, 1);
+    assert.deepStrictEqual([base.showdown.priority, base.showdown.passed, base.showdown.opening], [0, 2, true]);
+    assert.strictEqual(whyNot(base, 0, { type: "pass" }, 1), "You already passed");
+
+    // Lead drags in another monster during opening -> resets passed so partner gets another look
+    act(base, 0, { type: "move", monster: a2, to: 0 }, 0);
+    assert.strictEqual(base.showdown.passed, 0);
+    assert.strictEqual(whyNot(base, 0, { type: "play", card: partnerWrap, monster: a1 }, 1), null);
+
+    // Partner plays Bubble Wrap from their own hand & energy; crew 1 is tagged on chain & event
+    const leadEnergyBefore = base.sides[0].energy, partnerEnergyBefore = base.partner.energy;
+    const partnerDeckBefore = base.partner.deck.length, leadHandBefore = base.sides[0].hand.length;
+    const playEvents = act(base, 0, { type: "play", card: partnerWrap, monster: a1 }, 1);
+    assert.strictEqual(playEvents.find((e) => e.type === "play")?.crew, 1);
+    assert.strictEqual(base.lead, 0, "lead does not change during showdown");
+    assert.strictEqual(base.sides[0].energy, leadEnergyBefore, "lead energy untouched");
+    assert.strictEqual(base.partner.energy, partnerEnergyBefore - CARDS["vitrix-wrap"].cost, "partner paid");
+    assert.strictEqual(base.showdown.chain.at(-1)?.crew, 1);
+    assert.strictEqual(base.showdown.priority, 1);
+    assert.strictEqual(base.showdown.passed, 0);
+    // Once-per-turn Clock Spring charm fired and synced back to lead via SHARED
+    assert.ok(base.sides[0].fired.includes("spring"));
+
+    // Bot simulating nextAction during co-op showdown must not loop or mutate live partner
+    const partnerSnapshot = JSON.stringify(base.partner);
+    nextAction(base, 1);
+    assert.strictEqual(JSON.stringify(base.partner), partnerSnapshot, "bot simulation does not mutate live partner");
+
+    // Enemy passes -> partner's Bubble Wrap resolves and draws into PARTNER's hand, not lead's
+    const resolveEvents = act(base, 1, { type: "pass" });
+    assert.strictEqual(resolveEvents.find((e) => e.type === "resolve")?.crew, 1);
+    assert.strictEqual(find(base, a1).shielded, true);
+    assert.strictEqual(base.sides[0].hand.length, leadHandBefore, "lead did not draw");
+    assert.strictEqual(base.partner.deck.length, partnerDeckBefore - 1, "partner drew from partner deck");
+    assert.strictEqual(base.showdown.priority, 1, "focus moved to enemy after chain emptied");
+
+    // Enemy passes focus back to seat 0 -> now BOTH must pass to clash, or either can play
+    act(base, 1, { type: "pass" });
+    assert.deepStrictEqual([base.showdown.priority, base.showdown.passes, base.showdown.passed], [0, 1, 0]);
+
+    // Partner plays Empty the Tank -> spends partner's remaining energy (up to 5) on resolution
+    const partnerEnergyPreTank = base.partner.energy;
+    act(base, 0, { type: "play", card: partnerTank, monster: e1 }, 1);
+    act(base, 1, { type: "pass" }); // resolves partner's Empty the Tank
+    assert.strictEqual(base.partner.energy, Math.max(0, partnerEnergyPreTank - 1 - 5), "partner paid Empty the Tank");
+    assert.strictEqual(base.sides[0].energy, leadEnergyBefore, "lead energy still untouched");
+    // If enemy died, showdown ended cleanly; otherwise verify both-pass clash and leavePartner reset
+    if (base.showdown) {
+      act(base, 1, { type: "pass" });
+      act(base, 0, { type: "pass" }, 0);
+      assert.strictEqual(base.showdown.passed, 1);
+      // Partner leaves mid-showdown -> passed resets so remaining solo player isn't stuck
+      leavePartner(base, 1);
+      assert.strictEqual(base.partner, null);
+      assert.strictEqual(base.showdown.passed, 0);
+      act(base, 0, { type: "pass" });
+      assert.strictEqual(base.showdown.done, true);
+      clash(base, 0);
+    }
+
+    // Start next turn resets partner.tricks/echo/fired as well
+    const coop2 = createMatch([["cindra", "vitrix"], ["mosshara", "nocthra"]], [[], []], 0);
+    coop2.partner = createMatch([["vitrix", "cindra"], ["mosshara", "nocthra"]], [[], []], 0).sides[0];
+    coop2.partner.tricks = 3;
+    coop2.partner.echo = true;
+    coop2.partner.fired = ["spring"];
+    startTurn(coop2);
+    assert.deepStrictEqual([coop2.partner.tricks, coop2.partner.echo, coop2.partner.fired], [0, false, []]);
   });
 
   it("always ends when two bots play", () => {

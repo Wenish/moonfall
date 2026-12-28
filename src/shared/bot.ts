@@ -16,10 +16,13 @@ function copy(match: Match, seat: number): Match {
       ...side, deck: side.deck.map(() => UNKNOWN), looks: {},
       hand: i === seat ? [...side.hand] : [], looking: i === seat ? [...side.looking] : [],
     })),
+    partner: match.partner && {
+      ...match.partner, deck: match.partner.deck.map(() => UNKNOWN), looks: {}, hand: [], looking: [],
+    },
     moons: match.moons.map((moon) => ({ ...moon })),
     monsters: match.monsters.map((m) => ({ ...m })),
     gears: match.gears.map((g) => ({ ...g })),
-    showdown: match.showdown && { ...match.showdown, chain: [...match.showdown.chain] },
+    showdown: match.showdown && { ...match.showdown, chain: match.showdown.chain.map((item) => ({ ...item })) },
   };
 }
 

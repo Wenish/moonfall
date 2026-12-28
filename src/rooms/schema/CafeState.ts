@@ -55,6 +55,8 @@ export const ChainState = schema({
   /** Which Gear uses it, when it's a Gear Action. -1 otherwise. */
   gear: t.int32().default(-1),
   look: t.string().default(""),
+  /** Co-op crew member (0 or 1) for seat 0, or -1 outside co-op. */
+  crew: t.int8().default(-1),
 }, "ChainState");
 export type ChainState = SchemaType<typeof ChainState>;
 
@@ -82,6 +84,8 @@ export const ShowdownState = schema({
   passes: t.uint8().default(0),
   opening: t.boolean().default(false),
   done: t.boolean().default(false),
+  /** Bit per co-op crew member who passed on seat 0's current window. */
+  passed: t.uint8().default(0),
   chain: t.array(ChainState),
 }, "ShowdownState");
 export type ShowdownState = SchemaType<typeof ShowdownState>;

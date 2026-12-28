@@ -101,8 +101,16 @@ export class NightRoom extends CafeRoom {
   }
 
   private whoIs(client: Client) { return this.travellers.findIndex(({ id }) => id === client.sessionId); }
-  /** Only who's playing right now can act. */
-  protected seatFor(client: Client) { const who = this.whoIs(client); return who !== -1 && who === (this.match?.lead ?? 0) ? 0 : -1; }
+  /** Outside showdowns only who's playing right now can act; in showdowns both share seat 0. */
+  protected seatFor(client: Client) {
+    const who = this.whoIs(client);
+    if (who === -1) { return -1; }
+    return this.match?.showdown || who === (this.match?.lead ?? 0) ? 0 : -1;
+  }
+  protected crewFor(client: Client) {
+    const who = this.whoIs(client);
+    return who !== -1 && this.match?.partner ? who : undefined;
+  }
 
   onDrop(client: Client) {
     const one = this.travellers[this.whoIs(client)];

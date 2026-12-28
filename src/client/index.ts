@@ -1295,11 +1295,16 @@ async function main() {
   // ---------------------------------------------------------------- state
 
   const nameOf = (seat: number) => room.state.sides[seat].name;
-  /** For two in The Long Night: the other one plays, and what's at the bottom of the screen waits for its turn. */
-  const waits = () => !watching && !!room?.state.night && !!room.state.partner.name && (night.view()?.seat ?? 0) !== room.state.lead;
-  const canAct = () => !watching && !waits() && !night.isOpen() && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat;
+  const inPair = () => !!room?.state.night && !!room.state.partner.name;
+  const myCrew = () => night.view()?.seat ?? 0;
+  /** For two in The Long Night: the other one plays the main turn, and what's at the bottom of the screen is still your own hand and energy. */
+  const waits = () => !watching && inPair() && myCrew() !== room.state.lead;
+  const hasPassed = () => !watching && inPair() && !!match?.showdown && activeSeat(match) === seat && (match.showdown.passed & (1 << myCrew())) !== 0;
+  const partnerPassed = () => !watching && inPair() && !!match?.showdown && activeSeat(match) === seat && (match.showdown.passed & (1 << (1 - myCrew()))) !== 0;
+  const canAct = () => !watching && !night.isOpen() && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat
+    && (match.showdown ? !match.showdown.done && !hasPassed() : !waits());
 
-  const movable = (m: Monster) => canAct() && m.owner === seat
+  const movable = (m: Monster) => canAct() && !waits() && m.owner === seat
     && [DOCK, 0, 1].some((to) => whyNot(match, seat, { type: "move", monster: m.id, to }) === null);
 
   /** Stacked Coffee is waiting for a pick: nothing else can be done. */
@@ -1366,8 +1371,13 @@ async function main() {
       if (state.phase === "over" && lastPhase) { audio.play(watching || match.winner === seat ? "victory" : "defeat"); }
       if (state.phase !== "playing") { drag = null; press = null; if (touch) { hovered = {}; } }
     }
+    if (!canAct()) { pendingCards.clear(); }
     scene.sync(match, seat, movable, dockGearReady);
-    showdownPanel.show(state.phase === "finisher" || state.phase === "over" ? null : match.showdown, seat, watching || waits() ? nameOf(seat) : "You", nameOf(1 - seat));
+    const pair = pairInfo();
+    const passedBy = pair && match.showdown && match.showdown.priority === seat && match.showdown.passed
+      ? watching ? night.view()?.names[match.showdown.passed === 2 ? 1 : 0] ?? "" : hasPassed() ? "You" : pair.name
+      : "";
+    showdownPanel.show(state.phase === "finisher" || state.phase === "over" ? null : match.showdown, seat, pair ? (watching ? pair.both : "You two") : watching ? nameOf(seat) : "You", nameOf(1 - seat), passedBy);
     if (state.phase === "finisher" && lastPhase !== "finisher") { scene.startFinisher(match); }
     lastPhase = state.phase;
     lastTurn = state.turn;
@@ -1405,7 +1415,7 @@ async function main() {
   function pairInfo() {
     const { state } = room, waiting = waits(), other = waiting ? state.sides[0] : state.partner;
     if (!state.night || !state.partner.name) { return null; }
-    return { name: other.name, both: night.view()?.names.join(" & ") ?? "", waits: waiting, cards: other.hand, energy: other.energy, planets: other.energies.length - other.pile.length, connected: other.connected };
+    return { name: other.name, both: night.view()?.names.join(" & ") ?? "", waits: waiting, iPassed: hasPassed(), partnerPassed: partnerPassed(), cards: other.hand, energy: other.energy, planets: other.energies.length - other.pile.length, connected: other.connected };
   }
 
   const usesOfMonster = (m: Monster) => [...usesOf(match, seat, m), ...gearsOn(match, m).flatMap((g) => gearUsesOf(match, seat, g))];
@@ -1486,13 +1496,15 @@ async function main() {
   /** One short line about what to do next. */
   function advise({ cards, moves, uses }: { cards: boolean; moves: boolean; uses: boolean }): string {
     if (watching) { return room.state.phase === "playing" ? `${nameOf(activeSeat(match))}'s move` : ""; }
+    if (hasPassed()) { return `Waiting for ${pairInfo()?.name ?? "your partner"} to pass`; }
     if (waits() && room.state.phase === "playing" && !match.showdown) { return match.turn === seat ? "You're next, after the enemy" : "It's your turn next"; }
     if (!canAct() || choosing()) { return ""; }
     if (acting?.aiming) { return acting.row?.kind === "equip" ? "Pick one of your monsters to equip" : "Pick a target for the Action"; }
     if (match.showdown) {
-      if (moves) { return "Drag in more monsters, or pass"; }
-      if (uses) { return cards ? "Play a Showdown Trick, use an Action, or pass" : "Click a monster or Gear for its Action, or pass"; }
-      return cards ? "Play a Showdown Trick, or pass" : "No Trick to play. Pass";
+      const note = partnerPassed() ? `${pairInfo()?.name ?? "Partner"} passed. ` : "";
+      if (moves) { return `${note}Drag in more monsters, or pass`; }
+      if (uses) { return `${note}${cards ? "Play a Showdown Trick, use an Action, or pass" : "Click a monster or Gear for its Action, or pass"}`; }
+      return cards ? `${note}Play a Showdown Trick, or pass` : note ? `${note}Pass to continue` : "No Trick to play. Pass";
     }
     if (moves) { return "Drag a glowing monster to a moon"; }
     if (cards) { return "Drag a card onto the table"; }
@@ -1729,7 +1741,8 @@ async function main() {
   /** Shows the enemy's cards behind these events: what they played, and monsters whose effect went off. */
   function showCauses(events: GameEvent[]) {
     if (!match) { return; }
-    const theirs = (who: number) => who !== seat || watching || waits();
+    const actorName = (who: number, crew?: number) => who === 0 && inPair() ? (crew === undefined || crew === room.state.lead ? nameOf(0) : room.state.partner.name) : nameOf(who);
+    const theirs = (who: number, crew?: number) => who !== seat || watching || (inPair() ? (crew !== undefined ? crew !== myCrew() : waits()) : false);
     const show = (event: { seat: number; card: string; look?: string; monster?: number; moon?: number }, caption: string) => {
       const { monster, moon } = event;
       const spot: Spot | null = monster === undefined && moon === undefined ? null
@@ -1746,16 +1759,16 @@ async function main() {
     }
     // last, so it's in front of the monsters that reacted to it
     for (const event of events) {
-      if (event.type === "resolve" && theirs(event.seat)) {
+      if (event.type === "resolve" && theirs(event.seat, event.crew)) {
         const action = event.source !== -1 || (event.gear ?? -1) !== -1;
         const monster = event.monster ?? (event.source !== -1 ? event.source : undefined);
-        show(action ? { ...event, monster } : event, event.fizzled ? "Lost its target" : `${nameOf(event.seat)}'s ${action ? "Action" : "Trick"}`);
-      } else if (event.type === "activate" && theirs(event.seat) && !event.waits) {
-        show({ ...event, monster: event.target ?? event.monster }, `${nameOf(event.seat)}'s Action`);
+        show(action ? { ...event, monster } : event, event.fizzled ? "Lost its target" : `${actorName(event.seat, event.crew)}'s ${action ? "Action" : "Trick"}`);
+      } else if (event.type === "activate" && theirs(event.seat, event.crew) && !event.waits) {
+        show({ ...event, monster: event.target ?? event.monster }, `${actorName(event.seat, event.crew)}'s Action`);
       } else if (event.type === "equip" && theirs(event.seat)) {
         show(event, `${nameOf(event.seat)} equips`);
-      } else if (event.type === "play" && theirs(event.seat) && !match.showdown) { // the chain shows the others
-        show(event, `${nameOf(event.seat)} plays`);
+      } else if (event.type === "play" && theirs(event.seat, event.crew) && !match.showdown) { // the chain shows the others
+        show(event, `${actorName(event.seat, event.crew)} plays`);
       }
     }
   }
@@ -2024,7 +2037,8 @@ async function main() {
     } else if (hovered.monster !== undefined) {
       const m = match.monsters.find((m) => m.id === hovered.monster);
       if (!m || m.owner !== seat) { return; }
-      const reason = whyNot(match, seat, { type: "move", monster: m.id, to: match.showdown?.moon ?? (m.zone === DOCK ? 0 : DOCK) });
+      const reason = waits() && match.showdown?.opening ? "Only the attacker can add monsters"
+        : whyNot(match, seat, { type: "move", monster: m.id, to: match.showdown?.moon ?? (m.zone === DOCK ? 0 : DOCK) });
       // a full left moon is no reason to refuse picking the monster up
       if (reason && (!canAct() || match.showdown || movesLeft(match, m) === 0)) {
         if (!acts(m)) { refuse(reason); } // a click opens its Actions, which say what's possible
@@ -2037,7 +2051,9 @@ async function main() {
       if (canAct() && equipUsesOf(match, seat, g).length > 0) { drag = { kind: "gear", id: g.id }; }
     }
   }
-  const waitReason = () => waits() ? (match.turn === seat ? `It's ${nameOf(seat)}'s turn` : "Wait for your turn") : !match.showdown ? "Wait for your turn" : match.showdown.done ? "The clash is starting" : "Wait for them to respond or pass";
+  const waitReason = () => match?.showdown
+    ? (match.showdown.done ? "The clash is starting" : hasPassed() ? `Waiting for ${pairInfo()?.name ?? "your partner"} to pass` : "Wait for them to respond or pass")
+    : waits() ? (match.turn === seat ? `It's ${nameOf(seat)}'s turn` : "Wait for your turn") : "Wait for your turn";
   const drop = () => {
     if (!drag || !match) { return; }
     const dropped = drag;

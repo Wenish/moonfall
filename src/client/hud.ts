@@ -30,7 +30,7 @@ export interface Seating {
   /** In The Long Night: the most Light there can be. What the enemy scores is taken from it. */
   night: { most: number } | null;
   /** In The Long Night for two: the other one, who plays while you wait. `both` are their names. */
-  pair: { name: string; both: string; waits: boolean; cards: number; energy: number; planets: number; connected: boolean } | null;
+  pair: { name: string; both: string; waits: boolean; iPassed: boolean; partnerPassed: boolean; cards: number; energy: number; planets: number; connected: boolean } | null;
 }
 
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -112,7 +112,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   /** The points that win, for you and them. */
   let goals = [WIN_SCORE, WIN_SCORE], night: Seating["night"] = null, dark = 0;
   tooltip.attach(endTurn, () => watching ? { title: "Stop watching (Escape)", text: "Back to the café. The match goes on without you." } : inShowdown
-    ? { title: "Pass (Space)", text: "Do nothing more for now. If they pass too, the next Trick happens, or the monsters clash when none is waiting." }
+    ? { title: "Pass (Space)", text: inPair ? "Do nothing more for now. Both of you pass to hand focus or priority over, or to resolve the next Trick or clash." : "Do nothing more for now. If they pass too, the next Trick happens, or the monsters clash when none is waiting." }
     : { title: "End turn (Space)", text: "You capture every moon you stand on. Energy you kept can pay for Tricks in showdowns on their turn." });
 
   // --- energy, bottom left ---
@@ -231,8 +231,8 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       const mine = match.sides[seat];
       const them = match.sides[1 - seat];
       const { pair } = info;
-      const myTurn = activeSeat(match) === seat && info.phase === "playing" && !pair?.waits;
       const { showdown } = match;
+      const myTurn = activeSeat(match) === seat && info.phase === "playing" && (showdown ? !pair?.iPassed : !pair?.waits);
       inShowdown = showdown !== null;
       const over = info.phase === "finisher" || info.phase === "over";
 
@@ -273,7 +273,7 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       leave.visible = !watching && !info.lesson; // the coach has a button for it
       help.x = leave.x + (leave.visible ? -52 : 48);
       if (watching) { endTurn.set("Stop watching"); } else { endTurn.set(info.choosing ? "Pick a card" : info.phase === "resolving" ? "Resolving…"
-        : showdown ? (!myTurn ? "Waiting…" : info.lesson ? "Pass" : showdown.chain.length > 0 ? "Pass priority" : "Pass focus")
+        : showdown ? (pair?.iPassed ? `Waiting for ${pair.name}…` : !myTurn ? "Waiting…" : info.lesson ? "Pass" : showdown.chain.length > 0 ? "Pass priority" : "Pass focus")
         : myTurn ? "End turn" : pair?.waits && match.turn === seat ? `${pair.name}'s turn` : "Their turn", myTurn && !info.choosing); }
       const running = info.phase === "playing";
       urgent = running && info.timed && info.seconds < ALARM_SECONDS;

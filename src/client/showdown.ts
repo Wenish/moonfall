@@ -25,9 +25,12 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
     root.addChild(key, value);
     return { key, value };
   });
+  const note = label("", 14, { fontWeight: "700", fill: COLORS.teal });
+  note.position.set(16, 92);
+  note.visible = false;
   const cards = new Container();
   root.addChildAt(back, 0);
-  root.addChild(title, cards);
+  root.addChild(title, note, cards);
   tooltip.attach(root, () => ({
     title: "Showdown",
     text: "Focus: you may play a Showdown Trick, or pass. Passing hands focus over.\nPriority: once a Trick is played, the other player may respond first. When both pass, the front Trick happens, then the next.\nWhen both pass with no Tricks waiting, the monsters clash.",
@@ -38,19 +41,28 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
     root,
     /** Its lower edge, 0 while it's hidden. */
     bottom: () => root.visible ? root.y + height : 0,
-    show(showdown: Showdown | null, seat: number, me: string, opponent: string) {
+    show(showdown: Showdown | null, seat: number, me: string, opponent: string, passedBy = "") {
       root.visible = showdown !== null;
       if (!showdown) { return; }
       const { chain, focus, priority } = showdown;
-      const key = [chain.map((item) => item.id).join(), focus, priority, seat, me, opponent].join("/");
+      const key = [chain.map((item) => item.id).join(), focus, priority, seat, me, opponent, passedBy].join("/");
       if (key === drawn) { return; }
       drawn = key;
       [focus, priority].forEach((who, i) => {
-        rows[i].value.text = who === seat ? me : opponent;
-        rows[i].value.style.fill = sideColor(who === seat);
+        const { value } = rows[i];
+        value.text = who === seat ? me : opponent;
+        value.style.fill = sideColor(who === seat);
+        value.scale.set(1);
+        value.scale.set(Math.min(1, (WIDTH - 106) / Math.max(1, value.width)));
       });
+      note.visible = passedBy !== "";
+      if (passedBy) {
+        note.text = `${passedBy} passed`;
+        note.scale.set(1);
+        note.scale.set(Math.min(1, (WIDTH - 32) / Math.max(1, note.width)));
+      }
       for (const node of cards.removeChildren()) { node.destroy({ children: true }); }
-      const top = 102;
+      const top = passedBy ? 118 : 102;
       chain.forEach((item, i) => {
         const card = new Container({ scale: SCALE, x: (WIDTH - CARD_WIDTH * SCALE) / 2, y: top + i * STEP });
         const copy = readLook(item.look), face = art.view(item.card, copy);
@@ -67,7 +79,7 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
         }
         cards.addChild(card);
       });
-      height = chain.length === 0 ? 100 : top + (chain.length - 1) * STEP + CARD_HEIGHT * SCALE + 16;
+      height = chain.length === 0 ? (passedBy ? 118 : 100) : top + (chain.length - 1) * STEP + CARD_HEIGHT * SCALE + 16;
       frame(back.clear(), 0, 0, WIDTH, height, 24, { line: COLORS.lamp });
     },
   };
