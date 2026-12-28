@@ -290,6 +290,7 @@ async function main() {
     go: goNight,
     seek: (start) => floor?.send("nightSeek", start ?? { stop: true }),
     join: (partner, start) => goNight({ ...start, partner } as NightOrder, "nightJoin"),
+    together: (wait) => floor?.send("nightTogether", wait ? {} : { stop: true }),
     watch: (id) => follow("nightWatch", { id }),
     giveUp: (which) => floor?.send("nightOver", { [which]: true }),
     remember: (choice) => { regular.night = choice; saveRegular(regular); },
@@ -811,12 +812,12 @@ async function main() {
       }
     });
     // someone wants to come along into The Long Night
-    joined.onMessage("nightSeat", async ({ reservation }: { reservation: any }) => {
+    joined.onMessage("nightSeat", async ({ reservation, text }: { reservation: any; text?: string }) => {
       if (!current() || room || connecting || riding) { return void joined.send("stand"); }
       connecting = true;
       const own = ++ticket;
       closeAll();
-      say("You have a partner!", COLORS.teal);
+      say(text ?? "You have a partner!", COLORS.teal);
       menu.showWaiting("Through the airlock…", "");
       try {
         const match = await client.consumeSeatReservation<CafeState>(reservation);
@@ -827,6 +828,9 @@ async function main() {
         console.warn(e);
         if (own === ticket && connecting) { turnedAway("The airlock is stuck. Try again"); }
       }
+    });
+    joined.onMessage("nightPartner", ({ name }: { name: string }) => {
+      if (current() && !room && !connecting) { say(`${name} waits at the airlock to go on with your run`, COLORS.teal); }
     });
     joined.onMessage("refused", (refusal: { ticket: number; reason: string }) => {
       if (refusal.ticket === ticket && connecting) { turnedAway(refusal.reason); }

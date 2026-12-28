@@ -145,7 +145,7 @@ export class NightRoom extends CafeRoom {
       this.publish([]);
     }
     this.nameThem();
-    if (!this.run.over) { this.store(); }
+    if (!this.run.over && (this.won.length || this.unsaved)) { this.store(); }
     this.showRun();
   }
 
@@ -236,7 +236,10 @@ export class NightRoom extends CafeRoom {
         }
       } catch (e) {
         this.won.unshift(...won);
-        if (e instanceof GoesOnElsewhere) { return this.sendAway(this.travellers.find(({ player }) => player === e.player)); }
+        if (e instanceof GoesOnElsewhere) {
+          if (this.travellers.length > 1) { this.unsaved = true; }
+          return this.sendAway(this.travellers.find(({ player }) => player === e.player));
+        }
         console.error("night:", whatFailed(e));
         this.unsaved = true;
         this.clock.setTimeout(() => { if (this.unsaved) { this.store(); } }, SAVE_AGAIN_MS);

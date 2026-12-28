@@ -4,14 +4,14 @@ import type { CafeRoom } from "./CafeRoom.js";
 import { FloorRoom, isNumber } from "./FloorRoom.js";
 import { nights, type NightRoom } from "./NightRoom.js";
 import { LitterState, NightState, SeekerState, createLobbyState, type GuestState, type LobbyState } from "./schema/LobbyState.js";
-import { boardOf, giveUp, loadNight, mayPair, planetToday, startNight, startPair, today, type Start } from "../nights.js";
+import { boardOf, giveUp, loadNight, loadPair, mayPair, planetToday, reopenPair, startNight, startPair, today, type Start } from "../nights.js";
 import { playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { opened, restock, stock } from "../shop.js";
 import { CARDS } from "../shared/cards.js";
-import { PAIR, type NightNews, type Run } from "../shared/night.js";
+import { PAIR, type Going, type NightNews, type Run } from "../shared/night.js";
 import { whatFailed } from "../storage.js";
 import { CAFE_LIFT, CAFE_PLACE, COFFEE, COFFEE_TIMES, CUP_IN_HAND, GUEST_NAMES, LITTER, LITTER_SECONDS, LOBBY_CLIENTS, REACH, ROBOT, SIPS, SIP_SECONDS, SPOUTS, TABLES, atBin, chairSpot, clearSpot, distance, isBrewing, step, type Drink, type Walker } from "../shared/lobby.js";
 
@@ -36,6 +36,8 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
   private robot: Walker = { x: ROBOT.x, z: ROBOT.z, dx: 0, dz: 0, goal: null };
   /** What each who looks for a partner for The Long Night wants to set out with, by session id. */
   private seekers = new Map<string, Start>();
+  /** Guests waiting at the airlock to continue a saved run for two with their partner, by session id. Never in the state. */
+  private reunions = new Map<string, { player: string; partner: string; pairId: string }>();
   /** Seconds the robot still chews. */
   private chewing = 0;
 
@@ -59,15 +61,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
       });
     },
     /** What the airlock shows: their runs that aren't over, today's planet and its board. Answers "night". */
-    night: (client: Client) => {
-      this.inTurn(client, async () => {
-        const player = this.players.get(client.sessionId), day = today();
-        if (!player) { return; }
-        const [run, daily, two, planet, board] = await Promise.all([loadNight(player, ""), loadNight(player, day), loadNight(player, PAIR), planetToday(), boardOf(day, player)]);
-        const tell = (going: Run | null) => going && { level: going.level, stop: going.stop, light: going.light, most: going.most, planets: going.crew[0].planets, charms: going.charms.length };
-        client.send("night", { run: tell(run), daily: tell(daily), two: tell(two), day, planet, board } satisfies NightNews);
-      });
-    },
+    night: (client: Client) => { this.sendNight(client); },
     /** Goes through the airlock: begins a run, see `Start` in `src/nights.ts`, or with `goOn` returns to the one they're on. Answers like "sit". */
     nightGo: (client: Client, data: any) => {
       this.enqueue(client, async () => {
@@ -85,6 +79,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
           }
           // they can have left while the database answered
           if (!this.state.guests.has(client.sessionId)) { return; }
+          if (day === PAIR) { this.dropPairReunions(player); }
           this.putAway(client.sessionId, guest);
           guest.away = true;
           client.send("seat", { ticket, reservation: await matchMaker.create("night", { name: guest.name, player, day }) });
@@ -122,7 +117,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
         this.stopSeeking(partner);
         this.stopSeeking(sessionId);
         try {
-          const { run, savers, reason, who } = await startPair([host, player], [start, { planet, card, copy }]);
+          const { run, savers, reason, who } = await startPair([host, player], [start, { planet, card, copy }], [other.name, guest.name]);
           if (!run) { return no(who ? reason : "They can't set out right now"); }
           const { roomId } = await matchMaker.createRoom("night", {}), room = matchMaker.getLocalRoomById(roomId) as unknown as NightRoom;
           room.expect({ run, savers, names: [other.name, guest.name] });
@@ -138,6 +133,85 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
           console.error("night:", whatFailed(e));
           this.stand(sessionId);
           no("The airlock is stuck. Try again");
+        }
+      });
+    },
+    /** Waits at the airlock to continue a saved run for two with the same partner, or sets out right away if they're already waiting. */
+    nightTogether: (client: Client, data: any) => {
+      this.enqueue(client, async () => {
+        const { sessionId } = client, guest = this.state.guests.get(sessionId), player = this.players.get(sessionId);
+        if (!guest || !player) { return; }
+        if (data?.stop === true) {
+          this.stopReunion(sessionId);
+          this.sendNight(client);
+          return;
+        }
+        if (guest.table !== -1 || guest.away) { return; }
+        if (isBrewing(guest.coffee)) { client.send("denied", "Your coffee is almost ready"); return; }
+        const pair = await loadPair(player);
+        if (this.players.get(sessionId) !== player || !this.state.guests.has(sessionId)) { return; }
+        if (!pair?.together) {
+          this.stopReunion(sessionId);
+          this.sendNight(client);
+          client.send("denied", "That run can't be continued together anymore");
+          return;
+        }
+        const { pairId, mates, partner } = pair.together;
+        const waiting = this.reunionFor(partner, pairId);
+        if (waiting) {
+          const [otherId] = waiting, other = this.state.guests.get(otherId), theirs = this.clients.getById(otherId);
+          if (!other || !theirs || other.away || other.table !== -1 || otherId === sessionId) {
+            this.stopReunion(otherId, false);
+          } else if (isBrewing(other.coffee)) {
+            client.send("denied", `${other.name}'s coffee is almost ready`);
+            return;
+          } else {
+            // nobody else can start this while the room is made
+            this.stopReunion(otherId, false);
+            this.stopReunion(sessionId, false);
+            this.stopSeeking(otherId);
+            this.stopSeeking(sessionId);
+            const names: [string, string] = mates[0] === player ? [guest.name, other.name] : [other.name, guest.name];
+            try {
+              const reopened = await reopenPair(mates, pairId, names);
+              if (!reopened) {
+                this.sendNight(client);
+                this.refreshPlayerNight(partner);
+                client.send("denied", "That run can't be continued together anymore");
+                return;
+              }
+              const { roomId } = await matchMaker.createRoom("night", {}), room = matchMaker.getLocalRoomById(roomId) as unknown as NightRoom;
+              room.expect({ run: reopened.run, savers: reopened.savers, names });
+              const [listing] = await matchMaker.query({ roomId });
+              const seats = mates[0] === player
+                ? [[client, sessionId, player], [theirs, otherId, partner]] as const
+                : [[theirs, otherId, partner], [client, sessionId, player]] as const;
+              for (const [each, id, who] of seats) {
+                const one = this.state.guests.get(id);
+                if (!one) { continue; }
+                this.putAway(id, one);
+                one.away = true;
+                each.send("nightSeat", { reservation: await matchMaker.reserveSeatFor(listing, { player: who }), text: "Back into the night!" });
+              }
+              return;
+            } catch (e) {
+              console.error("night:", whatFailed(e));
+              this.stand(sessionId);
+              this.stand(otherId);
+              client.send("denied", "The airlock is stuck. Try again");
+              return;
+            }
+          }
+        }
+        // wait for the partner to come along
+        for (const [id, entry] of [...this.reunions.entries()]) { if (entry.player === player) { this.reunions.delete(id); } }
+        this.reunions.set(sessionId, { player, partner, pairId });
+        this.sendNight(client);
+        for (const id of this.sessionsOf(partner)) {
+          const otherClient = this.clients.getById(id), otherGuest = this.state.guests.get(id);
+          if (!otherClient || !otherGuest) { continue; }
+          if (!otherGuest.away) { otherClient.send("nightPartner", { name: guest.name }); }
+          this.sendNight(otherClient);
         }
       });
     },
@@ -159,10 +233,10 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     /** Ends the run they're on, or with `daily` that of today. Answers "night" once it's done. */
     nightOver: (client: Client, data: any) => {
       this.inTurn(client, async () => {
-        const player = this.players.get(client.sessionId), name = this.state.guests.get(client.sessionId)?.name ?? "";
-        if (player) { await giveUp(player, slotIn(data), name); }
+        const player = this.players.get(client.sessionId), name = this.state.guests.get(client.sessionId)?.name ?? "", slot = slotIn(data);
+        if (player && await giveUp(player, slot, name) && slot === PAIR) { this.dropPairReunions(player); }
       });
-      this.messages.night(client);
+      this.sendNight(client);
     },
     /** A free coffee from the machine, an espresso unless `drink` is "cappuccino". They stand there until the cup is in their hand. */
     coffee: (client: Client, data: any) => {
@@ -328,11 +402,26 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     const player = await playerOf(options?.key);
     const guest = await this.welcome(client, player, options, options?.lift ? { x: CAFE_LIFT.x + 0.2 + Math.random() * 0.4, z: CAFE_LIFT.z + Math.random() * 0.6 - 0.3 } : { x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4 });
     if (typeof options?.match === "string") { this.returnToTable(client.sessionId, guest, options.match, player); }
+    if (!guest.away) { this.notifyWaitingPartner(client.sessionId, player); }
   }
 
   onLeave(client: Client) {
+    this.stopSeeking(client.sessionId);
+    this.stopReunion(client.sessionId);
     super.onLeave(client);
     this.cups.delete(client.sessionId);
+  }
+
+  protected putAway(sessionId: string, guest: GuestState) {
+    super.putAway(sessionId, guest);
+    this.stopSeeking(sessionId);
+    this.stopReunion(sessionId);
+  }
+
+  protected isNow(sessionId: string, player: string) {
+    this.stopSeeking(sessionId);
+    this.stopReunion(sessionId);
+    this.notifyWaitingPartner(sessionId, player);
   }
 
   /** What the cashier has, which guests of other floors change too. */
@@ -346,12 +435,86 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
     this.state.seekers.delete(sessionId);
   }
 
+  private sessionsOf(player: string) {
+    return [...this.players.entries()].filter(([, id]) => id === player).map(([sessionId]) => sessionId);
+  }
+
+  private reunionFor(player: string, pairId: string) {
+    for (const [id, entry] of this.reunions) {
+      const guest = this.state.guests.get(id);
+      if (entry.player === player && entry.pairId === pairId && this.players.get(id) === player && guest && !guest.away && guest.table === -1) { return [id, entry] as const; }
+    }
+    return null;
+  }
+
+  private partnerWaiting(player: string) {
+    for (const [id, entry] of this.reunions) {
+      const guest = this.state.guests.get(id);
+      if (entry.partner === player && this.players.get(id) === entry.player && guest && !guest.away && guest.table === -1) { return [id, entry] as const; }
+    }
+    return null;
+  }
+
+  private notifyWaitingPartner(sessionId: string, player: string) {
+    const waiting = this.partnerWaiting(player);
+    if (!waiting) { return; }
+    const [otherId] = waiting, name = this.state.guests.get(otherId)?.name;
+    if (name) { this.clients.getById(sessionId)?.send("nightPartner", { name }); }
+  }
+
+  private stopReunion(sessionId: string, notify = true) {
+    const entry = this.reunions.get(sessionId);
+    if (!entry) { return; }
+    this.reunions.delete(sessionId);
+    if (notify) { this.refreshPlayerNight(entry.partner); }
+  }
+
+  private dropPairReunions(player: string) {
+    const partners = new Set<string>();
+    for (const [id, entry] of [...this.reunions.entries()]) {
+      if (entry.player === player || entry.partner === player) {
+        this.reunions.delete(id);
+        partners.add(entry.player === player ? entry.partner : entry.player);
+      }
+    }
+    for (const other of partners) { this.refreshPlayerNight(other); }
+  }
+
+  private refreshPlayerNight(player: string) {
+    for (const id of this.sessionsOf(player)) {
+      const client = this.clients.getById(id);
+      if (client) { this.sendNight(client); }
+    }
+  }
+
+  private sendNight(client: Client) {
+    this.inTurn(client, async () => {
+      const player = this.players.get(client.sessionId), day = today();
+      if (!player) { return; }
+      const [run, daily, pair, planet, board] = await Promise.all([loadNight(player, ""), loadNight(player, day), loadPair(player), planetToday(), boardOf(day, player)]);
+      if (this.players.get(client.sessionId) !== player) { return; }
+      const tell = (going: Run | null): Going | null => going && { level: going.level, stop: going.stop, light: going.light, most: going.most, planets: going.crew[going.self ?? 0].planets, charms: going.charms.length };
+      let two = tell(pair?.run ?? null);
+      if (two && pair?.together) {
+        const { pairId, partner, partnerName } = pair.together;
+        const online = this.sessionsOf(partner).map((id) => this.state.guests.get(id)?.name).find(Boolean);
+        const waiting = this.reunionFor(player, pairId) ? "self" : this.reunionFor(partner, pairId) ? "partner" : undefined;
+        two = { ...two, partner: online ?? partnerName, ...(waiting ? { waiting } : {}) };
+      }
+      client.send("night", { run: tell(run), daily: tell(daily), two, day, planet, board } satisfies NightNews);
+    });
+  }
+
   /** The runs that are being played, wherever their players came from. */
   private showNights() {
     const list = this.state.nights, on = [...nights].filter(({ run }) => run && !run.over);
     for (const id of [...list.keys()]) { if (!on.some(({ roomId }) => roomId === id)) { list.delete(id); } }
     // whoever left or plays something else doesn't look for a partner anymore
     for (const id of [...this.seekers.keys()]) { const guest = this.state.guests.get(id); if (!guest || guest.away || guest.table !== -1) { this.stopSeeking(id); } }
+    for (const [id, entry] of [...this.reunions.entries()]) {
+      const guest = this.state.guests.get(id);
+      if (!guest || guest.away || guest.table !== -1 || this.players.get(id) !== entry.player) { this.stopReunion(id); }
+    }
     for (const { roomId, run, travellers } of on) {
       if (!list.has(roomId)) { list.set(roomId, new NightState()); }
       Object.assign(list.get(roomId), { name: travellers.map(({ name }) => name).join(" & "), level: run.level, daily: !!run.day, stop: run.stop, light: run.light, most: run.most, foe: run.foe });

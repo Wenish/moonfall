@@ -93,6 +93,12 @@ export interface Run {
   pair?: boolean;
   /** Only in a saved run for two: whose copy this is. Each has one, so both can go on if they part. */
   self?: number;
+  /** Server-only id of a run for two, so the same two players can continue it together. Never sent to clients. */
+  pairId?: string;
+  /** Server-only player ids of the two travellers in `crew` order. Never sent to clients. */
+  mates?: [string, string];
+  /** What the two travellers were called last, in `crew` order, for the airlock when the partner is offline. */
+  mateNames?: [string, string];
   stops: Stop[];
   stop: number;
   /** The lanes walked at this stop, a step each. */
@@ -146,6 +152,10 @@ export function leaveRun(run: Run, who: number) {
   if (run.crew.length < 2) { return; }
   const [gone] = run.crew.splice(who, 1), [left] = run.crew;
   left.tasks.push(...gone.tasks.filter(({ kind }) => kind === "charm" || kind === "encounter"));
+  delete run.pairId;
+  delete run.mates;
+  delete run.mateNames;
+  delete run.self;
 }
 
 // ---------------------------------------------------------------- the map
@@ -533,7 +543,7 @@ export const scoreOf = (run: Run) => Math.max(0, run.won.fight * 20 + run.won.el
 // ---------------------------------------------------------------- what players see
 
 /** A run as traveller `seat` may see it, or a spectator with -1. Neither the seed nor who waits ahead, but for the bosses. */
-export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version" | "self"> {
+export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version" | "self" | "pairId" | "mates" | "mateNames"> {
   seat: number;
   /** Whose things are shown: their own, and to a spectator those of who has to decide. */
   who: number;
@@ -547,7 +557,7 @@ export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version" |
   score: number;
 }
 export function viewOf(run: Run, seat: number, names: string[] = [], votes: number[] = []): RunView {
-  const { seed: _seed, crew, met: _met, version: _version, self: _self, ...rest } = run;
+  const { seed: _seed, crew, met: _met, version: _version, self: _self, pairId: _pairId, mates: _mates, mateNames: _mateNames, ...rest } = run;
   const who = seat === -1 ? Math.max(0, crew.findIndex(({ tasks }) => tasks.length)) : seat;
   return {
     ...rest, seat, who, names, votes, roads: roads(run), score: scoreOf(run), task: crew[who]?.tasks[0] ?? null,
@@ -558,13 +568,23 @@ export function viewOf(run: Run, seat: number, names: string[] = [], votes: numb
 /** What someone asks for at the airlock: a new run with their planet and a card of their own, today's daily run, or to go on with one. */
 export type NightOrder = { planet: PlanetId; card: string; copy: number; level: number } | { daily: true } | { goOn: true; daily?: boolean; two?: boolean };
 /** A run that waits at the airlock. */
-export interface Going { level: number; stop: number; light: number; most: number; planets: PlanetId[]; charms: number; }
+export interface Going {
+  level: number;
+  stop: number;
+  light: number;
+  most: number;
+  planets: PlanetId[];
+  charms: number;
+  /** For a run for two that both still have: what the partner is called, and who is waiting at the airlock to go on together. */
+  partner?: string;
+  waiting?: "self" | "partner";
+}
 /** One line of the board of a daily run. */
 export interface Scored { name: string; score: number; won: boolean; }
 /** The best of a day, how the one who asks did, and how many have played it. */
 export interface Board { best: Scored[]; own: (Scored & { place: number }) | null; tries: number; }
 /** What the airlock shows. */
-export interface NightNews { run: Going | null; daily: Going | null; /** One that began for two, and goes on alone. */ two: Going | null; day: string; planet: PlanetId; board: Board; }
+export interface NightNews { run: Going | null; daily: Going | null; /** One that began for two; can go on together if both still have it, or alone. */ two: Going | null; day: string; planet: PlanetId; board: Board; }
 
 /** Whether a run saved by some version can still be played: cards, charms and enemies can be taken out of the game. */
 export function isRun(data: unknown): data is Run {

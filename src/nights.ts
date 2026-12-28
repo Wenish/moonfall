@@ -1,4 +1,4 @@
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { loadProfile, updateProfile, updateProfiles } from "./profiles.js";
 import { finishStep, isPlanet, type Profile } from "./shared/collection.js";
 import { lookOf } from "./shared/grading.js";
@@ -12,7 +12,8 @@ import type { Prisma } from "./generated/prisma/client.js";
  * every save make `step` go up, and who saves with an old step is told that it goes on elsewhere. That's also why no fight is ever paid
  * twice: its coins and the run after it are saved together, or not at all.
  *
- * Of a run for two each of them has a copy, which are saved together. Opened from the airlock it goes on alone. The `day` is `PAIR` there.
+ * Of a run for two each of them has a copy, which are saved together. Opened from the airlock with the same partner it goes on together,
+ * or alone if either chooses so. The `day` is `PAIR` there.
  */
 
 /** Someone opened the run in another window: `player` did. */
@@ -21,6 +22,8 @@ export class GoesOnElsewhere extends Error {
 }
 /** Who's on a run, and the step of their copy, which goes up as it's saved. */
 export interface Saver { player: string; step: number; }
+/** A saved run for two that both travellers still share and can continue together. */
+export interface Together { pairId: string; mates: [string, string]; partner: string; partnerName: string; }
 
 /** The date in UTC, by which daily runs and the first boss of a day go. */
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -30,12 +33,34 @@ const KEEP_SCORES = 30;
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 const json = (run: Run) => run as unknown as Prisma.InputJsonObject;
 
-/** A run that isn't over, or null. */
-export async function loadNight(player: string, day: string, from: Db = db): Promise<Run | null> {
+/** A run that isn't over, as saved, without dropping a partner. */
+async function readNight(player: string, day: string, from: Db = db): Promise<Run | null> {
   const run = (await from.night.findUnique({ where: { player_day: { player, day } } }))?.run as unknown;
-  if (!isRun(run) || run.over) { return null; }
+  return isRun(run) && !run.over ? run : null;
+}
+
+/** A run that isn't over, or null. A run for two becomes one for `player` alone. */
+export async function loadNight(player: string, day: string, from: Db = db): Promise<Run | null> {
+  const run = await readNight(player, day, from);
+  if (!run) { return null; }
   if (run.crew.length > 1) { leaveRun(run, 1 - (run.self ?? 0)); }
   return run;
+}
+
+/** The run for two waiting for `player`, and whether their partner still holds the same one to go on together. */
+export async function loadPair(player: string, from: Db = db): Promise<{ run: Run; together: Together | null } | null> {
+  const run = await readNight(player, PAIR, from);
+  if (!run) { return null; }
+  const self = run.self === 1 ? 1 : 0;
+  if (run.crew.length === 2 && run.pairId && run.mates?.length === 2 && run.mates[self] === player) {
+    const otherIdx = 1 - self, partner = run.mates[otherIdx];
+    const theirs = partner !== player ? await readNight(partner, PAIR, from) : null;
+    if (theirs && theirs.crew.length === 2 && theirs.pairId === run.pairId && theirs.mates?.[0] === run.mates[0] && theirs.mates?.[1] === run.mates[1]) {
+      return { run, together: { pairId: run.pairId, mates: [run.mates[0], run.mates[1]], partner, partnerName: run.mateNames?.[otherIdx] || "your partner" } };
+    }
+  }
+  if (run.crew.length > 1) { leaveRun(run, 1 - self); }
+  return { run, together: null };
 }
 
 /** The seed of a day, the same for everyone. */
@@ -77,7 +102,7 @@ export async function mayPair(player: string, data: Start): Promise<string | nul
   return typeof things === "string" ? things : null;
 }
 /** Begins a run for two, on a level that the first of them has opened. Returns whose fault it is when it can't. */
-export function startPair(players: [string, string], data: [Start, Start]): Promise<{ savers?: Saver[]; run?: Run; reason?: string; who?: number }> {
+export function startPair(players: [string, string], data: [Start, Start], names: [string, string] = ["", ""]): Promise<{ savers?: Saver[]; run?: Run; reason?: string; who?: number }> {
   return updateProfiles(players, async (profiles, saving) => {
     const crew: { planet: PlanetId; own: { card: string; look: string } }[] = [], { level = 0 } = data[0];
     for (const [who, player] of players.entries()) {
@@ -87,11 +112,31 @@ export function startPair(players: [string, string], data: [Start, Start]): Prom
       crew.push(things);
     }
     if (!isOpen(profiles[0], level)) { return { who: 0, reason: "That level isn't open yet" }; }
-    const run = createRun({ seed: randomInt(2 ** 31 - 1), level, crew }), savers: Saver[] = [];
+    const run: Run = { ...createRun({ seed: randomInt(2 ** 31 - 1), level, crew }), pairId: randomUUID(), mates: [...players], mateNames: [...names] }, savers: Saver[] = [];
     for (const [self, player] of players.entries()) {
       finishStep(profiles[self], "night");
       await write(saving, player, { ...run, self });
       savers.push({ player, step: (await saving.db.night.findUnique({ where: { player_day: { player, day: PAIR } } })).step });
+    }
+    return { run, savers };
+  });
+}
+
+/** Opens a saved run for two for both of its players together, in its original `crew` order. */
+export function reopenPair(players: [string, string], pairId: string, names: [string, string]): Promise<{ run: Run; savers: Saver[] } | null> {
+  return atomically(players, async ({ db: to }) => {
+    const runs = await Promise.all(players.map((player) => readNight(player, PAIR, to)));
+    if (runs.some((run, i) => !run || run.crew.length !== 2 || run.pairId !== pairId || run.mates?.[0] !== players[0] || run.mates?.[1] !== players[1] || (run.self ?? 0) !== i)) {
+      return null;
+    }
+    const { self: _self, ...base } = runs[0]!;
+    const run: Run = { ...base, mateNames: [...names] }, savers: Saver[] = [];
+    for (const [self, player] of players.entries()) {
+      const { step } = await to.night.update({
+        where: { player_day: { player, day: PAIR } },
+        data: { run: json({ ...run, self }), step: { increment: 1 }, used: new Date() },
+      });
+      savers.push({ player, step });
     }
     return { run, savers };
   });
@@ -125,7 +170,10 @@ export function openNight(player: string, day: string): Promise<{ run: Run; step
   return atomically([player], async ({ db: to }) => {
     const run = await loadNight(player, day, to);
     if (!run) { return null; }
-    const { step } = await to.night.update({ where: { player_day: { player, day } }, data: { step: { increment: 1 }, used: new Date() } });
+    const { step } = await to.night.update({
+      where: { player_day: { player, day } },
+      data: { ...(day === PAIR ? { run: json(run) } : {}), step: { increment: 1 }, used: new Date() },
+    });
     return { run, step };
   });
 }

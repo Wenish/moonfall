@@ -4,13 +4,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openLocal } from "../src/localDatabase.js";
-import { GoesOnElsewhere, boardOf, giveUp, loadNight, openNight, planetToday, saveNight, startNight, today } from "../src/nights.js";
+import { GoesOnElsewhere, boardOf, giveUp, loadNight, loadPair, openNight, planetToday, reopenPair, saveNight, startNight, startPair, today } from "../src/nights.js";
 import { loadProfile, playerOf, updateProfile } from "../src/profiles.js";
 import type { NightRoom } from "../src/rooms/NightRoom.js";
 import { PLANET_IDS } from "../src/shared/cards.js";
 import { addCopy, type Profile } from "../src/shared/collection.js";
 import { FOES } from "../src/shared/foes.js";
-import { LENT, START_LIGHT, createRun, endFight, roads, travel, type NightNews, type Run, type RunView } from "../src/shared/night.js";
+import { LENT, PAIR, START_LIGHT, createRun, endFight, roads, travel, type NightNews, type Run, type RunView } from "../src/shared/night.js";
 import { activeSeat } from "../src/shared/rules.js";
 import { db, savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
@@ -86,6 +86,37 @@ describe("runs of The Long Night, saved", () => {
     assert.deepStrictEqual(await startNight(player, BEGIN), { day: "" });
   });
 
+  it("can reopen a saved run for two together until one of them goes on alone, and still read older pair runs solo", async () => {
+    const [ana, ben] = [await traveller(), await traveller()];
+    const started = await startPair([ana, ben], [BEGIN, { planet: "vitrix", card: LENT.vitrix }], ["Ana", "Ben"]);
+    assert.ok(started.run?.pairId);
+    const aPair = await loadPair(ana), bPair = await loadPair(ben);
+    assert.deepStrictEqual(aPair?.together, { pairId: started.run.pairId, mates: [ana, ben], partner: ben, partnerName: "Ben" });
+    assert.deepStrictEqual(bPair?.together, { pairId: started.run.pairId, mates: [ana, ben], partner: ana, partnerName: "Ana" });
+    assert.deepStrictEqual([aPair.run.crew[aPair.run.self].planets, bPair.run.crew[bPair.run.self].planets], [["cindra"], ["vitrix"]]);
+
+    const reopened = await reopenPair([ana, ben], started.run.pairId, ["Ana2", "Ben2"]);
+    assert.ok(reopened && reopened.savers.length === 2);
+    assert.deepStrictEqual([reopened.run.crew[0].planets, reopened.run.crew[1].planets, reopened.run.mateNames], [["cindra"], ["vitrix"], ["Ana2", "Ben2"]]);
+    assert.strictEqual(reopened.run.self, undefined);
+    // old savers can't save anymore
+    await assert.rejects(saveNight(started.savers, "Ana", started.run, []), GoesOnElsewhere);
+
+    // once one opens it alone, it can no longer be continued together
+    const solo = await openNight(ana, PAIR);
+    assert.strictEqual(solo?.run.crew.length, 1);
+    assert.strictEqual((await loadPair(ana))?.together, null);
+    assert.strictEqual((await loadPair(ben))?.together, null);
+    assert.strictEqual(await reopenPair([ana, ben], started.run.pairId, ["Ana2", "Ben2"]), null);
+
+    // legacy saved pair run without pairId/mates falls back to solo cleanly
+    const legacy = await traveller(), old = createRun({ seed: 7, crew: [{ planet: "cindra" }, { planet: "mosshara" }] });
+    await db.night.create({ data: { player: legacy, day: PAIR, run: { ...old, self: 1 } as any } });
+    const loaded = await loadPair(legacy);
+    assert.strictEqual(loaded?.together, null);
+    assert.deepStrictEqual(loaded?.run.crew.map(({ planets }) => planets), [["mosshara"]]);
+  });
+
   it("neither lose nor double a coin when the server is killed while a won fight is saved", async () => {
     await Promise.all((["between", "after"] as const).map(async (when) => {
       const dir = mkdtempSync(join(tmpdir(), "night-"));
@@ -118,7 +149,7 @@ describe("NightRoom", () => {
   /** Someone on the floor, with what they were told last. */
   async function enter(key: string) {
     const lobby = await colyseus.sdk.joinOrCreate("lobby", { key }) as any, told: Record<string, any> = {};
-    for (const type of ["profile", "seat", "nightSeat", "refused", "denied", "night"]) { lobby.onMessage(type, (data: any) => { told[type] = data; }); }
+    for (const type of ["profile", "seat", "nightSeat", "nightPartner", "refused", "denied", "night"]) { lobby.onMessage(type, (data: any) => { told[type] = data; }); }
     lobby.onMessage("*", () => {});
     return { lobby, told };
   }
@@ -417,6 +448,113 @@ describe("NightRoom", () => {
     ana.lobby.send("stand");
     ana.lobby.send("nightOver", { two: true });
     await until("it's over", () => ana.told.night && !ana.told.night.two);
+  });
+
+  it("lets the same two players continue a run together after a restart or when both leave without playing alone", async () => {
+    const { ana, ben } = await together("reunion"), { room } = ana;
+    const keys = ["reunion-who-looks-for-company", "reunion-who-comes-along"];
+    const players = await Promise.all(keys.map(playerOf));
+    const pairId = room.run.pairId;
+    assert.ok(pairId);
+    ana.joined.send("decide", { pick: 0 });
+    await until("there are ways", () => ben.got.run.roads.length);
+    for (const { joined, got } of [ana, ben]) { joined.send("travel", { lane: got.run.roads[0] }); }
+    await until("the fight is saved", () => room.state.phase === "playing" && ben.got.hand?.cards.length);
+    const savedFoe = room.run.foe;
+
+    // simulate server stop & restart: all rooms are disposed while the database keeps the saved runs
+    await colyseus.cleanup();
+
+    const ben2 = await enter(keys[1]);
+    ben2.lobby.send("night");
+    await until("Ben sees the saved pair run", () => ben2.told.night?.two?.partner);
+    assert.deepStrictEqual([ben2.told.night.two.planets, ben2.told.night.two.waiting], [["vitrix"], undefined]);
+    assert.ok(!JSON.stringify(ben2.told.night).includes(pairId) && players.every((p) => !JSON.stringify(ben2.told.night).includes(p)));
+
+    // Ben waits before Ana even reconnects; when Ana enters she is notified
+    delete ben2.told.night;
+    ben2.lobby.send("nightTogether");
+    await until("Ben is waiting", () => ben2.told.night?.two?.waiting === "self");
+    assert.strictEqual(ben2.lobby.state.seekers.size, 0, "private reunion is not listed to strangers");
+
+    const ana2 = await enter(keys[0]);
+    await until("Ana is notified on arrival", () => ana2.told.nightPartner?.name);
+    ana2.lobby.send("night");
+    await until("Ana sees Ben waiting", () => ana2.told.night?.two?.waiting === "partner");
+    assert.deepStrictEqual(ana2.told.night.two.planets, ["cindra"]);
+
+    // canceling clears waiting for both
+    delete ana2.told.night;
+    delete ben2.told.night;
+    ben2.lobby.send("nightTogether", { stop: true });
+    await until("neither is waiting", () => ben2.told.night?.two?.waiting === undefined && ana2.told.night?.two?.waiting === undefined);
+
+    // Ben waits again, Ana joins -> both get nightSeat and keep original crew order (Ana=0, Ben=1)
+    delete ana2.told.nightPartner;
+    delete ben2.told.night;
+    ben2.lobby.send("nightTogether");
+    await until("Ben waits again and Ana hears", () => ben2.told.night?.two?.waiting === "self" && ana2.told.nightPartner?.name);
+    ana2.lobby.send("nightTogether");
+    await until("both get seats", () => ana2.told.nightSeat?.reservation && ben2.told.nightSeat?.reservation);
+
+    const [anaRun, benRun] = await Promise.all([sit(ana2.told.nightSeat.reservation), sit(ben2.told.nightSeat.reservation)]);
+    assert.deepStrictEqual([anaRun.got.run.seat, benRun.got.run.seat, anaRun.got.run.crew.length], [0, 1, 2]);
+    assert.deepStrictEqual([anaRun.got.run.crew[0].planets, anaRun.got.run.crew[1].planets], [["cindra"], ["vitrix"]]);
+    assert.deepStrictEqual([anaRun.got.run.foe, anaRun.got.run.restarts, anaRun.room.match.sides[0].goal], [savedFoe, 1, 4]);
+    await until("both have hands", () => anaRun.got.hand?.cards.length && benRun.got.hand?.cards.length);
+    assert.ok([...anaRun.got.all, ...benRun.got.all].every((text) => !text.includes(pairId) && players.every((p) => !text.includes(p))));
+
+    // win the fight together: both get paid and reach the map reward step
+    await finish(anaRun.room, anaRun.joined);
+    await until("both are paid", () => anaRun.got.paid.length === 1 && benRun.got.paid.length === 1);
+    await until("both have card rewards", () => anaRun.got.run.task?.kind === "cards" && benRun.got.run.task?.kind === "cards");
+
+    // both leave voluntarily on the map without playing alone -> they can still resume together
+    await anaRun.joined.leave();
+    await benRun.joined.leave();
+    await until("room disposed", () => !colyseus.getRoomById(anaRun.joined.roomId));
+    ana2.lobby.send("stand");
+    ben2.lobby.send("stand");
+    delete ana2.told.night;
+    delete ben2.told.night;
+    delete ana2.told.nightSeat;
+    delete ben2.told.nightSeat;
+    ana2.lobby.send("night");
+    ben2.lobby.send("night");
+    await until("both can resume together again", () => ana2.told.night?.two?.partner && ben2.told.night?.two?.partner);
+    ana2.lobby.send("nightTogether");
+    await until("Ana waits", () => ana2.told.night?.two?.waiting === "self");
+    ben2.lobby.send("nightTogether");
+    await until("both resume on the map", () => ana2.told.nightSeat?.reservation && ben2.told.nightSeat?.reservation);
+    const [anaMap, benMap] = await Promise.all([sit(ana2.told.nightSeat.reservation), sit(ben2.told.nightSeat.reservation)]);
+    assert.deepStrictEqual([anaMap.got.run.seat, benMap.got.run.seat, anaMap.got.run.foe, anaMap.got.run.task?.kind, benMap.got.run.task?.kind], [0, 1, "", "cards", "cards"]);
+  });
+
+  it("stops offering to continue together once either player gives up or goes on alone", async () => {
+    const first = await together("giveup-pair");
+    await first.ana.joined.leave();
+    await first.ben.joined.leave();
+    await until("first room disposed", () => !colyseus.getRoomById(first.ana.joined.roomId));
+    first.ana.lobby.send("stand");
+    first.ben.lobby.send("stand");
+    delete first.ana.told.night;
+    first.ana.lobby.send("nightTogether");
+    await until("Ana waits", () => first.ana.told.night?.two?.waiting === "self");
+    delete first.ana.told.night;
+    first.ben.lobby.send("nightOver", { two: true });
+    await until("Ana's wait ends and partner option is gone", () => first.ana.told.night?.two && !first.ana.told.night.two.partner && !first.ana.told.night.two.waiting);
+
+    const second = await together("solo-pair");
+    await second.ana.joined.leave();
+    await second.ben.joined.leave();
+    await until("second room disposed", () => !colyseus.getRoomById(second.ana.joined.roomId));
+    second.ana.lobby.send("stand");
+    second.ben.lobby.send("stand");
+    const solo = await go(second.ana.lobby, second.ana.told, { goOn: true, two: true });
+    assert.strictEqual(solo.got.run.crew.length, 1);
+    delete second.ben.told.night;
+    second.ben.lobby.send("nightTogether");
+    await until("Ben is told it can't continue together", () => second.ben.told.denied && second.ben.told.night?.two && !second.ben.told.night.two.partner);
   });
 
   it("closes a room whose run was opened in another window", async () => {

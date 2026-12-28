@@ -23,6 +23,8 @@ export interface GateActions {
   seek(start: NightStart | null): void;
   /** Sets out with who looks for one, by their id. */
   join(partner: string, start: NightStart): void;
+  /** Waits at the airlock to continue a saved run for two with the same partner, or with false stops waiting. */
+  together(wait: boolean): void;
   giveUp(which: Waiting): void;
   remember(choice: NightChoice): void;
 }
@@ -46,7 +48,7 @@ const STOPS = ["First stop", "Second stop", "The Far Moon"];
 export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoice | undefined, actions: GateActions) {
   const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container(), two: new Container() }, { start, cards, watch, two } = pages, tabs = new Container();
   sheet.box.addChild(start, cards, watch, two, tabs);
-  let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], seekers: Seeker[] = [], cameFrom: "start" | "two" = "start", news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0;
+  let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], seekers: Seeker[] = [], cameFrom: "start" | "two" = "start", news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0, pickedTab = false;
   const choice: NightChoice = saved && saved.planet in PLANETS ? { ...saved } : { planet: PLANET_IDS[Math.floor(Math.random() * PLANET_IDS.length)], level: 0 };
   /** Which run is about to be given up, and for how long that button asks again. */
   let armed: "" | Waiting = "", waits = 0;
@@ -115,9 +117,9 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     TOP = stacked && page !== "cards" ? 122 : 66;
     if (page === "cards") { return; }
     let x = stacked ? EDGE : 236;
-    const others = seekers.filter(({ own }) => !own).length;
-    for (const [id, name] of [["start", "Alone"], ["two", others ? `For two · ${others}` : "For two"], ["watch", underway.length ? `Watch · ${underway.length}` : "Watch"]] as const) {
-      const words = label(name, 17, { fontWeight: "800" }), w = Math.ceil(words.width) + 32, node = press(tabs, x, stacked ? 64 : 13, w, 42, page === id ? COLORS.lamp : null, () => { page = id; turned = 0; draw(); });
+    const others = seekers.filter(({ own }) => !own).length, twoLabel = news?.two?.waiting === "partner" ? "For two · !" : others ? `For two · ${others}` : "For two";
+    for (const [id, name] of [["start", "Alone"], ["two", twoLabel], ["watch", underway.length ? `Watch · ${underway.length}` : "Watch"]] as const) {
+      const words = label(name, 17, { fontWeight: "800" }), w = Math.ceil(words.width) + 32, node = press(tabs, x, stacked ? 64 : 13, w, 42, page === id ? COLORS.lamp : null, () => { pickedTab = true; page = id; turned = 0; draw(); });
       words.anchor.set(0.5);
       words.position.set(w / 2, 21);
       node.addChild(words);
@@ -218,12 +220,35 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     two.addChild(left, right);
     let y = write(left, "Set out with another guest. You share the Light, the charms and the table, and take turns against stronger enemies. Each of you has a deck of your own, and gets all the coins.", 16, 0, 0, { wrap: COLUMN, fill: COLORS.muted }).height + 14;
     if (news?.two) {
-      write(left, "Your last run for two waits for you", 18, 0, y + 10);
-      going(left, news.two, y + 28);
-      y += 136;
-      giveUp(left, "two", 0, y);
-      primary(left, "Go on alone", 134, y - 2, COLUMN - 134, () => actions.go({ goOn: true, two: true }));
-      y += 60;
+      const { partner, waiting } = news.two;
+      if (partner && waiting === "self") {
+        write(left, `Waiting for ${partner}…`, 20, 0, y + 10, { most: COLUMN, fill: COLORS.lamp });
+        going(left, news.two, y + 28);
+        y += 130;
+        y += write(left, "You can close this and do something else: you set out as soon as they come along.", 15, 0, y, { wrap: COLUMN, fill: COLORS.muted }).height + 14;
+        const stop = new Button("Stop waiting", COLUMN, 54, "quiet", () => actions.together(false));
+        stop.y = y;
+        left.addChild(stop);
+        y += 58;
+      } else if (partner) {
+        write(left, waiting === "partner" ? `${partner} waits to go on with you` : `Your run with ${partner} waits for you`, 18, 0, y + 10, { most: COLUMN, ...(waiting === "partner" ? { fill: COLORS.lamp } : {}) });
+        going(left, news.two, y + 28);
+        y += 134;
+        primary(left, "Go on together", 0, y, COLUMN, () => actions.together(true));
+        y += 68;
+        giveUp(left, "two", 0, y);
+        const alone = new Button("Go on alone", COLUMN - 134, 54, "quiet", () => actions.go({ goOn: true, two: true }));
+        alone.position.set(134, y);
+        left.addChild(alone);
+        y += 58;
+      } else {
+        write(left, "Your last run for two waits for you", 18, 0, y + 10);
+        going(left, news.two, y + 28);
+        y += 136;
+        giveUp(left, "two", 0, y);
+        primary(left, "Go on alone", 134, y - 2, COLUMN - 134, () => actions.go({ goOn: true, two: true }));
+        y += 60;
+      }
     } else if (own) {
       write(left, "Looking for a partner…", 22, 0, y + 14, { fill: COLORS.lamp });
       y += 34 + write(left, "Everyone in the café sees it at the airlock. You can close this and do something else: you set out as soon as someone comes along.", 16, 0, y + 34, { wrap: COLUMN }).height + 16;
@@ -345,8 +370,13 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
 
   return {
     root: sheet.root, isOpen: sheet.isOpen, close: sheet.close,
-    open() { page = "start"; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
-    set(next: NightNews) { news = next; draw(); },
+    open() { page = "start"; pickedTab = false; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
+    set(next: NightNews) {
+      const first = news === null;
+      news = next;
+      if (first && !pickedTab && page === "start" && next.two?.waiting === "partner") { page = "two"; }
+      draw();
+    },
     /** Who is out there right now. */
     setUnderway(next: Underway[]) {
       if (JSON.stringify(next) === JSON.stringify(underway)) { return; }
