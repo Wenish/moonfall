@@ -6,7 +6,7 @@ import { defineRailway, github, project, service } from "railway/iac";
  */
 export default defineRailway(() => {
   const moonfall = service("moonfall", {
-    source: github("Wenish/moonfall", { branch: "main", checkSuites: false }),
+    source: github("Wenish/moonfall", { branch: "main", checkSuites: true }),
     build: {
       builder: "RAILPACK",
       buildEnvironment: "V3",
