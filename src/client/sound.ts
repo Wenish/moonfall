@@ -1,22 +1,27 @@
-import { AMBIENT_IN_MATCH, CAFE, CHANNELS, FADE, MUSIC, SOUNDS, type Channel, type Scene, type Sound, type SoundId } from "./soundConfig.js";
+import { chatterLevel, counterMix } from "./ambience.js";
+import { AMBIENT_IN_MATCH, CAFE_CHATTER, CAFE_COUNTER, CHANNELS, FADE, MUSIC, SOUNDS, type Channel, type Playlist, type Scene, type Sound, type SoundId } from "./soundConfig.js";
 
 /** Plays what's listed in `soundConfig.ts`: sounds and loops go through their channel, then through "master". */
 const SETTINGS = "moonhold-sound";
 const channels = Object.keys(CHANNELS) as Channel[];
 
-/** `mix` 2 is since the café became quieter. */
+/** `mix` 3 is since the default volumes were tuned (music 15%, café 5%, buttons 15%). */
 interface Settings { volumes: Record<Channel, number>; muted: boolean; mix?: number; }
 /** Storage can be blocked where the game is embedded; then it starts with the usual volumes. */
 function loadSettings(): Settings {
   let saved: Partial<Settings> | null = null;
   try { saved = JSON.parse(localStorage.getItem(SETTINGS)); } catch { /* blocked */ }
-  // all volumes are saved together, so the old, louder café was saved by whoever moved any slider
-  if (saved?.volumes?.ambience === 0.13 && !saved.mix) { delete saved.volumes.ambience; }
+  // all volumes are saved together, so old defaults were saved by whoever moved any slider
+  if (saved?.volumes && (saved.mix ?? 0) < 3) {
+    if (saved.volumes.ambience === 0.13 || saved.volumes.ambience === 0.1) { delete saved.volumes.ambience; }
+    if (saved.volumes.music === 0.18) { delete saved.volumes.music; }
+    if (saved.volumes.ui === 0.18) { delete saved.volumes.ui; }
+  }
   const volumes = Object.fromEntries(channels.map((id) => {
     const volume = saved?.volumes?.[id];
     return [id, typeof volume === "number" ? Math.max(0, Math.min(1, volume)) : CHANNELS[id].volume];
   })) as Record<Channel, number>;
-  return { volumes, muted: saved?.muted === true, mix: 2 };
+  return { volumes, muted: saved?.muted === true, mix: 3 };
 }
 
 function createAudioManager() {
@@ -26,8 +31,16 @@ function createAudioManager() {
   /** Between the music and its channel: goes down while something special plays. */
   let ducking: GainNode = null;
   let duckedUntil = 0, duckedTo = 1;
-  const loops: { gain: GainNode; cafe: number; match: number }[] = [];
   let scene: Scene = "cafe";
+  let playlist: Playlist = "cafe";
+  let musicOutput: GainNode | null = null;
+  let musicRun = 0;
+  let activeTrack: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  let counterLoop: { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode } | null = null;
+  let chatterLoop: { gain: GainNode } | null = null;
+  let ambienceState: { counter: { x: number; z: number } | null; players: number } = { counter: { x: 0, z: 0 }, players: 0 };
+  let lastCounter: { active: boolean; gain: number; pan: number; cutoff: number } | null = null;
+  let lastChatter: { gain: number } | null = null;
   const buffers = new Map<string, AudioBuffer>();
   /** When each sound last started and which file it was. */
   const last = new Map<SoundId, { at: number; file: string }>();
@@ -35,7 +48,7 @@ function createAudioManager() {
   const glide = (param: AudioParam, to: number, seconds: number) => {
     const now = context.currentTime;
     param.cancelScheduledValues(now);
-    param.setTargetAtTime(to, now, seconds / 3);
+    param.setTargetAtTime(to, now, Math.max(0.01, seconds / 3));
   };
   /** Nothing is heard while the page is in the background. */
   const loudness = (id: Channel) => (id === "master" && (settings.muted || document.hidden) ? 0 : settings.volumes[id]);
@@ -52,43 +65,102 @@ function createAudioManager() {
   // a missing file is only a missing sound
   const missing = (e: unknown): undefined => { console.warn("No sound:", e); };
 
-  /** Plays a track, then the next. Only one is kept in memory, since they're large; it plays again if the next can't be loaded. */
-  async function playMusic(track: number, output: GainNode, before?: AudioBuffer) {
-    const { tracks, fadeIn, fadeOut, pause } = MUSIC;
+  function fadeOutActiveTrack(seconds: number) {
+    const current = activeTrack;
+    activeTrack = null;
+    if (!current || !context) { return; }
+    current.source.onended = null;
+    const now = context.currentTime;
+    current.gain.gain.cancelScheduledValues(now);
+    current.gain.gain.setValueAtTime(current.gain.gain.value, now);
+    current.gain.gain.linearRampToValueAtTime(0, now + seconds);
+    try { current.source.stop(now + seconds + 0.05); } catch { /* already stopped */ }
+    current.source.onended = () => { current.gain.disconnect(); };
+  }
+
+  /** Plays a track from `list`, then the next. Only one is kept in memory, since they're large; it plays again if the next can't be loaded. */
+  async function playMusic(list: Playlist, track: number, run: number, before?: AudioBuffer) {
+    const tracks = MUSIC.playlists[list];
+    const { fadeIn, fadeOut, pause } = MUSIC;
     const buffer = await decode(tracks[track]).catch(missing) ?? before;
-    if (!buffer) { return; }
+    if (!buffer || !musicOutput || run !== musicRun) { return; }
     const at = context.currentTime + (before ? pause : 0), end = at + buffer.duration;
+    const inSec = Math.min(fadeIn, buffer.duration / 3), outSec = Math.min(fadeOut, buffer.duration / 3);
     const gain = new GainNode(context, { gain: 0 });
     gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(1, at + fadeIn);
-    gain.gain.setValueAtTime(1, end - fadeOut);
+    gain.gain.linearRampToValueAtTime(1, at + inSec);
+    gain.gain.setValueAtTime(1, end - outSec);
     gain.gain.linearRampToValueAtTime(0, end);
     const source = new AudioBufferSourceNode(context, { buffer });
-    source.connect(gain).connect(output);
+    source.connect(gain).connect(musicOutput);
+    activeTrack = { source, gain };
     source.onended = () => {
       gain.disconnect();
-      playMusic((track + 1) % tracks.length, output, buffer);
+      if (activeTrack?.source === source) { activeTrack = null; }
+      if (run === musicRun) { playMusic(list, (track + 1) % tracks.length, run, buffer); }
     };
     source.start(at);
   }
   function startMusic() {
-    const gain = new GainNode(context, { gain: MUSIC[scene] });
-    gain.connect(ducking);
-    loops.push({ gain, cafe: MUSIC.cafe, match: MUSIC.match });
-    playMusic(Math.floor(Math.random() * MUSIC.tracks.length), gain);
+    musicOutput = new GainNode(context, { gain: MUSIC[scene] });
+    musicOutput.connect(ducking);
+    const tracks = MUSIC.playlists[playlist];
+    playMusic(playlist, Math.floor(Math.random() * tracks.length), ++musicRun);
   }
 
-  async function startCafe({ file, seconds, cafe, match }: typeof CAFE) {
-    const buffer = await decode(file);
+  function applyCounter(seconds?: number) {
+    if (!counterLoop || !context) { return; }
+    const sceneGain = scene === "cafe" ? CAFE_COUNTER.cafe : CAFE_COUNTER.match;
+    const active = ambienceState.counter !== null;
+    const mix = active ? counterMix(ambienceState.counter) : { gain: 0, pan: lastCounter?.pan ?? 0, cutoff: CAFE_COUNTER.cutoffFar };
+    const gain = active ? sceneGain * mix.gain : 0;
+    const changed = !lastCounter || lastCounter.active !== active
+      || Math.abs(gain - lastCounter.gain) > 0.002
+      || Math.abs(mix.pan - lastCounter.pan) > 0.005
+      || Math.abs(mix.cutoff - lastCounter.cutoff) > 15;
+    if (!changed && seconds === undefined) { return; }
+    const fade = seconds ?? (lastCounter && lastCounter.active !== active ? FADE.scene : FADE.move);
+    lastCounter = { active, gain, pan: mix.pan, cutoff: mix.cutoff };
+    glide(counterLoop.gain.gain, gain, fade);
+    glide(counterLoop.pan.pan, mix.pan, fade);
+    glide(counterLoop.filter.frequency, mix.cutoff, fade);
+  }
+
+  function applyChatter(seconds?: number) {
+    if (!chatterLoop || !context) { return; }
+    const sceneGain = scene === "cafe" ? CAFE_CHATTER.cafe : CAFE_CHATTER.match;
+    const gain = sceneGain * chatterLevel(ambienceState.players);
+    const changed = !lastChatter || Math.abs(gain - lastChatter.gain) > 0.002;
+    if (!changed && seconds === undefined) { return; }
+    const fade = seconds ?? FADE.crowd;
+    lastChatter = { gain };
+    glide(chatterLoop.gain.gain, gain, fade);
+  }
+
+  async function startCafeCounter() {
+    const buffer = await decode(CAFE_COUNTER.file);
+    const loopStart = Math.max(0, (buffer.duration - CAFE_COUNTER.seconds) / 2);
+    const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart, loopEnd: loopStart + CAFE_COUNTER.seconds });
+    const filter = new BiquadFilterNode(context, { type: "lowpass", frequency: CAFE_COUNTER.cutoffNear, Q: 0.7 });
+    const pan = new StereoPannerNode(context, { pan: 0 });
     const gain = new GainNode(context, { gain: 0 });
-    gain.connect(gains.ambience);
-    // the file goes on a little at both ends, so the round fits wherever it starts
-    const loopStart = Math.max(0, (buffer.duration - seconds) / 2);
-    const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart, loopEnd: loopStart + seconds });
-    source.connect(gain);
+    source.connect(filter).connect(pan).connect(gain).connect(gains.ambience);
     source.start(0, loopStart);
-    loops.push({ gain, cafe, match });
-    glide(gain.gain, scene === "cafe" ? cafe : match, FADE.start);
+    counterLoop = { gain, pan, filter };
+    lastCounter = null;
+    applyCounter(FADE.start);
+  }
+
+  async function startCafeChatter() {
+    const buffer = await decode(CAFE_CHATTER.file);
+    const loopStart = Math.max(0, (buffer.duration - CAFE_CHATTER.seconds) / 2);
+    const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart, loopEnd: loopStart + CAFE_CHATTER.seconds });
+    const gain = new GainNode(context, { gain: 0 });
+    source.connect(gain).connect(gains.ambience);
+    source.start(0, loopStart);
+    chatterLoop = { gain };
+    lastChatter = null;
+    applyChatter(FADE.start);
   }
 
   function start() {
@@ -109,7 +181,11 @@ function createAudioManager() {
     // the short ones first
     const files = new Set(Object.values(SOUNDS).flatMap(({ files }) => files));
     Promise.all([...files].map((file) => decode(file).then((buffer) => { buffers.set(file, buffer); }, missing)))
-      .then(() => { startMusic(); startCafe(CAFE).catch(missing); });
+      .then(() => {
+        startMusic();
+        startCafeCounter().catch(missing);
+        startCafeChatter().catch(missing);
+      });
   }
 
   function duck({ to, seconds }: { to: number; seconds: number }) {
@@ -168,7 +244,27 @@ function createAudioManager() {
     setScene(next: Scene) {
       if (scene === next) { return; }
       scene = next;
-      for (const loop of loops) { glide(loop.gain.gain, loop[next], FADE.scene); }
+      if (musicOutput && context) { glide(musicOutput.gain, MUSIC[next], FADE.scene); }
+      applyCounter(FADE.scene);
+      applyChatter(FADE.scene);
+    },
+
+    /** Switches between café and personal room music with a smooth fade. */
+    setMusic(next: Playlist) {
+      if (playlist === next) { return; }
+      playlist = next;
+      if (!musicOutput || !context) { return; }
+      const run = ++musicRun;
+      fadeOutActiveTrack(FADE.scene);
+      const tracks = MUSIC.playlists[next];
+      playMusic(next, Math.floor(Math.random() * tracks.length), run);
+    },
+
+    /** Updates spatial counter audio (`counter: null` outside the café) and crowd chatter for `players` guests. */
+    setAmbience(next: { counter: { x: number; z: number } | null; players: number }) {
+      ambienceState = { counter: next.counter ? { x: next.counter.x, z: next.counter.z } : null, players: next.players };
+      applyCounter();
+      applyChatter();
     },
 
     volume: (id: Channel) => settings.volumes[id],

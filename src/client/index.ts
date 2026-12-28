@@ -738,6 +738,7 @@ async function main() {
     if (old) { trade.close(); tradeAsk.clear(); leaveFloor(); old.leave(); }
     here = stop;
     scene.goTo(stop.to === "cafe");
+    audio.setMusic(stop.to === "home" ? "home" : "cafe");
     if (stop.to === "cafe") { menu.setTitle("Moonfall"); }
     const current = () => floor === joined;
     joined.reconnection.minUptime = 0;
@@ -2493,6 +2494,11 @@ async function main() {
     if (signInDue && floor && scene.floor().joined() && !room && !connecting) { signInAlone(); }
     showUnopened();
     updateFloor();
+    const inNight = Boolean(room?.state?.night);
+    audio.setAmbience({
+      counter: here.to === "cafe" && !inNight ? scene.lobby.listener() : null,
+      players: inNight ? 0 : scene.floor().guestCount(),
+    });
     updateRide(dt);
 
     const held = drag?.kind === "monster" ? drag.id : null;

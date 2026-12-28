@@ -5,14 +5,16 @@
 The recordings are downloaded to /tmp/moonfall-audio once. To change one sound, change its line in SOUNDS and give
 its name. How loud a sound is in the game isn't set here but in src/client/soundConfig.ts: all files are equally loud.
 """
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 
 RATE = 44100
-WORK = Path("/tmp/moonfall-audio")
+WORK = Path(tempfile.gettempdir()) / "moonfall-audio"
 OUT = Path(__file__).parents[2] / "public/assets/sound"
 OGA = "https://opengameart.org/sites/default/files/"
 # all CC0, see CREDITS.md
@@ -26,10 +28,21 @@ SOURCES = {
     "music-1": OGA + "chilllofir-loop.ogg",
     "music-2": OGA + "LofiLoop_1.ogg",
     "music-3": OGA + "lofihiphop.ogg",
-    # Freesound's own mp3 of the recording: the original needs an account
-    "cafe": "https://cdn.freesound.org/previews/437/437461_2010973-hq.mp3",
+    "home-music-1": OGA + "Etirwer%20%28Looped%29.ogg",
+    "home-music-2": OGA + "starfield_romance1.wav",
+    # Freesound's own mp3 of each recording: the original needs an account
+    "cafe-counter": "https://cdn.freesound.org/previews/627/627649_13875907-hq.mp3",
+    "cafe-chatter": "https://cdn.freesound.org/previews/411/411831_8031303-hq.mp3",
 }
 rng = np.random.default_rng(7)
+
+
+def ffmpeg_bin() -> str:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
 
 
 def source(pack: str, name: str = "") -> Path:
@@ -48,7 +61,7 @@ def source(pack: str, name: str = "") -> Path:
 
 def read(path: Path, channels=1, start=0.0, seconds=None) -> np.ndarray:
     cut = ["-ss", str(start)] + (["-t", str(seconds)] if seconds else [])
-    raw = subprocess.run(["ffmpeg", "-v", "error", *cut, "-i", path, "-ac", str(channels), "-ar", str(RATE), "-f", "f32le", "-"],
+    raw = subprocess.run([ffmpeg_bin(), "-v", "error", *cut, "-i", path, "-ac", str(channels), "-ar", str(RATE), "-f", "f32le", "-"],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, dtype=np.float32).astype(float).reshape(-1, channels)
 
@@ -65,7 +78,7 @@ def band(x, low=0.0, high=RATE):
 def write(name: str, x, bitrate="64k", rate=RATE):
     x = x if x.ndim == 2 else x[:, None]
     OUT.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", str(x.shape[1]), "-i", "-",
+    subprocess.run([ffmpeg_bin(), "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", str(x.shape[1]), "-i", "-",
                     "-map_metadata", "-1", "-ar", str(rate), "-b:a", bitrate, OUT / f"{name}.mp3"], input=x.astype(np.float32).tobytes(), check=True)
     print(f"{name}.mp3  {len(x) / RATE:.2f}s  peak {np.abs(x).max():.2f}")
 
@@ -305,38 +318,55 @@ def loop(name, x, bitrate, rate=RATE):
     print(f"  loop: {len(x) / RATE:.4f}")
 
 
-def music(name, start=0.0, seconds=None):
-    """All tracks are equally loud. The game fades them in and out. Mono, as two of them are anyway, and small: all assets have to fit in 20 MB."""
+def music(name, start=0.0, seconds=None, bitrate="40k"):
+    """All tracks are equally loud. The game fades them in and out. Mono, as two of them are anyway, and small: all assets have to fit in 23 MB."""
     x = read(source(name), 1, start, seconds)
-    write(name, x * 0.13 / np.sqrt((x**2).mean()), "40k", 32000)
+    write(name, x * 0.13 / np.sqrt((x**2).mean()), bitrate, 32000)
 
 
-def cafe():
-    """A minute of a real, quiet café, between two uses of its milk frother: less hiss, further away, no loud clinks."""
-    path = WORK / "cafe.wav"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "54", "-t", "63.5", "-i", source("cafe"), "-af", "volume=20dB,afftdn=nr=14:nf=-38:tn=1", "-ar", str(RATE), path], check=True)
-    x = band(read(path, 2), 110, 5200)
-    # a soft echo of the room, so nobody's words can be made out
-    t = times(0.9)
+def room_loop(name, x, wet=0.5, tail_seconds=0.9, spike=1.3, spike_power=0.6, crossfade=3.0, bitrate="36k"):
+    """Adds a soft café room echo, tames sharp spikes, crossfades end into start, and writes a seamless mono loop."""
+    t = times(tail_seconds)
     echo = np.random.default_rng(3).standard_normal((len(t), 2)) * (np.exp(-t * 7.7) * np.minimum(1, t / 0.012))[:, None]
     n = len(x) + len(t)
     tail = np.fft.irfft(np.fft.rfft(x, n, axis=0) * np.fft.rfft(echo, n, axis=0), n, axis=0)[:len(x)]
     rms = lambda y: np.sqrt((y**2).mean())
-    x = x / rms(x) * 0.6 + tail / rms(tail) * 0.6
-    # what's far above the rest is turned down
+    x = x / rms(x) * (1 - wet) + tail / rms(tail) * wet
     k = RATE // 10
     power = np.sqrt(np.convolve((x**2).mean(1), np.hanning(k) / np.hanning(k).sum(), "same"))
-    x = x / np.maximum(1, power / 1.3)[:, None] ** 0.6
-    # the end fades over into the start
-    k = 3 * RATE
+    x = x / np.maximum(1, power / (rms(x) * spike))[:, None] ** spike_power
+    k = int(crossfade * RATE)
     fade = np.linspace(0, np.pi / 2, k)[:, None]
     x[:k] = x[:k] * np.sin(fade) + x[-k:] * np.cos(fade)
     x = x[:-k].mean(1)
-    loop("cafe", x * 0.08 / rms(x), "40k", 32000)
+    x = x * 0.08 / rms(x)
+    # softly catch brief ceramic clink transients so nothing clips or startles
+    x = 0.85 * np.tanh(x / 0.85)
+    loop(name, x, bitrate, 32000)
+
+
+def cafe_counter():
+    """Behind-the-counter espresso cups, saucers and spoons clinking softly — no voices."""
+    x = band(read(source("cafe-counter"), 2, start=1.0, seconds=48.0), 220, 5600)
+    room_loop("cafe-counter", x, wet=0.45, tail_seconds=0.85, spike=1.4, spike_power=0.72)
+
+
+def cafe_chatter():
+    """Warm, distant indoor conversation murmur — no dishes, and softened so no words can be made out."""
+    x = band(read(source("cafe-chatter"), 2, start=5.0, seconds=51.0), 140, 3200)
+    room_loop("cafe-chatter", x, wet=0.55, tail_seconds=0.95, spike=1.3, spike_power=0.6)
 
 
 if __name__ == "__main__":
-    LONG = {"music-1": lambda: music("music-1"), "music-2": lambda: music("music-2"), "music-3": lambda: music("music-3", 0.28, 143), "cafe": cafe}
+    LONG = {
+        "music-1": lambda: music("music-1"),
+        "music-2": lambda: music("music-2"),
+        "music-3": lambda: music("music-3", 0.28, 143),
+        "home-music-1": lambda: music("home-music-1", 0.0, 65.1, "32k"),
+        "home-music-2": lambda: music("home-music-2", 0.0, 108.0, "32k"),
+        "cafe-counter": cafe_counter,
+        "cafe-chatter": cafe_chatter,
+    }
     for name in sys.argv[1:] or [*LONG, *SOUNDS]:
         if name in LONG:
             LONG[name]()

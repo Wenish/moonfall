@@ -7,23 +7,61 @@
 /** The channels of the mixer and how loud each is until the player changes it, 0 to 1. */
 export const CHANNELS = {
   master: { name: "Everything", volume: 1 },
-  music: { name: "Music", volume: 0.18 },
-  ambience: { name: "Café", volume: 0.1 },
+  music: { name: "Music", volume: 0.15 },
+  ambience: { name: "Café", volume: 0.05 },
   sfx: { name: "Sounds", volume: 0.3 },
-  ui: { name: "Buttons", volume: 0.18 },
+  ui: { name: "Buttons", volume: 0.15 },
 };
 export type Channel = keyof typeof CHANNELS;
 
 export type Scene = "cafe" | "match";
+export type Playlist = "cafe" | "home";
 /**
- * The music: one track after the other, from a random one on. `cafe` and `match` are how loud it is there. Each track
- * takes `fadeIn` and `fadeOut` seconds to come and go, with `pause` seconds between two.
+ * The music: one track after the other, from a random one on. `cafe` plays in the café and furniture store, `home` in
+ * personal rooms. `cafe` and `match` are how loud it is there. Each track takes `fadeIn` and `fadeOut` seconds to come
+ * and go, with `pause` seconds between two.
  */
-export const MUSIC = { tracks: ["music-1", "music-2", "music-3"], cafe: 1, match: 0.8, fadeIn: 4, fadeOut: 6, pause: 1 };
-/** A recording of a real café, round and round. `seconds` is how long one round is, see `loop()` in `bake.py`. The channel "ambience" above is how loud it is overall. */
-export const CAFE = { file: "cafe", seconds: 60.5, cafe: 1, match: 0.6 };
-/** Seconds for the café to fade in at the start, and between the café and a match. */
-export const FADE = { start: 4, scene: 2.5 };
+export const MUSIC = {
+  playlists: {
+    cafe: ["music-1", "music-2", "music-3"],
+    home: ["home-music-1", "home-music-2"],
+  } satisfies Record<Playlist, string[]>,
+  cafe: 1,
+  match: 0.8,
+  fadeIn: 4,
+  fadeOut: 6,
+  pause: 1,
+};
+/** Behind-the-counter café noises (cups, saucers, spoons), spatialized from the bar. `seconds` is one round, see `loop()` in `bake.py`. */
+export const CAFE_COUNTER = {
+  file: "cafe-counter",
+  seconds: 45,
+  cafe: 1,
+  match: 0.6,
+  /** The span of the counter behind the bar in café floor units. */
+  bar: { minX: -1.8, maxX: 1.8, z: -3.2 },
+  /** Full loudness within `near` units of the bar; softens with distance down to `minGain`. */
+  near: 1.2,
+  falloff: 2.8,
+  minGain: 0.14,
+  /** Kept slightly shy of hard ±1 so headphones still feel like an indoor room. */
+  maxPan: 0.85,
+  /** Gentle low-pass warmth as you move away from the counter. */
+  cutoffNear: 5200,
+  cutoffFar: 1700,
+};
+/** Soft, distant human conversation murmur. Scales with guests present, capped at a cozy ceiling. */
+export const CAFE_CHATTER = {
+  file: "cafe-chatter",
+  seconds: 48,
+  cafe: 1,
+  match: 0.6,
+  /** Silent when alone (`<= 1`), scales up until `capPlayers`, and stays flat above it. */
+  capPlayers: 8,
+  maxGain: 0.85,
+};
+/** Seconds for the café to fade in at the start, and between the café, rooms and a match. */
+export const FADE = { start: 4, scene: 2.5, move: 0.18, crowd: 2.0 };
 
 export interface Sound {
   /** One of these, never the same twice in a row. */

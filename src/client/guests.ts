@@ -481,6 +481,10 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     joined: () => self() !== undefined,
     /** Whether it can be seen: what it wears has loaded. */
     dressed: () => guests.get(myId)?.avatar.settled ?? false,
+    /** Where your guest is on this floor, for spatial ambience. */
+    listener: (): Spot => ({ x: me.x, z: me.z }),
+    /** How many guests are currently on this floor. */
+    guestCount: () => state?.guests.size ?? 0,
 
     /** The direction held on the keyboard. */
     steer(dx: number, dz: number) { Object.assign(me, { dx, dz }); if (dx || dz) { me.goal = null; } },
