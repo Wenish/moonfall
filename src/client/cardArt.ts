@@ -347,8 +347,8 @@ export function createCardArt(app: Application) {
     const tall = y + 6, back = new Graphics();
     back.roundRect(7, -40, CARD_WIDTH - 14, tall + 40, 22).fill(mix(color, PALETTE.void, 0.8)).stroke({ width: 4, color: mix(color, PALETTE.plum, 0.25) });
     back.roundRect(12, -40, CARD_WIDTH - 24, tall + 35, 17).stroke({ width: 1.5, color: keyword, alpha: 0.3 });
-    // the card above throws a shadow on it
-    for (let i = 0; i < 5; i++) { back.rect(9, 0, CARD_WIDTH - 18, 2 + i * 2.5).fill({ color: PALETTE.void, alpha: 0.16 }); }
+    // the card or slip above throws a shadow on it, including under its rounded bottom corners
+    for (let i = 0; i < 5; i++) { back.rect(9, -18, CARD_WIDTH - 18, 18 + 2 + i * 2.5).fill({ color: PALETTE.void, alpha: 0.16 }); }
     root.addChildAt(back, 0);
     return Object.assign(root, { tall });
   }

@@ -56,22 +56,29 @@ let start: (() => void) | null = null;
 let started = -1;
 const art = createCardArt(app);
 scene.layBacks(art);
-await (art as any).ready?.(ids);
+const wearer = query.get("worn");
+await (art as any).ready?.([...(wearer ? [wearer] : []), ...ids.flatMap((entry) => entry.split(/[+ ]/))].filter((id) => CARDS[id]));
 
 if (view === "cards") {
   scene.view.visible = false;
-  const scale = Number(query.get("scale") ?? 0.6), gap = 12, wearer = query.get("worn"), w = 300 * scale + gap, h = (wearer ? 640 : 416) * scale + gap;
+  const scale = Number(query.get("scale") ?? 0.6), gap = 12, w = 300 * scale + gap, h = (wearer ? 640 : 416) * scale + gap;
   const across = Math.floor((app.screen.width - gap) / w);
-  ids.filter((id) => CARDS[id]).forEach((id, i) => {
-    const card = art.view(wearer ?? id);
+  const groups = ids.map((entry) => entry.split(/[+ ]/).filter((id) => CARDS[id])).filter((group) => group.length > 0);
+  groups.forEach((group, i) => {
+    const x = gap + w * (i % across), y = gap + h * Math.floor(i / across);
+    const card = art.view(wearer ?? group[0]);
     card.scale.set(scale);
-    if (wearer) { // before the card, which covers its edge
-      const slip = art.gearSlip(id);
-      slip.scale.set(scale);
-      slip.position.set(gap + w * (i % across), gap + h * Math.floor(i / across) + 416 * scale);
-      app.stage.addChild(slip);
+    if (wearer) { // bottom-most slip first, then each upper slip, then the card on top
+      const slips = group.map((id) => art.gearSlip(id));
+      let offset = 0;
+      for (const slip of slips) {
+        slip.scale.set(scale);
+        slip.position.set(x, y + 416 * scale + offset);
+        offset += slip.tall * scale;
+      }
+      for (let k = slips.length - 1; k >= 0; k--) { app.stage.addChild(slips[k]); }
     }
-    card.position.set(gap + w * (i % across) + (300 * scale) / 2, gap + h * Math.floor(i / across) + (416 * scale) / 2);
+    card.position.set(x + (300 * scale) / 2, y + (416 * scale) / 2);
     app.stage.addChild(card);
   });
 } else if (view === "symbols") {

@@ -159,7 +159,7 @@ async function main() {
       for (const s of slips) { s.destroy({ children: true }); }
       slips = gears.map((g) => art.gearSlip(g.card));
       slipsKey = key;
-      for (let i = slips.length - 1; i >= 0; i--) { preview.addChildAt(slips[i], 0); }
+      for (const s of slips) { preview.addChildAt(s, 0); }
     }
     if (!slips.length) { return 0; }
     let offset = 0;
@@ -2361,7 +2361,8 @@ async function main() {
       termsText.text = text;
       frame(termsBack.clear(), 0, 0, 248, termsText.height + 22, 14, { alpha: 0.97 });
     }
-    terms.position.set(right + 258 < size.width ? right + 10 : left - 258, bottom - termsText.height - 22);
+    const tall = termsText.height + 22;
+    terms.position.set(right + 258 < size.width ? right + 10 : left - 258, Math.max(16, Math.min(size.height - tall - 16, bottom - tall)));
   }
 
   /** A card as large as fits above, below or beside the finger, whichever is largest. */
@@ -2370,8 +2371,8 @@ async function main() {
     const at = ui.toLocal(finger);
     const rim = caseEdge(look, 1), gap = FINGER / ui.scale.x + rim, edge = 16 + rim;
     previewNote.visible = false; // it goes in the box beside the card
-    const tall = CARD_HEIGHT + showSlips(gears, look, 1);
-    const fit = (w: number, h: number) => Math.max(0.5, Math.min(TOUCH_SCALE, w / CARD_WIDTH, h / tall));
+    const tall = CARD_HEIGHT + (gears.length ? rim : 0) + showSlips(gears, look, 1);
+    const fit = (w: number, h: number) => Math.max(0.32, Math.min(TOUCH_SCALE, w / CARD_WIDTH, h / tall));
     const right = at.x < width / 2;
     const above = fit(width - edge * 2, at.y - gap - edge);
     const below = fit(width - edge * 2, height - at.y - gap - edge);
@@ -2390,7 +2391,7 @@ async function main() {
     showPreview(id, look, scale);
     showSlips(gears, look, scale);
     placeTerms(id, x - rim, x + w + rim, y, note, gears);
-    terms.y = y;
+    terms.y = Math.max(16, Math.min(height - (termsText.height + 22) - 16, y));
   }
 
   /** What a card on the table or in your hand depends on right now: the last monster you lost, or the last Trick you played. */
@@ -2435,14 +2436,30 @@ async function main() {
     const shownId = m ? m.card : g.card;
     const shownLook = m ? m.look : g.look;
     const worn = m ? gearsOn(match, m) : [];
-    showPreview(shownId, shownLook, 0.76);
-    const rim = caseEdge(shownLook, 0.76), below = showSlips(worn, shownLook, 0.76);
+    const baseRim = caseEdge(shownLook, 1);
+    const slipsTall = showSlips(worn, shownLook, 1);
+    const unscaled = CARD_HEIGHT + baseRim + slipsTall;
     previewNote.visible = true;
     previewNote.text = m ? describe(m) : describeGear(g);
-    previewNote.position.set(0, CARD_HEIGHT * 0.76 + 10 + rim + below);
+    const fitScale = (noteGap: number) => {
+      const maxH = size.height - 32 - noteGap;
+      return (unscaled + baseRim) * 0.76 <= maxH ? 0.76 : Math.max(0.32, Math.min(0.76, Math.max(120, maxH) / (unscaled + baseRim)));
+    };
+    previewNote.style.wordWrapWidth = Math.round(CARD_WIDTH * 0.76);
+    let scale = fitScale(previewNote.text ? 10 + previewNote.height : 0);
+    const wrapW = Math.max(160, Math.round(CARD_WIDTH * scale));
+    previewNote.style.wordWrapWidth = wrapW;
+    scale = fitScale(previewNote.text ? 10 + previewNote.height : 0);
+    showPreview(shownId, shownLook, scale);
+    const rim = caseEdge(shownLook, scale), below = showSlips(worn, shownLook, scale);
+    const cardW = CARD_WIDTH * scale, cardH = CARD_HEIGHT * scale;
     const x = ui.toLocal(pointer).x;
-    preview.position.set(x > size.width / 2 || room?.state?.lesson ? 24 : size.width - 252, 112);
-    placeTerms(shownId, preview.x - rim, preview.x + CARD_WIDTH * 0.76 + rim, 112 + CARD_HEIGHT * 0.76, "", worn);
+    const onLeft = x > size.width / 2 || room?.state?.lesson;
+    previewNote.position.set(onLeft ? 0 : Math.min(0, cardW - wrapW), cardH + 10 + rim + below);
+    const totalH = cardH + rim + below + (previewNote.text ? 10 + previewNote.height : 0);
+    const top = Math.max(16 + rim, Math.min(112, size.height - 16 - totalH));
+    preview.position.set(onLeft ? 24 + rim : size.width - 24 - cardW - rim, top);
+    placeTerms(shownId, preview.x - rim, preview.x + cardW + rim, top + cardH, "", worn);
   }
 
   /** Shakes and swells a label that was just hit. */
