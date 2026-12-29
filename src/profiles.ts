@@ -1,5 +1,5 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshProfile, freshStats, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
+import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshMilestones, freshOrders, freshProfile, freshStats, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
 import { newCopy, type Copy } from "./shared/grading.js";
 import { STARTERS, cleanLook, type Look } from "./shared/look.js";
 import { whoIs } from "./discord.js";
@@ -44,6 +44,8 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
   const { deck: only, energy, ...saved } = await loadPlayer<Partial<Profile> & { deck?: string[]; energy?: string[] }>(player, from) ?? {};
   const profile: Profile = { ...freshProfile(), ...saved };
   profile.stats = { ...freshStats(), ...saved.stats };
+  profile.orders = { ...freshOrders(), ...saved.orders };
+  profile.milestones = { ...freshMilestones(), ...saved.milestones };
   profile.night = { ...freshProfile().night, ...saved.night };
   if (!saved.decks && only?.length) { Object.assign(profile, { decks: [{ id: 1, name: "My deck", cards: only, energy: energy ?? [] }], current: 1 }); }
   profile.look = cleanLook(saved.look, firstLook(player));

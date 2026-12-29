@@ -7,6 +7,7 @@ import { LitterState, NightState, SeekerState, createLobbyState, type GuestState
 import { boardOf, giveUp, loadNight, loadPair, mayPair, planetToday, reopenPair, startNight, startPair, today, type Start } from "../nights.js";
 import { playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
+import { INVITE_PASS, endInvites, findInvite, type Invite } from "../invites.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
 import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { opened, restock, stock } from "../shop.js";
@@ -397,19 +398,44 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
   protected chairAt(table: number, chair: number) { return chairSpot(table, chair); }
   protected whyNotSit(guest: GuestState) { return isBrewing(guest.coffee) ? "Your coffee is almost ready" : null; }
   protected isHeld(guest: GuestState) { return isBrewing(guest.coffee); }
+  protected playsElsewhere = true;
+  protected invites = true;
+  /** Friends who came by an invite, and whose, until their page listens. */
+  private guestsOf = new Map<string, string>();
+  hosts(invite: Invite) { return invite.room === this.roomId && this.players.get(invite.session) === invite.player; }
+  /** Tells a host their friend is here. */
+  meet(invite: Invite, friend: string) {
+    const name = this.state.guests.get(friend)?.name;
+    if (name) { this.clients.getById(invite.session)?.send("friendCame", { name }); }
+  }
+  protected listening(client: Client) {
+    const code = this.guestsOf.get(client.sessionId);
+    if (!code) { return; }
+    this.guestsOf.delete(client.sessionId);
+    const invite = findInvite(code);
+    if (!invite || !this.hosts(invite)) { return; }
+    this.meet(invite, client.sessionId);
+    client.send("friendHere", { guest: invite.session, name: this.state.guests.get(invite.session)!.name });
+  }
+  async onDispose() { endInvites(this.roomId); await super.onDispose(); }
   protected playElsewhere(guest: GuestState, options: object) {
     guest.away = true;
     return matchMaker.joinOrCreate("cafe", options);
   }
 
   async onJoin(client: Client, options: any) {
-    const player = await playerOf(options?.key);
-    const guest = await this.welcome(client, player, options, options?.lift ? { x: CAFE_LIFT.x + 0.2 + Math.random() * 0.4, z: CAFE_LIFT.z + Math.random() * 0.6 - 0.3 } : { x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4 });
+    const invited = options?.pass === INVITE_PASS;
+    const player = invited ? options.player as string : await playerOf(options?.key);
+    const invite = invited ? findInvite(options.invite) : null, friend = invite && this.hosts(invite) ? this.state.guests.get(invite.session) : undefined;
+    const spot = friend ? clearSpot({ x: friend.x + 0.8, z: friend.z }) : null;
+    const guest = await this.welcome(client, player, options, spot ?? (options?.lift ? { x: CAFE_LIFT.x + 0.2 + Math.random() * 0.4, z: CAFE_LIFT.z + Math.random() * 0.6 - 0.3 } : { x: Math.random() - 0.5, z: 0.4 + Math.random() * 2.4 }));
+    if (friend && invite) { this.guestsOf.set(client.sessionId, invite.code); }
     if (typeof options?.match === "string") { this.returnToTable(client.sessionId, guest, options.match, player); }
     if (!guest.away) { this.notifyWaitingPartner(client.sessionId, player); }
   }
 
   onLeave(client: Client) {
+    this.guestsOf.delete(client.sessionId);
     this.stopSeeking(client.sessionId);
     this.stopReunion(client.sessionId);
     super.onLeave(client);

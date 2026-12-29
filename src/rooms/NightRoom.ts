@@ -1,5 +1,6 @@
 import { CloseCode, type Client, type Delayed } from "colyseus";
 import { CafeRoom, allowedName } from "./CafeRoom.js";
+import type { OrdersNews } from "../shared/orders.js";
 import { GoesOnElsewhere, openNight, saveNight, type Saver } from "../nights.js";
 import { discordName, loadProfile } from "../profiles.js";
 import { RECONNECT_SECONDS, SPECTATORS } from "../shared/constants.js";
@@ -230,9 +231,10 @@ export class NightRoom extends CafeRoom {
       this.won = [];
       this.unsaved = false;
       try {
-        const rewards = await saveNight(travellers, travellers[0].name, run, won);
+        const orders: OrdersNews[] = [];
+        const rewards = await saveNight(travellers, travellers[0].name, run, won, orders);
         for (const [i, { player, id }] of travellers.entries()) {
-          if (won.length) { this.clients.getById(id)?.send("paid", { rewards: rewards[i], profile: await loadProfile(player) }); }
+          if (won.length) { this.clients.getById(id)?.send("paid", { rewards: rewards[i], orders: orders[i], profile: await loadProfile(player) }); }
         }
       } catch (e) {
         this.won.unshift(...won);

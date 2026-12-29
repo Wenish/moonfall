@@ -1,5 +1,6 @@
 import { CARDS, PLANET_IDS, type Card, type PlanetId, type Rarity } from "./cards.js";
 import { isCard, isEnergy, type Profile } from "./collection.js";
+import { MILESTONES, wornTitle } from "./milestones.js";
 import { TOP_GRADE, lookOf, type Copy } from "./grading.js";
 
 /** The five collection buckets shown in the player card's color bar. */
@@ -15,6 +16,8 @@ export interface PlayerCard {
   look: string;
   /** Automatic cozy café title derived from what they love doing. */
   title: string;
+  /** How many milestones they claimed. */
+  milestones: number;
   collection: {
     found: number;
     total: number;
@@ -116,12 +119,13 @@ export function summarizePlayerCard(
   };
   const collection = { found, total, byPlanet, superRares, tens };
   const rooms = meta.rooms ?? (meta.openHome ? 1 : 0);
-  const title = titleOf({ collection, matches: stats.matches, trades: stats.trades, coffees: stats.coffees, night, starter: profile.starter, rooms });
+  const title = wornTitle(profile) || titleOf({ collection, matches: stats.matches, trades: stats.trades, coffees: stats.coffees, night, starter: profile.starter, rooms });
   return {
     guest: meta.guest,
     name: meta.name,
     look: meta.look,
     title,
+    milestones: (profile.milestones?.claimed ?? []).filter((id) => MILESTONES.has(id)).length,
     collection,
     matches: stats.matches,
     trades: stats.trades,

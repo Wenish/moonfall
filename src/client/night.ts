@@ -238,11 +238,11 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     /** Looks through the deck during a fight, with so many cards still in it. */
     browse(left: number) { inDeck = left; looking = true; arrange(); },
     /** Coins came, with what's special about them. */
-    paid(rewards: NightReward[]) {
+    paid(rewards: NightReward[], order = "") {
       const first = rewards.find(({ firstBoss }) => firstBoss)?.firstBoss;
       const boosters = rewards.reduce((sum, { boosters: n }) => sum + n, 0);
       const pack = boosters === 1 ? " A free booster waits at the cashier." : boosters > 1 ? ` ${boosters} free boosters wait at the cashier.` : "";
-      const more = `${first ? ` +${first} coins for your first boss today.` : ""}${pack}`;
+      const more = `${first ? ` +${first} coins for your first boss today.` : ""}${pack}${order ? ` ${order}.` : ""}`;
       // it's saved while the end of the fight is still shown
       if (!more) { return; }
       if (news) { news.bonus = more; if (shown) { arrange(); } } else { bonus = more; }

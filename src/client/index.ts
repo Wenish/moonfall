@@ -39,7 +39,11 @@ import { createInventory } from "./inventory.js";
 import { EMOTES } from "../shared/emotes.js";
 import { createWardrobe } from "./wardrobe.js";
 import { createGuide } from "./guide.js";
+import { ordersLine, type OrdersNews } from "../shared/orders.js";
 import { createPlayerCard } from "./playerCard.js";
+import { createMilestones } from "./milestones.js";
+import { createInvite } from "./invite.js";
+import { PLAY_ASK_SECONDS } from "../shared/together.js";
 import type { PlayerCard } from "../shared/playerCard.js";
 import { createHud } from "./hud.js";
 import { createNight } from "./night.js";
@@ -309,6 +313,7 @@ async function main() {
     drop: () => floor?.send("drop"),
     browse: () => browse(null),
     inventory: () => openInventory(),
+    milestones: () => openMilestones(),
     wardrobe: () => openWardrobe(),
     emote: (emote) => floor?.send("emote", emote),
     trade: (view) => browse(null, "trade", view),
@@ -325,6 +330,7 @@ async function main() {
   });
   const guide = createGuide(tooltip, {
     go: followStep,
+    swap: (id) => floor?.send("swapOrder", { id }),
     hide: (hidden) => {
       if (!profile) { return; }
       setProfile({ ...profile, guide: { ...profile.guide, hidden } });
@@ -340,7 +346,7 @@ async function main() {
     stay: () => menu.root.visible,
   });
   /** Something else is open over the café or the match. */
-  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || gate.isOpen() || riding;
+  const covered = () => deckView.isOpen() || booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || milestones.isOpen() || invite.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || gate.isOpen() || riding;
   /** Always there, but under the screens that cover everything it only shows while you write. */
   function placeChat() {
     if (chat.isOpen() && account.isOpen()) { chat.close(); }
@@ -444,7 +450,33 @@ async function main() {
       tapped = null;
       floor?.send("ride", { home: homeId, ticket: ++rideTicket });
     },
+    milestones: () => openMilestones(),
+    invite() {
+      if (!floor) { return say("Reconnecting… Try again in a moment", COLORS.danger); }
+      halt();
+      errand = null;
+      tooltip.hide();
+      invite.open();
+    },
+    play(guest) {
+      if (!floor?.state.guests.get(guest)) { return; }
+      say(`Asked ${floor.state.guests.get(guest).name} for a match`, COLORS.teal);
+      floor.send("playAsk", { guest });
+    },
   });
+  const milestones = createMilestones({ claim: (id) => floor?.send("claimMilestone", { id }), wear: (id) => floor?.send("wearTitle", { id }) });
+  function openMilestones() {
+    if (!profile?.starter) { return say("Get your free cards from the cashier first", COLORS.lamp); }
+    halt();
+    errand = null;
+    tooltip.hide();
+    closePlayerCard();
+    milestones.open();
+  }
+  const invite = createInvite({ code: () => floor?.send("invite"), join: (code) => { if (floor) { floor.send("joinFriend", { code }); } else { invite.refused("Reconnecting…"); } } });
+  const playAsk = createTradeAsk({ answer: (guest, yes) => { if (yes) { halt(); } floor?.send("playAnswer", { guest, yes }); } }, { asks: "wants to play a match", yes: "Play", no: "Not now", seconds: PLAY_ASK_SECONDS });
+  /** A friend whose player card opens once you're off the ride. */
+  let friendDue: string | null = null;
   function inspectGuest(guest: string) {
     inspected = guest;
     floor?.send("playerCard", { guest });
@@ -638,6 +670,7 @@ async function main() {
     catalog.setProfile(next);
     deliver();
     inventory.setProfile(next);
+    milestones.setProfile(next);
     wardrobe.setProfile(next);
     furnish.setProfile(next);
     rebuild.setProfile(next);
@@ -666,7 +699,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim);
 
   function layout() {
@@ -684,8 +717,8 @@ async function main() {
     booster.layout(size.width, size.height, scale);
     grading.layout(size.width, size.height, scale);
     trade.layout(size.width, size.height, scale);
-    for (const ask of [tradeAsk, bell]) { ask.place(size.width, size.height, scale); }
-    for (const each of [furnish, rebuild, lift, catalog, unpacking, inventory, wardrobe, settings, gate]) { each.layout(size.width, size.height, scale); }
+    for (const ask of [tradeAsk, playAsk, bell]) { ask.place(size.width, size.height, scale); }
+    for (const each of [furnish, rebuild, lift, catalog, unpacking, inventory, milestones, invite, wardrobe, settings, gate]) { each.layout(size.width, size.height, scale); }
     doors.layout(size.width, size.height);
     showdownPanel.root.position.set(16, size.width < 960 ? 192 + hud.below() : 112); // below the score on phones
     // the log goes between the buttons and the turn, the enemy's cards beside their name
@@ -703,6 +736,8 @@ async function main() {
   function leaveFloor() {
     leaveOpen();
     bell.clear();
+    playAsk.clear();
+    friendDue = null;
     tapped = asked = null;
     closePlayerCard();
     scene.lobby.sync(null, "");
@@ -716,6 +751,8 @@ async function main() {
     unpacking.hide();
     catalog.close();
     inventory.close();
+    milestones.close();
+    invite.close();
     wardrobe.close();
     settings.close();
     gate.close();
@@ -730,6 +767,7 @@ async function main() {
     leaveOpen();
     trade.close();
     tradeAsk.clear();
+    playAsk.clear();
     rebuild.close();
     deckView.hide();
     if (booster.isOpen()) { booster.hide(); }
@@ -790,11 +828,11 @@ async function main() {
       closePlayerCard();
       tradeAsk.clear();
       if (room || connecting) { joined.send("tradeLeave"); return; }
-      if (!trade.isOpen()) { stopFurnishing(); lift.close(); unpacking.hide(); catalog.close(); inventory.close(); wardrobe.close(); halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
+      if (!trade.isOpen()) { stopFurnishing(); lift.close(); unpacking.hide(); catalog.close(); inventory.close(); milestones.close(); invite.close(); wardrobe.close(); halt(); errand = null; tooltip.hide(); deckView.hide(); if (menu.ordering()) { menu.showFloor(); } }
       trade.show(view);
     });
     joined.onMessage("tradeEnd", (end: TradeEnd) => { const reason = trade.end(end); if (reason && !room) { say(reason, COLORS.lamp); } });
-    joined.onDrop(() => { trade.close(); tradeAsk.clear(); asked = null; }); // the server ends it too
+    joined.onDrop(() => { trade.close(); tradeAsk.clear(); playAsk.clear(); asked = null; }); // the server ends it too
     joined.onMessage("account", (answer: { key?: string | null; profile?: OwnProfile; error?: string }) => {
       const text = account.answer(answer);
       signingIn = false;
@@ -816,6 +854,44 @@ async function main() {
         console.warn(e);
         if (seat.ticket === ticket && connecting) { turnedAway("Couldn't sit down. Try again"); }
       }
+    });
+    joined.onMessage("playAsk", ({ guest, name }: { guest: string; name: string }) => { if (current() && !room && !connecting) { playAsk.add(guest, name); } });
+    joined.onMessage("playAskOver", ({ guest }: { guest: string }) => playAsk.remove(guest));
+    joined.onMessage("playRefused", ({ guest, reason }: { guest: string; reason: string }) => {
+      playAsk.remove(guest);
+      if (current() && !room) { say(reason, COLORS.lamp); }
+    });
+    // both said yes to a match
+    joined.onMessage("playSeat", async ({ reservation, name }: { reservation: any; name: string }) => {
+      if (!current() || room || connecting || riding) { return void joined.send("stand"); }
+      connecting = true;
+      const own = ++ticket;
+      closeAll();
+      if (keys.size) { halt(); }
+      menu.showWaiting(`Playing ${name}…`, "");
+      try {
+        const match = await client.consumeSeatReservation<CafeState>(reservation);
+        if (own !== ticket || !connecting) { match.leave(); return; }
+        connecting = false;
+        enter(match);
+      } catch (e) {
+        console.warn(e);
+        if (own === ticket && connecting) { turnedAway("Couldn't sit down. Try again"); }
+      }
+    });
+    joined.onMessage("invite", (answer: { code?: string; seconds?: number; reason?: string }) => { if (current()) { invite.set(answer); } });
+    joined.onMessage("invited", ({ reservation, guest, reason }: { reservation?: any; guest?: string; reason?: string }) => {
+      if (!current()) { return; }
+      if (reason) { return invite.refused(reason); }
+      invite.close();
+      if (guest) { friendDue = guest; say("Your friend is already here", COLORS.teal); return; }
+      if (reservation) { void ride({ to: "cafe" }, () => client.consumeSeatReservation(reservation)); }
+    });
+    joined.onMessage("friendCame", ({ name }: { name: string }) => { if (current()) { say(`${name} came to your café`, COLORS.teal); } });
+    joined.onMessage("friendHere", ({ guest, name }: { guest: string; name: string }) => {
+      if (!current()) { return; }
+      say(`You're in ${name}'s café`, COLORS.teal);
+      friendDue = guest;
     });
     // someone wants to come along into The Long Night
     joined.onMessage("nightSeat", async ({ reservation, text }: { reservation: any; text?: string }) => {
@@ -868,6 +944,7 @@ async function main() {
       // their text fields would lie over it
       lift.close();
       settings.close();
+      invite.close();
       bell.add(ring, name);
     });
     joined.onMessage("ringOver", ({ ring }: { ring: string }) => bell.remove(ring));
@@ -1013,17 +1090,17 @@ async function main() {
       dirty = true;
     });
     joined.onMessage("deck", (cards: string[]) => { if (current()) { matchDeck = cards; preload(cards); hud.setReward(""); } });
-    joined.onMessage("reward", ({ reward, profile }: { reward: Reward; profile: OwnProfile }) => {
+    joined.onMessage("reward", ({ reward, orders, profile }: { reward: Reward; orders?: OrdersNews; profile: OwnProfile }) => {
       setProfile(profile);
       if (!current()) { return; }
-      const { coins, firstWin, stamps, booster } = reward;
-      hud.setReward(`+${coins + firstWin} coins${firstWin ? `, ${firstWin} of them for today's first win` : ""}\n${booster ? "Stamp card full: a free booster!" : `Stamp ${stamps} of ${STAMPS} for a free booster`}`);
+      const { coins, firstWin, stamps, booster } = reward, order = ordersLine(orders);
+      hud.setReward(`+${coins + firstWin} coins${firstWin ? `, ${firstWin} of them for today's first win` : ""}\n${booster ? "Stamp card full: a free booster!" : `Stamp ${stamps} of ${STAMPS} for a free booster`}${order ? `\n${order}` : ""}`);
     });
     joined.onMessage("events", (events: GameEvent[]) => { if (current()) { showSpells(events); showSevering(showDenial(showSwarm(events))).forEach(showEvent); showCauses(events); showClashResult(events); } });
     joined.onMessage("run", (view: RunView) => { if (current()) { night.set(view); preload(view.crew.flatMap(({ deck }) => deck)); dirty = true; } });
-    joined.onMessage("paid", ({ rewards, profile }: { rewards: NightReward[]; profile: OwnProfile }) => {
+    joined.onMessage("paid", ({ rewards, orders, profile }: { rewards: NightReward[]; orders?: OrdersNews; profile: OwnProfile }) => {
       setProfile(profile);
-      if (current()) { night.paid(rewards); }
+      if (current()) { night.paid(rewards, ordersLine(orders)); }
     });
     joined.onMessage("parted", (name: string) => { if (current()) { say(watching ? `${name} went back to the café` : `${name} left. You go on alone`, COLORS.lamp); dirty = true; } });
     joined.onMessage("elsewhere", () => { if (current()) { leaveTable(); say("Your run goes on in another window", COLORS.lamp); } });
@@ -1294,7 +1371,7 @@ async function main() {
     if (!key || e.ctrlKey || e.metaKey || e.altKey) { return; }
     e.preventDefault();
     if (e.repeat) { return; }
-    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || gate.isOpen() || riding) { return; }
+    if (booster.isOpen() || grading.isOpen() || account.isOpen() || sounds.isOpen() || trade.isOpen() || lift.isOpen() || catalog.isOpen() || unpacking.isOpen() || inventory.isOpen() || milestones.isOpen() || invite.isOpen() || wardrobe.isOpen() || settings.isOpen() || rebuild.isOpen() || night.isOpen() || gate.isOpen() || riding) { return; }
     if (deckView.isOpen()) {
       if (key === "left" || key === "right") { deckView.turnPage(key === "left" ? -1 : 1); } else { deckView.turnGroup(key === "up" ? -1 : 1); }
       return;
@@ -2268,6 +2345,8 @@ async function main() {
       if (unpacking.isOpen()) { return unpacking.hide(); }
       if (catalog.isOpen()) { return catalog.close(); }
       if (inventory.isOpen()) { return inventory.close(); }
+      if (milestones.isOpen()) { return milestones.close(); }
+      if (invite.isOpen()) { return invite.close(); }
       if (wardrobe.isOpen()) { return wardrobe.leave(); }
       if (furnish.isOn() && !covered()) { if (!furnish.escape()) { stopFurnishing(); } return; }
       if (playerCard.isOpen() && !covered()) { return closePlayerCard(); }
@@ -2287,6 +2366,8 @@ async function main() {
     if (unpacking.isOpen()) { return unpacking.press(); }
     if (catalog.isOpen()) { return catalog.press(); }
     if (inventory.isOpen()) { return inventory.press(); }
+    if (milestones.isOpen()) { return milestones.press(); }
+    if (invite.isOpen()) { return invite.press(); }
     if (wardrobe.isOpen()) { return; }
     if (furnish.isOn()) { return; }
     if (grading.isOpen()) { grading.press(); }
@@ -2677,6 +2758,10 @@ async function main() {
     grading.tick(dt);
     trade.tick(dt);
     tradeAsk.tick(dt);
+    playAsk.tick(dt);
+    // their text field would lie over it
+    if (invite.isOpen() && playAsk.root.visible) { invite.close(); }
+    if (friendDue && walking() && floor?.state.guests?.get(friendDue)) { inspectGuest(friendDue); friendDue = null; }
     bell.tick(dt);
     furnish.tick(dt);
     rebuild.tick(dt);
@@ -2710,6 +2795,7 @@ async function main() {
     playerCard.tick();
     playerCard.place(size.width, size.height, ui.scale.x, !walking() || (touch && chat.isOpen()));
     guide.root.visible = walking() && profile !== null && here.to === "cafe" && scene.lobby.near()?.kind !== "gate" && !(tall && playerCard.isOpen()); // it would cover the airlock or phone player card
+    menu.hush(tall && (playerCard.isOpen() || playAsk.root.visible || tradeAsk.root.visible));
     guide.place(menu.guideArea());
     placeChat();
   });

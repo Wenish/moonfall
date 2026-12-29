@@ -6,6 +6,7 @@ import { settled, whatFailed } from "../storage.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../shared/cards.js";
 import { MIN_ACTIONS, autoEnergy, buildDeck, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
 import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
+import { fillOrders, tally, type Tally } from "../shared/orders.js";
 import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
 import {
   act, activeSeat, clash, createMatch, finishTurn, mayRespond, startTurn, whyNot,
@@ -109,6 +110,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private looks: Record<string, string[]>[] = [{}, {}];
   /** Cards and moves made in this match, per seat. */
   private actions = [0, 0];
+  /** What each seat did in this match that counts for today's orders. */
+  private tallies: Tally[] = [{}, {}];
   /** This match began with a bot, so it pays less. */
   private againstBot = false;
   /** The bot's next action, or an automatic pass. */
@@ -167,6 +170,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   onCreate(options?: any) {
     // nobody is sent to a stranger's room who just wants to play
     if (options?.atHome) { this.atHome = true; this.setPrivate(true); }
+    // two guests who asked each other, with all tables taken
+    if (options?.offFloor === true) { this.setPrivate(true); }
     for (let i = 0; i < 2; i++) { this.state.sides.push(new SideState()); }
     for (let i = 0; i < MOONS; i++) { this.state.moons.push(new MoonState()); }
     this.state.seconds = BOT_WAIT_SECONDS;
@@ -305,6 +310,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** Puts a match on the table, and starts its first turn. */
   protected begin(match: Match) {
     this.actions = [0, 0];
+    this.tallies = [{}, {}];
     this.state.plays.clear();
     this.match = match;
     for (const client of this.clients) { this.sendDeck(client); }
@@ -364,10 +370,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       const today = new Date().toISOString().slice(0, 10);
       // a rematch can change these before it's saved
       const won = this.match.winner === seat, { againstBot } = this, id = this.seats[seat];
+      const done: Tally = { ...this.tallies[seat], matches: 1, win: won ? 1 : 0 };
       this.save((async () => {
-        const reward = await updateProfile(player, (profile) => { finishStep(profile, "match"); return payMatch(profile, won, againstBot, today); });
+        const { reward, orders } = await updateProfile(player, (profile) => {
+          finishStep(profile, "match");
+          return { reward: payMatch(profile, won, againstBot, today), orders: fillOrders(profile, today, done) };
+        });
         const profile = await loadProfile(player);
-        this.clients.getById(id)?.send("reward", { reward, profile });
+        this.clients.getById(id)?.send("reward", { reward, orders, profile });
       })());
     });
   }
@@ -497,6 +507,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   protected publish(events: GameEvent[]) {
     const { match, state } = this;
     this.log(events);
+    tally(this.tallies, events);
     state.round = match.round;
     state.turn = match.turn;
     state.first = match.first;

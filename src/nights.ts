@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { loadProfile, updateProfile, updateProfiles } from "./profiles.js";
 import { finishStep, isPlanet, type Profile } from "./shared/collection.js";
 import { lookOf } from "./shared/grading.js";
+import { fillOrders, type OrdersNews } from "./shared/orders.js";
 import { BOARD, LENT, LEVELS, PAIR, canBring, createRun, isRun, leaveRun, payNight, planetOfDay, scoreOf, slotOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
 import { atomically, db, type Db, type Saving } from "./storage.js";
 import type { PlanetId } from "./shared/cards.js";
@@ -189,7 +190,7 @@ async function postScore({ db: to }: Saving, player: string, name: string, run: 
  * Saves a run for all who are on it, in the order of its `crew`, together with the fights that weren't paid yet, which each of them gets.
  * Returns what each player got for each fight.
  */
-export async function saveNight(savers: Saver[], name: string, run: Run, won: Won[]): Promise<NightReward[][]> {
+export async function saveNight(savers: Saver[], name: string, run: Run, won: Won[], orders?: OrdersNews[]): Promise<NightReward[][]> {
   const players = savers.map(({ player }) => player), day = slotOf(run);
   const save = async (saving: Saving) => {
     for (const [self, { player, step }] of savers.entries()) {
@@ -201,7 +202,13 @@ export async function saveNight(savers: Saver[], name: string, run: Run, won: Wo
   const pair = !!run.pair && savers.length === 2;
   const rewards = won.length ? await updateProfiles(players, async (profiles, saving) => {
     await save(saving);
-    return profiles.map((profile) => won.map((fight) => payNight(profile, run, fight, today(), pair)));
+    const day = today();
+    return profiles.map((profile, i) => {
+      const paid = won.map((fight) => payNight(profile, run, fight, day, pair));
+      const news = fillOrders(profile, day, { night: won.length });
+      if (orders) { orders[i] = news; }
+      return paid;
+    });
   }) : await atomically(players, save).then((): NightReward[][] => []);
   for (const saver of savers) { saver.step++; }
   return rewards;

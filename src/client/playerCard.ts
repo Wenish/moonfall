@@ -16,7 +16,7 @@ import { COLORS, drawMoon, frame, label } from "./theme.js";
 import { CASE_EDGE } from "./wear.js";
 import { Button, type Tooltip } from "./widgets.js";
 
-const WIDTH = 320, BASE_HEIGHT = 198, VISIT_HEIGHT = 240;
+const WIDTH = 320, BASE_HEIGHT = 198, FOOT = 42;
 const PORTRAIT_PX = 128, PORTRAIT_R = 22, PORTRAIT_X = 38, PORTRAIT_Y = 36;
 const MAX_PORTRAITS = 24, STUDIO_FOV = 24;
 const MINI_SCALE = 0.24, BIG_SCALE = 0.76;
@@ -157,6 +157,9 @@ function createPortraitCache(app: Application) {
 export interface PlayerCardActions {
   close(): void;
   visit(homeId: string): void;
+  milestones(): void;
+  invite(): void;
+  play(guest: string): void;
 }
 
 /** Compact player card shown at the top-left when clicking any guest or yourself on a walkable floor. */
@@ -248,6 +251,19 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
   });
   visitButton.position.set(14, 196);
   visitButton.visible = false;
+  const HALF = (WIDTH - 36) / 2;
+  const leaving = (then: (card: PlayerCard) => void) => () => { if (!current) { return; } const card = current; hide(); actions.close(); then(card); };
+  const playButton = new Button("Play together", WIDTH - 28, 34, "quiet", leaving(({ guest }) => actions.play(guest)));
+  playButton.position.set(14, 196);
+  const milestonesButton = new Button("Milestones", HALF, 34, "quiet", leaving(() => actions.milestones()));
+  milestonesButton.position.set(14, 196);
+  const inviteButton = new Button("Invite a friend", HALF, 34, "quiet", leaving(() => actions.invite()));
+  inviteButton.position.set(22 + HALF, 196);
+  const earned = new Container({ hitArea: new Rectangle(-44, -9, 44, 18) }), earnedText = label("", 12, { fontWeight: "800", fill: COLORS.teal }), earnedStar = new Graphics();
+  earned.addChild(earnedStar, earnedText);
+  earnedText.anchor.set(1, 0.5);
+  earned.position.set(WIDTH - 14, 49);
+  tooltip.attach(earned, () => current && { title: "Milestones", text: `${current.milestones} claimed from binder pages and the guestbook` });
 
   // Enlarged signature card preview (shown on hover or tap)
   const bigPreview = new Container({ visible: false, eventMode: "none" });
@@ -260,7 +276,7 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
 
   cardBox.addChild(
     back, accent, portraitBg, portraitMask, portraitSprite, portraitRing, nameText, titleText, close,
-    collectionZone, nightZone, matchPill.zone, tradePill.zone, coffeePill.zone, showcaseZone, visitButton,
+    collectionZone, nightZone, matchPill.zone, tradePill.zone, coffeePill.zone, showcaseZone, visitButton, playButton, milestonesButton, inviteButton, earned,
   );
   root.addChild(cardBox, bigPreview);
 
@@ -340,7 +356,7 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
   function redraw() {
     if (!current) { return; }
     const canVisit = Boolean(current.openHome && !(hereHomeId && hereHomeId === current.openHome.id));
-    cardHeight = canVisit ? VISIT_HEIGHT : BASE_HEIGHT;
+    cardHeight = BASE_HEIGHT + (canVisit ? 2 : 1) * FOOT;
 
     // Outer card chrome + top accent strip
     back.clear();
@@ -359,7 +375,11 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
     // Name & automatic cozy title
     nameText.style.fill = isSelf ? COLORS.teal : COLORS.text;
     ellipsize(nameText, current.name, WIDTH - 114);
-    titleText.text = current.title;
+    const count = current.milestones ?? 0;
+    earned.visible = count > 0;
+    earnedText.text = String(count);
+    earnedStar.clear().star(-earnedText.width - 9, 0, 4, 5, 2.4).fill(COLORS.teal);
+    ellipsize(titleText, current.title, WIDTH - 90 - (count > 0 ? earnedText.width + 22 : 0));
     titleText.style.fill = current.title === "First Visit" || current.title === "Café Guest" ? COLORS.muted : COLORS.lamp;
 
     // Collection bar (5 planet buckets)
@@ -458,7 +478,10 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
       showcaseZone.cursor = "default";
     }
 
+    playButton.visible = !isSelf;
+    milestonesButton.visible = inviteButton.visible = isSelf;
     // Visit room button
+    visitButton.y = 196 + FOOT;
     visitButton.visible = canVisit;
     if (canVisit && current.openHome) {
       const verb = isSelf ? "Go to" : "Visit";

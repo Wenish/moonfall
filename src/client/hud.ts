@@ -199,7 +199,17 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
   rematch.position.set(100, 196);
   const change = new Button("Back to the café", 180, 44, "quiet", actions.leave);
   change.position.set(140, 276);
-  result.addChild(panel(460, 344), verdict, reason, reward, rematch, change);
+  const card = panel(460, 344);
+  result.addChild(card, verdict, reason, reward, rematch, change);
+  let room = 0, tall = false, screen = { narrow: false, height: 0 };
+  const placeResult = () => {
+    const more = tall && !reward.style.wordWrap ? 24 : 0;
+    if (more !== room) { room = more; frame(card.clear(), 0, 0, 460, 344 + room, 24, { alpha: 0.92 }); }
+    reward.position.y = 158 + room / 2;
+    rematch.y = 196 + room;
+    change.y = 276 + room;
+    result.y = screen.narrow ? Math.min(screen.height * 0.5, screen.height - 360 - room) : (screen.height - 344 - room) / 2;
+  };
 
   root.addChild(score, turn, energy, deck, theirs, theirPips, cards, help, sound, leave, refusal, banner, result);
 
@@ -220,7 +230,9 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
       sound.position.set(w < 1160 ? w - 60 : w - 300, w < 1160 ? 66 : 14);
       refusal.position.set(w / 2, h - 214);
       banner.position.set(w / 2, h * 0.36);
-      result.position.set(narrow ? (w - 460) / 2 : w - 500, narrow ? Math.min(h * 0.5, h - 360) : (h - 344) / 2);
+      result.x = narrow ? (w - 460) / 2 : w - 500;
+      screen = { narrow, height: h };
+      placeResult();
     },
 
     update(match: Match, info: Seating, advise: string) {
@@ -323,12 +335,13 @@ export function createHud(tooltip: Tooltip, actions: { endTurn(): void; leave():
           rematch.set(!won ? "Try again" : tactic.number < tactic.of ? "Next lesson" : "Start over");
           change.set("Back to the café", true, "quiet");
         }
+        placeResult();
       }
     },
     setRematch(waitingFor: string | null) {
       rematch.set(waitingFor ? `Waiting for ${waitingFor}…` : "Rematch", !waitingFor);
     },
-    setReward(text: string) { reward.text = text; },
+    setReward(text: string) { reward.text = text; tall = text.split("\n").length > 2; placeResult(); },
     say(text: string, color: number) {
       banner.text = text;
       banner.style.fill = color;

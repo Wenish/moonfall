@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -687,6 +687,125 @@ try {
     await phone.waitForTimeout(4200);
     await shot(phone, "parcel-shown-phone");
     check("a finger opens it too", (await has(theirs)).count === 1);
+  }
+  if (wants("together")) {
+    const { ordersOf } = await server.ssrLoadModule("/src/shared/orders.ts");
+    const day = new Date().toISOString().slice(0, 10);
+    const regular = (profile) => {
+      profile.guide.hidden = true;
+      profile.stats = { matches: 24, trades: 3, coffees: 7, nightPairs: 1 };
+      profile.night = { level: 2, beaten: [0, 1], wins: 2, bonus: "" };
+      profile.milestones = { claimed: ["matches-1"], title: "matches-1" };
+      profile.orders = { ...ordersOf(profile, day), list: [{ id: "captures", done: 3 }, { id: "win", done: 1 }, { id: "tricks", done: 1 }], weekDone: 4, total: 12 };
+    };
+    // today's orders, milestones, an invite into another café and a match asked for on a player card
+    const host = await open(21, ["vitrix", "cindra"], regular), { room } = floor(), me = room.clients[0];
+    // what the server last told them
+    let latest;
+    const tell = me.send.bind(me);
+    me.send = (type, data, ...rest) => { if (type === "profile") { latest = data; } return tell(type, data, ...rest); };
+    const mine = async () => { await new Promise((done) => setTimeout(done, 300)); return latest; };
+    const expect = (ok, what) => { if (!ok) { problems.push(`together: ${what}`); } };
+    const click = async (page, x, y, wait = 900) => { await page.mouse.click(x, y); await page.waitForTimeout(wait); };
+    const both = async (page, name) => {
+      await page.mouse.move(4, HEIGHT - 4);
+      await shot(page, `together-${name}`);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(900);
+      await shot(page, `together-${name}-tall`);
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+      await page.waitForTimeout(700);
+    };
+    // finds a guest's own figure in the middle of the screen, and opens their card
+    const ownCard = async (page, on, client) => {
+      let asked = false;
+      const send = client.send.bind(client);
+      client.send = (type, ...rest) => { if (type === "playerCard") { asked = true; } return send(type, ...rest); };
+      for (let tries = 0; tries < 12 && !asked; tries++) {
+        Object.assign(on.walkers.get(client.sessionId), { x: 0, z: 2.5 });
+        Object.assign(on.state.guests.get(client.sessionId), { x: 0, z: 2.5 });
+        await page.waitForTimeout(900);
+        await click(page, WIDTH / 2, 440 - (tries % 6) * 15, 500);
+      }
+      client.send = send;
+      expect(asked, "no card of their own opened");
+      await page.waitForTimeout(500);
+    };
+    floor().stand([0, 2.5]);
+    await host.waitForTimeout(2500);
+    await both(host, "orders");
+    await host.setViewportSize({ width: 390, height: 844 });
+    await host.waitForTimeout(800);
+    await click(host, 200, 132, 500);
+    await shot(host, "together-orders-open-tall");
+    await host.setViewportSize({ width: WIDTH, height: HEIGHT });
+    // back to what fits by itself, through the first steps
+    await host.waitForTimeout(600);
+    await click(host, WIDTH - 20 - 264 + 201, HEIGHT - 86 - 228 + 23);
+    expect(!(await mine()).guide.hidden, "the first steps didn't open beside the orders");
+    await click(host, WIDTH - 20 - 25, HEIGHT - 86 - 44 - 12 * 31 - 10 + 23);
+    // swap the first order
+    await click(host, WIDTH - 20 - 264 + 235, HEIGHT - 86 - 228 + 44 + 35);
+    expect((await mine()).orders.swapped, "the order wasn't swapped");
+    await ownCard(host, room, me);
+    await both(host, "card");
+    await click(host, 105, 293);
+    const coins = (await mine()).coins;
+    await both(host, "binder");
+    await host.keyboard.press("Space");
+    await host.waitForTimeout(800);
+    expect((await mine()).coins > coins, "no milestone was claimed");
+    await click(host, 640, 110);
+    await both(host, "guestbook");
+    await click(host, 841, 110);
+    await both(host, "titles");
+    await click(host, 640, 167);
+    expect((await mine()).milestones.title === "", "the title wasn't put away");
+    await click(host, 640, 223);
+    expect((await mine()).milestones.title !== "", "the title wasn't worn");
+    await host.keyboard.press("Escape");
+
+    // a friend starts in a café of their own
+    room.setPrivate(true);
+    const friend = await open(22, null);
+    const other = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name, roomId }) => name === "lobby" && roomId !== room.roomId)?.roomId);
+    expect(other, "the friend didn't get a café of their own");
+    await other.change(other.clients[0], (own) => { own.starter = true; own.guide.hidden = true; });
+    const friendId = other.players.get(other.clients[0].sessionId);
+    room.setPrivate(false);
+
+    await ownCard(host, room, me);
+    const code = new Promise((resolve) => { const send = me.send.bind(me); me.send = (type, data, ...rest) => { if (type === "invite") { resolve(data.code); me.send = send; } return send(type, data, ...rest); }; });
+    await click(host, 255, 293);
+    await both(host, "invite");
+    await ownCard(friend, other, other.clients[0]);
+    await click(friend, 255, 293);
+    await friend.fill("#invite", await code);
+    await shot(friend, "together-join");
+    await friend.press("#invite", "Enter");
+    for (let i = 0; i < 100 && ![...room.players.values()].includes(friendId); i++) { await friend.waitForTimeout(100); }
+    expect([...room.players.values()].includes(friendId), "the friend didn't arrive");
+    await friend.waitForTimeout(3500);
+    await host.keyboard.press("Escape");
+    await both(friend, "arrived");
+    await click(friend, 180, 293);
+    await both(host, "asked");
+    await click(host, 569, 164, 1500);
+    const guests = [...room.state.guests.values()];
+    expect(guests.length === 2 && guests[0].table >= 0 && guests[0].table === guests[1].table, "they didn't sit together");
+    await shot(host, "together-seated");
+    const match = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 200 && match.state.phase !== "playing"; i++) { await host.waitForTimeout(100); }
+    match.pace = 0.1;
+    const seat = match.players.indexOf(room.players.get(me.sessionId));
+    match.actions[seat] = 3;
+    match.tallies[seat] = { tricks: 3 };
+    match.match.winner = seat;
+    match.end([]);
+    for (let i = 0; i < 100 && match.state.phase !== "over"; i++) { await host.waitForTimeout(100); }
+    expect(match.state.phase === "over", "the match didn't end");
+    await host.waitForTimeout(1500);
+    await both(host, "paid");
   }
   if (wants("match")) {
     const pages = [await open(2, ["vitrix", "cindra"]), await open(3, ["mosshara", "nocthra"])];

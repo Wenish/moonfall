@@ -1,6 +1,7 @@
 import { Container, FillGradient, Graphics, Rectangle } from "pixi.js";
 import { CARDS, PLANETS, PLANET_IDS, keywordName, keywordTerm, type PlanetId } from "../shared/cards.js";
 import { BOOSTER_PRICE, COINS, ENERGY_BOOSTER_PRICE, STAMPS, boosterPrice, freshProfile, currentDeck, deckToPlay, isEnergy, isFree, planetsOf, playable, type BoosterKind, type Deck, type OwnProfile } from "../shared/collection.js";
+import { readyCount } from "../shared/milestones.js";
 import { drawPack } from "./booster.js";
 import { drawSofa } from "./furnitureTiles.js";
 import { shapeOf, touchZoom } from "./screen.js";
@@ -51,6 +52,8 @@ export interface MenuActions {
   browse(): void;
   /** Opens the furniture you have. */
   inventory(): void;
+  /** Opens the milestones. */
+  milestones(): void;
   /** Opens the wardrobe. */
   wardrobe(): void;
   /** Says something without words. */
@@ -105,7 +108,12 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   const sip = new Button("", 146, 46, "quiet", actions.sip);
   const drop = new Button("", 96, 46, "quiet", actions.drop);
   for (const button of [second, sip, drop]) { button.visible = false; }
-  floor.addChild(act, deck, furniture, wardrobe, smile, emotes, second, sip, drop);
+  const claimable = new Button("", 190, 34, "quiet", actions.milestones);
+  claimable.addChild(new Graphics().circle(188, 2, 9).fill(COLORS.lamp).star(188, 2, 4, 6, 2.5).fill(COLORS.ink));
+  claimable.visible = false;
+  let ready = 0, hushed = false;
+  tooltip.attach(claimable, () => ({ title: "Milestones", text: "Something is ready to claim. You also find them on your own player card." }));
+  floor.addChild(act, deck, furniture, wardrobe, smile, emotes, second, sip, drop, claimable);
 
   // --- coins, stamps and account ---
   const wallet = new Container();
@@ -323,6 +331,9 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       if (profile.starter) { chosen ??= planetsOf(currentDeck(profile)?.cards ?? [])[0] ?? PLANET_IDS[0]; }
       redraw();
       if (waiting.visible) { drawDecks(); }
+      ready = readyCount(next);
+      claimable.visible = ready > 0 && !hushed;
+      if (ready) { claimable.set(ready === 1 ? "1 milestone ready" : `${ready} milestones ready`); }
     },
     /** There's something to pick up at the cashier. */
     offer: () => (!profile.starter ? "starter" : profile.packs > 0 ? "free" : profile.coins >= BOOSTER_PRICE ? "booster" : null),
@@ -345,7 +356,9 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       if (roomy()) { title.x = 24 + title.width / 2; }
     },
     /** Where the list of first steps goes: over the buttons at the right, or under the ones at the top on phones. */
-    guideArea: () => ({ width: size.width, right: roomy() ? size.width - 20 : size.width / 2 + 260, bottom: size.height - (drop.visible ? 142 : 86), top: roomy() ? null : 84 / zoom + 58, zoom, narrow: !roomy() || zoom > 1 }),
+    guideArea: () => ({ width: size.width, right: roomy() ? size.width - 20 : size.width / 2 + 260, bottom: size.height - (drop.visible ? 142 : 86), top: roomy() ? null : 84 / zoom + (ready ? 100 : 58), zoom, narrow: !roomy() || zoom > 1 }),
+    /** Hides what waits to be claimed while a note lies over it. */
+    hush(on: boolean) { hushed = on; claimable.visible = ready > 0 && !on; },
     showPicker: () => show(picker),
     /**
      * `waits` is whether you chose to wait for a player, or null while there's nothing to choose. `seconds` is how long
@@ -407,6 +420,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       furniture.position.set(deck.x + 204, deck.y);
       wardrobe.position.set(deck.x - 54, deck.y);
       smile.position.set(deck.x - 108, deck.y);
+      claimable.position.set(roomy() ? w - 214 : w / 2 - 232, shape === "flat" ? 130 : roomy() ? 78 : 84 / zoom + 56);
       emotes.position.set(Math.max(8, smile.x + 46 - emotes.width), deck.y - emotes.height - (roomy() ? 24 : 12));
       place(hint, w / 2, roomy() ? h - 100 : h - 160);
       if (stacked !== (shape === "tall")) { stacked = shape === "tall"; redraw(); }

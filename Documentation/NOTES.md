@@ -39,7 +39,11 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `railway config apply` restarts the server when a setting changed, and does nothing when none did. In Git Bash on Windows it says that the CLI is too old: it asks the program in `$_` for its version, so use PowerShell.
 - `pingMaxRetries` in `app.config.ts` is high on purpose: slow computers freeze for seconds while the table is built.
 - A paid booster stays in `profile.unopened` until all its cards are turned, so a lost connection loses nothing.
-- Trades aren't limited against second accounts yet.
+- Trades aren't limited against second accounts yet, so their milestones only bring titles.
+- Today's orders come from the date: nothing is saved for them until they move on or are swapped. Progress is in the same save as a match's or a night fight's coins. In tests, give players with a starter deck their own `orders.list`, or results change with the day.
+- Milestone ids are saved in `profile.milestones`: never rename one.
+- `src/challenges.ts` holds asks for a match, `FloorRoom.seatBoth()` reserves both seats in the seating queue. `matchMaker.createRoom()` returns only a listing: `getLocalRoomById()` gives the room itself.
+- Invite codes are in memory in `src/invites.ts`. Their seat in the lobby carries `INVITE_PASS`, as `LobbyRoom` doesn't keep keys, and the friend is told about the host when their page asks for `profile`.
 
 ## Database
 - Prisma stays on version 7: Neon's adapter and the one for PGlite (Postgres in memory) are made for it. `prisma@latest` is 8, which works differently.
