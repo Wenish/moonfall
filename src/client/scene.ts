@@ -169,7 +169,7 @@ export async function createScene() {
   light(world, MATCH);
 
   const mugs = buildRoom(world, baked);
-  const planet = buildSky(view.root, baked);
+  const { planet, dome } = buildSky(view.root, baked);
   const ships = createShips(view);
   const ambience = createAmbience(audio.seconds);
   /** Seconds until the camera has come to rest, after going to a table or back. */
@@ -889,6 +889,11 @@ export async function createScene() {
       ships.update(dt, app.screen.width, app.screen.height);
       planet.children[0].rotation.y = time * 0.03;
       if (mode === "lobby") { planet.position.set(-4.5, -1, -14); floor().update(dt); } else { planet.position.set(-1.9, -1.0, -8); }
+      // the store is so large that its sky has to be further away
+      const far = mode === "lobby" && !inCafe ? home.sky() : null, size = far ? 2.5 : 1;
+      if (far) { planet.position.set(far.x, -1, far.z); }
+      dome.scale.set(size, size, size);
+      view.camera.far = far ? 120 : 60;
 
       if (finisher) {
         finisher.time += dt;
@@ -961,5 +966,5 @@ function buildSky(sky: Container3D, { sky: texture, rings }: Baked) {
   ring.rotation.set(-Math.PI / 2 + 0.3, 0.25, 0);
   ring.scale.set(9.6, 9.6, 1);
   planet.position.set(-1.9, -1.0, -8);
-  return planet;
+  return { planet, dome };
 }

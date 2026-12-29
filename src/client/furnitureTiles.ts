@@ -1,7 +1,7 @@
 import { Container3D, Vector3, View3D } from "@pixi/3d";
 import { Container, Graphics, RenderTexture, Sprite, Texture, type Application, type Point } from "pixi.js";
 import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
-import { LAMP_LIGHTS, heightOf } from "./homeParts.js";
+import { HOME_PROPS, LAMP_LIGHTS, heightOf } from "./homeParts.js";
 import { light, SHOWCASE } from "./lights.js";
 import { build, buildModel } from "./models.js";
 import { audio } from "./sound.js";
@@ -15,7 +15,9 @@ const HINGE = 0.34;
 
 /** A piece of furniture as it stands in a room, what shines on it if it's a lamp, and a gate's leaves. */
 export function buildPiece(kind: string): { node: Container3D; model: Container3D; lamp: Container3D | null; swing: ((open: number) => void) | null } {
-  const node = new Container3D(), { table, gate } = FURNITURE[kind], model = buildModel(table ? "room-table" : `home-${kind}`), lamp = LAMP_LIGHTS[kind] ? build(LAMP_LIGHTS[kind]) : null;
+  const node = new Container3D(), { table, gate, barrier } = FURNITURE[kind];
+  // barriers are drawn just as the store draws its walls
+  const model = barrier ? build(HOME_PROPS[`home-${kind}`]) : buildModel(table ? "room-table" : `home-${kind}`), lamp = LAMP_LIGHTS[kind] ? build(LAMP_LIGHTS[kind]) : null;
   if (table) { model.scale.set(GAME_TABLE_SCALE, GAME_TABLE_SCALE, GAME_TABLE_SCALE); }
   node.addChild(model);
   if (lamp) { node.addChild(lamp); }

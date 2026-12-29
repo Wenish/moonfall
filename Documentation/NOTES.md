@@ -114,7 +114,8 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - `public/assets/` has a limit of 28 MB, which a test checks. A piece of furniture takes about 5 KB of `models.bin`.
-- The store is much larger than a room: its light and shadows follow the camera (`followLight()` in `lights.ts`), far pieces are hidden, and its floor is drawn by `storeHall.ts`. `PieceState` keeps `x` and `z` as `int8`, so no layout can be wider than 127 tiles.
+- The store is much larger than a room: its light and shadows follow the camera (`followLight()` in `lights.ts`), far pieces are hidden, and its floor is drawn by `storeHall.ts`. `PieceState` keeps `x` and `z` as `int8`, so no layout can be wider than 127 tiles. Its planet hangs behind its back wall (`sky()` in `home.ts`), and `scene.ts` makes the sky's dome and the camera's `far` larger while you're there.
+- Barriers are drawn by `buildPiece()` from the same parts as the store's walls (`src/client/furniture/barriers.ts`), so both look alike.
 - On furniture, an `INK` ball that's taller than wide is taken for an eye and doesn't show. Use a box for eyes.
 - A gate keeps whether it's open in `on` and is switched with the `switchLamp` message. The laser gate is closed while `on`, so ask `isOpen()` in `src/shared/furniture.ts`. `passable()` in `src/shared/home.ts` says what guests walk through.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

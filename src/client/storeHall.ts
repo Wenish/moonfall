@@ -2,22 +2,25 @@ import { Container3D, FlatMaterial, Mesh3D, PlaneGeometry, PointLight } from "@p
 import { Texture } from "pixi.js";
 import { SETS } from "../shared/furniture.js";
 import { inRoom } from "../shared/home.js";
-import { HOME_AREAS, PLANTERS, SHOWROOMS, STORE, STORE_WAY, type Showroom } from "../shared/store.js";
+import { HOME_AREAS, PLANTERS, SHOWROOMS, STORE, STORE_SPINE, STORE_WAY, barrierAt, type Showroom } from "../shared/store.js";
+import { BARRIER_DARK as DARK, BARRIER_LOOKS, barrierParts } from "./furniture/barriers.js";
 import { shades, strokesOf } from "./floors.js";
 import { build, type Part } from "./models.js";
 
 /** The look of each showroom: its floor, its wall and its light. */
-const LOOKS: Record<string, { floor: number; wall: number; light: number; pattern: "tiles" | "planks" | "checks" | "slabs" }> = {
-  cafe: { floor: 0x5a3c6e, wall: 0x3a2850, light: 0xffb45e, pattern: "tiles" },
-  legends: { floor: 0x4a2a48, wall: 0x2e1a38, light: 0xffd166, pattern: "slabs" },
-  pop: { floor: 0x2f6a78, wall: 0x8a4a2a, light: 0xff9a3c, pattern: "checks" },
-  loft: { floor: 0x4a4a5e, wall: 0x2c2c3c, light: 0x40e5d0, pattern: "slabs" },
-  cabin: { floor: 0x6a4a32, wall: 0x3e2c24, light: 0xb4ff6a, pattern: "planks" },
-  frost: { floor: 0x5a7aa8, wall: 0x3a5480, light: 0x5ff0ff, pattern: "tiles" },
-  manor: { floor: 0x5a2e2a, wall: 0x3a1c22, light: 0xff8a3c, pattern: "planks" },
-  castle: { floor: 0x3e3460, wall: 0x2a2244, light: 0xc070ff, pattern: "slabs" },
+type Floor = { floor: number; pattern: "tiles" | "planks" | "checks" | "slabs" };
+const FLOORS: Record<string, Floor> = {
+  cafe: { floor: 0x5a3c6e, pattern: "tiles" },
+  legends: { floor: 0x4a2a48, pattern: "slabs" },
+  pop: { floor: 0x2f6a78, pattern: "checks" },
+  loft: { floor: 0x4a4a5e, pattern: "slabs" },
+  cabin: { floor: 0x6a4a32, pattern: "planks" },
+  frost: { floor: 0x5a7aa8, pattern: "tiles" },
+  manor: { floor: 0x5a2e2a, pattern: "planks" },
+  castle: { floor: 0x3e3460, pattern: "slabs" },
 };
-const PIXELS = 40, DARK = 0x2a1f3d, BRASS = 0xc08a4a, WAY = 0xffb45e;
+const LOOKS: Record<string, Floor & { light: number }> = Object.fromEntries(Object.entries(FLOORS).map(([set, floor]) => [set, { ...floor, light: BARRIER_LOOKS[`${set}-barrier`].light }]));
+const PIXELS = 40, BRASS = 0xc08a4a, WAY = 0xffb45e;
 const SQUARE = new PlaneGeometry({ width: 1, height: 1, flipV: true });
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 
@@ -98,18 +101,28 @@ export function buildStoreHall() {
   const at = (x: number, z: number) => inRoom(STORE, x, z);
 
   // low walls, one box for each straight stretch
-  const owner = (x: number, z: number) => SHOWROOMS.find((r) => r.z === z + 1 && x >= r.x && x < r.x + r.across);
+  const across = (x: number, z: number) => x !== STORE_SPINE && STORE.map[z][x] === "W";
   STORE.map.forEach((row, z) => {
     for (let x = 0; x < row.length; x++) {
-      if (row[x] !== "W") { continue; }
-      const from = x, room = owner(x, z);
-      while (row[x + 1] === "W" && owner(x + 1, z) === room) { x++; }
-      const look = room ? LOOKS[room.set] : { wall: DARK, light: 0xa66bff };
-      const a = at(from, z), b = at(x + 1, z + 1), mid = (a.x + b.x) / 2, long = b.x - a.x, cz = (a.z + b.z) / 2 + 0.2;
-      parts.push(["box", look.wall, [mid, 0.3, cz], [long, 0.6, 0.4]], ["box", DARK, [mid, 0.63, cz], [long + 0.04, 0.08, 0.48]], ["box", look.light, [mid, 0.54, cz + 0.21], [long, 0.03, 0.03], undefined, 1.3]);
-      parts.push(["box", DARK, [mid, 0.06, cz + 0.21], [long, 0.12, 0.04]]);
+      if (!across(x, z)) { continue; }
+      const from = x, kind = barrierAt(x, z);
+      while (across(x + 1, z) && barrierAt(x + 1, z) === kind) { x++; }
+      const a = at(from, z), b = at(x + 1, z + 1);
+      // up to the wall between the wings
+      const left = from === STORE_SPINE + 1 ? a.x - 0.3 : a.x, right = x === STORE_SPINE - 1 ? b.x + 0.3 : b.x;
+      parts.push(...barrierParts(kind, (left + right) / 2, (a.z + b.z) / 2 + 0.2, right - left, 0.04));
     }
   });
+  // the wall between the wings, lit on both sides
+  for (let z = 0; z < STORE.map.length; z++) {
+    if (STORE.map[z][STORE_SPINE] !== "W") { continue; }
+    const from = z;
+    while (STORE.map[z + 1]?.[STORE_SPINE] === "W") { z++; }
+    const a = at(STORE_SPINE, from), b = at(STORE_SPINE + 1, z + 1), x = (a.x + b.x) / 2, mid = (a.z + b.z) / 2;
+    for (const [shape, color, [px, py, pz], [w, h, d], turn, glow] of barrierParts("store-barrier", 0, 0, b.z - a.z, 0.04, [1, -1])) {
+      parts.push([shape, color, [x + pz, py, mid + px], [d, h, w], turn, glow]);
+    }
+  }
 
   // arrows along the way
   for (let i = 1; i < STORE_WAY.length; i++) {

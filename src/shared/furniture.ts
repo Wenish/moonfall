@@ -23,6 +23,8 @@ export interface Furniture {
   lamp?: boolean;
   /** A wall across its tile that joins up with the next one. */
   divider?: boolean;
+  /** One of the store's own low walls, which is a divider too. */
+  barrier?: boolean;
   /** Its owner opens and closes it. Guests walk through while it's open. A laser gate is closed while its lasers shine. */
   gate?: true | "laser";
   /** Two sit down here to play a match. */
@@ -87,7 +89,7 @@ export const FURNITURE: Record<string, Furniture> = Object.fromEntries(SETS.flat
 /** The kinds of one set. */
 export const kindsOf = (set: string): string[] => Object.keys(FURNITURE).filter((kind) => FURNITURE[kind].set === set);
 /** The divider and the gate of one set. */
-export const dividersOf = (set: string): string[] => kindsOf(set).filter((kind) => FURNITURE[kind].divider || FURNITURE[kind].gate === true);
+export const dividersOf = (set: string): string[] => kindsOf(set).filter((kind) => (FURNITURE[kind].divider && !FURNITURE[kind].barrier) || FURNITURE[kind].gate === true);
 /** Whether a gate stands open. */
 export const isOpen = (kind: string, on: boolean | undefined) => (FURNITURE[kind].gate === "laser" ? !on : !!FURNITURE[kind].gate && !!on);
 /** Whether its owner can switch it: a lamp or a gate. */

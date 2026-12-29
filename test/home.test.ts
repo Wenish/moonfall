@@ -5,6 +5,7 @@ import {
   KINDS, LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, buildPrice, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, passable, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
 } from "../src/shared/home.js";
 import { distance, type Spot, type Walker } from "../src/shared/lobby.js";
+import { SHOWROOMS, STORE_COUNTER, STORE_WAY } from "../src/shared/store.js";
 
 const piece = (kind: string, x: number, z: number, turn = 0): Piece => ({ id: `${kind} ${x} ${z}`, kind, x, z, turn, on: true });
 const { studio, corner, orbit } = LAYOUTS;
@@ -41,10 +42,10 @@ describe("rooms", () => {
 });
 
 describe("furniture", () => {
-  it("has 163 pieces that cost something, with seats that are on them", () => {
+  it("has 172 pieces that cost something, with seats that are on them", () => {
     const all = GROUPS.flatMap(([, pieces]) => pieces);
-    assert.strictEqual(all.length, 163);
-    assert.strictEqual(Object.keys(FURNITURE).length, 163);
+    assert.strictEqual(all.length, 172);
+    assert.strictEqual(Object.keys(FURNITURE).length, 172);
     for (const { id, set, price, size: [across, deep], seats = [], flat, table } of all) {
       assert.ok(price >= 20 && price <= (set === "legends" ? 800 : 400), id);
       assert.ok(!flat || (!seats.length && !table), id);
@@ -54,11 +55,11 @@ describe("furniture", () => {
 
   it("comes in sets, and each themed one furnishes a bedroom, a living room and a kitchen", () => {
     assert.strictEqual(SETS.length, 8);
-    assert.strictEqual(kindsOf("cafe").length, 26);
-    assert.strictEqual(kindsOf("legends").length, 17);
+    assert.strictEqual(kindsOf("cafe").length, 28);
+    assert.strictEqual(kindsOf("legends").length, 18);
     for (const { id } of SETS) { assert.deepStrictEqual(dividersOf(id), [`${id}-divider`, `${id}-gate`]); }
     for (const { id } of SETS.slice(2)) {
-      assert.deepStrictEqual(kindsOf(id), [...Object.keys(ROLES), "divider", "gate"].map((role) => `${id}-${role}`));
+      assert.deepStrictEqual(kindsOf(id), [...Object.keys(ROLES), "divider", "gate", "barrier"].map((role) => `${id}-${role}`));
       for (const room of ["Bedroom", "Living room", "Kitchen"]) { assert.ok(kindsOf(id).filter((kind) => FURNITURE[kind].room === room).length >= 5, `${id} ${room}`); }
     }
   });
@@ -78,7 +79,7 @@ describe("furniture", () => {
     assert.ok(whyNotPlace(corner, [], piece("chair", 6, 5)), "where there's no floor");
     assert.ok(whyNotPlace(studio, [piece("sofa", 3, 3)], piece("chair", 4, 3)), "on something else");
     assert.strictEqual(whyNotPlace(studio, [piece("sofa", 3, 3)], piece("chair", 5, 3)), null);
-    assert.ok(whyNotPlace(STORE, [], piece("chair", 4, 0)), "the counter is there");
+    assert.ok(whyNotPlace(STORE, [], piece("chair", Math.floor(STORE_COUNTER.x), 0)), "the counter is there");
   });
 
   it("leaves the lift free, but for a rug, which others stand on", () => {
@@ -134,6 +135,23 @@ describe("furniture", () => {
       assert.ok(awayFrom(STORE, each, walk(STORE, STORE_PIECES, door, spot, place)) < PIECE_REACH, each.kind);
     }
   }).timeout(60_000);
+
+  it("stands along a way through the store that leads from the lift past every showroom back to the counter", () => {
+    const place = createHomePlace(STORE, STORE_PIECES), [ex, ez] = STORE_WAY.at(-1);
+    assert.ok(distance(inRoom(STORE, ...STORE_WAY[0]), doorOf(STORE)) < 1.2);
+    assert.ok(distance(inRoom(STORE, ex, ez), inRoom(STORE, STORE_COUNTER.x, STORE_COUNTER.front)) < 1.3);
+    for (let i = 1; i < STORE_WAY.length; i++) {
+      const [x0, z0] = STORE_WAY[i - 1], [x1, z1] = STORE_WAY[i], steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 4);
+      for (let s = 0; s <= steps; s++) {
+        const [x, z] = tileUnder(STORE, inRoom(STORE, x0 + ((x1 - x0) * s) / steps, z0 + ((z1 - z0) * s) / steps));
+        assert.ok(".D".includes(STORE.map[z][x]) && !pieceOn(STORE_PIECES, x, z), `the way is blocked at ${x} ${z}`);
+      }
+      const goal = inRoom(STORE, x1, z1);
+      assert.ok(distance(walk(STORE, STORE_PIECES, inRoom(STORE, x0, z0), goal, place), goal) < 0.01);
+    }
+    const passed = SHOWROOMS.map((room) => STORE_WAY.findIndex(([x, z]) => z > room.z + room.deep && z < room.z + room.deep + 3 && Math.abs(x - (room.x + room.across / 2)) < room.across / 2 + 2));
+    assert.ok(passed.every((at, i) => at > 0 && (i === 0 || at > passed[i - 1])), `showrooms in order: ${passed}`);
+  });
 });
 
 /** Walks from one spot to another, checking every step, and returns where it ends. */

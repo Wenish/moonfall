@@ -203,6 +203,11 @@ const walls = Object.entries(WALLS).flatMap(([set, { price, divider, gate }]): [
   ["Dividers", { id: `${set}-gate`, name: gate[0], about: gate[1], price: set === "legends" ? 350 : price * 2, size: [1, 1], gate: true, set }],
 ]);
 
+/** The low walls of the furniture store: one in each set's colors, and the plain one between them. */
+const barrier = (id: string, name: string, set: string): [Group, Furniture] =>
+  ["Dividers", { id, name, about: "A low wall from the furniture store, with a line of light.", price: set === "legends" ? 250 : 30, size: [1, 1], divider: true, barrier: true, set }];
+const barriers = [...SETS.map(({ id, name }) => barrier(`${id}-barrier`, `${name} barrier`, id)), barrier("store-barrier", "Store barrier", "cafe")];
+
 /** The new pieces, each with the group it belongs to. */
 export const NEW_FURNITURE: [Group, Furniture][] = [
   ...LEGENDS.map((piece): [Group, Furniture] => [piece.lamp ? "Lamps" : piece.seats ? "Seats" : "Extras", piece]),
@@ -211,4 +216,5 @@ export const NEW_FURNITURE: [Group, Furniture][] = [
     return [group, { id: `${set}-${role}`, name, about, price: Math.round((price * scale) / 10) * 10, ...shape, set }];
   })),
   ...walls,
+  ...barriers,
 ];

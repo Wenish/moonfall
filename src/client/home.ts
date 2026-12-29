@@ -415,6 +415,11 @@ export function createHome(view: View3D) {
       } else { counterNote.visible = false; }
     },
 
+    /** Where the planet hangs behind the large store. Null in a room. */
+    sky(): { x: number; z: number } | null {
+      return isStore() ? { x: focus.x * 0.8 - 3.5, z: -reachOf(layout).z - 9.5 } : null;
+    },
+
     /** Where ships pass outside the window. */
     outlook(): Outlook {
       const z = -reachOf(layout).z - 0.08, { from, to } = windowOf(wallKind());
