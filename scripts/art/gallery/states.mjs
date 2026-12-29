@@ -733,17 +733,15 @@ try {
     };
     floor().stand([0, 2.5]);
     await host.waitForTimeout(2500);
+    const ordersNote = () => click(host, WIDTH - 20 - 100 + 23, HEIGHT - 86 - 23);
+    await shot(host, "together-orders-closed");
+    await ordersNote();
     await both(host, "orders");
-    await host.setViewportSize({ width: 390, height: 844 });
-    await host.waitForTimeout(800);
-    await click(host, 200, 132, 500);
-    await shot(host, "together-orders-open-tall");
-    await host.setViewportSize({ width: WIDTH, height: HEIGHT });
-    // back to what fits by itself, through the first steps
-    await host.waitForTimeout(600);
+    // to the first steps and back, then the orders again
     await click(host, WIDTH - 20 - 264 + 201, HEIGHT - 86 - 228 + 23);
     expect(!(await mine()).guide.hidden, "the first steps didn't open beside the orders");
     await click(host, WIDTH - 20 - 25, HEIGHT - 86 - 44 - 12 * 31 - 10 + 23);
+    await ordersNote();
     // swap the first order
     await click(host, WIDTH - 20 - 264 + 235, HEIGHT - 86 - 228 + 44 + 35);
     expect((await mine()).orders.swapped, "the order wasn't swapped");
