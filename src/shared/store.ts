@@ -69,5 +69,5 @@ const WALL_AT: Record<string, [number, number]> = { cafe: [10, 5], legends: [5, 
 export const STORE_PIECES: Piece[] = SHOWROOMS.flatMap((room) => {
   const [wx, wz] = WALL_AT[room.set] ?? [5, 5];
   const walls = dividersOf(room.set).map((kind, i): Spot => [kind, wx + i, wz]);
-  return [...spotsOf(room.set), ...walls].map(([kind, x, z, turn = 0]) => ({ id: kind, kind, x: room.x + x, z: room.z + z, turn, on: !FURNITURE[kind].gate }));
+  return [...spotsOf(room.set), ...walls].map(([kind, x, z, turn = 0]) => ({ id: kind, kind, x: room.x + x, z: room.z + z, turn, on: FURNITURE[kind].gate !== true }));
 });

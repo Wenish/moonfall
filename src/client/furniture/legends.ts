@@ -451,22 +451,27 @@ const HAMMOCK: Part[] = [
 
 // ---- Laser gate
 
-const ARCH_Y = 1.0, ARCH_R = 0.62;
-const LASER = lit([
-  ...[0.3, 0.5, 0.7, 0.9, 1.1].map((y, i) => glow("box", i % 2 ? PINK : CYAN, [0, y, 0], [1.1, 0.025, 0.025], 1.8)),
-  glow("box", PINK, [0, 0.7, 0], [1.2, 0.02, 0.02], 1.6, [0, 0, 0.6]),
-  glow("box", CYAN, [0, 0.7, 0], [1.2, 0.02, 0.02], 1.6, [0, 0, -0.6]),
-  glow("gem", AMBER, [0, 1.64, 0.18], [0.12, 0.14, 0.06], 1.6),
-]);
+const ARCH_Y = 1.1, ARCH_R = 0.55, BEAMS = [0.25, 0.45, 0.65, 0.85, 1.05];
+const KEYSTONE = lit([glow("gem", AMBER, [0, ARCH_Y + ARCH_R + 0.02, 0.18], [0.12, 0.14, 0.06], 1.6)]);
+/** Only there while the gate is closed. */
+const LASER: Part[] = [
+  ...BEAMS.map((y, i) => glow("box", i % 2 ? PINK : CYAN, [0, y, 0], [1.12, 0.03, 0.03], 1.8)),
+  glow("box", PINK, [0, 0.65, 0], [1.3, 0.025, 0.025], 1.6, [0, 0, 0.62]),
+  glow("box", CYAN, [0, 0.65, 0], [1.3, 0.025, 0.025], 1.6, [0, 0, -0.62]),
+  ...KEYSTONE.on,
+];
 const LASER_GATE: Part[] = [
-  box(NIGHT, [0, 0.03, 0], [1.7, 0.06, 0.6], "stone"),
-  box(INDIGO, [0, 0.065, 0], [1.6, 0.015, 0.5], "stone"),
-  ...pair((s) => box(GOLD, [0, 0.07, s * 0.25], [1.6, 0.02, 0.03], "metal")),
+  // a flat threshold to walk over
+  box(NIGHT, [0, 0.008, 0], [1.7, 0.016, 0.6], "stone"),
+  box(INDIGO, [0, 0.018, 0], [1.6, 0.006, 0.5], "stone"),
+  ...pair((s) => box(GOLD, [0, 0.02, s * 0.25], [1.6, 0.01, 0.03], "metal")),
   ...both((s) => [
-    box(INDIGO, [s * 0.68, 0.53, 0], [0.22, 0.96, 0.3], "stone"),
-    box(GOLD, [s * 0.68, 0.12, 0], [0.26, 0.06, 0.34], "metal"),
+    box(INDIGO, [s * 0.68, ARCH_Y / 2, 0], [0.22, ARCH_Y, 0.3], "stone"),
+    box(GOLD, [s * 0.68, 0.06, 0], [0.26, 0.1, 0.34], "metal"),
     box(GOLD, [s * 0.68, ARCH_Y, 0], [0.26, 0.06, 0.34], "metal"),
-    box(NIGHT, [s * 0.565, 0.6, 0], [0.02, 0.8, 0.1], "ceramic"),
+    box(NIGHT, [s * 0.565, 0.65, 0], [0.02, 0.92, 0.1], "ceramic"),
+    // where the beams come from
+    ...BEAMS.map((y, i) => glow("box", i % 2 ? PINK : CYAN, [s * 0.552, y, 0], [0.012, 0.05, 0.05], 0.9)),
     ...mark(s * 0.68, 0.55, 0.15, 0.14),
   ]),
   // the arch
@@ -478,7 +483,7 @@ const LASER_GATE: Part[] = [
   // a ticket box on the side
   box(GOLD, [0.68, 0.8, 0.17], [0.1, 0.12, 0.04], "metal"),
   box(INK, [0.68, 0.8, 0.192], [0.06, 0.015, 0.01]),
-  ...LASER.off,
+  ...KEYSTONE.off,
 ];
 
 // ---- Breeze fan
@@ -509,7 +514,7 @@ export const LEGENDS: SetModels = {
   },
   lights: {
     "dragon-lamp": DRAGON_FIRE.on, "dragon-egg": EGG_LIGHT.on, "amber-lamp": AMBER_LIGHT.on,
-    "dj-desk": DJ_LIGHT.on, "laser-gate": LASER.on, fan: FAN_LIGHT.on,
+    "dj-desk": DJ_LIGHT.on, "laser-gate": LASER, fan: FAN_LIGHT.on,
   },
   pools: {
     "dragon-lamp": [AMBER, 3, 0.4], "dragon-egg": [0xff8a3c, 2.6, 0.32], "amber-lamp": [AMBER, 3, 0.42],

@@ -70,7 +70,7 @@ export function buildShell(layout: Layout, lit = true): Container3D {
 
 interface Shown { node: Container3D; lamp: Container3D | null; piece: Piece; /** 0 to 1 while it pops in. */ born: number; angle: number; swing: ((open: number) => void) | null; open: number; }
 /** The meshes of a piece that can be clicked. */
-const meshesOf = (node: Container3D, kind: string): unknown[] => (FURNITURE[kind].gate ? node.children.flatMap((part) => part.children) : node.children[0].children);
+const meshesOf = (node: Container3D, kind: string): unknown[] => (FURNITURE[kind].gate === true ? node.children.flatMap((part) => part.children) : node.children[0].children);
 
 /** The furniture store and the players' rooms. Draws their state, like `lobby.ts` does for the café. */
 export function createHome(view: View3D) {

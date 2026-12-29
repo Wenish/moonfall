@@ -405,7 +405,7 @@ function pack(models: Record<string, Sculpture>): Buffer {
 // `npm run art:models -- check pop` only measures the furniture whose id starts with "pop", and writes nothing
 if (process.argv[2] === "check") {
   const { FURNITURE, TILE } = await import("../../src/shared/furniture.js"), { LAMP_LIGHTS } = await import("../../src/client/homeParts.js");
-  const wanted = Object.values(FURNITURE).filter(({ id, set, table, divider, gate }) => !table && (!process.argv[3] || set === process.argv[3] || id.startsWith(process.argv[3]) || (process.argv[3] === "dividers" && (divider || gate))));
+  const wanted = Object.values(FURNITURE).filter(({ id, set, table, divider, gate }) => !table && (!process.argv[3] || set === process.argv[3] || id.startsWith(process.argv[3]) || (process.argv[3] === "dividers" && (divider || gate === true))));
   let wrong = 0;
   // as pack() stores them, which can push a point just over an edge
   const stored = (name: string) => {
@@ -415,9 +415,9 @@ if (process.argv[2] === "check") {
   for (const { id, size: [across, deep], seats = [], flat, lamp, divider, gate } of wanted) {
     const parts = HOME_PROPS[`home-${id}`], say = (what: string) => { wrong++; console.log(`${id}: ${what}`); };
     if (!parts) { say("no model"); continue; }
-    const positions = stored(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate ? 0.001 : room, found = new Set<string>();
+    const positions = stored(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate === true ? 0.001 : room, found = new Set<string>();
     if (positions.length / 3 > 1300) { say(`${positions.length / 3} points`); }
-    if (gate) {
+    if (gate === true) {
       if (!HOME_PROPS[`home-${id}-leaf`]) { say("no leaf"); } else {
         const leaf = stored(`home-${id}-leaf`);
         if (leaf.length / 3 > 1300) { say(`leaf has ${leaf.length / 3} points`); }

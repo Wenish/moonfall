@@ -16,7 +16,7 @@ import { STAMPS, deckToPlay, isCard, playable as playableDecks, type BoosterKind
 import { readLook, readWare } from "../shared/grading.js";
 import { lessonHint, type Hint } from "../shared/lesson.js";
 import { TACTICS, tacticHint } from "../shared/tactics.js";
-import { FURNITURE } from "../shared/furniture.js";
+import { FURNITURE, isOpen } from "../shared/furniture.js";
 import { RING_SECONDS } from "../shared/home.js";
 import { GUEST_NAMES, SIPS, type Drink } from "../shared/lobby.js";
 import type { LiftView } from "../lift.js";
@@ -1443,7 +1443,7 @@ async function main() {
       : near?.kind === "table" ? (sitter ? [`Play ${sitter}`, `${sitter} is waiting for an opponent`] : ["Sit here", "Sit down and someone can join you, or a bot"])
       : near?.kind === "seat" ? ["Sit down", kind.name]
       : near?.kind === "up" ? ["Get up", "Or just walk off"]
-      : near?.kind === "lamp" ? [kind.gate ? (piece.on ? "Close gate" : "Open gate") : piece.on ? "Switch off" : "Switch on", kind.name]
+      : near?.kind === "lamp" ? [kind.gate ? (isOpen(piece.kind, piece.on) ? "Close gate" : "Open gate") : piece.on ? "Switch off" : "Switch on", kind.name]
       : near?.kind === "ware" ? ["Buy this", `${kind.name}, ${kind.price} coins\n${kind.about}`]
       : near?.kind === "counter" ? ["Catalog", "Everything we sell, set by set"]
       : host ? ["Furnish", pieces ? "Your room. Set it up the way you like it" : "Your room is empty. The lift takes you to the furniture store"]

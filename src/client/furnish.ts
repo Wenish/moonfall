@@ -1,6 +1,6 @@
 import { Container, Graphics, Point, Rectangle } from "pixi.js";
 import type { OwnProfile } from "../shared/collection.js";
-import { FURNITURE, switches } from "../shared/furniture.js";
+import { FURNITURE, isOpen, switches } from "../shared/furniture.js";
 import { HOME_NAME_LENGTH, SIZES, sizeOf, whyNotPlace, type Access, type Piece } from "../shared/home.js";
 import { createDialog } from "./dialog.js";
 import { countTag, createFurnitureTile, type FurniturePictures, type FurnitureTile } from "./furnitureTiles.js";
@@ -163,7 +163,7 @@ export function createFurnish(grid: HomeFloor["grid"], pictures: FurniturePictur
     turn.set(touch ? "Turn" : "Turn (R)");
     pack.set(touch ? "Pack up" : "Pack up (X)");
     const on = selectedPiece()?.on ?? true;
-    lamp.set(piece && FURNITURE[piece.kind].gate ? (on ? "Close gate" : "Open gate") : on ? "Switch off" : "Switch on");
+    lamp.set(piece && FURNITURE[piece.kind].gate ? (isOpen(piece.kind, on) ? "Close gate" : "Open gate") : on ? "Switch off" : "Switch on");
     put.set("Put it here", !!held && problem(held) === null);
     let x = 0;
     for (const [button, on] of buttons) { button.visible = on; if (on) { button.x = x; x += button.width + 8; } }

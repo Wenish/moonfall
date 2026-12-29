@@ -1,4 +1,4 @@
-import { FURNITURE, GAME_TABLE_SCALE, TILE, isFurniture, type Furniture } from "./furniture.js";
+import { FURNITURE, GAME_TABLE_SCALE, TILE, isFurniture, isOpen, type Furniture } from "./furniture.js";
 import { CHAIR, WALK_SPEED, cleanChat, distance, type Place, type Spot, type Walker } from "./lobby.js";
 
 /** Rooms of the players and the furniture store: their shapes, what can stand where, and how guests walk in them. */
@@ -212,7 +212,7 @@ class Queue {
 }
 
 /** Whether guests walk over or through a piece: a rug, or a gate that's open. */
-export const passable = ({ kind, on }: Where & { on?: boolean }) => !!(FURNITURE[kind].flat || (FURNITURE[kind].gate && on));
+export const passable = ({ kind, on }: Where & { on?: boolean }) => !!FURNITURE[kind].flat || isOpen(kind, on);
 
 /** Walking around in a room with these pieces. Make a new one when a piece comes, goes or moves, or a gate opens or closes. */
 export function createHomePlace(layout: Layout, pieces: (Where & { on?: boolean })[]): HomePlace {

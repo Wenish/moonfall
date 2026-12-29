@@ -32,12 +32,12 @@ describe("art", () => {
   it("has a light model for every piece of furniture that stays on its tiles, with its seats free", () => {
     // the game table is the café's
     const pieces = Object.values(FURNITURE).filter(({ table }) => !table);
-    assert.deepStrictEqual(Object.keys(HOME_PROPS).sort(), [...pieces.map(({ id }) => `home-${id}`), ...pieces.filter(({ gate }) => gate).map(({ id }) => `home-${id}-leaf`), "home-lift", "home-counter"].sort());
+    assert.deepStrictEqual(Object.keys(HOME_PROPS).sort(), [...pieces.map(({ id }) => `home-${id}`), ...pieces.filter(({ gate }) => gate === true).map(({ id }) => `home-${id}-leaf`), "home-lift", "home-counter"].sort());
     for (const id of ["home-lift", "home-counter"]) { assert.ok(models.get(id).positions.length / 3 <= 2000, id); }
     for (const { id, size: [across, deep], seats = [], flat, divider, gate } of pieces) {
-      const { positions } = models.get(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate ? 0.001 : room;
+      const { positions } = models.get(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate === true ? 0.001 : room;
       assert.ok(positions.length / 3 <= 1300, `${id} has ${positions.length / 3} points`);
-      if (gate) {
+      if (gate === true) {
         const leaf = models.get(`home-${id}-leaf`).positions;
         assert.ok(leaf.length / 3 <= 1300, `${id}'s leaf has ${leaf.length / 3} points`);
         for (let i = 0; i < leaf.length; i += 3) { assert.ok(leaf[i] >= -0.05 && leaf[i] <= 0.341 && Math.abs(leaf[i + 2]) <= 0.08 && leaf[i + 1] > -0.02, `${id}'s leaf sticks out`); }

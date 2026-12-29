@@ -20,7 +20,7 @@ export function buildPiece(kind: string): { node: Container3D; model: Container3
   node.addChild(model);
   if (lamp) { node.addChild(lamp); }
   let swing: ((open: number) => void) | null = null;
-  if (gate) {
+  if (gate === true) {
     const leaves = [-1, 1].map((side) => {
       const leaf = buildModel(`home-${kind}-leaf`);
       leaf.position.x = side * HINGE;

@@ -14,7 +14,7 @@ const NUMBERS = ["No one", "One", "Two", "Three", "Four"];
 /** What a piece is for, in a line. */
 function useOf(kind: string): string {
   const { size: [across, deep], seats, lamp, flat, table, gate, divider } = FURNITURE[kind];
-  const use = table ? "Two can play a match at it" : seats ? `${NUMBERS[seats.length]} can sit on it` : flat ? "Lies under everything else" : lamp ? "You can switch it on and off" : gate ? "You can open and close it" : divider ? "Joins up with the next one" : "";
+  const use = table ? "Two can play a match at it" : seats ? `${NUMBERS[seats.length]} can sit on it` : flat ? "Lies under everything else" : gate ? "You can open and close it" : lamp ? "You can switch it on and off" : divider ? "Joins up with the next one" : "";
   return `${across} by ${deep} ${across * deep === 1 ? "tile" : "tiles"}${use ? `\n${use}` : ""}`;
 }
 

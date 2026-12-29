@@ -183,7 +183,7 @@ const LEGENDS: Furniture[] = [
   legend("dj-desk", "DJ desk", "Two decks and a light show.", 500, [2, 1], { lamp: true }),
   legend("typewriter", "Typewriter", "Click, clack, ding.", 450, [1, 1]),
   legend("hammock", "Star hammock", "Swing between two palms.", 300, [2, 1], { seats: seats(1, 0, 0.05, 0.36) }),
-  legend("laser-gate", "Laser gate", "Nobody gets past without a ticket.", 400, [2, 1], { lamp: true }),
+  legend("laser-gate", "Laser gate", "Nobody gets past while the lasers shine.", 400, [2, 1], { lamp: true, gate: "laser" }),
   legend("fan", "Breeze fan", "A cool wind from the outer moons.", 250, [1, 1], { lamp: true }),
 ];
 

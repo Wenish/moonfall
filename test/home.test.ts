@@ -200,4 +200,12 @@ describe("walking in a room", () => {
     assert.ok(awayFrom(studio, gate, place.settle(middleOf(studio, gate))) > 0.1, "steps out of a gate that closes");
     assert.ok(awayFrom(studio, gate, createHomePlace(studio, [...dividers, gate]).beside(gate, from)) > 0, "stands beside an open gate");
   });
+
+  it("goes through the laser gate only while its lasers are off", () => {
+    const dividers = [0, 1, 2, 5, 6, 7].map((x) => piece("legends-divider", x, 3)), laser = piece("laser-gate", 3, 3);
+    const from = inRoom(studio, 3.5, 1.5), behind = inRoom(studio, 3.5, 5.5);
+    assert.ok(distance(walk(studio, [...dividers, { ...laser, on: false }], from, behind), behind) < 0.01);
+    assert.strictEqual(tileUnder(studio, walk(studio, [...dividers, laser], from, behind))[1], 2);
+    assert.deepStrictEqual(createHomePlace(studio, [...dividers, laser]).settle(behind), behind);
+  });
 });
