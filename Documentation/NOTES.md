@@ -85,6 +85,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 ### Guests and what they wear
 How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips people up:
 - A guest is one skinned mesh in `avatars.ts`. To put something in a hand, read the bone's place from the pose: there's no node for it.
+- After `applyPose()`, call `avatar.animate()`: the lights of some accessories would otherwise stay behind the pose.
 - `Guest.avatar.node` is empty until the models are there. The loading screen waits for `dressed()`.
 - `avatarRig.ts` is written by `npm run avatars`. A change to bones or paints in `scripts/avatars/kit/rig.py` changes every model: make them all again and commit both.
 - Only colors in `palettes.ts`, or the color a thing comes with, get past the server.
@@ -112,5 +113,5 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys.
 - `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
-- `public/assets/` is close to its limit of 23 MB, which a test checks. Make room before adding something large.
+- `public/assets/` is close to its limit of 24 MB, which a test checks. Make room before adding something large.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

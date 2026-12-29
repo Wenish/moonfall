@@ -434,6 +434,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     moment.lean = guest.bow;
     avatar.express(moment.emote === "laugh" || moment.emote === "cheer" ? "face-happy" : null);
     applyPose(poseAt(moment, guest.pose), avatar.skeleton, restOf(avatar.feminine));
+    avatar.animate(fewMoves ? 0.8 : time + moment.seed * 10, fewMoves ? 0 : moment.gait);
     const prize = guest.show?.prize();
     guest.name.text = s.away ? `${s.name}\nin a match` : prize ? `${s.name} pulled\n${CARDS[prize].name}!` : s.pack ? `${s.name}\nopens a booster` : s.trading ? `${s.name}\ntrades cards` : s.name;
     guest.name.style.fill = id === myId ? COLORS.teal : COLORS.text;
@@ -484,6 +485,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
           g.body.position.y = Math.sin(g.mood.hop * Math.PI) * 0.1;
           Object.assign(g.moment, { sit: 1, time, lean: g.mood.lean * (0.16 + Math.sin(time * 3.2) * 0.04) });
           applyPose(poseAt(g.moment, g.pose), g.avatar.skeleton, restOf(g.avatar.feminine));
+          g.avatar.animate(fewMoves ? 0.8 : time + g.moment.seed * 10);
           g.name.text = g.called;
           place(g.name, seatAt.x, STOOL + g.pose.hips[1] + Math.max(1.12, g.avatar.tall + 0.09), seatAt.z);
         }

@@ -41,6 +41,10 @@ item or a fixed color, so any color costs nothing.
 
 Everyone is drawn with one material, `vinyl()` in `artDirection.ts`. While a new look loads, the old one stays on.
 
+A few accessories have small moving lights, listed in `WITH_EFFECT` in `src/shared/wardrobe.ts` and drawn in code by `src/client/avatarEffects.ts`.
+Each starts at a point of its model, is moved out by `fitted()` like the model, and follows one bone. Whoever calls `applyPose()` calls
+`avatar.animate(time, moving)` after it.
+
 ## What goes with what
 
 One rule for each pair of slots, not for each pair of items:

@@ -63,7 +63,7 @@ Where things are in `src/client/`:
 |---|---|
 | Start, room connection, dragging | `index.ts`, `endpoint.ts` (server address), `loading.ts` (loading screen, drawn in `index.html`) |
 | Café | `lobby.ts`, `guests.ts` (guests and tables on any floor), `cafeParts.ts`, `ships.ts` (outside the window), `guide.ts` (first steps). Layout and walking: `src/shared/lobby.ts` |
-| Guests' looks | `avatars.ts` (puts a look together), `avatarMotion.ts` (walking, sitting, emotes), `avatarFile.ts`, `avatarRig.ts` (written by the pipeline), `wardrobe.ts` (the screen) |
+| Guests' looks | `avatars.ts` (puts a look together), `avatarMotion.ts` (walking, sitting, emotes), `avatarFile.ts`, `avatarRig.ts` (written by the pipeline), `avatarEffects.ts` (lights on some accessories), `wardrobe.ts` (the screen) |
 | The Long Night | `nightGate.ts` (airlock: new run, daily run, board, for two, who to watch), `night.ts` (what's shown between fights, enemies, the end), `nightMap.ts`, `nightOffers.ts` (rewards, trader, campfire, encounters), `charmIcons.ts`. Rules: `night.ts`, `charms.ts`, `foes.ts` and `encounters.ts` in `src/shared/`. Room: `NightRoom.ts` |
 | Players' rooms, furniture store | `home.ts` (draws both), `homeParts.ts` (furniture models), `furnish.ts` (setting it up, room settings), `rebuild.ts` (other floors and walls), `floors.ts` and `walls.ts` (what those look like), `liftPanel.ts` (where to, new room), `store.ts` (catalog), `unpacking.ts` (what you bought comes out of its parcel) and `parcels.ts` (the four kinds of parcel), `inventory.ts` (what you have, apart from the cards), `furnitureTiles.ts`, `sheet.ts` (the panel they share). Furniture and prices: `src/shared/furniture.ts`. Floor plans, grid and walking: `src/shared/home.ts` |
 | Match table | `scene.ts` (table and camera), `parts.ts`, `hud.ts`, `showdown.ts`, `actions.ts`, `played.ts` (the enemy's cards), `enemyHand.ts`, `playLog.ts`, `choice.ts` (pick a card) |
@@ -99,7 +99,7 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
   `uv run --python 3.13 --with bpy scripts/art/<name>.py`. Commit the script next to the file it exports,
   so the model can be changed later instead of starting over. Render with Cycles on the CPU.
 - Look at what you made: render or screenshot it, and compare it with the art direction.
-- Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 23 MB
+- Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 24 MB
   so the game loads quickly.
 - **Sounds** are in `public/assets/sound/`, made by `scripts/audio/bake.py` from CC0 recordings and synthesis, all equally loud. Add a line
   there and one in `src/client/soundConfig.ts`, and keep them soft: nothing harsh, nothing louder than the cards.

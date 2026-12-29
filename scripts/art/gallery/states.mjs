@@ -280,6 +280,14 @@ try {
 
     const left = 490, tab = 87.5, tabs = ["body", "hair", "hats", "face", "tops", "pants", "shoes", "extras"];
     for (const [i, name] of tabs.entries()) { if (name === "hair") { continue; } await page.mouse.click(left + 40 + i * tab, 101); await page.waitForTimeout(name === "body" ? 900 : 2000); await shot(page, `wardrobe-${name}`); }
+    await page.mouse.click(1159, 484);
+    await page.waitForTimeout(2000);
+    await shot(page, "wardrobe-extras-more");
+    await page.mouse.click(left + 53 + 5 * 116, 185); // the orbiting planet
+    await page.waitForTimeout(1500);
+    await shot(page, "wardrobe-effect");
+    await page.mouse.click(left + 53 + 5 * 116, 185);
+    await page.waitForTimeout(400);
     // something that isn't theirs yet, in another color, seen from behind and from close by
     await page.mouse.click(left + 40 + 4 * tab, 101);
     await page.waitForTimeout(500);
@@ -321,7 +329,12 @@ try {
     await tab("pants"); await tile(place("pants", "pants-wide"));
     await tab("shoes"); await tile(place("shoes", "shoes-slip-on"));
     await tab("extras");
-    for (const id of ["glasses-round", "neck-scarf", "back-moon", "hand-wristband"]) { await tile(extras.indexOf(id)); }
+    let page = 0;
+    for (const id of ["glasses-round", "neck-scarf", "back-moon", "hand-wristband"]) {
+      const n = extras.indexOf(id);
+      while (page < Math.floor(n / 18)) { await a.mouse.click(1159, 484); await a.waitForTimeout(400); page++; } // next page
+      await tile(n % 18);
+    }
     await drag(a, [330, 300], [190, 300]);
     await a.waitForTimeout(500);
     await shot(a, "journey-2-wardrobe");

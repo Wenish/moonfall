@@ -39,7 +39,7 @@ const TILES: Record<Slot, Frame> = {
   clip: [0.8, 0.44, -0.55, 0.04], eyes: [0.7, 0.44, -0.3], ears: [0.73, 0.62, -0.6], neck: [0.47, 0.34, -0.25], back: [0.46, 0.66, 2.6], hand: [0.33, 0.26, -0.3, 0.15],
 };
 /** What isn't where its slot is. */
-const APART: Record<string, Frame> = { "back-astronaut": [0.76, 0.86, 0, 0.24] };
+const APART: Record<string, Frame> = { "back-astronaut": [0.76, 0.86, 0, 0.24], "back-planet": [0.46, 1.0, 0, 0.12], "back-jetpack": [0.4, 0.66, 2.6] };
 /** Who shows the things on the tiles. */
 const DOLL = 0xc9bbdc, DOLL_HAIR = 0x6a55c8;
 const PIXELS = 208, FOV = 24;
@@ -96,6 +96,7 @@ export function createWearPictures(app: Application) {
       studio.root.addChild(avatar.node);
       avatar.node.rotation.y = turn;
       applyPose(poseAt({ time: 0.4, seed: 0, gait: 0, stride: 0, sit: 0, calm: true }, pose), avatar.skeleton, restOf(avatar.feminine));
+      avatar.animate(id === "back-planet" ? 0.3 : 0.8);
       studio.shoot(taken.get(id));
       avatar.destroy();
     },
@@ -385,6 +386,7 @@ export function createWardrobe(app: Application, actions: { save(look: Look): vo
       if (moment.since > 2.4) { moment.emote = null; }
       live.express(moment.emote === "cheer" || moment.emote === "laugh" ? "face-happy" : null);
       applyPose(poseAt(moment, pose), live.skeleton, restOf(live.feminine));
+      live.animate(calm ? 0.8 : moment.time);
       live.node.rotation.y = now.turn + turned;
       studio.aim(now.y, now.tall, now.x);
       studio.shoot(texture);

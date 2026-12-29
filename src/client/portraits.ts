@@ -79,6 +79,7 @@ export function createPortraits(app: Application) {
         studioView.root.addChild(avatar.node);
         avatar.node.rotation.y = -0.26;
         applyPose(poseAt({ time: 0.4, seed: 0, gait: 0, stride: 0, sit: 0, calm: true }, pose), avatar.skeleton, restOf(avatar.feminine));
+        avatar.animate(0.8);
         const texture = RenderTexture.create({ width: PX, height: PX, resolution: 1, antialias: true });
         app.renderer.render({ container: holder, target: texture, clearColor: [0, 0, 0, 0] });
         avatar.destroy();

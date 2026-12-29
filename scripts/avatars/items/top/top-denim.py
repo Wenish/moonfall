@@ -1,11 +1,5 @@
 """A denim jacket worn open: a pointed collar, a yoke with two flap pockets, and gold buttons."""
-from kit.cloth import *
-
-
-def front_cut(points, r=0.004):
-    """Takes this outline out of the front of something."""
-    flat = outline(points, r)
-    return Field(lambda p: np.maximum(flat(p[:, 0], p[:, 1]), F(0.012) - p[:, 2]), v(*flat.low, 0), v(*flat.high, 0.3))
+from _shared import *
 
 
 def disc(r, steps=20):
@@ -21,10 +15,10 @@ def build():
     band_ = cut(waistband(0.274, 0.158, 0.130, 0.040), front_cut(gap), k=0.010)
     shirt_ = both(grow(whole, -0.009), free(lambda x, y, z: np.maximum(np.abs(x) - 0.066, -z), v(-0.066, 0.2, 0), v(0.066, 0.6, 0.2)))
     shirt_ = fuse(shirt_, loft([(0.470, 0.090, 0.082), (0.528, 0.078, 0.076), (0.554, 0.066, 0.064)], 2.2, 0.008), loft([(0.280, 0.060, 0.110), (0.34, 0.060, 0.108)], 2.5, 0.010), k=0.01)
-    # two flat wings that lie on the shoulders and meet in points in front
-    wing = outline([(0.022, 0.545), (0.064, 0.558), (0.090, 0.520), (0.060, 0.468), (0.030, 0.500)], 0.006)
-    wings = pair(on_surface(whole, wing, (0, 0), 0.015, deep=0.004))
-    stand = cut(ring((0, 0.550, -0.002), 0.074, 0.019, turn(x=10), 1.15), front_cut([(-0.034, 0.64), (0.034, 0.64), (0.020, 0.49), (-0.020, 0.49)]), k=0.010)
+    # one collar that lies around the back of the neck and opens into two points in front
+    collar_ = open_collar(whole, [(0.056, 0.512), (0.060, 0.532), (0.064, 0.546)], y=0.548, wide=0.021, thick=0.011, out=0.007, rise=0.004, back=0.008, lean=0.1, sizes=[0.9, 1.1, 1.05], tip=0.8)
+    wing = outline([(0.030, 0.556), (0.066, 0.562), (0.092, 0.526), (0.062, 0.470), (0.032, 0.502)], 0.006)
+    collar_ = fuse(collar_, pair(on_surface(whole, wing, (0, 0), 0.016, deep=0.006)), k=0.016)
     flap = outline([(-0.026, 0.012), (0.026, 0.012), (0.026, -0.008), (0.0, -0.022), (-0.026, -0.008)], 0.004)
     flaps = fuse(*[on_surface(whole, flap, (s * 0.080, 0.436), 0.0095) for s in (1, -1)])
     patch = fuse(*[on_surface(whole, square(0.050, 0.052, 0.008), (s * 0.080, 0.416), 0.0055) for s in (1, -1)])
@@ -34,7 +28,7 @@ def build():
     return Item({"full": [
         Piece(trunk_, "primary", "cloth", 820, trunk_weights, shade=seam(yoke, down), name="trunk"), Piece(band_, "primary", "cloth", 300, trunk_weights),
         Piece(shirt_, "secondary", "cloth", 540, trunk_weights), Piece(ring((0, 0.547, 0.000), 0.060, 0.013, turn(x=12)), "secondary", "cloth", 120, trunk_weights),
-        Piece(wings, "primary", "cloth", 260, trunk_weights, voxel=0.003), Piece(stand, "primary", "cloth", 220, trunk_weights),
+        Piece(collar_, "primary", "cloth", 480, trunk_weights, voxel=0.003),
         Piece(patch, "primary", "cloth", 200, trunk_weights, voxel=0.003), Piece(flaps, "primary", "cloth", 180, trunk_weights, voxel=0.0026), Piece(buttons, "accent", "metal", 420, trunk_weights, voxel=0.0024),
         *sides(sleeve_, tris=260), *sides(cuff(0.114, 0.152, 0.068), tris=150),
     ]}, hides=LONG_HIDES, around=[everything], about={"push": 0.035})

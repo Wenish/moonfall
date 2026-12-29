@@ -63,6 +63,7 @@ function draw(shot: Shot, avatar: Avatar, size: [number, number]): RenderTexture
   const sit = shot.pose?.sit ?? 0, high = sit ? 0.3 : 0;
   poseAt({ time: 1.1, seed: 0.35, gait: 0, stride: 0, sit: 0, ...shot.pose }, pose);
   applyPose(pose, avatar.skeleton, restOf(avatar.feminine));
+  avatar.animate(shot.pose?.time ?? 0.8, shot.pose?.gait ?? 0);
   const stool = shot.stool || sit ? buildModel("room-table") : null;
   stand.addChild(avatar.node);
   if (stool) { stool.position.set(0.78, 0, 0); stand.addChild(stool); stool.position.set(x + 0.78, 0, z); }

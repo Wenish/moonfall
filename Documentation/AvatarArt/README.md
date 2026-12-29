@@ -14,7 +14,7 @@ everything else see [Documentation/ArtDirection](../ArtDirection/README.md).
 
 ## Everything there is
 
-2 bodies, 12 skins, 22 hair colors, 16 hairstyles, 10 hats, 10 faces, 16 tops, 10 pants, 10 pairs of shoes and 18 accessories.
+2 bodies, 12 skins, 22 hair colors, 22 hairstyles, 13 hats, 10 faces, 22 tops, 14 pants, 14 pairs of shoes and 28 accessories.
 
 ![Both golden characters, the measure for everything else](images/golden.webp)
 ![112 looks put together by chance, always the same for the same seed](images/random.webp)

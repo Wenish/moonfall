@@ -33,6 +33,7 @@ The feminine body has narrower shoulders and a waist. Everything fits both bodie
   - Seams are pressed in (`groove`): one above each hem, one down a leg, one over the toes.
 - **Hair is a mass** with a few broad locks and creases, never strands. Tips are pointed on short hair and round on long hair.
 - **Folds only where cloth is pushed together:** over cuffs and hems. Never all over.
+- **Clothes are built like the real thing.** A jacket worn open is open at the collar too, and straps and belts lie where they would.
 - **Two things for the same slot have different outlines.** A new color or print alone isn't a new thing.
 
 ## Faces
@@ -46,7 +47,8 @@ cheeks** (decided by the owner on 27 December 2026). A shy or happy face says it
   parts, `detail` a print. Wearers change them all.
 - Matte: skin like vinyl, cloth without any shine, hair with a broad soft light. Metal only on buckles, frames and jewelry.
 - Shade in folds is worked out from the shape and turns plum, never gray. Don't paint light, rims or neon: the café does that.
-- Nothing glows, but for lights that are lights.
+- Nothing glows, but for lights that are lights. A few costly accessories may have small moving lights of their own, drawn by
+  `src/client/avatarEffects.ts`. They stay small and never cover the face.
 - Every thing has to look right in white and in black too: details need depth, not only another color.
 
 ## Moonfall in it

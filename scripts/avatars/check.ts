@@ -8,7 +8,7 @@ import { CHANNELS, WARDROBE } from "../../src/shared/wardrobe.js";
 const FOLDER = "public/assets/avatars/", ITEMS = "scripts/avatars/items/";
 /** At most so many triangles, and KB for all together. */
 const MOST: Record<string, number> = { body: 2400, hair: 3400, headwear: 2200, face: 700, top: 3600, pants: 1800, shoes: 1900, clip: 500, eyes: 900, ears: 1500, neck: 1500, back: 2400, hand: 700 };
-const MOST_KB = 2300;
+const MOST_KB = 3000;
 export const loadModel = (id: string) => { const file = gunzipSync(readFileSync(`${FOLDER}${id}.bin`)); return readAvatar(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer); };
 
 /** What's wrong, one line for each. */

@@ -7,6 +7,7 @@ import { Container3D, Geometry3D, Mesh3D, Skeleton } from "@pixi/3d";
 import { colorOf, packLook, type Look } from "../shared/look.js";
 import { CHANNELS, SLOTS, type Slot } from "../shared/wardrobe.js";
 import { vinyl } from "./artDirection.js";
+import { createEffect, EFFECTS, EFFECT_SCALE, type AvatarEffect } from "./avatarEffects.js";
 import { readAvatar, type AvatarFile, type AvatarMesh } from "./avatarFile.js";
 import { ARM, BONES, FINISHES, PAINTS, REGIONS } from "./avatarRig.js";
 import { mixColor } from "./style.js";
@@ -148,6 +149,9 @@ const HEAD = labels.indexOf("head"), ARM_L = labels.indexOf("armL");
 const paletteOf = (skin: number, own: (number | undefined)[], brow = FIXED.brow) => PAINTS.map((name, i) => (i === 0 ? skin : i <= CHANNELS.length ? own[i - 1] ?? 0xffffff : name === "brow" ? brow : FIXED[name] ?? 0xff00ff));
 
 interface Shape { geometry: Geometry3D; tall: number; users: number; }
+/** The effects a look's geometry has, and where they start on it. */
+interface Anchor { id: string; color: number; other: number; at: [number, number, number][]; }
+const anchors = new WeakMap<Geometry3D, Anchor[]>();
 const heightOf = ({ positions }: Geometry3D) => { let top = 0; for (let i = 1; i < positions.length; i += 3) { top = Math.max(top, positions[i]); } return top; };
 const shapes = new Map<string, Promise<Shape>>();
 /** Keeps a shape as long as someone has it. */
@@ -172,15 +176,28 @@ async function dress(look: Look): Promise<Geometry3D> {
   const pack = things.get("back"), top = things.get("top");
   // long hair goes behind a hood, or behind what's on their back
   const push = Math.max(top?.push ?? 0, pack?.push ? pack.push + (top?.back ?? 0) : 0);
-  const layers: Layer[] = [{ mesh: body.meshes.full, colors: paletteOf(look.skin, []) }];
+  const layers: Layer[] = [{ mesh: body.meshes.full, colors: paletteOf(look.skin, []) }], effects: Anchor[] = [];
   for (const [slot, file] of things) {
     // hair can't stay in a helmet, and clips have nothing to hold on to
     if (hat?.fit === "all" && (slot === "hair" || slot === "clip" || slot === "ears")) { continue; }
     if (slot === "clip" && (!hair || closed)) { continue; }
     const mesh = slot === "hair" && closed ? file.meshes.hat ?? file.meshes.full : slot === "ears" && closed ? file.meshes.hat ?? file.meshes.full : file.meshes.full;
-    layers.push({ mesh, colors: paletteOf(look.skin, CHANNELS.map((channel) => colorOf(look.wear[slot], channel))), move: fitted(slot, file, things, push) });
+    const worn = look.wear[slot], move = fitted(slot, file, things, push), effect = EFFECTS[worn.id];
+    layers.push({ mesh, colors: paletteOf(look.skin, CHANNELS.map((channel) => colorOf(worn, channel))), move });
+    if (effect) {
+      const at = effect.at.map((point): [number, number, number] => {
+        const p = Float32Array.from(point, (x) => x * EFFECT_SCALE);
+        move?.(p, 0, new Float32Array([0, 0, 1]));
+        if (look.body === "feminine" && effect.bone !== "head") { p[0] = slimmer(p[0], p[1]); }
+        return [p[0], p[1], p[2]];
+      });
+      const color = colorOf(worn, "primary") ?? 0xffffff;
+      effects.push({ id: worn.id, color, other: colorOf(worn, "secondary") ?? color, at });
+    }
   }
-  return merge(layers, look.body === "feminine", hidden);
+  const geometry = merge(layers, look.body === "feminine", hidden);
+  if (effects.length) { anchors.set(geometry, effects); }
+  return geometry;
 }
 /** A face, whose brows have the hair's color. */
 async function faceOf(look: Look, id: string): Promise<Geometry3D> {
@@ -197,14 +214,26 @@ export type Avatar = ReturnType<typeof createAvatar>;
 export function createAvatar(first: Look) {
   const node = new Container3D();
   let look = first, shown: { key: string; shape: Shape; mesh: Mesh3D } | null = null, face: typeof shown = null, wantedFace = look.wear.face.id, skeleton = skeletonOf(look.body === "feminine"), dead = false;
-  let ready: Promise<void> = Promise.resolve(), settled = false;
+  let ready: Promise<void> = Promise.resolve(), settled = false, effects: AvatarEffect[] = [], bones = rigs[look.body === "feminine" ? 1 : 0], last = [0.8, 0];
+  const animate = (time: number, moving = 0) => {
+    last = [time, moving];
+    for (const effect of effects) { effect.animate(skeleton, bones[effect.bone], time, moving); }
+  };
+  const dropEffects = () => { for (const effect of effects) { effect.destroy(); } effects = []; };
 
   async function put(kind: "body" | "face", key: string, make: () => Promise<Geometry3D>, skeleton: Skeleton) {
     const shape = await borrow(key, make), old = kind === "body" ? shown : face, late = dead || (kind === "body" ? wanted !== key : wantedKey !== key);
     if (late) { giveBack(key, shape); return; }
     const next = { key, shape, mesh: new Mesh3D({ geometry: shape.geometry, material: vinyl(), skeleton, castShadow: kind === "body" }) };
     node.addChild(next.mesh);
-    if (kind === "body") { shown = next; } else { face = next; }
+    if (kind === "body") {
+      shown = next;
+      dropEffects();
+      bones = rigs[look.body === "feminine" ? 1 : 0];
+      effects = (anchors.get(shape.geometry) ?? []).map(({ id, color, other, at }) => createEffect(id, color, other, at));
+      for (const effect of effects) { node.addChild(effect.node); }
+      animate(last[0], last[1]);
+    } else { face = next; }
     if (old) { old.mesh.destroy(); giveBack(old.key, old.shape); }
   }
   let wanted = "", wantedKey = "";
@@ -220,6 +249,7 @@ export function createAvatar(first: Look) {
       // the bones are elsewhere, so both meshes are made again
       skeleton = skeletonOf(next.body === "feminine");
       wantedKey = "";
+      dropEffects();
     }
     look = next;
     const jobs: Promise<void>[] = [];
@@ -240,10 +270,13 @@ export function createAvatar(first: Look) {
     get skeleton() { return skeleton; },
     get feminine() { return look.body === "feminine"; },
     wear,
+    /** Moves the lights of accessories along with the pose. `moving` is 0 standing and 1 walking. */
+    animate,
     /** Shows another face for a while, or their own again with null. */
     express(id: string | null) { const next = id ?? look.wear.face.id; if (next !== wantedFace) { showFace(next).catch(() => {}); } },
     destroy() {
       dead = true;
+      dropEffects();
       for (const each of [shown, face]) { if (each) { giveBack(each.key, each.shape); } }
       node.destroy({ children: true });
     },

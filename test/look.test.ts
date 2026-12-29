@@ -4,7 +4,7 @@ import { buyWear, wearLook } from "../src/closet.js";
 import { freshProfile, type Profile } from "../src/shared/collection.js";
 import { BODIES, STARTERS, cleanLook, colorOf, missing, packLook, randomLook, readLook, type Look } from "../src/shared/look.js";
 import { SKINS } from "../src/shared/palettes.js";
-import { CHANNELS, NEEDED, SLOTS, WARDROBE, colorsFor, owns, wearFor } from "../src/shared/wardrobe.js";
+import { CHANNELS, NEEDED, SLOTS, WARDROBE, WITH_EFFECT, colorsFor, isWear, owns, wearFor } from "../src/shared/wardrobe.js";
 import { checkAvatars } from "../scripts/avatars/check.js";
 
 /** Numbers by chance that are the same every time. */
@@ -56,8 +56,9 @@ describe("looks", () => {
 describe("the wardrobe", () => {
   it("has enough of everything", () => {
     const counts = Object.fromEntries(SLOTS.map((slot) => [slot, wearFor(slot).length]));
-    assert.ok(counts.hair >= 16 && counts.headwear >= 10 && counts.face >= 10 && counts.top >= 16 && counts.pants >= 10 && counts.shoes >= 10, JSON.stringify(counts));
-    assert.ok(counts.clip + counts.eyes + counts.ears + counts.neck + counts.back + counts.hand >= 18, JSON.stringify(counts));
+    assert.ok(counts.hair >= 22 && counts.headwear >= 13 && counts.face >= 10 && counts.top >= 22 && counts.pants >= 14 && counts.shoes >= 14, JSON.stringify(counts));
+    assert.ok(counts.clip + counts.eyes + counts.ears + counts.neck + counts.back + counts.hand >= 28, JSON.stringify(counts));
+    for (const id of WITH_EFFECT) { assert.ok(isWear(id) && ["clip", "eyes", "ears", "neck", "back", "hand"].includes(WARDROBE[id].slot), id); }
     assert.ok(SKINS.length >= 12 && colorsFor("hair-swept", "primary").length >= 20);
     for (const { id, slot, price, colors } of Object.values(WARDROBE)) {
       assert.ok([0, 40, 80, 150, 300].includes(price), id);
