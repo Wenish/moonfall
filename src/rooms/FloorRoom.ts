@@ -1,4 +1,4 @@
-import { Room, matchMaker, type Client } from "colyseus";
+import { CloseCode, Room, matchMaker, type Client } from "colyseus";
 import type { CafeRoom } from "./CafeRoom.js";
 import type { LobbyRoom } from "./LobbyRoom.js";
 import { Challenges } from "../challenges.js";
@@ -34,6 +34,9 @@ const PREVIEW_MS = 2000;
 const CHAT_MS = 1500, CHAT_BURST = 4;
 /** They can wave and dance this often. */
 const EMOTE_MS = 800;
+
+/** Ends the wait for a dropped guest of some floor, by their session. */
+const waitsFor = new Map<string, () => Promise<void>>();
 
 export const isNumber = (value: unknown): value is number => Number.isFinite(value);
 const pick = <T>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
@@ -674,12 +677,19 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   /** Lets someone in, once it's clear who they are. */
   protected async welcome(client: Client, player: string, options: any, at: Spot): Promise<GuestState> {
     const [own, look] = await Promise.all([publicName(player), loadLook(player), blocksChanged(player)]);
-    if (GUEST_NAMES.includes(options?.name)) { this.desserts.set(client.sessionId, options.name); }
-    const guest = new GuestState({ name: this.nameFor(client.sessionId, own, this.names()), look: packLook(look), ...at });
+    // whoever of theirs is still waiting to reconnect was them: they're back another way
+    const before = arrivals(player).filter(({ session }) => session !== client.sessionId && waitsFor.has(session));
+    const taken = this.names(), left = before.filter(({ floor }) => floor === this).map(({ session }) => this.state.guests.get(session)?.name);
+    for (const name of left) { taken.delete(name); }
+    const dessert = left.find((name) => GUEST_NAMES.includes(name)) ?? options?.name;
+    if (GUEST_NAMES.includes(dessert)) { this.desserts.set(client.sessionId, dessert); }
+    const guest = new GuestState({ name: this.nameFor(client.sessionId, own, taken), look: packLook(look), ...at });
     this.walkers.set(client.sessionId, { ...at, dx: 0, dz: 0, goal: null });
     this.state.guests.set(client.sessionId, guest);
     this.players.set(client.sessionId, player);
     if (arrive(player, { session: client.sessionId, floor: this })) { this.cameOnline.add(client.sessionId); }
+    // the new guest is here first, so a room's owner never counts as gone meanwhile
+    await Promise.all(before.map(({ session }) => waitsFor.get(session)?.()));
     return guest;
   }
 
@@ -714,13 +724,36 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     const guest = this.state.guests.get(client.sessionId);
     if (guest) { guest.typing = false; }
     this.trades.leave(client.sessionId, `${guest?.name ?? "The other guest"} lost the connection`);
-    if (code !== PAGE_GONE) { this.allowReconnection(client, RECONNECT_SECONDS).catch(() => {}); }
+    const id = client.sessionId;
+    // a client closed for an error doesn't come back, unless it's already on its way back
+    if (code !== PAGE_GONE && (code !== CloseCode.WITH_ERROR || this.takingOver.has(id))) {
+      const wait = this.allowReconnection(client, RECONNECT_SECONDS);
+      if ("reject" in wait) {
+        waitsFor.set(id, () => {
+          waitsFor.delete(id);
+          wait.reject(false);
+          // the room removes them right after this, so `welcome()` waits a turn for their name and seat
+          return new Promise<void>((done) => setImmediate(done));
+        });
+      }
+      wait.then(() => { waitsFor.delete(id); }, () => { waitsFor.delete(id); });
+    }
+  }
+
+  /** Guests whose stale connection is closed to let them reconnect. */
+  private takingOver = new Set<string>();
+  override checkReconnectionToken(token: string) {
+    const id = this.clients.find((client) => client.reconnectionToken === token)?.sessionId;
+    if (!id) { return super.checkReconnectionToken(token); }
+    this.takingOver.add(id);
+    try { return super.checkReconnectionToken(token); } finally { this.takingOver.delete(id); }
   }
 
   /** Tells them what they have: something can have changed while they were gone. */
   onReconnect(client: Client) { this.dropped.delete(client.sessionId); this.inTurn(client, () => this.sendProfile(client)); }
 
   onLeave(client: Client) {
+    waitsFor.delete(client.sessionId);
     const gone = this.players.get(client.sessionId);
     if (gone) {
       const friends = friendsHere(gone);

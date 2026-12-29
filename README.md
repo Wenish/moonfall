@@ -81,9 +81,14 @@ to Railway: it asks all the time, so an outage at Neon would restart the server,
 A push to `main` that changes the server deploys, and ends the matches being played. Which files those are is `watchPatterns` in
 `.railway/railway.ts`: `npm test` fails when the server needs one that's missing there.
 
+CI runs on `main` are never cancelled by a newer push, because Railway skips deploying a commit whose CI was cancelled.
+Once CI passes, `.github/workflows/release.yml` asks `/health/version` which commit the server runs. It waits up to 15 minutes until
+that server has the same server files as the commit, and only then publishes the client. If the server never gets there, the
+release fails and the old client stays up: deploy that commit on Railway and re-run the release.
+
 ### On itch.io
 
-Every push to `main` that passes the checks puts the client on [voxelcorelab.itch.io/moonfall](https://voxelcorelab.itch.io/moonfall) (job `itch` in `.github/workflows/ci.yml`). It needs, once:
+Every push to `main` that passes the checks puts the client on [voxelcorelab.itch.io/moonfall](https://voxelcorelab.itch.io/moonfall) once the live server fits it (job `itch` in `.github/workflows/release.yml`). It needs, once:
 
 1. **On GitHub**, under Settings → Secrets and variables → Actions: the secret `BUTLER_API_KEY`, a key from
    [itch.io](https://itch.io/user/settings/api-keys). Without it the job only warns. For another page, change `ITCH_GAME` in the job.
@@ -98,7 +103,7 @@ Its theme (Edit theme) is set by hand too: BG `#11111f`, BG 2 `#211b35`, Text `#
 ### On Discord
 
 People can sign in with Discord everywhere, and play inside Discord as an activity. Discord gets the activity's page from
-[wenish.github.io/moonfall](https://wenish.github.io/moonfall/), where every push to `main` that passes the checks puts it (job `pages`).
+[wenish.github.io/moonfall](https://wenish.github.io/moonfall/), where every push to `main` that passes the checks puts it once the live server fits it (job `pages` in `.github/workflows/release.yml`).
 Once, by hand:
 
 1. **On GitHub**, under Settings → Pages: the source is "GitHub Actions". Without it the job only warns.

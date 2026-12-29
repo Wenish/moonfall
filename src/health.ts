@@ -43,4 +43,9 @@ export function addHealth(app: Application, ping: () => Promise<unknown> = () =>
   app.get("/health/live", (_req, res) => {
     res.status(started ? 200 : 503).set("Cache-Control", "no-store").json({ status: started ? "ok" : "starting" });
   });
+
+  /** Which commit is running here, so `.github/workflows/release.yml` publishes the client once the server fits it. */
+  app.get("/health/version", (_req, res) => {
+    res.set("Cache-Control", "no-store").json({ commit: process.env.RAILWAY_GIT_COMMIT_SHA ?? "" });
+  });
 }

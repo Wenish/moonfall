@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2026-12-29 deploy-sync: Publish the client only with a matching server, and no leftover guests
 - [done] 2026-12-29 ui-punctuation: Plain punctuation in the UI, without middle dots, em dashes or semicolons
 - [done] 2026-12-29 enjoyment: Café regulars, clearer matches and friends
 - [done] 2026-12-29 retention: Today's orders, binder milestones and playing together

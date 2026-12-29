@@ -68,6 +68,48 @@ describe("LobbyRoom", () => {
     await until("a is gone", () => b.lobby.state.guests.size === 1);
   });
 
+  it("doesn't keep a guest closed for an error", async () => {
+    const room = await create();
+    const a = await enter(room);
+    await enter(room);
+    room.clients.getById(a.id).leave(4002);
+    await until("a is gone", () => !room.state.guests.has(a.id));
+  });
+
+  it("replaces a dropped guest when the same player joins again, keeping their name and seat", async () => {
+    const room = await create();
+    const key = `a dropped guest key ${Math.random()}`;
+    const a = await enter(room, { key, name: "Mochi" }), b = await enter(room, { key });
+    const match = await a.sit(0);
+    await until("a sits", () => room.state.guests.get(a.id).table === 0);
+    a.lobby.reconnection.enabled = false;
+    a.lobby.connection.close(4010);
+    await until("the server notices", () => !room.clients.getById(a.id));
+    assert.ok(room.state.guests.has(a.id), "a dropped guest waits to reconnect");
+    const again = await enter(room, { key, name: "Mochi", match: match.roomId });
+    assert.ok(!room.state.guests.has(a.id), "the old guest is gone");
+    assert.ok(room.state.guests.has(b.id), "another open tab stays");
+    assert.strictEqual(room.state.guests.get(again.id).name, "Mochi");
+    assert.strictEqual(room.state.guests.get(again.id).table, 0);
+
+    again.lobby.reconnection.enabled = false;
+    again.lobby.connection.close(4010);
+    await until("the server notices again", () => !room.clients.getById(again.id));
+    const store = await colyseus.createRoom("store", {});
+    await colyseus.connectTo(store, { key });
+    assert.ok(!room.state.guests.has(again.id), "also from another floor");
+  });
+
+  it("still lets a guest reconnect while their old connection looks open", async () => {
+    const room = await create();
+    const a = await enter(room);
+    a.lobby.reconnection.enabled = false;
+    const back = await colyseus.sdk.reconnect<any>(a.lobby.reconnectionToken);
+    back.onMessage("profile", () => {});
+    assert.strictEqual(back.sessionId, a.id);
+    await until("a is back", () => !!room.clients.getById(a.id) && room.state.guests.has(a.id));
+  });
+
   it("makes free coffee: guests wait at the machine, then walk off with an espresso that drinks itself", async () => {
     const room = await create();
     const guests = [await enter(room), await enter(room), await enter(room)];

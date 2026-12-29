@@ -34,7 +34,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 ## Server
 - All floors and matches run in one process, and `FloorRoom` reads the matches directly. It has what guests do on any floor. `LobbyRoom` adds the café, `HomeRoom` a player's room and `StoreRoom` the furniture store.
 - A player's room runs once at most: `openHomes` in `src/lift.ts` knows which are open. Its Colyseus id is public, so `HomeRoom` lets in only who has a pass from the lift.
-- Colyseus disconnects whoever sends a message a room has no handler for. Coffee, the cashier and grading have theirs only in the café, so `index.ts` asks where you are (`here`) before it sends them.
+- Colyseus disconnects whoever sends a message a room has no handler for. Coffee, the cashier and grading have theirs only in the café, so `index.ts` asks where you are (`here`) before it sends them. In development it only reports an error, so a missing handler shows up on the live server. A client closed that way (`CloseCode.WITH_ERROR`) leaves the floor at once. The same code is used when a reconnection replaces a stale connection, which `checkReconnectionToken()` in `FloorRoom.ts` tells apart.
+- When a player joins a floor again, their dropped guests waiting to reconnect on any floor are removed in `welcome()`. Open connections of the same player stay.
+- Client releases are in `.github/workflows/release.yml`, started after CI. Waiting for Railway inside `ci.yml` would deadlock, since Railway waits for `ci.yml`. `/health/version` says the commit the server runs, and `scripts/deploy/serverMatches.ts` compares its server files.
 - Don't add `.view()` to `CafeState`: spectators see what's public, and hands are messages to their owner.
 - `/health/live` is for the host and must never ask the database, `/health` is for people and does: see `src/health.ts`.
 - `railway config apply` restarts the server when a setting changed, and does nothing when none did. In Git Bash on Windows it says that the CLI is too old: it asks the program in `$_` for its version, so use PowerShell.
