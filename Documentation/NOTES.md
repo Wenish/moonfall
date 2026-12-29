@@ -61,6 +61,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Colyseus reads `.env` and `.env.<NODE_ENV>` by itself. Keep Neon's address in `.env.local`, which it doesn't read.
 
 ## Client
+- Text players read has no middle dots (`·`), bullets, long dashes or semicolons. Put a count or a level in parentheses, and use a comma or a full stop between sentences. `test/uiText.test.ts` checks it.
 - The game was called Moonhold Café before it was Moonfall. The keys in `localStorage` still begin with `moonhold-`: renaming them would lose guests their cards and sign everyone else out.
 - Events arrive before the state that goes with them: in `showEvent`, `match` is still the one from before.
 - The dash in `reach()` is timed to `resolveClash` in `CafeRoom`: change both together.

@@ -47,11 +47,11 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
     root,
     /** Its lower edge, 0 while it's hidden. */
     bottom: () => root.visible ? root.y + height : 0,
-    show(showdown: Showdown | null, seat: number, me: string, opponent: string, passedBy = "", forecast: { text: string; color: number } | null = null) {
+    show(showdown: Showdown | null, seat: number, me: string, opponent: string, passedBy = "", forecast: { who: string; power: string; color: number } | null = null) {
       root.visible = showdown !== null;
       if (!showdown) { return; }
       const { chain, focus, priority } = showdown;
-      const key = [chain.map((item) => item.id).join(), focus, priority, seat, me, opponent, passedBy, forecast?.text, forecast?.color].join("/");
+      const key = [chain.map((item) => item.id).join(), focus, priority, seat, me, opponent, passedBy, forecast?.who, forecast?.power, forecast?.color].join("/");
       if (key === drawn) { return; }
       drawn = key;
       [focus, priority].forEach((who, i) => {
@@ -71,8 +71,8 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
       const from = passedBy ? 118 : 100;
     outlook.visible = forecast !== null;
     if (forecast) {
-      const [who, power] = forecast.text.split(" · ");
-      outlookTitle.text = power ? `If nobody does more · ${power}` : "If nobody does more";
+      const { who, power } = forecast;
+      outlookTitle.text = power ? `If nobody does more (${power})` : "If nobody does more";
       outlookText.text = who;
       outlookText.style.fill = forecast.color;
       for (const text of [outlookTitle, outlookText]) { text.scale.set(1); text.scale.set(Math.min(1, (WIDTH - 44) / Math.max(1, text.width))); }

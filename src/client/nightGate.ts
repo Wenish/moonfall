@@ -117,8 +117,8 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     TOP = stacked && page !== "cards" ? 122 : 66;
     if (page === "cards") { return; }
     let x = stacked ? EDGE : 236;
-    const others = seekers.filter(({ own }) => !own).length, twoLabel = news?.two?.waiting === "partner" ? "For two · !" : others ? `For two · ${others}` : "For two";
-    for (const [id, name] of [["start", "Alone"], ["two", twoLabel], ["watch", underway.length ? `Watch · ${underway.length}` : "Watch"]] as const) {
+    const others = seekers.filter(({ own }) => !own).length, twoLabel = news?.two?.waiting === "partner" ? "For two (!)" : others ? `For two (${others})` : "For two";
+    for (const [id, name] of [["start", "Alone"], ["two", twoLabel], ["watch", underway.length ? `Watch (${underway.length})` : "Watch"]] as const) {
       const words = label(name, 17, { fontWeight: "800" }), w = Math.ceil(words.width) + 32, node = press(tabs, x, stacked ? 64 : 13, w, 42, page === id ? COLORS.lamp : null, () => { pickedTab = true; page = id; turned = 0; draw(); });
       words.anchor.set(0.5);
       words.position.set(w / 2, 21);
@@ -203,7 +203,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
       down.y = y;
       left.addChild(down, up);
       const name = write(left, `Level ${level}`, 18, 98, y + 23, { anchor: 0.5 });
-      tooltip.attach(name, () => level ? { title: `Level ${level}`, text: LEVEL_RULES.slice(0, level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : { title: "Level 0", text: "The night as it is." }, true);
+      tooltip.attach(name, () => level ? { title: `Level ${level}`, text: LEVEL_RULES.slice(0, level).map((rule) => `- ${rule}`).join("\n"), width: 420 } : { title: "Level 0", text: "The night as it is." }, true);
       const beaten = profile?.night.beaten.includes(level);
       const about = write(left, `${level ? LEVEL_RULES[level - 1] : "The night as it is"}${beaten ? "" : "\nThe first win brings an extra free booster"}`, 14, 210, y + 4, { wrap: COLUMN - 210, fill: COLORS.muted });
       about.scale.set(Math.min(1, 46 / about.height));

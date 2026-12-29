@@ -1029,7 +1029,7 @@ try {
     await tap(await find(phone, "Play") ? "Play" : "Sit here", 2000);
     await tap("Play a regular", 1200);
     await tap("Pip", 2500);
-    expect(await find(phone, "Pip · Easy"), "Pip didn't come on a phone");
+    expect(await find(phone, "Pip (Easy)"), "Pip didn't come on a phone");
     await shot(phone, "social-phone-match");
     await phone.context().close();
   }

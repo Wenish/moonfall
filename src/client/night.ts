@@ -50,7 +50,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   for (const [spot, w] of [[lightSpot, 150], [dustSpot, 76]] as const) { spot.addChild(new Graphics().rect(0, -26, w, 52).fill({ color: 0xffffff, alpha: 0.001 })); }
   tooltip.attach(lightSpot, () => ({ title: "Light", text: "Every point an enemy scores takes 1 Light. It doesn't come back by itself: rest at campfires. When it's gone, the run is over." }), true);
   tooltip.attach(dustSpot, () => ({ title: "Stardust", text: "Enemies leave it behind. Traders take it for cards and charms. It's only good for this run." }), true);
-  tooltip.attach(level, () => view?.level ? { title: `Level ${view.level}`, text: LEVEL_RULES.slice(0, view.level).map((rule) => `• ${rule}`).join("\n"), width: 420 } : null, true);
+  tooltip.attach(level, () => view?.level ? { title: `Level ${view.level}`, text: LEVEL_RULES.slice(0, view.level).map((rule) => `- ${rule}`).join("\n"), width: 420 } : null, true);
   const deck = new Button("Deck", 96, 42, "quiet", () => { looking = !looking; arrange(); });
   const sound = soundButton(42, actions.sound);
   let armed = 0;

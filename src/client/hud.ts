@@ -63,7 +63,7 @@ const howTo = (goal: number, night: boolean) => [
   "Colored planets under a card's cost are its Power cost: that many of your planets of that color go back to the bottom of your energy deck.",
   "Some monsters and Gear have an Action. Click the monster to use it, once per turn.",
   "Hover a card or monster, or hold a finger on it, to read it and what its keywords mean. Space ends your turn, or passes.",
-].map((line) => `• ${line}`).join("\n");
+].map((line) => `- ${line}`).join("\n");
 
 export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, actions: RecapActions & { endTurn(): void; leave(): void; rematch(): void; browse(): void; sound(): void; talk(line: TableTalk): void }) {
   const root = new Container({ visible: false });
@@ -83,7 +83,7 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
     text.position.set(i === 0 ? 204 : 336, 22);
     return text;
   });
-  const dash = label("–", 30, { fill: COLORS.muted });
+  const dash = label("-", 30, { fill: COLORS.muted });
   dash.anchor.set(0.5);
   dash.position.set(270, 32);
   /** The charms of both sides, below the score. */
@@ -99,10 +99,10 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
   score.addChild(scoreBoard, charms);
   tooltip.attach(scoreBoard, () => night ? {
     title: `Score ${goals[0]} points to win`,
-    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn — up to ${goals[0] - 1} for one moon, or to ${goals[0]} if you hold both.\nEach point they score takes 1 Light from you, and it stays gone after the fight. From round ${dark} on, the dark takes Light too.`,
+    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, up to ${goals[0] - 1} for one moon, or to ${goals[0]} if you hold both.\nEach point they score takes 1 Light from you, and it stays gone after the fight. From round ${dark} on, the dark takes Light too.`,
   } : ({
     title: `First to ${goals[0]} points`,
-    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn — up to ${goals[0] - 1} for one moon, or to ${goals[0]} if you hold both.\nAfter round ${LAST_ROUND} the leader wins. Ties go to more Power on the moons, then to the next capture.`,
+    text: `Capturing a moon gives 1 point. Each moon you still hold gives 1 more at the start of your turn, up to ${goals[0] - 1} for one moon, or to ${goals[0]} if you hold both.\nAfter round ${LAST_ROUND} the leader wins. Ties go to more Power on the moons, then to the next capture.`,
   }), true);
 
   // --- turn, right side ---
@@ -399,12 +399,12 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
         for (const child of face.removeChildren()) { child.destroy({ children: true }); }
         if (regular) {
           const node = portraits.view(lookOfRegular(regular), 30, LEVELS[REGULARS[regular].level].color);
-          tooltip.attach(node, () => ({ title: `${REGULARS[regular].name} · ${LEVELS[REGULARS[regular].level].name}`, text: REGULARS[regular].about }), true);
+          tooltip.attach(node, () => ({ title: `${REGULARS[regular].name} (${LEVELS[REGULARS[regular].level].name})`, text: REGULARS[regular].about }), true);
           face.addChild(node);
         }
       }
       theirs.x = regular ? 88 : 18;
-      theirs.text = `${info.names[1 - seat]}${regular ? ` · ${LEVELS[REGULARS[regular].level].name}` : ""}\n${[...new Set(them.planets)].map((id) => PLANETS[id].name).join(" + ")}\n${them.energy}/${flippedOf(them).length} energy`
+      theirs.text = `${info.names[1 - seat]}${regular ? ` (${LEVELS[REGULARS[regular].level].name})` : ""}\n${[...new Set(them.planets)].map((id) => PLANETS[id].name).join(" + ")}\n${them.energy}/${flippedOf(them).length} energy`
         + (info.connected[1 - seat] ? "" : "\nDisconnected. A bot steps in soon");
       drawPips(theirPips, them, 25, Math.max(theirs.y + theirs.height, regular ? 78 : 0) + 12, 14, 5.5);
       face.visible = regular !== "";

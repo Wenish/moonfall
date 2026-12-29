@@ -2485,7 +2485,7 @@ async function main() {
     if (!document.hidden || watching || state?.phase !== "playing" || state.sides?.length !== 2 || state.lesson) { if (document.title !== TITLE) { document.title = TITLE; } return; }
     const show = state.showdown, mover = show.moon === -1 ? state.turn : show.done ? -1 : show.priority;
     const mine = mover === seat && !(inPair() && show.moon === -1 && myCrew() !== state.lead);
-    const title = mine ? `Your move · ${TITLE}` : TITLE;
+    const title = mine ? `Your move in ${TITLE}` : TITLE;
     if (document.title !== title) { document.title = title; }
   }
   document.addEventListener("visibilitychange", alertTurn);

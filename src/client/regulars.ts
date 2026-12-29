@@ -96,7 +96,7 @@ export function createRegulars(portraits: Portraits, actions: { play(id: Regular
     const won = REGULAR_IDS.filter((id) => beaten.includes(id)).length;
     REGULAR_IDS.forEach((id, i) => one(id, EDGE + (i % across) * (w + GAP), TOP + Math.floor(i / across) * (h + GAP), w, h, shape === "tall"));
     sheet.resize(EDGE * 2 + across * w + (across - 1) * GAP, TOP + down * h + (down - 1) * GAP + EDGE);
-    sheet.title(`Café regulars · ${won}/${REGULAR_IDS.length} beaten`);
+    sheet.title(`Café regulars (${won}/${REGULAR_IDS.length} beaten)`);
   }
 
   return {

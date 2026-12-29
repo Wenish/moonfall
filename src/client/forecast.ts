@@ -7,12 +7,13 @@ const STRONG = 0xa8f0a0;
 
 /** One short line about what happens on a moon. */
 export function tellOf(outcome: Outcome, seat: number, names: [string, string], watching: boolean) {
-  const mine = outcome.power[seat], theirs = outcome.power[1 - seat], power = theirs > 0 || outcome.fallen.length > 0 ? ` · ${mine} vs ${theirs}` : "";
-  if (outcome.standoff) { return { text: `Standoff · ${mine} vs ${theirs}`, color: COLORS.lamp }; }
-  if (outcome.holder === -1) { return { text: `Nobody stays${power}`, color: COLORS.lamp }; }
+  const mine = outcome.power[seat], theirs = outcome.power[1 - seat], power = theirs > 0 || outcome.fallen.length > 0 ? `${mine} vs ${theirs}` : "";
+  const tell = (who: string, power: string, color: number) => ({ text: power ? `${who} (${power})` : who, who, power, color });
+  if (outcome.standoff) { return tell("Standoff", `${mine} vs ${theirs}`, COLORS.lamp); }
+  if (outcome.holder === -1) { return tell("Nobody stays", power, COLORS.lamp); }
   const own = outcome.holder === seat;
   const who = own ? (watching ? `${names[0]} holds it` : `${names[0]} hold it`) : `${names[1]} holds it`;
-  return { text: who + power, color: sideColor(own) };
+  return tell(who, power, sideColor(own));
 }
 
 function mark(text: string, color: number) {

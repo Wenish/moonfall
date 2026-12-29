@@ -135,7 +135,7 @@ export function createFriends(portraits: Portraits, actions: FriendsActions) {
       : [
         push("Go to", 80, () => actions.goTo(id, false), friend.reachable),
         push("Play together", 132, () => actions.goTo(id, true), friend.reachable && friend.where !== "store" && friend.where !== "match"),
-        push("···", 44, () => { more = id; sure = ""; again(); }),
+        push("More", 68, () => { more = id; sure = ""; again(); }),
       ];
     return row(friend, width, height, under, online ? COLORS.teal : COLORS.muted, buttons);
   }
@@ -194,7 +194,7 @@ export function createFriends(portraits: Portraits, actions: FriendsActions) {
     after.position.set(width / 2 + 50, foot);
     where.position.set(width / 2, foot + 19);
     sheet.resize(width, foot + (pages > 1 ? 50 : 8));
-    sheet.title(`Friends · ${view.friends.length} of ${MAX_FRIENDS}`);
+    sheet.title(`Friends (${view.friends.length} of ${MAX_FRIENDS})`);
     const at = Math.max(50, about.height + 14);
     store.position.set(inner - 140, at);
     reset.position.set(0, at + 62);
