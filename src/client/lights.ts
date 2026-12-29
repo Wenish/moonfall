@@ -64,6 +64,22 @@ export const roomLight = (x: number, z: number): LightPreset => ({
   ],
 });
 
+/** The large store: shadows and the café's neon follow whoever walks through it. */
+export function followLight(root: Container3D) {
+  const { sun } = CAFE, across = 22, day = new DirectionalLight({ color: sun.color, intensity: sun.intensity, castShadow: true, shadow: { bounds: Box.fromCenterSize({ x: 0, y: 1, z: 0 }, across) } });
+  day.rotation.set(sun.pitch, sun.yaw, 0);
+  const pink = new PointLight({ color: PALETTE.pink, intensity: 13, range: 9 }), cyan = new PointLight({ color: PALETTE.cyan, intensity: 12, range: 9 });
+  root.addChild(day, pink, cyan);
+  let at = { x: NaN, z: NaN };
+  return (x: number, z: number) => {
+    pink.position.set(x - 6, 1.8, z + 1);
+    cyan.position.set(x + 6, 1.8, z + 1.5);
+    // in whole steps, so the shadows don't shimmer while walking
+    const sx = Math.round(x / 2) * 2, sz = Math.round(z / 2) * 2 - 2;
+    if (sx !== at.x || sz !== at.z) { at = { x: sx, z: sz }; day.shadow.bounds = Box.fromCenterSize({ x: sx, y: 1, z: sz }, across); }
+  };
+}
+
 export function light(root: Container3D, { key, sun, front, neon }: LightPreset) {
   if (key) {
     const lamp = new SpotLight({ color: key.color, intensity: key.intensity, range: key.range, coneAngle: key.cone, penumbra: 0.7, castShadow: true });

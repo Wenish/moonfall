@@ -325,7 +325,7 @@ def loop(name, x, bitrate, rate=RATE):
 
 
 def music(name, start=0.0, seconds=None, bitrate="40k"):
-    """All tracks are equally loud. The game fades them in and out. Mono, as two of them are anyway, and small: all assets have to fit in 24 MB."""
+    """All tracks are equally loud. The game fades them in and out. Mono, as two of them are anyway, and small: all assets have to fit in 28 MB."""
     x = read(source(name), 1, start, seconds)
     write(name, x * 0.13 / np.sqrt((x**2).mean()), bitrate, 32000)
 

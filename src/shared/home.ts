@@ -25,9 +25,10 @@ export const homePrice = (size: Size, owned: number) => (size === "S" && owned =
 
 /**
  * The floor of a room from the back to the front. "." is a tile, "D" the one in front of the lift, which always stays free, "#" one
- * with something on it that's always there, and a space is none.
+ * with something on it that's always there, "W" a low wall, "P" a planter, and a space is none. `limits` replaces what its size allows.
  */
-export interface Layout { name: string; size: Size; map: string[]; }
+export interface Layout { name: string; size: Size; map: string[]; limits?: { guests: number; pieces: number }; }
+export const limitsOf = (layout: Layout) => layout.limits ?? SIZES[layout.size];
 const rows = (count: number, row: string) => Array<string>(count).fill(row);
 export const LAYOUTS: Record<string, Layout> = {
   studio: { name: "Studio", size: "S", map: [".D......", ...rows(5, "........")] },
@@ -84,15 +85,8 @@ export const buildPrice = (part: RoomPart, kind: string, size: Size) => KINDS[pa
 export interface Piece { id: string; kind: string; x: number; z: number; turn: number; on: boolean; }
 type Where = Pick<Piece, "kind" | "x" | "z" | "turn">;
 
-/** The furniture store: one of everything, and the counter in the back. */
-export const STORE: Layout = { name: "Furniture store", size: "L", map: ["..D........###..", "...........###..", ...rows(9, "................")] };
-export const STORE_PIECES: Piece[] = ([
-  ["bookshelf", 5, 0], ["cabinet", 6, 0], ["coffee-bar", 8, 0], ["neon-sign", 14, 0],
-  ["stool", 0, 3], ["chair", 2, 3], ["donut", 4, 3], ["armchair", 6, 3], ["sofa", 8, 3], ["bench", 11, 3],
-  ["round-rug", 0, 5], ["star-rug", 3, 5], ["runner", 7, 6], ["aquarium", 11, 5], ["bed", 14, 5],
-  ["side-table", 0, 8], ["cafe-table", 2, 8], ["long-table", 4, 8], ["game-table", 7, 8], ["fern", 10, 8], ["mushrooms", 12, 8], ["moon-tree", 14, 8],
-  ["floor-lamp", 1, 10], ["moon-lamp", 4, 10],
-] as const).map(([kind, x, z]) => ({ id: kind, kind, x, z, turn: 0, on: true }));
+/** The furniture store: one of everything, along a winding way. */
+export { STORE, STORE_PIECES } from "./store.js";
 
 const odd = (turn: number) => turn % 2 === 1;
 /** The tiles a piece takes, across and deep, the way it's turned. */
@@ -158,12 +152,13 @@ export function whyNotPlace(layout: Layout, others: Where[], piece: Where): stri
   for (let x = piece.x; x < piece.x + across; x++) {
     for (let z = piece.z; z < piece.z + deep; z++) {
       const tile = tileAt(layout, x, z);
-      if (tile === " " || tile === "#") { return "There's no room for it there"; }
+      if (tile !== "." && tile !== "D") { return "There's no room for it there"; }
       if (tile === "D" && !flat) { return "The way out of the lift stays free"; }
       if (others.some((other) => !!FURNITURE[other.kind].flat === !!flat && covers(other, x, z))) { return flat ? "There's a rug already" : "Something stands there already"; }
     }
   }
-  if (others.length >= SIZES[layout.size].pieces) { return `The room is full: ${SIZES[layout.size].pieces} pieces`; }
+  const most = limitsOf(layout).pieces;
+  if (others.length >= most) { return `The room is full: ${most} pieces`; }
   if (table && others.filter(({ kind }) => FURNITURE[kind].table).length >= MAX_TABLES) { return `${MAX_TABLES} game tables at most`; }
   return null;
 }
@@ -184,13 +179,52 @@ export interface HomePlace extends Place {
   beside(piece: Where, from: Spot): Spot;
 }
 
+/** Tiles waiting to be looked at, the nearest first. */
+class Queue {
+  private tiles: number[] = [];
+  private fars: number[] = [];
+  get size() { return this.tiles.length; }
+  push(tile: number, far: number) {
+    const { tiles, fars } = this;
+    let i = tiles.length;
+    tiles.push(tile); fars.push(far);
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (fars[up] <= far) { break; }
+      tiles[i] = tiles[up]; fars[i] = fars[up]; i = up;
+    }
+    tiles[i] = tile; fars[i] = far;
+  }
+  pop(): [number, number] {
+    const { tiles, fars } = this, first: [number, number] = [tiles[0], fars[0]], tile = tiles.pop(), far = fars.pop();
+    if (!tiles.length) { return first; }
+    let i = 0;
+    for (;;) {
+      let down = i * 2 + 1;
+      if (down >= tiles.length) { break; }
+      if (down + 1 < tiles.length && fars[down + 1] < fars[down]) { down++; }
+      if (fars[down] >= far) { break; }
+      tiles[i] = tiles[down]; fars[i] = fars[down]; i = down;
+    }
+    tiles[i] = tile; fars[i] = far;
+    return first;
+  }
+}
+
 /** Walking around in a room with these pieces. Make a new one when a piece comes, goes or moves. */
 export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
   const width = widthOf(layout), depth = layout.map.length;
   const free = Array.from({ length: width * depth }, (_, i) => {
-    const x = i % width, z = Math.floor(i / width), tile = tileAt(layout, x, z);
-    return (tile === "." || tile === "D") && !pieces.some((piece) => !FURNITURE[piece.kind].flat && covers(piece, x, z));
+    const tile = tileAt(layout, i % width, Math.floor(i / width));
+    return tile === "." || tile === "D";
   });
+  for (const piece of pieces) {
+    if (FURNITURE[piece.kind].flat) { continue; }
+    const [across, deep] = sizeOf(piece);
+    for (let x = Math.max(0, piece.x); x < Math.min(width, piece.x + across); x++) {
+      for (let z = Math.max(0, piece.z); z < Math.min(depth, piece.z + deep); z++) { free[z * width + x] = false; }
+    }
+  }
   const isFree = (x: number, z: number) => x >= 0 && z >= 0 && x < width && z < depth && free[z * width + x];
   const middle = (tile: number) => inRoom(layout, (tile % width) + 0.5, Math.floor(tile / width) + 0.5);
   const under = (spot: Spot) => { const [x, z] = tileUnder(layout, spot); return Math.max(0, Math.min(depth - 1, z)) * width + Math.max(0, Math.min(width - 1, x)); };
@@ -213,19 +247,19 @@ export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
 
   /** How to get from a tile to all others: how far each is, and the one before it on the way. */
   function ways(from: number) {
-    const far = Array<number>(free.length).fill(Infinity), before = Array<number>(free.length).fill(-1), waiting = new Set([from]);
+    const far = Array<number>(free.length).fill(Infinity), before = Array<number>(free.length).fill(-1), waiting = new Queue();
     far[from] = 0;
+    waiting.push(from, 0);
     while (waiting.size) {
-      let here = -1;
-      for (const tile of waiting) { if (here === -1 || far[tile] < far[here]) { here = tile; } }
-      waiting.delete(here);
+      const [here, long0] = waiting.pop();
+      if (long0 > far[here]) { continue; }
       const x = here % width, z = Math.floor(here / width);
       for (let dx = -1; dx <= 1; dx++) {
         for (let dz = -1; dz <= 1; dz++) {
           // never across the corner of a piece
           if ((!dx && !dz) || !isFree(x + dx, z + dz) || (dx && dz && !(isFree(x + dx, z) && isFree(x, z + dz)))) { continue; }
           const next = (z + dz) * width + x + dx, long = far[here] + (dx && dz ? DIAGONAL : 1);
-          if (long < far[next] - 1e-9) { far[next] = long; before[next] = here; waiting.add(next); }
+          if (long < far[next] - 1e-9) { far[next] = long; before[next] = here; waiting.push(next, long); }
         }
       }
     }
@@ -247,7 +281,11 @@ export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
     const corners: Spot[] = [];
     for (let at = from, i = 0; i < way.length;) {
       let next = way.length - 1;
-      while (next > i && !straight(at, way[next])) { next--; }
+      if (way.length - i > 24) {
+        // on a long way, look ahead from here instead of back from the end
+        next = i;
+        while (next + 1 < way.length && straight(at, way[next + 1])) { next++; }
+      } else { while (next > i && !straight(at, way[next])) { next--; } }
       at = way[next];
       corners.push(at);
       i = next + 1;

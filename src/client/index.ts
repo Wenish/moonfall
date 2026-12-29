@@ -1445,9 +1445,9 @@ async function main() {
       : near?.kind === "up" ? ["Get up", "Or just walk off"]
       : near?.kind === "lamp" ? [piece.on ? "Switch off" : "Switch on", kind.name]
       : near?.kind === "ware" ? ["Buy this", `${kind.name}, ${kind.price} coins\n${kind.about}`]
-      : near?.kind === "counter" ? ["Catalog", "Everything we sell on one page"]
+      : near?.kind === "counter" ? ["Catalog", "Everything we sell, set by set"]
       : host ? ["Furnish", pieces ? "Your room. Set it up the way you like it" : "Your room is empty. The lift takes you to the furniture store"]
-      : ["Take the lift", eye ? `${touch ? "Tap" : "Click"} the eye to watch this match` : here.to === "store" ? `Walk up to what you like, or ask at the counter for the catalog\n${walk}` : `You're a guest here. ${walk}`];
+      : ["Take the lift", eye ? `${touch ? "Tap" : "Click"} the eye to watch this match` : here.to === "store" ? `Follow the arrows past the showrooms, or ask at the counter for the catalog\n${walk}` : `You're a guest here. ${walk}`];
     menu.advise(action, text);
   }
 

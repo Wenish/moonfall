@@ -204,21 +204,25 @@ const PAINTERS: Record<string, (pen: Pen) => void> = {
   },
 };
 
+/** Large floors get fewer pixels for each tile, so the picture stays at most this wide. */
+const MOST = 2048;
 function canvasFor(layout: Layout) {
-  const canvas = document.createElement("canvas");
-  canvas.width = layout.map[0].length * FINE;
-  canvas.height = layout.map.length * FINE;
-  return { canvas, g: canvas.getContext("2d") };
+  const canvas = document.createElement("canvas"), width = layout.map[0].length * FINE, depth = layout.map.length * FINE, scale = Math.min(1, MOST / Math.max(width, depth));
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(depth * scale);
+  const g = canvas.getContext("2d");
+  g.scale(canvas.width / width, canvas.height / depth);
+  return { canvas, g, width, depth };
 }
 const textureOf = (canvas: HTMLCanvasElement) => Texture.from({ resource: canvas, autoGenerateMipmaps: true }, true);
 
 /** A floor of `FLOOR_KINDS` from above, in a color. Clear where the room has no tiles. */
 export function drawFloor(kind: string, layout: Layout, color: number): Texture {
-  const { canvas, g } = canvasFor(layout);
+  const { canvas, g, width, depth } = canvasFor(layout);
   g.beginPath();
   layout.map.forEach((row, z) => [...row].forEach((_, x) => { if (isTile(layout, x, z)) { g.rect(x * FINE, z * FINE, FINE, FINE); } }));
   g.clip();
-  (PAINTERS[kind] ?? PAINTERS.tiles)({ g, layout, width: canvas.width, depth: canvas.height, shade: shades(color), random: strokesOf(7) });
+  (PAINTERS[kind] ?? PAINTERS.tiles)({ g, layout, width, depth, shade: shades(color), random: strokesOf(7) });
   return textureOf(canvas);
 }
 /** The lines between the tiles, for furnishing. The one in front of the lift is warm. */

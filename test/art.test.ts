@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 
 import { CREATURES } from "../src/client/creatureList.js";
 import { ROOM_PROPS } from "../src/client/cafeParts.js";
-import { HOME_PROPS, LAMP_LIGHTS } from "../src/client/homeParts.js";
+import { HOME_PROPS, LAMP_LIGHTS, LAMP_POOLS, RUG_ROLLS } from "../src/client/homeParts.js";
 import { unpackModels } from "../src/client/modelFile.js";
 import { PROPS } from "../src/client/parts.js";
 import { CARDS } from "../src/shared/cards.js";
@@ -49,6 +49,8 @@ describe("art", () => {
   it("has a light that can be switched for every lamp, of few parts", () => {
     assert.deepStrictEqual(Object.keys(LAMP_LIGHTS).sort(), Object.values(FURNITURE).filter(({ lamp }) => lamp).map(({ id }) => id).sort());
     for (const [id, parts] of Object.entries(LAMP_LIGHTS)) { assert.ok(parts.length <= 14 && parts.every((part) => part[5] > 0), id); }
+    assert.deepStrictEqual(Object.keys(LAMP_POOLS).sort(), Object.keys(LAMP_LIGHTS).sort());
+    assert.deepStrictEqual(Object.keys(RUG_ROLLS).sort(), Object.values(FURNITURE).filter(({ flat }) => flat).map(({ id }) => id).sort());
   });
 
   it("has a complete, light file for every creature made by npm run creatures (Documentation/CreatureArt)", () => {
@@ -73,7 +75,7 @@ describe("art", () => {
     assert.deepStrictEqual(missing, []);
   });
 
-  it("stays under 24 MB, so the game loads quickly", () => {
-    assert.ok(sizeOf(ASSETS) < 24 * 1024 * 1024, `${(sizeOf(ASSETS) / 1024 / 1024).toFixed(1)} MB`);
+  it("stays under 28 MB, so the game loads quickly", () => {
+    assert.ok(sizeOf(ASSETS) < 28 * 1024 * 1024, `${(sizeOf(ASSETS) / 1024 / 1024).toFixed(1)} MB`);
   });
 });

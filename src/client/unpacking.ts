@@ -4,6 +4,7 @@ import { FURNITURE, MAX_OF_A_KIND, wrapOf, type Wrap } from "../shared/furniture
 import { halo } from "./artDirection.js";
 import { through, type Dot } from "./cut.js";
 import { buildPiece } from "./furnitureTiles.js";
+import { RUG_ROLLS } from "./homeParts.js";
 import { SHOWCASE, light } from "./lights.js";
 import { build } from "./models.js";
 import { SCHEDULES, WRAP_LOOKS, createParcel, parcelSize, type Parcel, type Size } from "./parcels.js";
@@ -26,8 +27,6 @@ const TRAIL = 0.17;
 const FOV = 24, PITCH = 0.44, YAW = -0.42;
 /** So many pixels at most, whatever the screen has. */
 const MOST = 3_000_000;
-/** How thick a rug is while it's rolled up, and its colors: outside and inside. */
-const ROLLS: Record<string, [thick: number, out: number, back: number]> = { runner: [0.27, 0x8a2f6a, 0xc88a50], "round-rug": [0.24, 0x2a8a88, 0xc88a50], "star-rug": [0.32, 0x3a2c88, 0xc88a50] };
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
@@ -45,7 +44,7 @@ function wrapUp(kind: string): Goods {
     if (lamp) { lamp.visible = false; }
     return { node, body, lamp, size: { wide: max.x - min.x, tall: max.y, deep: max.z - min.z }, rug: null };
   }
-  const [thick, out, back] = ROLLS[kind] ?? ROLLS["star-rug"], long = max.x - min.x, wide = max.z - min.z, flat = new Container3D({ parent: body });
+  const [thick, out, back] = RUG_ROLLS[kind] ?? RUG_ROLLS["star-rug"], long = max.x - min.x, wide = max.z - min.z, flat = new Container3D({ parent: body });
   flat.addChild(model);
   model.rotation.y = Math.PI / 2;
   const roll = build([["tube", out, [0, 0, 0], [1, wide, 1], [0, 0, Math.PI / 2], undefined, "cloth"], ["tube", back, [0, 0, 0], [0.74, wide + 0.008, 0.74], [0, 0, Math.PI / 2], undefined, "cloth"], ["tube", out, [0, 0, 0], [0.48, wide + 0.016, 0.48], [0, 0, Math.PI / 2], undefined, "cloth"], ["tube", back, [0, 0, 0], [0.22, wide + 0.024, 0.22], [0, 0, Math.PI / 2], undefined, "cloth"]]);

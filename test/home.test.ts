@@ -1,6 +1,6 @@
 import assert from "assert";
 
-import { FURNITURE, GROUPS, TILE, addFurniture, takeFurniture, wrapOf, type Inventory } from "../src/shared/furniture.js";
+import { FURNITURE, GROUPS, ROLES, SETS, TILE, addFurniture, kindsOf, takeFurniture, wrapOf, type Inventory } from "../src/shared/furniture.js";
 import {
   KINDS, LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, buildPrice, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
 } from "../src/shared/home.js";
@@ -41,14 +41,24 @@ describe("rooms", () => {
 });
 
 describe("furniture", () => {
-  it("has 24 pieces that cost something, with seats that are on them", () => {
+  it("has 147 pieces that cost something, with seats that are on them", () => {
     const all = GROUPS.flatMap(([, pieces]) => pieces);
-    assert.strictEqual(all.length, 24);
-    assert.strictEqual(Object.keys(FURNITURE).length, 24);
-    for (const { id, price, size: [across, deep], seats = [], flat, table } of all) {
-      assert.ok(price >= 20 && price <= 400, id);
+    assert.strictEqual(all.length, 147);
+    assert.strictEqual(Object.keys(FURNITURE).length, 147);
+    for (const { id, set, price, size: [across, deep], seats = [], flat, table } of all) {
+      assert.ok(price >= 20 && price <= (set === "legends" ? 800 : 400), id);
       assert.ok(!flat || (!seats.length && !table), id);
       for (const { x, z } of seats) { assert.ok(Math.abs(x) < (across * TILE) / 2 && Math.abs(z) < (deep * TILE) / 2, id); }
+    }
+  });
+
+  it("comes in sets, and each themed one furnishes a bedroom, a living room and a kitchen", () => {
+    assert.strictEqual(SETS.length, 8);
+    assert.strictEqual(kindsOf("cafe").length, 24);
+    assert.strictEqual(kindsOf("legends").length, 15);
+    for (const { id } of SETS.slice(2)) {
+      assert.deepStrictEqual(kindsOf(id), Object.keys(ROLES).map((role) => `${id}-${role}`));
+      for (const room of ["Bedroom", "Living room", "Kitchen"]) { assert.ok(kindsOf(id).filter((kind) => FURNITURE[kind].room === room).length >= 5, `${id} ${room}`); }
     }
   });
 
@@ -67,7 +77,7 @@ describe("furniture", () => {
     assert.ok(whyNotPlace(corner, [], piece("chair", 6, 5)), "where there's no floor");
     assert.ok(whyNotPlace(studio, [piece("sofa", 3, 3)], piece("chair", 4, 3)), "on something else");
     assert.strictEqual(whyNotPlace(studio, [piece("sofa", 3, 3)], piece("chair", 5, 3)), null);
-    assert.ok(whyNotPlace(STORE, [], piece("chair", 12, 0)), "the counter is there");
+    assert.ok(whyNotPlace(STORE, [], piece("chair", 4, 0)), "the counter is there");
   });
 
   it("leaves the lift free, but for a rug, which others stand on", () => {
@@ -105,7 +115,7 @@ describe("furniture", () => {
 
   it("reads only real places from a message", () => {
     assert.deepStrictEqual(readWhere({ kind: "sofa", x: 1, z: 2, turn: 3, on: "x" }), { kind: "sofa", x: 1, z: 2, turn: 3 });
-    for (const bad of [null, 3, {}, { kind: "throne", x: 1, z: 2, turn: 0 }, { kind: "constructor", x: 1, z: 2, turn: 0 }, { kind: "sofa", x: 1.5, z: 2, turn: 0 }, { kind: "sofa", x: 1, z: 2, turn: 4 }, { kind: "sofa", x: "1", z: 2, turn: 0 }]) { assert.strictEqual(readWhere(bad), null); }
+    for (const bad of [null, 3, {}, { kind: "no-such-piece", x: 1, z: 2, turn: 0 }, { kind: "constructor", x: 1, z: 2, turn: 0 }, { kind: "sofa", x: 1.5, z: 2, turn: 0 }, { kind: "sofa", x: 1, z: 2, turn: 4 }, { kind: "sofa", x: "1", z: 2, turn: 0 }]) { assert.strictEqual(readWhere(bad), null); }
   });
 
   it("comes in a fancier parcel the more it costs, and every kind of parcel is used", () => {
@@ -120,16 +130,16 @@ describe("furniture", () => {
     for (const each of STORE_PIECES) {
       assert.strictEqual(whyNotPlace(STORE, STORE_PIECES.filter((other) => other !== each), each), null, each.kind);
       const spot = place.beside(each, door);
-      assert.ok(awayFrom(STORE, each, walk(STORE, STORE_PIECES, door, spot)) < PIECE_REACH, each.kind);
+      assert.ok(awayFrom(STORE, each, walk(STORE, STORE_PIECES, door, spot, place)) < PIECE_REACH, each.kind);
     }
-  });
+  }).timeout(60_000);
 });
 
 /** Walks from one spot to another, checking every step, and returns where it ends. */
-function walk(layout: Layout, pieces: Piece[], from: Spot, goal: Spot): Spot {
-  const place = createHomePlace(layout, pieces), solid = pieces.filter(({ kind }) => !FURNITURE[kind].flat);
+function walk(layout: Layout, pieces: Piece[], from: Spot, goal: Spot, place = createHomePlace(layout, pieces)): Spot {
+  const solid = pieces.filter(({ kind }) => !FURNITURE[kind].flat);
   const w: Walker = { ...from, dx: 0, dz: 0, goal: { ...goal } };
-  for (let i = 0; i < 400 && w.goal; i++) {
+  for (let i = 0; i < 1200 && w.goal; i++) {
     place.step(w, 0.05);
     const [x, z] = tileUnder(layout, w);
     assert.ok(".D".includes(layout.map[z]?.[x] ?? "x") && layout.map[z][x], `left the floor at ${x} ${z}`);

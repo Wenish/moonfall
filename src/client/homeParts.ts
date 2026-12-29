@@ -4,6 +4,14 @@
  * They face +Z and stand on y = 0 around their middle. There can be many in a room, so each stays below 1300 points.
  * Here a `ring` is as thick as it's high, unlike in the café.
  */
+import { CABIN } from "./furniture/cabin.js";
+import { CASTLE } from "./furniture/castle.js";
+import { FROST } from "./furniture/frost.js";
+import type { SetModels } from "./furniture/kit.js";
+import { LEGENDS } from "./furniture/legends.js";
+import { LOFT } from "./furniture/loft.js";
+import { MANOR } from "./furniture/manor.js";
+import { POP } from "./furniture/pop.js";
 import { CREAM, INK, around, pair, strand, type Part } from "./parts.js";
 import { PALETTE } from "./style.js";
 
@@ -396,8 +404,12 @@ const COUNTER: Part[] = [
   ...[[0.1, 0x2aa99c], [0.22, 0xe0903c], [0.16, 0x7a5ae0]].map(([x, color], i): Part => ["tube", color, [x + 0.02, i === 2 ? 0.88 : 0.785, 0], [0.11, 0.46, 0.11], FLAT, undefined, "cloth"]),
 ];
 
+const SET_MODELS: SetModels[] = [LEGENDS, POP, LOFT, CABIN, FROST, MANOR, CASTLE];
+const gather = <T>(pick: (set: SetModels) => Record<string, T> | undefined): Record<string, T> => Object.assign({}, ...SET_MODELS.map((set) => pick(set) ?? {}));
+
 /** By the name of their sculpture: `home-` and the id in `FURNITURE`. The game table is the café's `room-table`. */
 export const HOME_PROPS: Record<string, Part[]> = {
+  ...Object.fromEntries(Object.entries(gather((set) => set.models)).map(([id, parts]) => [`home-${id}`, parts])),
   "home-stool": STOOL, "home-chair": CHAIR, "home-donut": DONUT, "home-armchair": ARMCHAIR, "home-bench": BENCH, "home-sofa": SOFA, "home-bed": BED,
   "home-side-table": SIDE_TABLE, "home-cafe-table": CAFE_TABLE, "home-long-table": LONG_TABLE,
   "home-bookshelf": BOOKSHELF, "home-cabinet": CABINET, "home-coffee-bar": COFFEE_BAR,
@@ -409,8 +421,30 @@ export const HOME_PROPS: Record<string, Part[]> = {
 
 /** What shines on a lamp while it's on, by its id in `FURNITURE`. Not in its sculpture: `build()` draws it on top, and it's switched. */
 export const LAMP_LIGHTS: Record<string, Part[]> = {
+  ...gather((set) => set.lights),
   "floor-lamp": [["tube", 0xffa850, [0, 1.09, 0], [0.512, 0.27, 0.512], undefined, 1.1], ["tube", LAMP, [0, 1.244, 0], [0.4, 0.014, 0.4], undefined, 1.5], ["tube", LAMP, [0, 0.93, 0], [0.4, 0.014, 0.4], undefined, 1.5]],
   "moon-lamp": moonBall(0.49, 0.61, [1.1, 0.8]),
   "neon-sign": neon(true),
   aquarium: [["box", 0x62d4f0, [0, 1.195, 0], [1.6, 0.03, 0.6], undefined, 0.8], ["box", 0x2a6ab8, [0, 0.81, 0], [1.57, 0.75, 0.036], undefined, 0.45], ...JELLIES.flatMap(([x, y, z, size, color]) => jelly(x, y, z, size * 1.03, color, 1.3))],
 };
+
+/** The light a lamp throws on the floor around it. */
+export const LAMP_POOLS: Record<string, [color: number, wide: number, alpha: number]> = {
+  ...gather((set) => set.pools),
+  "floor-lamp": [0xffa850, 3, 0.42], "moon-lamp": [0xffe0b0, 3, 0.36], "neon-sign": [0xff8ab0, 2.8, 0.26], aquarium: [0x46dcec, 3, 0.3],
+};
+/** A rug rolled up: how thick, its outside and its back. */
+export const RUG_ROLLS: Record<string, [thick: number, out: number, back: number]> = {
+  ...gather((set) => set.rolls),
+  runner: [0.27, 0x8a2f6a, 0xc88a50], "round-rug": [0.24, 0x2a8a88, 0xc88a50], "star-rug": [0.32, 0x3a2c88, 0xc88a50],
+};
+
+/** How high a piece is, from its parts. */
+export function heightOf(kind: string): number {
+  let top = 0;
+  for (const [shape, , [, y], [w, h, d], turn] of [...(HOME_PROPS[`home-${kind}`] ?? []), ...(LAMP_LIGHTS[kind] ?? [])]) {
+    const [a, , c] = turn ?? [0, 0, 0], up = shape === "ring" || shape === "hoop" ? h * 0.14 : h;
+    top = Math.max(top, y + (Math.abs(Math.cos(a) * Math.cos(c)) * up + Math.abs(Math.sin(a)) * d + Math.abs(Math.cos(a) * Math.sin(c)) * w) / 2);
+  }
+  return top;
+}

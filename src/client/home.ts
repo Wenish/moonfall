@@ -7,24 +7,24 @@ import {
   FLOORS, LAYOUTS, MAX_TABLES, PIECE_REACH, STORE, WALLS, atLift, awayFrom, chairOn, createHomePlace, doorOf, inRoom, middleOf, pieceOn, reachOf, seatOn, sizeOf, tileUnder, type HomePlace, type Layout, type Piece, type RoomPart,
 } from "../shared/home.js";
 import { distance, type Spot } from "../shared/lobby.js";
+import { STORE_COUNTER } from "../shared/store.js";
 import { halo } from "./artDirection.js";
 import { ROUGHNESS, drawFloor, drawGrid, isTile } from "./floors.js";
 import { buildPiece } from "./furnitureTiles.js";
 import { createGuests, type Target } from "./guests.js";
-import { light, roomLight } from "./lights.js";
+import { LAMP_POOLS } from "./homeParts.js";
+import { followLight, light, roomLight } from "./lights.js";
 import { build, buildModel, pair, type Part } from "./models.js";
 import type { Pictures } from "./packShow.js";
 import type { Outlook } from "./ships.js";
+import { buildStoreHall, drawStoreFloor } from "./storeHall.js";
 import { COLORS } from "./theme.js";
 import { buildWall, windowOf } from "./walls.js";
 
 type Where = Pick<Piece, "kind" | "x" | "z" | "turn">;
 
 const DARK = 0x2a1f3d, SQUARE = new PlaneGeometry({ width: 1, height: 1 }), PICTURE = new PlaneGeometry({ width: 1, height: 1, flipV: true });
-/** The counter of the store, from its first tile. */
-const COUNTER = { x: 12.5, z: 1.5, front: 2.5 };
-/** The light a lamp throws on the floor around it. */
-const POOLS: Record<string, [color: number, wide: number, alpha: number]> = { "floor-lamp": [0xffa850, 3, 0.42], "moon-lamp": [0xffe0b0, 3, 0.36], "neon-sign": [0xff8ab0, 2.8, 0.26], aquarium: [0x46dcec, 3, 0.3] };
+const COUNTER = STORE_COUNTER;
 
 /** The ways along one side of the tiles, each as long as it's straight: `from` and `to` in tiles, at `at` across. */
 function edges(layout: Layout, dx: number, dz: number): { from: number; to: number; at: number }[] {
@@ -41,7 +41,7 @@ function edges(layout: Layout, dx: number, dz: number): { from: number; to: numb
 }
 
 /** What's the same whatever the room is made of: the slab with its lines of light, the lift, and the light. */
-export function buildShell(layout: Layout): Container3D {
+export function buildShell(layout: Layout, lit = true): Container3D {
   const shell = new Container3D(), reach = reachOf(layout), door = doorOf(layout), parts: Part[] = [];
   const strip = (color: number, x: number, z: number, w: number, d: number): Part => ["box", color, [x, -0.03, z], [w, 0.05, d], undefined, 1.5];
   for (let z = 0; z < layout.map.length; z++) {
@@ -64,7 +64,7 @@ export function buildShell(layout: Layout): Container3D {
   lift.position.set(door.x, 0, -reach.z - 0.42);
   shell.addChild(lift);
 
-  light(shell, roomLight(reach.x, reach.z));
+  if (lit) { light(shell, roomLight(reach.x, reach.z)); }
   return shell;
 }
 
@@ -98,6 +98,7 @@ export function createHome(view: View3D) {
   seller.addChild(cap);
   seller.position.set(behind.x, 0.18, behind.z);
   shop.addChild(counter, seller);
+  let hall: ReturnType<typeof buildStoreHall> | null = null, follow: ((x: number, z: number) => void) | null = null;
   let remark = "", remarkTime = 0;
 
   // --- furnishing ---
@@ -126,7 +127,7 @@ export function createHome(view: View3D) {
   function modelOf(kind: string): { node: Container3D; lamp: Container3D | null } {
     const { node, lamp } = buildPiece(kind);
     if (!lamp) { return { node, lamp }; }
-    const [color, wide, alpha] = POOLS[kind];
+    const [color, wide, alpha] = LAMP_POOLS[kind];
     const pool = new Mesh3D({ geometry: SQUARE, material: halo(color, alpha, 0), parent: lamp });
     pool.rotation.x = -Math.PI / 2;
     pool.position.y = 0.028;
@@ -155,7 +156,7 @@ export function createHome(view: View3D) {
     painted = [floor, back];
     if (floor !== oldFloor) {
       const old = ground.material, before = picture;
-      picture = drawFloor(floorKind(), layout, (FLOORS[state.floor] ?? FLOORS.plum).color);
+      picture = isStore() ? drawStoreFloor() : drawFloor(floorKind(), layout, (FLOORS[state.floor] ?? FLOORS.plum).color);
       ground.material = new Material3D({ baseColorTexture: picture, alphaMode: "mask", roughness: ROUGHNESS[floorKind()] ?? 0.42 });
       old?.destroy();
       before?.destroy(true);
@@ -169,8 +170,10 @@ export function createHome(view: View3D) {
   function rebuild() {
     for (const id of [...shown.keys()]) { drop(id); }
     shell?.destroy({ children: true });
-    shell = buildShell(layout);
+    shell = buildShell(layout, !isStore());
     root.addChild(shell);
+    follow = isStore() ? followLight(shell) : null;
+    if (isStore() && !hall) { hall = buildStoreHall(); shop.addChild(hall.root); }
     tried = {};
     painted = [];
     paint();
@@ -178,9 +181,11 @@ export function createHome(view: View3D) {
     const { x, z } = reachOf(layout);
     ground.scale.set(x * 2, z * 2, 1);
     plan.scale.set(x * 2, z * 2, 1);
-    const old = plan.material;
-    plan.material = new FlatMaterial({ baseColorTexture: drawGrid(layout), alphaMode: "blend" });
-    old.destroy();
+    if (!isStore()) {
+      const old = plan.material;
+      plan.material = new FlatMaterial({ baseColorTexture: drawGrid(layout), alphaMode: "blend" });
+      old.destroy();
+    }
     standing = "";
     entering = true;
   }
@@ -216,6 +221,8 @@ export function createHome(view: View3D) {
     return lamp && self()?.host ? { kind: "lamp", piece: id } : null;
   }
   const atCounter = () => isStore() && distance(me, inRoom(STORE, COUNTER.x, COUNTER.front)) < 1.3;
+  /** Whether a piece is close enough to use, and in the store on this side of the walls. */
+  const inReach = (piece: Piece) => awayFrom(layout, piece, me) <= PIECE_REACH && (!isStore() || tileUnder(layout, me)[1] >= piece.z - 1 || !layout.map[piece.z - 1]?.includes("W"));
   function near(): Target | null {
     const guest = self();
     if (!guest || seated()) { return null; }
@@ -224,7 +231,7 @@ export function createHome(view: View3D) {
     if (atCounter()) { return { kind: "counter" }; }
     let best: Target | null = null, far = Infinity;
     for (const [id, { piece }] of shown) {
-      const away = awayFrom(layout, piece, me), use = away <= PIECE_REACH ? useOf(id, piece) : null, score = away * 2 + distance(middleOf(layout, piece), me) * 0.5;
+      const away = awayFrom(layout, piece, me), use = inReach(piece) ? useOf(id, piece) : null, score = away * 2 + distance(middleOf(layout, piece), me) * 0.5;
       if (use && score < far) { best = use; far = score; }
     }
     return best;
@@ -275,7 +282,7 @@ export function createHome(view: View3D) {
       if (target.kind === "lift") { return atLift(layout, me); }
       if (target.kind === "counter") { return atCounter(); }
       const piece = pieceOf(target);
-      return piece !== null && awayFrom(layout, piece, me) <= PIECE_REACH;
+      return piece !== null && inReach(piece);
     },
     /** A piece that stands here, by its id. */
     piece: (id: string): Piece | null => shown.get(id)?.piece ?? null,
@@ -365,7 +372,7 @@ export function createHome(view: View3D) {
         node.rotation.y = entry.angle;
         const size = entry.born < 1 ? 0.6 + 0.4 * entry.born + Math.sin(entry.born * Math.PI) * 0.12 : 1;
         node.scale.set(size, size, size);
-        node.visible = id !== hiddenPiece;
+        node.visible = id !== hiddenPiece && (!isStore() || (Math.abs(at.x - focus.x) < 20 && at.z - focus.z > -20 && at.z - focus.z < 9));
         if (lamp) { lamp.visible = piece.on; }
       }
       people.hideTable(hiddenPiece ? state?.pieces.get(hiddenPiece)?.table ?? -1 : -1);
@@ -391,6 +398,8 @@ export function createHome(view: View3D) {
       people.place(liftNote, door.x, 2.3, -reachOf(layout).z - 0.3);
       remarkTime = Math.max(0, remarkTime - dt);
       if (isStore()) {
+        follow?.(focus.x, focus.z);
+        hall?.follow(focus.x, focus.z, me.z);
         seller.position.y = 0.18 + Math.abs(Math.sin(time * 9)) * (remarkTime > 3 ? 0.1 : 0);
         seller.rotation.y = Math.max(-0.7, Math.min(0.7, Math.atan2(me.x - behind.x, me.z - behind.z)));
         counterNote.text = remarkTime > 0 ? remark : target?.kind === "counter" ? "" : "Catalog";

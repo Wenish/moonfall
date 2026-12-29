@@ -5,14 +5,14 @@ import { HomeState, PieceState } from "./schema/HomeState.js";
 import { canUseDiscord } from "../discord.js";
 import { buyFurniture } from "../homes.js";
 import { playerOf } from "../profiles.js";
-import { SIZES, STORE, STORE_PIECES, createHomePlace, doorOf } from "../shared/home.js";
+import { STORE, STORE_PIECES, createHomePlace, doorOf, limitsOf } from "../shared/home.js";
 import type { Spot } from "../shared/lobby.js";
 import { opened } from "../shop.js";
 import { INVITE_PASS } from "../invites.js";
 
 /** The furniture store: one of everything to look at, and the only place that sells it. */
 export class StoreRoom extends FloorRoom<HomeState> {
-  maxClients = SIZES[STORE.size].guests;
+  maxClients = limitsOf(STORE).guests;
   state = new HomeState();
   protected place = createHomePlace(STORE, STORE_PIECES);
 

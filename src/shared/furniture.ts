@@ -1,4 +1,7 @@
 /** Everything the furniture store sells. What it looks like is in `src/client/homeParts.ts`. */
+import { NEW_FURNITURE, SETS, type RoomUse } from "./furnitureSets.js";
+
+export { ROLES, SETS, type FurnitureSet, type Role, type RoomUse } from "./furnitureSets.js";
 
 /** The side of a tile, on the floor of a room. A guest is about 1 tall. */
 export const TILE = 0.9;
@@ -20,14 +23,17 @@ export interface Furniture {
   lamp?: boolean;
   /** Two sit down here to play a match. */
   table?: boolean;
+  /** The id of its collection in `SETS`. */
+  set: string;
+  /** Where in a home it belongs, for the themed sets. */
+  room?: RoomUse;
 }
 
-export type Group = "Seats" | "Tables" | "Shelves" | "Plants" | "Rugs" | "Lamps" | "Extras";
+export type Group = "Seats" | "Tables" | "Shelves" | "Kitchen" | "Plants" | "Rugs" | "Lamps" | "Extras";
 
 const row = (count: number, apart: number, z: number, height: number): Seat[] => Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * apart, z, height }));
 
-/** In the order they're shown. */
-export const GROUPS: [Group, Furniture[]][] = [
+const CAFE: [Group, Omit<Furniture, "set">[]][] = [
   ["Seats", [
     { id: "stool", name: "Velvet stool", about: "Like the ones in the café.", price: 20, size: [1, 1], seats: row(1, 0, 0, 0.3) },
     { id: "chair", name: "Café chair", about: "Bent metal and a soft cushion.", price: 30, size: [1, 1], seats: row(1, 0, 0.04, 0.32) },
@@ -68,7 +74,14 @@ export const GROUPS: [Group, Furniture[]][] = [
   ]],
 ];
 
-export const FURNITURE: Record<string, Furniture> = Object.fromEntries(GROUPS.flatMap(([, pieces]) => pieces).map((piece) => [piece.id, piece]));
+const ALL: [Group, Furniture][] = [...CAFE.flatMap(([group, pieces]) => pieces.map((piece): [Group, Furniture] => [group, { ...piece, set: "cafe" }])), ...NEW_FURNITURE];
+/** In the order they're shown. */
+export const GROUPS: [Group, Furniture[]][] = (["Seats", "Tables", "Shelves", "Kitchen", "Plants", "Rugs", "Lamps", "Extras"] as Group[]).map((group) => [group, ALL.filter(([g]) => g === group).map(([, piece]) => piece)]);
+
+/** By set, in the order of `SETS`. */
+export const FURNITURE: Record<string, Furniture> = Object.fromEntries(SETS.flatMap(({ id }) => ALL.filter(([, piece]) => piece.set === id)).map(([, piece]) => [piece.id, piece]));
+/** The kinds of one set. */
+export const kindsOf = (set: string): string[] => Object.keys(FURNITURE).filter((kind) => FURNITURE[kind].set === set);
 export const isFurniture = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(FURNITURE, id);
 
 /** What a new piece is wrapped in, from plain to precious: cardboard, a box with a ribbon, dark lacquer, and a vault of stone and light. */

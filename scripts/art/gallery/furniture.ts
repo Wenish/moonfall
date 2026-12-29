@@ -5,16 +5,16 @@
 import { Container3D, Material3D, Mesh3D, PlaneGeometry, View3D } from "@pixi/3d";
 import { BloomEffect } from "@pixi/3d/extras";
 import { Application, Assets } from "pixi.js";
-import { LAMP_LIGHTS } from "../../../src/client/homeParts.js";
+import { LAMP_LIGHTS, heightOf } from "../../../src/client/homeParts.js";
 import { CAFE, light } from "../../../src/client/lights.js";
 import { build, buildModel, loadModels, type Part } from "../../../src/client/models.js";
-import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../../../src/shared/furniture.js";
+import { FURNITURE, GAME_TABLE_SCALE, TILE, kindsOf } from "../../../src/shared/furniture.js";
 import { PALETTE } from "../../../src/client/style.js";
 
 const app = new Application();
 await app.init({ resizeTo: window, antialias: true, background: PALETTE.space, resolution: devicePixelRatio, autoDensity: true });
 document.getElementById("game").appendChild(app.canvas);
-await loadModels();
+await loadModels(new URLSearchParams(location.search).get("models") ?? undefined);
 const view = new View3D({ autoResize: true, shadowQuality: "medium", eventMode: "none", passes: [new BloomEffect({ intensity: 0.7, radius: 0.62 })], ...CAFE.view });
 app.stage.addChild(view);
 light(view.root, CAFE);
@@ -44,16 +44,33 @@ function look(x: number, z: number, high: number, far: number) {
   view.camera.lookAt({ x, y: high, z });
   app.render();
 }
-/** How high they are, where it's more than a guest's shoulders. */
-const TALL: Record<string, number> = { bookshelf: 1.5, cabinet: 1.25, "coffee-bar": 1.2, "floor-lamp": 1.3, "neon-sign": 1.25, aquarium: 1.3, "moon-tree": 1.35, lift: 2, counter: 1.1, fern: 1 };
+const TALL: Record<string, number> = { lift: 2, counter: 1.1 };
 const clear = () => { for (const child of [...stage.children]) { child.destroy({ children: true }); } };
 
 Object.assign(globalThis, {
   ids: [...Object.keys(FURNITURE), "lift", "counter"],
+  kindsOf,
+  /** One set together, in rows. */
+  set(id: string, on: boolean) {
+    clear();
+    const rows: string[][] = [[]];
+    let used = 0;
+    for (const kind of kindsOf(id).sort((a, b) => heightOf(b) - heightOf(a))) {
+      const w = FURNITURE[kind].size[0] * TILE + 0.3;
+      if (used + w > 14) { rows.push([]); used = 0; }
+      rows.at(-1).push(kind); used += w;
+    }
+    rows.forEach((row, i) => {
+      const widths = row.map((kind) => FURNITURE[kind].size[0] * TILE), total = widths.reduce((a, b) => a + b) + 0.3 * (row.length - 1);
+      let at = -total / 2;
+      row.forEach((kind, n) => { put(kind, at + widths[n] / 2, (i - (rows.length - 1) / 2) * 2.3, 0, on, false); at += widths[n] + 0.3; });
+    });
+    look(0, 0, 0.3, 13);
+  },
   /** One piece from close by, turned by so many quarters. `tiles` shows what space it has. */
   one(id: string, turn: number, on: boolean, seated: boolean, tiles: boolean) {
     clear();
-    const [w, d] = FURNITURE[id]?.size ?? [id === "lift" ? 1.6 : 3, 1], x = 2.2, z = -0.4, wide = Math.max(w, d) * TILE, tall = TALL[id] ?? 0.8, high = tall * 0.45;
+    const [w, d] = FURNITURE[id]?.size ?? [id === "lift" ? 1.6 : 3, 1], x = 2.2, z = -0.4, wide = Math.max(w, d) * TILE, tall = TALL[id] ?? Math.max(0.8, heightOf(id)), high = tall * 0.45;
     put(id, x, z, turn, on, seated);
     if (tiles) { const [a, b] = turn % 2 ? [d, w] : [w, d]; for (const s of [-1, 1]) { stage.addChild(...build([["box", 0xffffff, [x + (s * a * TILE) / 2, 0.01, z], [0.01, 0.02, b * TILE], undefined, 0.8], ["box", 0xffffff, [x, 0.01, z + (s * b * TILE) / 2], [a * TILE, 0.02, 0.01], undefined, 0.8]]).children); } }
     look(x, z, high, Math.max(tall * 1.55 + (tall > 1 ? 0.7 : 0.4), wide * 1.2 + 0.5));

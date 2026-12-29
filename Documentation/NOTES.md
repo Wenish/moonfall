@@ -110,8 +110,10 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `npm run smoke` empties its folder first. `SMOKE_DIR=.smoke/run` gives it another one, so other pictures in `.smoke/` stay.
 - `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.
 - `states.mjs <folder> rebuild` tries out and builds a floor and a wall while a guest watches, and fails if the guest sees too much or the coins are wrong. Its clicks are places on a 1280×720 screen, like those of `journey`.
-- `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys.
+- `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys. The script opens the catalog at the counter with Space.
 - `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
-- `public/assets/` is close to its limit of 24 MB, which a test checks. Make room before adding something large.
+- `public/assets/` has a limit of 28 MB, which a test checks. A piece of furniture takes about 5 KB of `models.bin`.
+- The store is much larger than a room: its light and shadows follow the camera (`followLight()` in `lights.ts`), far pieces are hidden, and its floor is drawn by `storeHall.ts`. `PieceState` keeps `x` and `z` as `int8`, so no layout can be wider than 127 tiles.
+- On furniture, an `INK` ball that's taller than wide is taken for an eye and doesn't show. Use a box for eyes.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

@@ -402,6 +402,38 @@ function pack(models: Record<string, Sculpture>): Buffer {
   return gzipSync(Buffer.concat([size, text, ...chunks]), { level: 9 });
 }
 
+// `npm run art:models -- check pop` only measures the furniture whose id starts with "pop", and writes nothing
+if (process.argv[2] === "check") {
+  const { FURNITURE, TILE } = await import("../../src/shared/furniture.js"), { LAMP_LIGHTS } = await import("../../src/client/homeParts.js");
+  const wanted = Object.values(FURNITURE).filter(({ id, set, table }) => !table && (!process.argv[3] || set === process.argv[3] || id.startsWith(process.argv[3])));
+  let wrong = 0;
+  for (const { id, size: [across, deep], seats = [], flat, lamp } of wanted) {
+    const parts = HOME_PROPS[`home-${id}`], say = (what: string) => { wrong++; console.log(`${id}: ${what}`); };
+    if (!parts) { say("no model"); continue; }
+    const raw = sculpt(`home-${id}`, parts, 36, 0).positions, size = raw.reduce((most, x) => Math.max(most, Math.abs(x)), 0), kept = Number(size.toFixed(4));
+    // as pack() stores them, which can push a point just over an edge
+    const positions = raw.map((x) => Math.fround((Math.round(clamp(x / size, -1, 1) * 32767) / 32767) * kept)), room = flat ? 0.001 : -0.03, found = new Set<string>();
+    if (positions.length / 3 > 1300) { say(`${positions.length / 3} points`); }
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = positions.slice(i, i + 3), at = `${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`;
+      if (Math.abs(x) > (across * TILE) / 2 + room || Math.abs(z) > (deep * TILE) / 2 + room) { if (!found.has("out")) { found.add("out"); say(`sticks out at ${at}`); } }
+      if (y <= -0.02 || (flat && y >= 0.0201)) { if (!found.has("y")) { found.add("y"); say(`under the floor or too high at ${at}`); } }
+      for (const seat of seats) { if (Math.abs(x - seat.x) <= 0.17 && Math.abs(z - seat.z) <= 0.17 && y >= seat.height + 0.03 && y <= seat.height + 0.9 && !found.has("seat")) { found.add("seat"); say(`in the way of a seat at ${at}`); } }
+    }
+    if (lamp && !(LAMP_LIGHTS[id]?.length <= 14 && LAMP_LIGHTS[id].every((part) => part[5] > 0))) { say("needs 1 to 14 glowing lights"); }
+    console.log(`${id}: ${positions.length / 3} points`);
+  }
+  process.exit(wrong ? 1 : 0);
+}
+
+// `npm run art:models -- only pop out.bin` bakes just that set into a file of its own, to look at it
+if (process.argv[2] === "only") {
+  const { kindsOf } = await import("../../src/shared/furniture.js");
+  const some = Object.fromEntries(kindsOf(process.argv[3]).filter((kind) => HOME_PROPS[`home-${kind}`]).map((kind) => [`home-${kind}`, sculpt(`home-${kind}`, HOME_PROPS[`home-${kind}`], 36, 0)]));
+  writeFileSync(process.argv[4], pack(some));
+  process.exit(0);
+}
+
 const models = Object.fromEntries([...Object.entries(PROPS).map(([id, parts]) => [id, sculpt(id, parts, 46, 2)]), ...Object.entries(ROOM_PROPS).map(([id, parts]) => [id, sculpt(id, parts, 36, 1.1)]), ...Object.entries(HOME_PROPS).map(([id, parts]) => [id, sculpt(id, parts, 36, 0)])]), data = pack(models);
 writeFileSync("public/assets/models.bin", data);
 console.log(`${Object.keys(models).length} models, ${Math.round(data.length / 1024)} KB`);

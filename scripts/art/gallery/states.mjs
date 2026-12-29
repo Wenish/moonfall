@@ -21,7 +21,10 @@ await server.listen();
 const { port } = server.httpServer.address();
 const { CARDS } = await server.ssrLoadModule("/src/shared/cards.ts");
 const { CAFE_LIFT } = await server.ssrLoadModule("/src/shared/lobby.ts");
-const { STORE, doorOf } = await server.ssrLoadModule("/src/shared/home.ts");
+const { STORE, doorOf, inRoom } = await server.ssrLoadModule("/src/shared/home.ts");
+const { SHOWROOMS, STORE_COUNTER } = await server.ssrLoadModule("/src/shared/store.ts");
+/** Puts everyone in the store on a tile, one beside the other. */
+const standInStore = (store, x, z) => [...store.walkers].forEach(([id, walker], i) => { const spot = inRoom(STORE, x + i * 0.6, z); for (const one of [walker, store.state.guests.get(id)]) { Object.assign(one, spot); } });
 const { freshProfile, starterDeck, addCopy, putDeck } = await server.ssrLoadModule("/src/shared/collection.ts");
 
 /** A guest with a starter deck, coins, and one or two of most cards, some of them worn and some graded. */
@@ -591,13 +594,18 @@ try {
     await page.mouse.click(526, 130);
     await phone.touchscreen.tap(270, 166);
     await each("store", 2800);
-    await page.mouse.click(640, 520);
-    await phone.touchscreen.tap(200, 600);
-    await page.waitForTimeout(2600); // they walk there, and a click opens the catalog by itself. A finger only walks
-    await phone.keyboard.press("Space");
+    const store = room("store"), door = doorOf(STORE);
+    for (const set of ["legends", "pop", "castle"]) {
+      const show = SHOWROOMS.find((one) => one.set === set);
+      standInStore(store, show.x + show.across / 2, show.z + show.deep + 1.5);
+      await page.waitForTimeout(1500);
+      await shot(page, `store-${set}`);
+    }
+    standInStore(store, STORE_COUNTER.x - 0.3, STORE_COUNTER.front);
+    await page.waitForTimeout(1200);
+    for (const [one] of both) { await one.keyboard.press("Space"); }
     await each("store-catalog", 900);
     // back out, and a room for each
-    const store = room("store"), door = doorOf(STORE);
     for (const [id, walker] of store.walkers) { for (const spot of [walker, store.state.guests.get(id)]) { Object.assign(spot, door); } }
     await page.waitForTimeout(800);
     for (const [one] of both) { await one.keyboard.press("Escape"); await one.keyboard.press("Space"); }
@@ -655,10 +663,10 @@ try {
     await page.waitForTimeout(2800);
     const store = matchMaker.getLocalRoomById([...matchMaker.driver.rooms ?? []].find(({ name }) => name === "store")?.roomId), [mine, theirs] = store.clients;
     const has = async (client) => { let all; await store.change(client, ({ coins, furniture }) => { all = { coins, count: Object.values(furniture).reduce((a, b) => a + b, 0) }; }); return all; };
-    await page.mouse.click(640, 520);
-    await phone.touchscreen.tap(200, 600);
-    await page.waitForTimeout(3200); // they walk there, and a click opens the catalog by itself. A finger only walks
-    await phone.keyboard.press("Space");
+    standInStore(store, STORE_COUNTER.x - 0.3, STORE_COUNTER.front);
+    await page.waitForTimeout(1200);
+    for (const one of both) { await one.keyboard.press("Space"); }
+    await page.waitForTimeout(800);
     check("nothing is bought by looking", (await has(mine)).count === 0);
     await page.evaluate(() => { let last = performance.now(); globalThis.slowest = 0; const next = (now) => { globalThis.slowest = Math.max(globalThis.slowest, now - last); last = now; requestAnimationFrame(next); }; requestAnimationFrame(next); });
     // as fast as anyone can press

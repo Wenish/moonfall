@@ -1,7 +1,7 @@
 import { Container3D, Vector3, View3D } from "@pixi/3d";
 import { Container, Graphics, RenderTexture, Sprite, Texture, type Application, type Point } from "pixi.js";
 import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
-import { LAMP_LIGHTS } from "./homeParts.js";
+import { LAMP_LIGHTS, heightOf } from "./homeParts.js";
 import { light, SHOWCASE } from "./lights.js";
 import { build, buildModel } from "./models.js";
 import { audio } from "./sound.js";
@@ -35,7 +35,7 @@ export function createFurniturePictures(app: Application) {
     const { view, holder } = studio, { size: [across, deep], flat } = FURNITURE[kind], { node: model } = buildPiece(kind);
     model.rotation.y = flat ? 0 : -0.45;
     view.root.addChild(model);
-    const wide = Math.max(across, deep) * TILE, tall = flat ? 0.05 : TALL[kind] ?? 0.75, middle = tall * 0.45, pitch = flat ? 0.95 : 0.5;
+    const wide = Math.max(across, deep) * TILE, tall = flat ? 0.05 : Math.max(0.75, heightOf(kind)), middle = tall * 0.45, pitch = flat ? 0.95 : 0.5;
     const back = Math.max(wide * 1.16, tall * 1.5) / (2 * Math.tan((12 * Math.PI) / 180)) + deep * TILE * 0.35;
     view.camera.position.set(0, middle + Math.sin(pitch) * back, Math.cos(pitch) * back);
     view.camera.lookAt(new Vector3(0, middle, 0));
@@ -50,8 +50,6 @@ export function createFurniturePictures(app: Application) {
   };
 }
 export type FurniturePictures = ReturnType<typeof createFurniturePictures>;
-/** How high the tall ones are. */
-const TALL: Record<string, number> = { bookshelf: 1.5, cabinet: 1.25, "coffee-bar": 1.15, "floor-lamp": 1.3, "neon-sign": 1.2, aquarium: 1.3, "moon-tree": 1.35, fern: 0.95, mushrooms: 0.85, "moon-lamp": 1.05 };
 
 /** The sign for furniture, its middle at 0. */
 export const drawSofa = (g: Graphics) => g.roundRect(-10, -9, 20, 12, 4).fill(COLORS.pink).roundRect(-13, -3, 26, 9, 3).fill(COLORS.pink).rect(-10, 6, 3, 3).rect(7, 6, 3, 3).fill(COLORS.text);

@@ -89,5 +89,5 @@ Use the result as a reference, not as an asset: it won't match the creature on t
 
 - [ ] Every step of [QUALITY_VALIDATION.md](QUALITY_VALIDATION.md)
 - [ ] The script that made a file is committed with it
-- [ ] `public/assets/` is under 24 MB (a test checks)
+- [ ] `public/assets/` is under 28 MB (a test checks)
 - [ ] `MIGRATION_STATUS.md` and `GAME.md` still tell the truth
