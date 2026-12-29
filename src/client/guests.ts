@@ -4,7 +4,9 @@ import type { FloorState, GuestState, TableState } from "../rooms/schema/LobbySt
 import { distance, readPreview, type Place, type Preview, type Spot, type Walker } from "../shared/lobby.js";
 import { CARDS, PLANETS, PLANET_IDS } from "../shared/cards.js";
 import { isEmote } from "../shared/emotes.js";
-import { colorOf, readLook } from "../shared/look.js";
+import { colorOf, packLook, readLook } from "../shared/look.js";
+import { REGULARS, isRegular } from "../shared/regulars.js";
+import { silenced } from "./silence.js";
 import { applyPose, createPose, ease as soft, poseAt, type Moment, type Pose } from "./avatarMotion.js";
 import { createAvatar, restOf, type Avatar } from "./avatars.js";
 import { build, buildModel, pair, type Part } from "./models.js";
@@ -174,7 +176,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     bot.scale = 0.85;
     model.visible = bot.visible = false;
     root.addChild(model, bot);
-    return { model, bot, mood: calm(), text: note(15), shown: "", preview: null as Container3D | null };
+    return { model, bot, mood: calm(), text: note(15), shown: "", preview: null as Container3D | null, regular: "", guest: null as Guest | null };
   });
   const badge = new Container3D({ parent: root });
   const eye = build(EYE);
@@ -301,7 +303,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
     for (const [id, guest] of guests) {
       const { bubbles } = guest;
       while (bubbles.length && (bubbles[0].until <= now || bubbles.length > (zoom > 1.2 ? 2 : MAX_BUBBLES))) { bubbles.shift().node.destroy({ children: true }); }
-      const typing = id !== myId && !!state?.guests.get(id)?.typing;
+      const typing = id !== myId && !!state?.guests.get(id)?.typing && !silenced(state.guests.get(id)!.name);
       if (typing && !guest.dots) { guest.dots = addDots(guest, speechColor(id, guest)); }
       if (!typing && guest.dots) { guest.dots.node.destroy({ children: true }); guest.dots = null; }
       guest.speech.visible = guest.tail.visible = guest.name.visible && (bubbles.length > 0 || guest.dots !== null);
@@ -405,7 +407,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
 
     if (guest.worn !== s.look) { guest.worn = s.look; avatar.wear(readLook(s.look)); }
     if (guest.emotes !== s.emotes) { guest.emotes = s.emotes; moment.since = 0; } else { moment.since += dt; }
-    moment.emote = isEmote(s.emote) ? s.emote : null;
+    moment.emote = isEmote(s.emote) && (id === myId || !silenced(s.name)) ? s.emote : null;
     // while it's their move they lean in, with a hop as it starts
     const active = !!chair && state.tables[s.table]?.turn === s.chair;
     if (active && !mood.active) { mood.hop = 1; }
@@ -455,12 +457,37 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
           model.addChild(entry.preview);
         }
       }
+      const wanted = at && table?.bot && isRegular(table.regular) ? table.regular : "";
+      if (wanted !== entry.regular) {
+        if (entry.guest) { entry.guest.avatar.destroy(); entry.guest.node.destroy({ children: true }); entry.guest.name.destroy(); entry.guest.speech.destroy({ children: true }); entry.guest.tail.destroy(); }
+        entry.regular = wanted;
+        entry.guest = isRegular(wanted) ? addGuest(REGULARS[wanted].name, packLook(REGULARS[wanted].look), 0, at!) : null;
+      }
       if (!at) { bot.visible = text.visible = false; return; }
       model.position.set(at.x, 0, at.z);
       model.rotation.y = at.turn;
       model.scale.set(at.scale, at.scale, at.scale);
       const sitters = [...(state?.guests.values() ?? [])].filter((g) => g.table === i);
-      bot.visible = !!table?.bot && sitters.length < 2;
+      bot.visible = !!table?.bot && sitters.length < 2 && !entry.guest;
+      if (entry.guest) {
+        const g = entry.guest, chair = sitters[0]?.chair === 1 ? 0 : 1, seatAt = ground.chair(i, chair);
+        g.node.visible = sitters.length < 2 && !!seatAt && i !== hiddenTable;
+        g.name.visible = g.node.visible;
+        if (g.node.visible && seatAt) {
+          g.node.position.set(seatAt.x, STOOL, seatAt.z);
+          g.node.rotation.y = seatAt.heading;
+          const active = table.turn === chair;
+          if (active && !g.mood.active) { g.mood.hop = 1; }
+          g.mood.active = active;
+          g.mood.hop = Math.max(0, g.mood.hop - dt * 2.5);
+          g.mood.lean += ((active ? 1 : 0) - g.mood.lean) * (1 - Math.exp(-6 * dt));
+          g.body.position.y = Math.sin(g.mood.hop * Math.PI) * 0.1;
+          Object.assign(g.moment, { sit: 1, time, lean: g.mood.lean * (0.16 + Math.sin(time * 3.2) * 0.04) });
+          applyPose(poseAt(g.moment, g.pose), g.avatar.skeleton, restOf(g.avatar.feminine));
+          g.name.text = g.called;
+          place(g.name, seatAt.x, STOOL + g.pose.hips[1] + Math.max(1.12, g.avatar.tall + 0.09), seatAt.z);
+        }
+      }
       if (bot.visible) {
         const chair = sitters[0]?.chair === 1 ? 0 : 1, { x, z, heading } = ground.chair(i, chair);
         bot.position.set(x, CHAIR_HEIGHT + Math.sin(time * 2 + i) * 0.01, z);
@@ -515,7 +542,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
       let best: string | null = null, far = 1.35;
       for (const [id, { node }] of guests) {
         const d = distance(node.position, me);
-        if (id !== myId && d < far && this.free(id)) { best = id; far = d; }
+        if (id !== myId && d < far && this.free(id) && !silenced(state?.guests.get(id)?.name ?? "")) { best = id; far = d; }
       }
       return best;
     },

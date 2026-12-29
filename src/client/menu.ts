@@ -69,6 +69,9 @@ export interface MenuActions {
   cancel(): void;
   /** At a table alone: a bot now, or none at all until a player comes. */
   wait(bot: boolean): void;
+  /** Opens the café regulars to play at once. */
+  regulars(): void;
+  friends(): void;
   /** At a table: the deck to play with, by its id. */
   pickDeck(id: number): void;
 }
@@ -93,6 +96,15 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   const wardrobe = new Button("", 46, 46, "quiet", actions.wardrobe);
   wardrobe.addChild(drawShirt(new Graphics({ x: 23, y: 23 })));
   tooltip.attach(wardrobe, () => ({ title: "Wardrobe (C)", text: "Your hair, your clothes and their colors." }));
+  const friends = new Button("", 46, 46, "quiet", actions.friends);
+  const waitingForYou = label("", 13, { fontWeight: "900", fill: COLORS.ink });
+  waitingForYou.anchor.set(0.5);
+  const badge = new Container({ x: 40, y: 6, visible: false });
+  badge.addChild(new Graphics().circle(0, 0, 10).fill(COLORS.lamp).stroke({ width: 2, color: COLORS.panel }), waitingForYou);
+  friends.addChild(new Graphics({ x: 23, y: 23 }).circle(5, -5, 4.5).fill(COLORS.muted).moveTo(-2, 10).quadraticCurveTo(5, -3, 12, 10).closePath().fill(COLORS.muted)
+    .circle(-4, -4, 6).fill(COLORS.panel).moveTo(-14, 12).quadraticCurveTo(-4, -5, 6, 12).closePath().fill(COLORS.panel)
+    .circle(-4, -4, 5).fill(COLORS.text).moveTo(-12, 11).quadraticCurveTo(-4, -3, 4, 11).closePath().fill(COLORS.text), badge);
+  tooltip.attach(friends, () => ({ title: "Friends (G)", text: "Who is online, your friend requests and your name." }));
   // what you can say without words: a small panel over its button
   const smile = new Button("", 46, 46, "quiet", () => { emotes.visible = !emotes.visible; tooltip.hide(); }), emotes = new Container({ visible: false, eventMode: "static" }), EMOTE = { width: 92, height: 42, gap: 8, edge: 12 };
   smile.addChild(new Graphics({ x: 23, y: 23 }).circle(0, 0, 12).fill(COLORS.lamp).ellipse(-4.2, -2.5, 1.7, 2.8).ellipse(4.2, -2.5, 1.7, 2.8).fill(COLORS.ink).moveTo(5.5 * Math.cos(0.35), 1.5 + 5.5 * Math.sin(0.35)).arc(0, 1.5, 5.5, 0.35, Math.PI - 0.35).stroke({ width: 2.2, color: COLORS.ink, cap: "round" }));
@@ -113,7 +125,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   claimable.visible = false;
   let ready = 0, hushed = false;
   tooltip.attach(claimable, () => ({ title: "Milestones", text: "Something is ready to claim. You also find them on your own player card." }));
-  floor.addChild(act, deck, furniture, wardrobe, smile, emotes, second, sip, drop, claimable);
+  floor.addChild(act, deck, furniture, wardrobe, friends, smile, emotes, second, sip, drop, claimable);
 
   // --- coins, stamps and account ---
   const wallet = new Container();
@@ -262,8 +274,10 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   // only once you sit: whether a bot may take the other chair
   let patient = false;
   const patience = new Button("", 238, 48, "quiet", () => actions.wait(patient));
-  tooltip.attach(patience, () => patient ? { title: "Play a bot now", text: "Barista Bot sits down at once." }
+  tooltip.attach(patience, () => patient ? { title: "Play a bot now", text: "One of the café regulars sits down at once." }
     : { title: "Wait for a player", text: "No bot takes the other chair. Everyone in the café sees that you're waiting, and Play brings the next one to your table. You can chat meanwhile." });
+  const choose = new Button("Play a regular", 404, 48, "quiet", actions.regulars);
+  tooltip.attach(choose, () => ({ title: "Play a regular", text: "Choose one of the eight café regulars and play them now." }));
   /** The decks to choose from while you sit there, and the seconds left once someone sits opposite. */
   const decks = new Container({ y: 154 }), prompt = label("", 17, { fontWeight: "800", fill: COLORS.teal }), countdown = label("", 64, { fontWeight: "900", fill: COLORS.lamp });
   prompt.anchor.set(0.5);
@@ -274,8 +288,9 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   const DECK = { width: 130, height: 60, gap: 7 };
   let atTable = false, pickedDeck = 0, tallness = 210, decksShown = "";
   function drawDecks() {
+    const alone = choose.visible;
     const list = atTable ? playable(profile) : [], on = deckToPlay(profile, pickedDeck)?.id;
-    const key = JSON.stringify([atTable, on, list.map(({ id, name, cards }) => [id, name, cards])]);
+    const key = JSON.stringify([atTable, alone, on, list.map(({ id, name, cards }) => [id, name, cards])]);
     if (key === decksShown) { return; }
     decksShown = key;
     for (const child of decks.removeChildren()) { child.destroy({ children: true }); }
@@ -286,7 +301,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     });
     prompt.visible = atTable;
     prompt.text = list.length ? "Your deck for this match" : "You have no finished deck, so the café lends you one";
-    tallness = atTable ? 226 + Math.ceil(list.length / 3) * (DECK.height + DECK.gap) : 210;
+    tallness = atTable ? 226 + Math.ceil(list.length / 3) * (DECK.height + DECK.gap) + (alone ? 58 : 0) : 210;
     frame(table.clear(), 0, 0, 460, tallness, 24, { alpha: 0.92 });
     waiting.position.y = (size.height - tallness - 24) * zoom;
   }
@@ -307,12 +322,15 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     node.on("pointertap", () => { audio.play("cardFlip"); pickedDeck = deck.id; actions.pickDeck(deck.id); drawDecks(); });
     return node;
   }
-  waiting.addChild(table, status, detail, prompt, decks, countdown, patience, cancel);
+  waiting.addChild(table, status, detail, prompt, decks, countdown, choose, patience, cancel);
   const nothing = new Container({ visible: false });
   root.addChild(floor, picker, waiting, wallet, account, sound);
   /** Without the zoom on phones, that `floor` and the rest of what's touched have. */
   let size = { width: 1280, height: 720 }, zoom = 1;
-  const roomy = () => size.width > 860;
+  let upright = false;
+  const roomy = () => !upright && size.width > 860;
+  /** The middle of what stands at the bottom: moved left where the buttons at the right need the room. */
+  const middleOf = (w: number) => roomy() ? Math.max(Math.min(w / 2, w - 432 - 12 - (second.visible ? 206 : 150)), 218) : w / 2;
 
   function show(screen: Container) {
     for (const each of [floor, picker, waiting]) { each.visible = each === screen; }
@@ -343,7 +361,8 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     /** How far from the bottom the chat goes, if it reaches this far from the left: beside what's in the middle, or above it. */
     chatBottom(right: number) {
       const [half, top] = picker.visible ? [picker.width / 2, picker.height + 36] : waiting.visible ? [230 * zoom, (tallness + 36) * zoom] : [260 * zoom, (drop.visible ? 256 : 216) * zoom];
-      return right + 12 > (size.width * zoom) / 2 - half ? top : 24;
+      const middle = floor.visible ? middleOf(size.width) * zoom : (size.width * zoom) / 2;
+      return right + 12 > middle - half ? top : 24;
     },
     showFloor: () => show(floor),
     /** Nothing but what lies over it, while you furnish your room. */
@@ -360,6 +379,8 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     /** Hides what waits to be claimed while a note lies over it. */
     hush(on: boolean) { hushed = on; claimable.visible = ready > 0 && !on; },
     showPicker: () => show(picker),
+    /** How many friend requests wait for an answer. */
+    setRequests(count: number) { badge.visible = count > 0; waitingForYou.text = String(count); },
     /**
      * `waits` is whether you chose to wait for a player, or null while there's nothing to choose. `seconds` is how long
      * until the match starts, once someone sits opposite. With either of them you're at a table, and can pick a deck.
@@ -367,12 +388,14 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     showWaiting(heading: string, text: string, waits: boolean | null = null, seconds: number | null = null) {
       if (!waiting.visible) { pickedDeck = 0; show(waiting); }
       atTable = waits !== null || seconds !== null;
+      choose.visible = waits !== null;
       drawDecks();
       countdown.text = seconds === null ? "" : String(seconds);
       status.style.fill = seconds === null ? COLORS.text : COLORS.lamp;
       patience.visible = waits !== null;
       patient = waits === true;
       patience.set(patient ? "Play a bot now" : "Wait for a player");
+      choose.position.set(28, tallness - 126);
       patience.position.set(28, tallness - 68);
       cancel.position.set(patience.visible ? 282 : 155, tallness - 68);
       status.text = heading;
@@ -389,8 +412,10 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       second.visible = other !== null;
       if (other) { second.set(other); }
       act.resize(other ? 200 : 300);
-      act.x = w / 2 - (other ? 206 : 150);
-      second.position.set(w / 2 + 6, h - 90);
+      const middle = middleOf(w);
+      act.x = middle - (other ? 206 : 150);
+      second.position.set(middle + 6, h - 90);
+      hint.x = Math.max(middle, Math.min(w / 2, hint.width / zoom / 2 + 12)) * zoom;
       drop.visible = cup !== null;
       sip.visible = cup !== null && cup.sips !== null;
       if (!cup) { return; }
@@ -404,6 +429,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
     layout(fullWidth: number, fullHeight: number, scale: number) {
       const shape = shapeOf(fullWidth, fullHeight, scale);
       // sideways, only as large as everything still has its place at the sides
+      upright = shape === "tall";
       zoom = Math.min(touchZoom(fullWidth, fullHeight, scale), shape === "flat" ? Math.max(1, fullWidth / 870) : (fullWidth - 16) / 476);
       if (shape === "wide") { zoom = 1; }
       const w = fullWidth / zoom, h = fullHeight / zoom;
@@ -415,14 +441,15 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
       place(sound, roomy() ? w - 494 : w / 2 + 190, account.y / zoom);
       if (shape === "flat") { place(account, w - 174, 76); place(sound, w - 230, 76); } // beside the coins they'd cover the cashier
       place(floor, 0, 0);
-      act.position.set(w / 2 - 150, h - 90);
-      deck.position.set(roomy() ? w - 270 : w / 2 - 71, roomy() ? h - 72 : h - 148);
+      act.position.set(middleOf(w) - 150, h - 90);
+      deck.position.set(roomy() ? w - 270 : w / 2 - 44, roomy() ? h - 72 : h - 148);
       furniture.position.set(deck.x + 204, deck.y);
       wardrobe.position.set(deck.x - 54, deck.y);
-      smile.position.set(deck.x - 108, deck.y);
+      friends.position.set(deck.x - 108, deck.y);
+      smile.position.set(deck.x - 162, deck.y);
       claimable.position.set(roomy() ? w - 214 : w / 2 - 232, shape === "flat" ? 130 : roomy() ? 78 : 84 / zoom + 56);
       emotes.position.set(Math.max(8, smile.x + 46 - emotes.width), deck.y - emotes.height - (roomy() ? 24 : 12));
-      place(hint, w / 2, roomy() ? h - 100 : h - 160);
+      place(hint, middleOf(w), roomy() ? h - 100 : h - 160);
       if (stacked !== (shape === "tall")) { stacked = shape === "tall"; redraw(); }
       const fit = shape === "wide" ? Math.min(1, (fullWidth - 24) / width) : Math.min(1 / scale, (fullWidth - 16) / width, (fullHeight - 132) / tall);
       picker.scale.set(fit);

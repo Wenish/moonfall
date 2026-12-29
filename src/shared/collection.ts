@@ -82,6 +82,12 @@ export interface Profile {
   stats: Stats;
   orders: Orders;
   milestones: Milestones;
+  /** The café regulars they've beaten, by id: see `regulars.ts`. */
+  regulars: string[];
+  /** The name they picked to be seen with, "" for their Discord or dessert name. */
+  nickname: string;
+  /** What the café last called them while they had friends, so those know who they are while they're away. */
+  knownAs: string;
 }
 /** What there is to do in the café, in the order a new guest is shown it. */
 export const STEPS = ["lesson", "starter", "match", "booster", "deck", "look", "night", "grade", "home", "furniture", "coffee", "tactics"] as const;
@@ -135,7 +141,7 @@ export const ENERGY_UPGRADES: { common: [Rarity, number][]; uncommon: [Rarity, n
 export const NAME_LENGTH = { min: 3, max: 20 }, PASSWORD_LENGTH = { min: 8, max: 100 };
 
 export const freshStats = (): Stats => ({ matches: 0, trades: 0, coffees: 0, nightPairs: 0 });
-export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "" }, stats: freshStats(), orders: freshOrders(), milestones: freshMilestones() });
+export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "" }, stats: freshStats(), orders: freshOrders(), milestones: freshMilestones(), regulars: [], nickname: "", knownAs: "" });
 
 const all = Object.values(CARDS);
 export const isCard = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(CARDS, id);

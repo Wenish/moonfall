@@ -26,8 +26,15 @@ function copy(match: Match, seat: number): Match {
   };
 }
 
+/**
+ * How a bot likes to play. The weights are 1 for the usual bot: `moons` are points and held moons, `board` the monsters and Gear on the
+ * table, `hand` the cards kept, `energy` the planets on the table, and `attack` how gladly it starts a showdown. `mistakes` is how often
+ * it takes a worse option, from 0 to 1. `deep` looks one step further.
+ */
+export interface BotStyle { moons: number; board: number; hand: number; energy: number; attack: number; mistakes: number; deep: boolean; }
+
 /** How good the table looks for `seat` once this turn ends, whoever's it is. */
-function judge(before: Match, seat: number): number {
+function judge(before: Match, seat: number, style?: BotStyle): number {
   const match = copy(before, seat);
   passThrough(match);
   finishTurn(match);
@@ -39,6 +46,7 @@ function judge(before: Match, seat: number): number {
     && match.sides[match.turn].score >= match.sides[match.turn].goal - MOONS) {
     return match.turn === seat ? 9_000 : -9_000;
   }
+  if (style) { return styled(match, seat, style); }
   let value = 0;
   // a planet pays for as long as the match goes on
   const planet = 0.4 + 0.1 * Math.max(0, 8 - match.round);
@@ -68,12 +76,42 @@ function judge(before: Match, seat: number): number {
   return value;
 }
 
+/** The same as the end of `judge`, for a table whose turn is over, weighed by a style. */
+function styled(match: Match, seat: number, style: BotStyle): number {
+  let value = 0;
+  const planet = 0.4 + 0.1 * Math.max(0, 8 - match.round);
+  for (const s of [0, 1]) {
+    const sign = s === seat ? 1 : -1;
+    const side = match.sides[s];
+    const both = match.moons.every((moon) => moon.holder === s);
+    value += sign * (side.score * 9 * style.moons + flippedOf(side).length * planet * style.energy);
+    match.moons.forEach((moon, i) => {
+      if (moon.holder === s) {
+        value += sign * (both && side.score >= side.goal - MOONS ? 12 : side.score >= holdCap(side) ? 4 : 8) * style.moons;
+      } else if (s === seat && side.score >= holdCap(side) && at(match, i, other(s)).length === 0) {
+        value += 6 * style.moons;
+      }
+    });
+    for (const m of match.monsters) {
+      if (m.owner !== s) { continue; }
+      value += sign * (1 + powerOf(match, m) * (m.zone === DOCK ? 1 : 1.25) - (m.pinned ? 2 : 0) + (m.shielded ? 2 : 0) + m.armor * 0.6) * style.board;
+    }
+    for (const g of match.gears) {
+      if (g.owner !== s) { continue; }
+      const card = CARDS[g.card];
+      value += sign * (isDockGear(card) ? 1.2 + totalCost(card) * 0.45 : g.on === DOCK ? 0.5 + card.power * 0.3 : 0.4) * style.board;
+    }
+  }
+  for (const { card } of match.sides[seat].hand) { value += (0.6 + (CARDS[card] ? totalCost(CARDS[card]) : 5) * 0.25) * style.hand; }
+  return value;
+}
+
 /** Every plan worth weighing: one card, one move, or several monsters going to one moon together. */
 function plans(match: Match, seat: number): Action[][] {
   const result: Action[][] = [];
   const seen = new Set<string>();
   for (const { id, card } of match.sides[seat].hand) {
-    if (seen.has(card) || whyNotCard(match, seat, card)) { continue; }
+    if (card === UNKNOWN || seen.has(card) || whyNotCard(match, seat, card)) { continue; }
     seen.add(card);
     const { aim } = CARDS[card];
     if (aim === "table") {
@@ -110,7 +148,7 @@ function plans(match: Match, seat: number): Action[][] {
         for (let to = 0; to < MOONS; to++) { result.push([use, { type: "move", monster: friend.id, to }]); }
       }
     } else if (effect.startsWith("Gain")) {
-      for (const { id, card } of match.sides[seat].hand) { if (CARDS[card].aim === "table") { result.push([use, { type: "play", card: id }]); } }
+      for (const { id, card } of match.sides[seat].hand) { if (CARDS[card]?.aim === "table") { result.push([use, { type: "play", card: id }]); } }
     }
   };
   for (const m of match.monsters) for (const use of usesOf(match, seat, m)) { addUse(use, m.card); }
@@ -124,7 +162,8 @@ function plans(match: Match, seat: number): Action[][] {
 }
 
 /** The bot's next action, a pass in a showdown, or null to end the turn. Ask again after each action. */
-export function nextAction(match: Match, seat: number): Action | null {
+export function nextAction(match: Match, seat: number, style?: BotStyle, seed = 0): Action | null {
+  if (style) { return styledAction(match, seat, style, seed); }
   const { looking } = match.sides[seat];
   if (looking.length > 0) {
     // the biggest card it can pay for next turn, or else the cheapest
@@ -144,6 +183,135 @@ export function nextAction(match: Match, seat: number): Action | null {
     }
   }
   return best;
+}
+
+/** The card a bot keeps of those it looks at. */
+function kept(match: Match, seat: number): Action {
+  const side = match.sides[seat];
+  const energy = flippedOf(side).length + CHANNEL;
+  const worth = ({ card }: HandCard) => !CARDS[card] ? 0 : CARDS[card].cost <= energy ? totalCost(CARDS[card]) : -totalCost(CARDS[card]);
+  return { type: "pick", card: [...side.looking].sort((a, b) => worth(b) - worth(a))[0].id };
+}
+
+/** The table after a plan, or null when it can't be done. */
+function tried(match: Match, seat: number, plan: Action[]): Match | null {
+  const trial = copy(match, seat);
+  return plan.every((action) => whyNot(trial, seat, action) === null && act(trial, seat, action)) ? trial : null;
+}
+
+/** A number from 0 to 1 that only comes from what this seat sees of the match and `seed`. */
+function roll(match: Match, seat: number, seed: number, n: number): number {
+  let h = Math.imul((seed | 0) ^ 0x9e3779b9, 0x85ebca6b);
+  const mix = (x: number) => { h = Math.imul(h ^ x, 0x5bd1e995); h ^= h >>> 15; };
+  const mine = match.sides[seat];
+  mix(n); mix(seat); mix(match.round); mix(match.turn); mix(mine.energy); mix(mine.hand.length);
+  for (const side of match.sides) { mix(side.score); mix(side.deck.length); }
+  for (const moon of match.moons) { mix(moon.holder); }
+  for (const m of match.monsters) { mix(m.id); mix(m.zone); mix(m.used); mix(m.acts); mix(m.damage); }
+  for (const g of match.gears) { mix(g.id); mix(g.on); mix(g.acts); }
+  if (match.showdown) { mix(match.showdown.moon); mix(match.showdown.passes); mix(match.showdown.chain.length); }
+  mix(match.sides[seat].looking.length);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** How much more a styled bot likes what a plan does, besides where it leads: starting showdowns, or stepping back from them. */
+function leaning(match: Match, seat: number, plan: Action[], style: BotStyle): number {
+  const bold = style.attack - 1;
+  if (bold === 0 || match.showdown) { return 0; }
+  for (const action of plan) {
+    if (action.type !== "move") { continue; }
+    if (action.to === DOCK) { return -2 * bold; }
+    if (at(match, action.to, other(seat)).length > 0) { return 3 * bold; }
+  }
+  return 0;
+}
+
+/** How many of the best plans a deep bot looks further at, how many of its next plans it weighs for each, and how many in all. */
+const DEEP_PLANS = 4, DEEP_NEXT = 10, DEEP_CAP = 40;
+/** How far below doing nothing a plan may be and still be looked at further: some only pay off with what comes after them. */
+const DEEP_SLACK = 6;
+
+interface Plan { plan: Action[]; trial: Match; value: number; }
+
+/** The value of a plan once its best follow-up is made too. */
+function further(seat: number, style: BotStyle, { trial, value }: Plan, budget: { left: number }, lean: number): number {
+  if (Math.abs(value) >= 9_000 || trial.turn !== seat) { return value; }
+  const after = copy(trial, seat);
+  if (after.sides[seat].looking.length > 0) { act(after, seat, kept(after, seat)); }
+  passThrough(after);
+  if (after.winner !== -1 || after.sides[seat].looking.length > 0) { return value; }
+  const next = plans(after, seat);
+  // the moves first, going to moons before coming back, then the cards
+  const rank = (plan: Action[]) => {
+    const last = plan[plan.length - 1];
+    return plan.length > 1 && last.type === "move" && last.to !== DOCK ? 0 : last.type === "move" ? (last.to === DOCK ? 3 : 1) : 2;
+  };
+  next.sort((a, b) => rank(a) - rank(b));
+  const moving = next.filter((plan) => rank(plan) < 2), rest = next.filter((plan) => rank(plan) >= 2);
+  const order: Action[][] = [];
+  for (let i = 0; i < Math.max(moving.length, rest.length); i++) {
+    if (moving[i]) { order.push(moving[i]); }
+    if (rest[i]) { order.push(rest[i]); }
+  }
+  let best = value;
+  for (let n = 0, i = 0; i < order.length && n < DEEP_NEXT && budget.left > 0; i++) {
+    const following = tried(after, seat, order[i]);
+    if (!following) { continue; }
+    n++;
+    budget.left--;
+    best = Math.max(best, judge(following, seat, style) + lean);
+  }
+  return best;
+}
+
+function styledAction(match: Match, seat: number, style: BotStyle, seed: number): Action | null {
+  const { looking } = match.sides[seat];
+  if (looking.length > 0) {
+    if (style.mistakes > 0 && roll(match, seat, seed, 0) < style.mistakes) { return { type: "pick", card: looking[Math.floor(roll(match, seat, seed, 1) * looking.length)].id }; }
+    return kept(match, seat);
+  }
+  const idle: Action | null = match.showdown ? { type: "pass" } : null;
+  const floor = judge(match, seat, style) + 0.01;
+  const weighed: (Plan & { lean: number })[] = [];
+  for (const plan of plans(match, seat)) {
+    const trial = tried(match, seat, plan);
+    if (!trial) { continue; }
+    const plain = judge(trial, seat, style), lean = Math.abs(plain) >= 9_000 ? 0 : leaning(match, seat, plan, style);
+    weighed.push({ plan, trial, value: plain + lean, lean });
+  }
+  // a stable sort keeps the first of equal plans in front, as the plain bot does
+  weighed.sort((a, b) => b.value - a.value);
+  let best: (typeof weighed)[number] | undefined = weighed[0]?.value > floor ? weighed[0] : undefined;
+  if (style.deep && !match.showdown && weighed.length > 0 && !(best && best.value >= 9_000)) {
+    const budget = { left: DEEP_CAP };
+    const candidates = weighed.filter(({ value }) => value > floor - DEEP_SLACK);
+    // the best few, and among them at most one of each card, so different ideas are tried
+    const chosen: typeof weighed = [], kinds = new Set<string>();
+    for (const each of candidates) {
+      const [first] = each.plan;
+      const kind = first.type === "play" ? `${first.card}` : first.type === "move" ? `move ${first.to}` : JSON.stringify(first);
+      if (kinds.has(kind)) { continue; }
+      kinds.add(kind);
+      chosen.push(each);
+      if (chosen.length === DEEP_PLANS) { break; }
+    }
+    let bestValue = floor;
+    best = undefined;
+    for (const each of chosen) {
+      each.value = further(seat, style, each, budget, each.lean);
+      if (each.value > bestValue) { bestValue = each.value; best = each; }
+    }
+    weighed.sort((a, b) => b.value - a.value);
+  }
+  if (style.mistakes > 0 && roll(match, seat, seed, 0) < style.mistakes) {
+    // another option that looks nearly as good, or nothing at all
+    const near = (best?.value ?? floor) - 5;
+    const others: (Action | null)[] = weighed.filter((each) => each !== best && each.value >= near && each.value > floor - 1 && each.value > -9_000).slice(0, 4).map(({ plan }) => plan[0]);
+    if (best && best.value - floor < 2.5 && floor > -9_000) { others.push(idle); }
+    if (others.length > 0) { return others[Math.floor(roll(match, seat, seed, 1) * others.length)]; }
+  }
+  return best ? best.plan[0] : idle;
 }
 
 /** A whole turn between two bots, showdowns included, for tests and balance runs. Returns how many actions it took. */

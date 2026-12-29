@@ -1,6 +1,7 @@
 import { CARDS, PLANET_IDS } from "./cards.js";
 import { isCard, type Pull } from "./collection.js";
 import { lookOf, readLook, type Copy } from "./grading.js";
+import { REGULAR_NAMES } from "./regulars.js";
 import type { Match } from "./rules.js";
 
 /** The walkable café: its layout, and how guests move in it. One unit is about one guest's height. */
@@ -17,13 +18,16 @@ const DISCORD_NAME_LENGTH = 20;
 export const cleanName = (name: unknown) => [...cleanChat(name)].slice(0, DISCORD_NAME_LENGTH).join("").trim() || "Discord guest";
 /** `own`, with a number after it when someone here has that name already: tables tell people apart by name. */
 export function uniqueName(own: string, taken: Iterable<string>): string {
-  const names = new Set([BOT_NAME, ...GUEST_NAMES, ...taken]);
+  const names = new Set([BOT_NAME, ...GUEST_NAMES, ...REGULAR_NAMES, ...taken]);
   let name = own;
   for (let i = 2; names.has(name); i++) { name = `${own} ${i}`; }
   return name;
 }
 /** Whether `name` is one `uniqueName` makes from `own`. */
 export const isNameOf = (own: string, name: string) => name === own || (name.startsWith(`${own} `) && /^\d{1,2}$/.test(name.slice(own.length + 1)));
+
+/** Whether a name belongs to one of the café's own or to a dessert, whoever writes it. */
+export const isReserved = (name: string) => [BOT_NAME, ...GUEST_NAMES, ...REGULAR_NAMES].some((other) => other.toLowerCase() === name.toLowerCase());
 
 /** The longest thing a guest can say at once. */
 export const CHAT_LENGTH = 80;

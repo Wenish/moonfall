@@ -109,6 +109,8 @@ export class HomeRoom extends FloorRoom<HomeState> {
     await super.onDispose();
   }
 
+  whereIs(viewer: string) { return { where: "home" as const, home: this.home.id, closed: this.home.access === "closed" && this.home.player !== viewer }; }
+
   isFull(player: string) { return this.clients.length >= this.maxClients - (player === this.home.player ? 0 : 1); }
 
   async onJoin(client: Client, options: any) {

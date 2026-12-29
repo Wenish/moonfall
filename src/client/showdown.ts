@@ -28,12 +28,18 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
   const note = label("", 14, { fontWeight: "700", fill: COLORS.teal });
   note.position.set(16, 92);
   note.visible = false;
+  const outlook = new Container({ x: 12, y: 100, visible: false }), outlookBack = new Graphics();
+  const outlookTitle = label("If nobody does more", 13, { fill: COLORS.muted, fontWeight: "700" }), outlookText = label("", 16, { fontWeight: "800" });
+  outlookTitle.position.set(10, 6);
+  outlookText.position.set(10, 24);
+  frame(outlookBack, 0, 0, WIDTH - 24, 52, 12, { fill: COLORS.inset });
+  outlook.addChild(outlookBack, outlookTitle, outlookText);
   const cards = new Container();
   root.addChildAt(back, 0);
-  root.addChild(title, note, cards);
+  root.addChild(title, note, outlook, cards);
   tooltip.attach(root, () => ({
     title: "Showdown",
-    text: "Focus: you may play a Showdown Trick, or pass. Passing hands focus over.\nPriority: once a Trick is played, the other player may respond first. When both pass, the front Trick happens, then the next.\nWhen both pass with no Tricks waiting, the monsters clash.",
+    text: "Focus: you may play a Showdown Trick, or pass. Passing hands focus over.\nPriority: once a Trick is played, the other player may respond first. When both pass, the front Trick happens, then the next.\nWhen both pass with no Tricks waiting, the monsters clash.\nThe forecast plays out what waits now. A cross marks a monster that would fall.",
   }));
   let drawn = "", height = 0;
 
@@ -41,11 +47,11 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
     root,
     /** Its lower edge, 0 while it's hidden. */
     bottom: () => root.visible ? root.y + height : 0,
-    show(showdown: Showdown | null, seat: number, me: string, opponent: string, passedBy = "") {
+    show(showdown: Showdown | null, seat: number, me: string, opponent: string, passedBy = "", forecast: { text: string; color: number } | null = null) {
       root.visible = showdown !== null;
       if (!showdown) { return; }
       const { chain, focus, priority } = showdown;
-      const key = [chain.map((item) => item.id).join(), focus, priority, seat, me, opponent, passedBy].join("/");
+      const key = [chain.map((item) => item.id).join(), focus, priority, seat, me, opponent, passedBy, forecast?.text, forecast?.color].join("/");
       if (key === drawn) { return; }
       drawn = key;
       [focus, priority].forEach((who, i) => {
@@ -62,7 +68,17 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
         note.scale.set(Math.min(1, (WIDTH - 32) / Math.max(1, note.width)));
       }
       for (const node of cards.removeChildren()) { node.destroy({ children: true }); }
-      const top = passedBy ? 118 : 102;
+      const from = passedBy ? 118 : 100;
+    outlook.visible = forecast !== null;
+    if (forecast) {
+      const [who, power] = forecast.text.split(" · ");
+      outlookTitle.text = power ? `If nobody does more · ${power}` : "If nobody does more";
+      outlookText.text = who;
+      outlookText.style.fill = forecast.color;
+      for (const text of [outlookTitle, outlookText]) { text.scale.set(1); text.scale.set(Math.min(1, (WIDTH - 44) / Math.max(1, text.width))); }
+      outlook.y = from - 4;
+    }
+    const end = from + (forecast ? 60 : 0), top = end + 2;
       chain.forEach((item, i) => {
         const card = new Container({ scale: SCALE, x: (WIDTH - CARD_WIDTH * SCALE) / 2, y: top + i * STEP });
         const copy = readLook(item.look), face = art.view(item.card, copy);
@@ -79,7 +95,7 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
         }
         cards.addChild(card);
       });
-      height = chain.length === 0 ? (passedBy ? 118 : 100) : top + (chain.length - 1) * STEP + CARD_HEIGHT * SCALE + 16;
+      height = chain.length === 0 ? end : top + (chain.length - 1) * STEP + CARD_HEIGHT * SCALE + 16;
       frame(back.clear(), 0, 0, WIDTH, height, 24, { line: COLORS.lamp });
     },
   };

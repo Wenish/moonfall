@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2026-12-29 enjoyment: Café regulars, clearer matches and friends
 - [done] 2026-12-29 retention: Today's orders, binder milestones and playing together
 - [done] 2026-12-29 polish: Polished Tricks and Gear cost 1 Power less
 - [done] 2026-12-28 first-steps: Buying furniture in the first steps, in a better order

@@ -2,7 +2,7 @@ import { CloseCode, type Client, type Delayed } from "colyseus";
 import { CafeRoom, allowedName } from "./CafeRoom.js";
 import type { OrdersNews } from "../shared/orders.js";
 import { GoesOnElsewhere, openNight, saveNight, type Saver } from "../nights.js";
-import { discordName, loadProfile } from "../profiles.js";
+import { loadProfile, publicName } from "../profiles.js";
 import { RECONNECT_SECONDS, SPECTATORS } from "../shared/constants.js";
 import { FOES } from "../shared/foes.js";
 import { VOTE_SECONDS, dealFight, decide, endFight, leaveRun, roads, travel, viewOf, type Run, type Won } from "../shared/night.js";
@@ -83,7 +83,7 @@ export class NightRoom extends CafeRoom {
     }
     const open = !this.run && typeof player === "string" && player && typeof day === "string" ? await openNight(player, day) : null;
     if (!open || this.run) { throw new Error("no run"); }
-    const called = allowedName(name, await discordName(player));
+    const called = allowedName(name, await publicName(player));
     this.travellers = [{ player, step: open.step, id: client.sessionId, name: called, connected: true }];
     this.begins(open.run);
   }
@@ -108,6 +108,11 @@ export class NightRoom extends CafeRoom {
     if (who === -1) { return -1; }
     return this.match?.showdown || who === (this.match?.lead ?? 0) ? 0 : -1;
   }
+  protected talkerFor(client: Client) {
+    const who = this.whoIs(client);
+    return who === -1 ? null : { from: who === (this.match?.lead ?? 0) ? 0 : 2, player: this.travellers[who].player };
+  }
+  protected listener(client: Client) { return this.travellers[this.whoIs(client)]?.player ?? ""; }
   protected crewFor(client: Client) {
     const who = this.whoIs(client);
     return who !== -1 && this.match?.partner ? who : undefined;

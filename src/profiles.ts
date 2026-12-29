@@ -4,7 +4,8 @@ import { newCopy, type Copy } from "./shared/grading.js";
 import { STARTERS, cleanLook, type Look } from "./shared/look.js";
 import { whoIs } from "./discord.js";
 import { homesOf } from "./homes.js";
-import { cleanName } from "./shared/lobby.js";
+import { cleanName, isReserved } from "./shared/lobby.js";
+import { NICKNAME_LENGTH, cleanNickname } from "./shared/friends.js";
 import { addFurniture, takeFurniture } from "./shared/furniture.js";
 import { summarizePlayerCard, type PlayerCard } from "./shared/playerCard.js";
 import { givable, givableFurniture, handOver, type Offered, type TradeCard } from "./shared/trading.js";
@@ -47,6 +48,7 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
   profile.orders = { ...freshOrders(), ...saved.orders };
   profile.milestones = { ...freshMilestones(), ...saved.milestones };
   profile.night = { ...freshProfile().night, ...saved.night };
+  profile.regulars = Array.isArray(saved.regulars) ? [...new Set(saved.regulars)] : [];
   if (!saved.decks && only?.length) { Object.assign(profile, { decks: [{ id: 1, name: "My deck", cards: only, energy: energy ?? [] }], current: 1 }); }
   profile.look = cleanLook(saved.look, firstLook(player));
   // regulars from before there was a list of first steps know their way around
@@ -82,6 +84,32 @@ export async function loadLook(player: string): Promise<Look> {
 /** The Discord name of who signed in with it, which everyone in the café sees. */
 export async function discordName(player: string): Promise<string | null> {
   return (await db.discord.findUnique({ where: { player } }))?.name ?? null;
+}
+
+/** The name a player is seen with everywhere: the one they picked, or their Discord name. */
+export async function publicName(player: string): Promise<string | null> {
+  const [saved, discord] = await Promise.all([loadPlayer<Partial<Profile>>(player), discordName(player)]);
+  return cleanNickname(saved?.nickname) ?? discord;
+}
+
+/** The names and looks of people on a friends list. */
+export async function knownGuests(players: string[]): Promise<Map<string, { name: string; look: Look }>> {
+  if (!players.length) { return new Map(); }
+  const [saved, discord] = await Promise.all([db.player.findMany({ where: { id: { in: players } } }), db.discord.findMany({ where: { player: { in: players } } })]);
+  const profiles = new Map(saved.map(({ id, data }) => [id, (data ?? {}) as Partial<Profile>])), discords = new Map(discord.map(({ player, name }) => [player, name]));
+  return new Map(players.map((player) => {
+    const one = profiles.get(player) ?? {};
+    return [player, { name: cleanNickname(one.nickname) ?? discords.get(player) ?? (one.knownAs || "A café guest"), look: cleanLook(one.look, firstLook(player)) }];
+  }));
+}
+
+/** Picks the name others see, or with "" goes back to the usual one. Returns why not. */
+export function setNickname(profile: Profile, value: unknown): string | void {
+  if (value === "") { profile.nickname = ""; return; }
+  const name = cleanNickname(value);
+  if (!name) { return `A name has ${NICKNAME_LENGTH.min} to ${NICKNAME_LENGTH.max} letters or digits`; }
+  if (isReserved(name)) { return "That name belongs to the café"; }
+  profile.nickname = name;
 }
 
 /**

@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -836,6 +836,204 @@ try {
     await pages[1].setViewportSize({ width: 390, height: 844 });
     await pages[1].waitForTimeout(1200);
     await shot(pages[1], "match-tall");
+  }
+  if (wants("social")) {
+    // café regulars, forecasts, table talk, the recap and friends
+    const { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat, at } = await server.ssrLoadModule("/src/shared/rules.ts");
+    const expect = (ok, what) => { if (!ok) { problems.push(`social: ${what}`); } };
+    const twoDecks = (profile) => {
+      profile.guide.hidden = true;
+      profile.regulars = ["pip", "bruno"];
+      const cards = starterDeck(["mosshara", "nocthra"]);
+      cards.forEach((id, i) => addCopy(profile, id, { id: 20000 + i, grade: 8, graded: false }));
+      putDeck(profile, { id: 2, name: "Moss and night", cards, energy: [] });
+    };
+    /** Where a text on the canvas is, in CSS pixels. */
+    const find = (page, text) => page.evaluate(async (text) => {
+      if (!globalThis.seenStage) {
+        const url = performance.getEntriesByType("resource").map(({ name }) => name).find((name) => /\/pixi__js\.js/.test(name));
+        const { EventBoundary } = await import(url), map = EventBoundary.prototype.mapEvent;
+        EventBoundary.prototype.mapEvent = function (...args) { globalThis.seenStage ??= this.rootTarget; EventBoundary.prototype.mapEvent = map; return map.apply(this, args); };
+        const canvas = document.querySelector("canvas");
+        for (let i = 0; i < 40 && !globalThis.seenStage; i++) {
+          canvas.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", clientX: 2, clientY: 2 }));
+          await new Promise((done) => setTimeout(done, 50));
+        }
+        if (!globalThis.seenStage) { throw new Error(`no stage from ${url}`); }
+      }
+      const walk = (node) => {
+        if (!node.visible) { return null; }
+        if (typeof node.text === "string" && node.text.startsWith(text)) { return node; }
+        for (const child of [...node.children ?? []].reverse()) { const found = walk(child); if (found) { return found; } }
+        return null;
+      };
+      const found = walk(globalThis.seenStage), box = found?.getBounds();
+      return box ? [box.x + box.width / 2, box.y + box.height / 2] : null;
+    }, text);
+    const press = async (page, text, wait = 900) => {
+      const where = await find(page, text);
+      expect(where, `nothing says "${text}"`);
+      if (where) { await page.mouse.click(...where); }
+      await page.waitForTimeout(wait);
+    };
+    const sizes = async (page, name) => {
+      for (const [kind, width, height] of [["", WIDTH, HEIGHT], ["-tall", 390, 844], ["-flat", 844, 390]]) {
+        await page.setViewportSize({ width, height });
+        await page.mouse.move(2, height - 2);
+        await page.waitForTimeout(800);
+        await shot(page, `social-${name}${kind}`);
+      }
+      await page.setViewportSize({ width: WIDTH, height: HEIGHT });
+      await page.waitForTimeout(700);
+    };
+    const ana = await open(41, ["vitrix", "cindra"], twoDecks), { room } = floor(), anaClient = room.clients[0];
+    const ben = await open(42, ["mosshara", "vitrix"], twoDecks), benClient = room.clients[1];
+    await sizes(ana, "cafe");
+
+    await ana.keyboard.press("Space");
+    await ana.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 });
+    await ana.waitForTimeout(1000);
+    await sizes(ana, "waiting");
+    let match = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    await press(ana, "Play a regular", 1500);
+    expect(match.state.browsing, "choosing a regular doesn't pause");
+    await sizes(ana, "regulars");
+    await press(ana, "Kiko", 1500);
+    expect(match.state.sides[1]?.regular === "kiko", "kiko didn't sit down");
+    await ana.waitForTimeout(600);
+    await shot(ana, "social-talk");
+    await ben.waitForTimeout(800);
+    await shot(ben, "social-seated-regular");
+    match.pace = 0.15;
+    const fight = async (seat, until) => {
+      match.actions = [10, 10];
+      for (let i = 0; i < 1500 && !until() && match.state.phase !== "over" && match.state.phase !== "finisher"; i++) {
+        const now = activeSeat(match.match);
+        if (match.state.phase === "playing" && (now === seat || seat < 0)) { const seat = now; const next = nextAction(match.match, seat); if (next) { match.perform(seat, next); } else if (match.match.showdown) { match.perform(seat, { type: "pass" }); } else { match.resolveTurn(); } }
+        await ana.waitForTimeout(25);
+      }
+    };
+    const myTurn = () => match.state.phase === "playing" && !match.match.showdown && match.match.turn === 0 && match.match.round >= 3
+      && match.match.monsters.some((m) => m.owner === 0 && !m.tired) && [0, 1].some((moon) => at(match.match, moon, 1).length > 0);
+    await fight(0, myTurn);
+    match.pace = 1;
+    await ana.waitForTimeout(1500);
+    await sizes(ana, "turn");
+    const end = await find(ana, "End turn");
+    expect(end, "no End turn");
+    // pick up one of my monsters and carry it toward a moon
+    let carried = false;
+    for (const y of [0.66, 0.62, 0.7, 0.58]) {
+      for (const x of [0.5, 0.44, 0.56, 0.38, 0.62, 0.3, 0.7]) {
+        if (carried) { break; }
+        await ana.mouse.move(WIDTH * x, HEIGHT * y);
+        await ana.mouse.down();
+        await ana.mouse.move(WIDTH * x + 30, HEIGHT * y - 30, { steps: 3 });
+        await ana.waitForTimeout(150);
+        if (await find(ana, "You hold") || await find(ana, `${match.state.sides[1].name} holds`) || await find(ana, "Standoff") || await find(ana, "Nobody stays")) { carried = true; break; }
+        await ana.mouse.move(WIDTH * x, HEIGHT * y);
+        await ana.mouse.up();
+        await ana.keyboard.press("Escape");
+      }
+    }
+    expect(carried, "no forecast while carrying a monster");
+    if (carried) { await shot(ana, "social-forecast"); await ana.mouse.move(WIDTH / 2, HEIGHT * 0.66, { steps: 3 }); await ana.mouse.up(); await ana.waitForTimeout(500); }
+    for (let i = 0; i < 9; i++) {
+      await ana.mouse.move(WIDTH / 2 + (i - 4) * 70, HEIGHT - 50);
+      await ana.mouse.down();
+      await ana.mouse.move(WIDTH / 2, HEIGHT * 0.62, { steps: 4 });
+      await ana.waitForTimeout(200);
+      await ana.mouse.move(WIDTH / 2, HEIGHT - 30);
+      await ana.mouse.up();
+    }
+    match.pace = 0.15;
+    const schedule = match.schedule.bind(match);
+    match.schedule = () => { if (!(match.match.showdown && activeSeat(match.match) === 0)) { schedule(); } };
+    await fight(0, () => match.state.phase === "playing" && !!match.match.showdown && activeSeat(match.match) === 0);
+    if (match.state.phase === "playing" && match.match.showdown) { await ana.waitForTimeout(1500); await sizes(ana, "showdown"); }
+    else { problems.push("social: no showdown came"); }
+    await ana.mouse.click(WIDTH - 330, 36);
+    await ana.waitForTimeout(500);
+    await shot(ana, "social-talk-menu");
+    await press(ana, "Nice move", 600);
+    match.schedule = schedule;
+    match.pace = 0.02;
+    schedule();
+    await fight(0, () => match.match.round >= 8);
+    for (let i = 0; i < 100 && !["playing", "finisher", "over"].includes(match.state.phase); i++) { await ana.waitForTimeout(50); }
+    match.actions[0] = 10;
+    if (match.state.phase === "playing") { match.match.winner = 0; match.end([]); }
+    for (let i = 0; i < 200 && match.state.phase !== "over"; i++) { await ana.waitForTimeout(100); }
+    await ana.waitForTimeout(2000);
+    await sizes(ana, "recap");
+    await press(ana, "Deck: ");
+    await shot(ana, "social-switch-deck");
+    await press(ana, "Starter deck");
+    expect(match.picked[0] === 1, "the deck wasn't switched");
+    await press(ana, "Back to the café", 1500);
+
+    floor().stand([0, 2.5], [0.9, 2.5]);
+    await ana.waitForTimeout(1200);
+    room.floorMessages.friendAsk(benClient, { guest: anaClient.sessionId });
+    await ana.waitForTimeout(1200);
+    await shot(ana, "social-friend-ask");
+    await press(ana, "Yes");
+    await ana.keyboard.press("KeyG");
+    await ana.waitForTimeout(1200);
+    await sizes(ana, "friends");
+    await press(ana, "Your name");
+    await ana.fill("#nickname", "Moonwalker");
+    await press(ana, "Save name");
+    expect(room.state.guests.get(anaClient.sessionId).name === "Moonwalker", "the name didn't change");
+    await sizes(ana, "name");
+    await ana.keyboard.press("Escape");
+    await ana.waitForTimeout(600);
+    anaClient.send("friendHere", { guest: benClient.sessionId, name: "Ben" });
+    await ana.waitForTimeout(1500);
+    await sizes(ana, "card");
+    await press(ana, "Mute", 500);
+    expect(await find(ana, "Unmute"), "mute didn't take");
+    await press(ana, "Unmute", 500);
+    await ana.keyboard.press("Escape");
+    await ana.keyboard.press("KeyG");
+    await ana.waitForTimeout(800);
+    await press(ana, "Play together");
+    await ben.waitForTimeout(1000);
+    await press(ben, "Play", 1500);
+    match = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name, roomId }) => name === "cafe" && matchMaker.getLocalRoomById(roomId)?.clients.length === 2)?.roomId);
+    expect(match, "friends didn't get a match");
+    if (match) {
+      match.pace = 0.05;
+      for (let i = 0; i < 300 && match.state.phase !== "playing"; i++) { await ana.waitForTimeout(100); }
+      await fight(-1, () => match.match.round >= 3);
+      match.actions = [10, 10];
+      for (let i = 0; i < 100 && match.state.phase !== "playing"; i++) { await ana.waitForTimeout(50); }
+      if (match.state.phase === "playing") { match.match.winner = 0; match.end([]); }
+      for (let i = 0; i < 200 && match.state.phase !== "over"; i++) { await ana.waitForTimeout(100); }
+      await ana.waitForTimeout(1800);
+      await shot(ana, "social-recap-players");
+    }
+    await ana.context().close();
+    await ben.context().close();
+    const phone = await open(43, ["cindra", "vitrix"], twoDecks, true);
+    const tap = async (text, wait = 900) => { const where = await find(phone, text); expect(where, `nothing says "${text}" on a phone`); if (where) { await phone.touchscreen.tap(...where); } await phone.waitForTimeout(wait); };
+    const mine = await find(phone, "My Collection");
+    await phone.touchscreen.tap(mine[0] - 130, mine[1]);
+    await phone.waitForTimeout(900);
+    await tap("Your name");
+    await phone.fill("#nickname", "Pocket Moon");
+    await tap("Save name");
+    await shot(phone, "social-phone-name");
+    expect(await find(phone, "Use my usual name"), "the phone didn't save a name");
+    await tap("Close", 600);
+    floor().stand([0, 2.5]);
+    await phone.waitForTimeout(800);
+    await tap(await find(phone, "Play") ? "Play" : "Sit here", 2000);
+    await tap("Play a regular", 1200);
+    await tap("Pip", 2500);
+    expect(await find(phone, "Pip · Easy"), "Pip didn't come on a phone");
+    await shot(phone, "social-phone-match");
+    await phone.context().close();
   }
 } catch (err) { problems.push(err.message); } finally {
   await browser.close();

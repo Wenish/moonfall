@@ -7,7 +7,10 @@ import { GuestState, type FloorState } from "./schema/LobbyState.js";
 import { wearLook } from "../closet.js";
 import { createHome, loadHome } from "../homes.js";
 import { LiftError, liftFor, rideTo, ringAt, whyKeptOut } from "../lift.js";
-import { AccountError, discordName, loadLook, loadPlayerCard, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
+import { answerFriend, arrivals, arrive, arrivedFor, askFriend, blockPlayer, blocksChanged, bondChanged, bondsOf, friendsHere, keepingApart, knows, leave, otherOf, presenceOf, rememberBonds, removeFriend, related, travelTo, unblock, type PresentFloor } from "../friends.js";
+import type { BondRelation, FriendsView } from "../shared/friends.js";
+import { knownGuests, publicName, setNickname } from "../profiles.js";
+import { AccountError, loadLook, loadPlayerCard, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, putDeck, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
 import { today } from "../nights.js";
 import { claimMilestone, wearTitle } from "../shared/milestones.js";
@@ -42,7 +45,7 @@ export type Change = (profile: Profile, saving: Saving) => string | void | Promi
  * Somewhere guests walk around: the café, the furniture store or a player's room. What they can do in all of them is here: talk, trade,
  * open boosters, change their decks and account, and play or watch at tables, where each match is a CafeRoom.
  */
-export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<{ state: S }> {
+export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<{ state: S }> implements PresentFloor {
   maxMessagesPerSecond = 40;
   seatReservationTimeout = 30;
 
@@ -152,7 +155,10 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       if (until - now > CHAT_MS * CHAT_BURST) { client.send("chatRefused", "One sip at a time! Wait a moment"); return; }
       this.chatted.set(client.sessionId, until);
       guest.typing = false;
-      this.broadcast("chat", { id: client.sessionId, text });
+      const player = this.players.get(client.sessionId) ?? "";
+      for (const other of this.clients) {
+        if (!keepingApart(player, this.players.get(other.sessionId) ?? "")) { other.send("chat", { id: client.sessionId, text }); }
+      }
     },
     typing: (client: Client, on: any) => {
       const guest = this.state.guests.get(client.sessionId);
@@ -200,9 +206,64 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     },
 
     /** Asked for once the client listens to messages. */
-    profile: (client: Client) => this.inTurn(client, async () => { await this.sendProfile(client); this.listening(client); }),
+    profile: (client: Client) => this.inTurn(client, async () => { await this.sendProfile(client); this.listening(client); await this.joined(client); }),
+    /** Their friends list as it is now. */
+    friends: (client: Client) => this.showFriends(client.sessionId),
+    friendAsk: (client: Client, data: any) => this.bond(client, async (me) => {
+      const other = typeof data?.guest === "string" ? this.players.get(data.guest) : undefined;
+      if (!other) { return "They just left"; }
+      const already = await related(me, other) === "incoming";
+      const reason = await askFriend(me, other);
+      if (reason) { return reason; }
+      await Promise.all([this.remember(me), this.remember(other)]);
+      const them = this.state.guests.get(client.sessionId);
+      const bond = (await bondsOf(other)).find((one) => one.other === me);
+      const name = them?.name ?? "Someone";
+      bondChanged(me, other, already ? { to: other, type: "friendNews", data: { kind: "made", name } }
+        : bond ? { to: other, type: "friendNews", data: { kind: "ask", id: bond.id, name } } : undefined);
+      client.send("friendNews", { kind: already ? "made" : "asked", name: this.state.guests.get(data.guest)?.name ?? "them" });
+    }),
+    friendAnswer: (client: Client, data: any) => this.bond(client, async (me) => {
+      const other = await otherOf(me, data?.id);
+      const reason = await answerFriend(me, data?.id, data?.yes);
+      if (reason) { return reason; }
+      if (data.yes) { await this.remember(me); }
+      bondChanged(me, other, data.yes ? { to: other, type: "friendNews", data: { kind: "made", name: this.state.guests.get(client.sessionId)?.name ?? "Someone" } } : undefined);
+    }),
+    friendRemove: (client: Client, data: any) => this.bond(client, async (me) => {
+      const other = await otherOf(me, data?.id), reason = await removeFriend(me, data?.id);
+      if (!reason) { bondChanged(me, other); }
+      return reason ?? undefined;
+    }),
+    /** Blocks a guest here, or someone on their list by `id`. */
+    block: (client: Client, data: any) => this.bond(client, async (me) => {
+      const other = typeof data?.guest === "string" ? this.players.get(data.guest) : await otherOf(me, data?.id);
+      if (!other) { return "They just left"; }
+      const reason = await blockPlayer(me, other);
+      if (reason) { return reason; }
+      await blocksChanged(me);
+      await this.remember(other);
+      for (const [session, player] of this.players) {
+        if (player === other) { this.challenges.cancel(session); await this.trades.leave(session, "That trade was called off"); }
+      }
+      bondChanged(me, other);
+    }),
+    unblock: (client: Client, data: any) => this.bond(client, async (me) => {
+      const other = await otherOf(me, data?.id), reason = await unblock(me, data?.id);
+      if (!reason) { await blocksChanged(me); bondChanged(me, other); }
+      return reason ?? undefined;
+    }),
+    /** Goes where a friend is. With `play`, asks them for a match once there. */
+    goToFriend: (client: Client, data: any) => this.inTurn(client, () => this.goToFriend(client, data?.id, data?.play === true, data?.ticket)),
+    nickname: async (client: Client, data: any) => {
+      await this.change(client, (profile) => setNickname(profile, data?.name));
+      await this.rename(client.sessionId);
+      const player = this.players.get(client.sessionId);
+      if (player) { if ((await bondsOf(player)).length) { await this.remember(player); } for (const one of friendsHere(player)) { one.floor.showFriends(one.session); } }
+    },
     /** Asks the guest of that session for a match. They answer with "playAnswer", or by asking back. */
     playAsk: (client: Client, data: any) => this.enqueue(client, async () => {
+      if (this.apart(client.sessionId, data?.guest)) { client.send("playRefused", { guest: data.guest, reason: "They can't be asked right now" }); return; }
       const both = this.challenges.ask(client.sessionId, data?.guest);
       if (both) { await this.seatBoth(...both); }
     }),
@@ -276,7 +337,10 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       });
     },
     /** Asks the guest of that session to trade. They answer with "tradeAnswer", or by asking back. */
-    tradeAsk: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.ask(id, data?.guest, now)),
+    tradeAsk: (client: Client, data: any) => {
+      if (this.apart(client.sessionId, data?.guest)) { client.send("denied", "They can't be asked for a trade right now"); return; }
+      return this.trade(client, (id, now) => this.trades.ask(id, data?.guest, now));
+    },
     tradeAnswer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.answer(id, data?.guest, data?.yes === true, now)),
     /** All this side puts in: `cards`, and `furniture` from the inventory. */
     tradeOffer: (client: Client, data: any) => this.trade(client, (id, now) => this.trades.offer(id, data, now)),
@@ -319,6 +383,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     this.setTimestep((ms) => this.tick(ms / 1000), 50);
     this.clock.setInterval(() => this.watchTables(), 250);
     this.clock.setInterval(() => this.drawPreviews(), PREVIEW_MS);
+    this.clock.setInterval(() => this.watchPlaying(), 2000);
   }
 
   protected tick(dt: number) { this.walk(dt); }
@@ -343,6 +408,140 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   /** A client listens to messages now. */
   protected listening(_client: Client) {}
 
+  // ---------------------------------------------------------------- friends
+
+  whereIs(_viewer: string): ReturnType<PresentFloor["whereIs"]> { return { where: "cafe", home: "", closed: false }; }
+  seen(session: string) {
+    const guest = this.state.guests.get(session);
+    return guest && !this.dropped.has(session) ? { name: guest.name, look: guest.look, playing: guest.table !== -1 || guest.away } : null;
+  }
+  sendTo(session: string, type: string, data: unknown) { this.clients.getById(session)?.send(type, data); }
+  /** Lists being made, so many changes at once make one. */
+  private listing = new Set<string>();
+  showFriends(session: string) {
+    const client = this.clients.getById(session);
+    if (!client || this.listing.has(session)) { return; }
+    this.listing.add(session);
+    this.inTurn(client, async () => { this.listing.delete(session); await this.sendFriends(client); })
+      .finally(() => this.listing.delete(session));
+  }
+  private remembered = new Map<string, string>();
+  private apart(a: string, b: unknown) { return typeof b === "string" && keepingApart(this.players.get(a) ?? "", this.players.get(b) ?? ""); }
+
+  private bond(client: Client, job: (me: string) => Promise<string | void | null>) {
+    return this.inTurn(client, async () => {
+      const me = this.players.get(client.sessionId);
+      if (!me) { return; }
+      const reason = await job(me);
+      if (reason) { client.send("friendNews", { kind: "refused", text: reason }); }
+    });
+  }
+
+  /** Keeps the name a player goes by for their friends while they're away. */
+  private async remember(player: string) {
+    const here = presenceOf(player), name = here?.floor.seen(here.session)?.name;
+    if (!name || (await loadProfile(player)).knownAs === name) { return; }
+    await updateProfile(player, (profile) => { profile.knownAs = name; });
+  }
+
+  private async sendFriends(client: Client) {
+    const player = this.players.get(client.sessionId);
+    if (!player) { return; }
+    const bonds = await bondsOf(player);
+    rememberBonds(player, bonds);
+    const shown = this.state.guests.get(client.sessionId)?.name;
+    if (bonds.some(({ kind }) => kind !== "blocked") && shown && this.remembered.get(player) !== shown) { this.remembered.set(player, shown); await this.remember(player); }
+    const away = bonds.filter(({ other }) => { const at = presenceOf(other); return !at?.floor.seen(at.session); }).map(({ other }) => other);
+    const known = await knownGuests(away);
+    if (this.players.get(client.sessionId) !== player) { return; }
+    const view: FriendsView = { friends: [], incoming: [], blocked: [], here: {} };
+    const byOther = new Map(bonds.map((bond) => [bond.other, bond]));
+    for (const [session, other] of this.players) {
+      const bond = session !== client.sessionId ? byOther.get(other) : undefined;
+      if (bond) { view.here[session] = { relation: bond.kind as BondRelation, id: bond.id }; }
+    }
+    for (const { id, other, kind } of bonds) {
+      if (kind === "outgoing") { continue; }
+      const there = arrivals(other).find((one) => one.floor === this) ?? presenceOf(other);
+      const seen = there?.floor.seen(there.session) ?? null, was = known.get(other);
+      const one = { id, name: seen?.name ?? was?.name ?? "A café guest", look: seen?.look ?? (was ? packLook(was.look) : "") };
+      if (kind === "incoming") { view.incoming.push(one); continue; }
+      if (kind === "blocked") { view.blocked.push(one); continue; }
+      const place = seen ? there.floor.whereIs(player) : null;
+      const here = there?.floor === this && seen ? there.session : "";
+      view.friends.push({ ...one, where: !place ? "offline" : seen.playing ? "match" : place.where, here, home: place && !place.closed ? place.home : "", reachable: !!place && (!!here || !place.closed) });
+    }
+    view.friends.sort((a, b) => Number(a.where === "offline") - Number(b.where === "offline") || a.name.localeCompare(b.name));
+    client.send("friends", view);
+  }
+
+  /** Whether each guest was in a match when their friends last heard. */
+  private playing = new Map<string, string>();
+  private watchPlaying() {
+    for (const id of this.playing.keys()) { if (!this.players.has(id)) { this.playing.delete(id); } }
+    for (const [id, player] of this.players) {
+      const seen = this.seen(id), now = seen ? `${seen.playing}/${seen.name}` : "";
+      const was = this.playing.get(id);
+      this.playing.set(id, now);
+      if (was !== undefined && was !== now) { for (const { session, floor } of friendsHere(player)) { floor.showFriends(session); } }
+    }
+  }
+
+  /** Players who just came online, until their page listens. */
+  private cameOnline = new Set<string>();
+  private async joined(client: Client) {
+    const id = client.sessionId, player = this.players.get(id);
+    if (!player) { return; }
+    await this.sendFriends(client);
+    if (this.players.get(id) !== player) { return; }
+    const news = this.cameOnline.delete(id), name = this.state.guests.get(id)?.name ?? "";
+    const friends = friendsHere(player);
+    for (const [session, other] of this.players) { if (session !== id && knows(other, player) && !friends.some((one) => one.session === session && one.floor === this)) { this.showFriends(session); } }
+    for (const { session, floor } of friends) {
+      floor.showFriends(session);
+      if (news && name) { floor.sendTo(session, "friendNews", { kind: "online", name }); }
+    }
+    const host = arrivedFor(player, this);
+    if (host) {
+      this.clock.setTimeout(() => this.enqueue(client, async () => {
+        if (this.players.get(id) !== player || this.apart(id, host)) { return; }
+        const both = this.challenges.ask(id, host);
+        if (both) { await this.seatBoth(...both); }
+      }), 1500);
+    }
+  }
+
+  private async goToFriend(client: Client, bond: unknown, play: boolean, ticket: unknown) {
+    const id = client.sessionId, player = this.players.get(id), guest = this.state.guests.get(id);
+    if (!player || !guest) { return; }
+    const no = (reason: string) => client.send("wentToFriend", { reason });
+    if (guest.table !== -1 || guest.away) { return no("Finish your match first"); }
+    const other = await otherOf(player, bond);
+    if (!other || await related(player, other) !== "friend") { return no("That's no longer on your list"); }
+    if (this.players.get(id) !== player) { return; }
+    const local = arrivals(other).find((one) => one.floor === this);
+    if (local) {
+      if (!play) { client.send("wentToFriend", { guest: local.session }); return; }
+      client.send("wentToFriend", {});
+      this.enqueue(client, async () => { const both = this.challenges.ask(id, local.session); if (both) { await this.seatBoth(...both); } });
+      return;
+    }
+    const there = presenceOf(other);
+    if (!there || !there.floor.seen(there.session)) { return no("They aren't here right now"); }
+    const place = there.floor.whereIs(player);
+    if (place.closed) { return no("They're in a closed room"); }
+    const room = matchMaker.getLocalRoomById(there.floor.roomId) as unknown as FloorRoom | undefined;
+    if (!room) { return no("They aren't here right now"); }
+    if (play && place.where === "store") { return no("There's no table to play at in the furniture store"); }
+    if (place.where !== "home" && room.clients.length >= room.maxClients) { return no(place.where === "store" ? "The furniture store is full" : "Your friend's café is full"); }
+    travelTo(player, play ? other : "");
+    if (place.where === "home") { client.send("wentToFriend", { ride: true }); await this.ride(client, place.home, ticket); return; }
+    const invite = place.where === "cafe" ? inviteOf(room.roomId, there.session, other) : null;
+    try {
+      const reservation = await matchMaker.joinById(room.roomId, { pass: INVITE_PASS, player, name: this.desserts.get(id) ?? guest.name, invite: invite?.code });
+      if (this.players.get(id) === player) { client.send("wentToFriend", { reservation, where: place.where }); } else if (play) { travelTo(player, ""); }
+    } catch { if (play) { travelTo(player, ""); } no("There's no room there right now"); }
+  }
   private busyFor(id: string): string | null {
     const guest = this.state.guests.get(id);
     if (!guest || this.dropped.has(id)) { return "They just left"; }
@@ -467,18 +666,20 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
 
   /** What guests asked for just before still gets saved. */
   async onDispose() {
+    for (const [session, player] of this.players) { leave(player, session); }
     await Promise.all(this.turns.values());
     await settled();
   }
 
   /** Lets someone in, once it's clear who they are. */
   protected async welcome(client: Client, player: string, options: any, at: Spot): Promise<GuestState> {
-    const [own, look] = await Promise.all([discordName(player), loadLook(player)]);
+    const [own, look] = await Promise.all([publicName(player), loadLook(player), blocksChanged(player)]);
     if (GUEST_NAMES.includes(options?.name)) { this.desserts.set(client.sessionId, options.name); }
     const guest = new GuestState({ name: this.nameFor(client.sessionId, own, this.names()), look: packLook(look), ...at });
     this.walkers.set(client.sessionId, { ...at, dx: 0, dz: 0, goal: null });
     this.state.guests.set(client.sessionId, guest);
     this.players.set(client.sessionId, player);
+    if (arrive(player, { session: client.sessionId, floor: this })) { this.cameOnline.add(client.sessionId); }
     return guest;
   }
 
@@ -497,7 +698,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   private async rename(sessionId: string) {
     const player = this.players.get(sessionId);
     if (!player) { return; }
-    const own = await discordName(player);
+    const own = await publicName(player);
     const guest = this.state.guests.get(sessionId);
     // they can have left, sat down or signed in as someone else while the database answered
     if (!guest || guest.table !== -1 || guest.away || this.players.get(sessionId) !== player) { return; }
@@ -520,6 +721,13 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
   onReconnect(client: Client) { this.dropped.delete(client.sessionId); this.inTurn(client, () => this.sendProfile(client)); }
 
   onLeave(client: Client) {
+    const gone = this.players.get(client.sessionId);
+    if (gone) {
+      const friends = friendsHere(gone);
+      leave(gone, client.sessionId);
+      for (const { session, floor } of friends) { floor.showFriends(session); }
+    }
+    this.cameOnline.delete(client.sessionId);
     this.challenges.forget(client.sessionId);
     this.dropped.delete(client.sessionId);
     endInvites(this.roomId, client.sessionId);
@@ -620,9 +828,19 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     this.challenges.cancel(id);
     try {
       const { player, key, claimed } = await enter();
-      const look = await loadLook(player);
-      if (this.players.has(id)) { endInvites(this.roomId, id); this.players.set(id, player); this.isNow(id, player); this.showLook(id, packLook(look)); }
+      const [look] = await Promise.all([loadLook(player), blocksChanged(player)]);
+      const before = this.players.get(id);
+      if (before) {
+        endInvites(this.roomId, id);
+        const was = friendsHere(before);
+        leave(before, id);
+        this.players.set(id, player);
+        if (arrive(player, { session: id, floor: this })) { this.cameOnline.add(id); }
+        if (before !== player) { for (const one of was) { one.floor.showFriends(one.session); } }
+        this.isNow(id, player); this.showLook(id, packLook(look));
+      }
       await this.rename(id);
+      this.inTurn(client, () => this.joined(client));
       client.send("account", { key, claimed, profile: await loadProfile(player) });
     } catch (e) {
       if (!(e instanceof AccountError)) { console.error("account:", whatFailed(e)); }
@@ -720,7 +938,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       const match = this.match(i);
       if (!match) {
         this.matches[i] = "";
-        Object.assign(table, { status: "free", bot: false, text: "", turn: -1, preview: "" });
+        Object.assign(table, { status: "free", bot: false, regular: "", text: "", turn: -1, preview: "" });
         return;
       }
       const { phase, sides } = match.state;
@@ -728,6 +946,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
       const waiting = phase === "waiting";
       table.status = waiting && !match.locked ? "waiting" : "playing";
       table.bot = !waiting && (a.bot || b.bot);
+      table.regular = table.bot ? (a.bot ? a.regular : "") || (b.bot ? b.regular : "") : "";
       table.turn = match.match && phase !== "finisher" && phase !== "over" ? this.chairOf(i, activeSeat(match.match)) : -1;
       table.text = phase === "choosing" ? "Choosing their decks" : waiting ? (match.state.patient ? "Waiting for a player" : "Waiting for an opponent") : `${a.name} ${a.score} : ${b.score} ${b.name}`;
     });

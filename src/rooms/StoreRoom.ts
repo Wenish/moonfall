@@ -8,6 +8,7 @@ import { playerOf } from "../profiles.js";
 import { SIZES, STORE, STORE_PIECES, createHomePlace, doorOf } from "../shared/home.js";
 import type { Spot } from "../shared/lobby.js";
 import { opened } from "../shop.js";
+import { INVITE_PASS } from "../invites.js";
 
 /** The furniture store: one of everything to look at, and the only place that sells it. */
 export class StoreRoom extends FloorRoom<HomeState> {
@@ -28,7 +29,12 @@ export class StoreRoom extends FloorRoom<HomeState> {
     this.open();
   }
 
-  async onJoin(client: Client, options: any) { await this.welcome(client, await playerOf(options?.key), options, arriveAt(doorOf(STORE))); }
+  async onJoin(client: Client, options: any) {
+    const player = options?.pass === INVITE_PASS ? options.player as string : await playerOf(options?.key);
+    await this.welcome(client, player, options, arriveAt(doorOf(STORE)));
+  }
+
+  whereIs() { return { where: "store" as const, home: "", closed: false }; }
 
   /** Its tables are only to look at. */
   protected chairAt(): Spot { return doorOf(STORE); }

@@ -17,6 +17,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes.
 - Bots play Gear with Actions, sacrifices and extra energy badly, so check those cards with real players.
 - If they turn out too strong, first raise the energy cost of Dose of Insanity to 4, Deny to 2 and Deathskull in Space Wood to 7.
+- `npx tsx scripts/regulars.ts <games>` plays every café regular against the plain bot. `nextAction()` without a style is what The Long Night and `balance.ts` use: keep it as it is.
 - Booster odds and grading prices are tight: a test keeps a booster worth less than it costs.
 
 ## The Long Night
@@ -44,6 +45,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Milestone ids are saved in `profile.milestones`: never rename one.
 - `src/challenges.ts` holds asks for a match, `FloorRoom.seatBoth()` reserves both seats in the seating queue. `matchMaker.createRoom()` returns only a listing: `getLocalRoomById()` gives the room itself.
 - Invite codes are in memory in `src/invites.ts`. Their seat in the lobby carries `INVITE_PASS`, as `LobbyRoom` doesn't keep keys, and the friend is told about the host when their page asks for `profile`.
+- Friendships and blocks are the table `Bond`, read and changed only in `src/friends.ts`. Clients get the row's id, never the other player's. Who is where is in memory there too, and so are blocks, for `keepingApart()`: after changing a block call `blocksChanged()` and then `bondChanged()`.
+- The name over a head is `publicName()` in `src/profiles.ts`. Tables on a floor know players by name, so `rename()` waits until they stand.
+- The recap of a finished match is JSON in `CafeState.recap`, so reloads and spectators get it. Regulars' ids are saved in `profile.regulars`.
 
 ## Database
 - Prisma stays on version 7: Neon's adapter and the one for PGlite (Postgres in memory) are made for it. `prisma@latest` is 8, which works differently.
@@ -67,6 +71,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - On rares the set's symbol is printed in white, only as a mask: `emblem()` in `foil.ts` gives it its color. Where it is, for both, is `SIGN` in `setSymbol.ts`.
 - `index.ts` joins the next floor before it leaves the old one. Messages and states of the old one can still come: its handlers check `current()`.
 - Text fields are HTML and always above the canvas. Close what has one before something else opens over it.
+- Forecasts are made from `trueMatch()`: `readMatch(..., waits)` swaps the two of a co-op run. Chain entries come with -1 where the rules have nothing, which `forecast.ts` takes out.
+- `portraits.ts` draws avatars' faces for every screen, one per frame, and only destroys textures nobody shows.
+- Frames stop in a hidden tab, so `alertTurn()` reads the room's state itself.
 - After rendering into a texture with mipmaps, call `source.updateMipmaps()`, or it's blank.
 
 - Inside Discord the page can only reach Discord, which passes `/server` on to the game server and everything else to GitHub Pages. Scripts
@@ -100,6 +107,7 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.
 - `states.mjs <folder> rebuild` tries out and builds a floor and a wall while a guest watches, and fails if the guest sees too much or the coins are wrong. Its clicks are places on a 1280×720 screen, like those of `journey`.
 - `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys.
+- `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - `public/assets/` is close to its limit of 23 MB, which a test checks. Make room before adding something large.
 - "permission denied" on port 5173 on Windows: Hyper-V or Docker reserved it. `npm run dev -- --port 4300` works.

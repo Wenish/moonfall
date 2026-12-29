@@ -1,10 +1,14 @@
 import { CloseCode, Room, type Client, type Delayed } from "colyseus";
 import { CafeState, ChainState, GearState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
 import { nextAction } from "../shared/bot.js";
-import { discordName, loadProfile, updateProfile } from "../profiles.js";
+import { loadProfile, publicName, updateProfile } from "../profiles.js";
+import { askFriend, blocksChanged, bondsOf, bondChanged, keepingApart, onBondChange, related } from "../friends.js";
+import { TABLE_TALK, isTableTalk, type TableTalk } from "../shared/emotes.js";
+import { RecapRecorder, writeRecap } from "../shared/recap.js";
+import { REGULARS, isRegular, pickRegular, type RegularId } from "../shared/regulars.js";
 import { settled, whatFailed } from "../storage.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../shared/cards.js";
-import { MIN_ACTIONS, autoEnergy, buildDeck, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
+import { MIN_ACTIONS, autoEnergy, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
 import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
 import { fillOrders, tally, type Tally } from "../shared/orders.js";
 import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
@@ -15,6 +19,10 @@ import {
 
 /** A showdown never leaves less than this to finish the turn. */
 const MIN_SECONDS_AFTER = 10;
+/** Players say one thing at the table this often. */
+const TALK_MS = 2500;
+/** What a regular answers to what a player says. */
+const ANSWERS: Partial<Record<TableTalk, TableTalk>> = { luck: "luck", nice: "thanks", wow: "thanks", thanks: "nice", gg: "gg", oops: "nice" };
 
 function shuffle<T>(items: T[]): T[] {
   for (let i = items.length - 1; i > 0; i--) {
@@ -69,7 +77,7 @@ function readAction(data: any): Action | null {
 
 /** Copies what everyone may know of a side. */
 function showSide(state: SideState, side: Side) {
-  const { energy, score, goal, lost, spent, tricks, brewed, echo } = side, lists = { planets: side.planets, energies: side.energies, pile: [...side.pile].sort((a, b) => a - b), charms: side.charms, polished: side.polished };
+  const { energy, score, goal, lost, spent, tricks, brewed, echo } = side, lists = { planets: side.planets, energies: side.energies, pile: [...side.pile].sort((a, b) => a - b), charms: side.charms, polished: side.polished, fired: side.fired };
   for (const [key, now] of Object.entries(lists)) {
     const list = state[key as "charms"];
     if (list.join() !== now.join()) { list.clear(); list.push(...now as string[]); }
@@ -121,10 +129,66 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private first = Math.random() < 0.5 ? 0 : 1;
   /** Who the match that's about to start is for, while their decks are read. "" when none is. */
   private starting = "";
+  /** The regular asked for, or "". */
+  private regular: RegularId | "" = "";
+  /** The next one is to be someone else. */
+  private nextRegular = false;
+  private seed = 0;
+  private recap: RecapRecorder | null = null;
+  private talked = new Map<string, number>();
+  /** Things the regular said by itself in this match. */
+  private said = 0;
+  /** Who played the last match, also after one of them left it. */
+  private lastPlayers = ["", ""];
 
   protected matchMessages = {
     /** Sent once the client listens to messages, so it can't miss its first hand. */
-    ready: (client: Client) => { this.sendDeck(client); this.sendHand(client); },
+    ready: (client: Client) => { this.sendDeck(client); this.sendHand(client); if (this.state.phase === "finisher" || this.state.phase === "over") { this.tellFriend(); } },
+    /** While waiting alone: `browse` holds the bot back while they choose, and `id` calls that regular over. */
+    regular: (client: Client, data: any) => {
+      if (this.state.phase !== "waiting" || !this.seats.includes(client.sessionId) || this.starting) { return; }
+      if (isRegular(data?.id)) {
+        this.regular = data.id;
+        this.state.browsing = false;
+        this.state.patient = false;
+        this.callBot();
+      } else if (typeof data?.browse === "boolean") {
+        this.state.browsing = data.browse;
+        if (!data.browse && this.state.seconds < 3) { this.state.seconds = 3; }
+      }
+    },
+    /** After a match against a regular: another one for the next. */
+    nextRegular: (client: Client) => {
+      const seat = this.seats.indexOf(client.sessionId);
+      if (this.state.phase !== "over" || seat === -1 || !this.state.sides[1 - seat].regular || this.state.sides[seat].rematch) { return; }
+      this.nextRegular = true;
+      this.state.sides[seat].rematch = true;
+      this.tryRematch();
+    },
+    /** One of the fixed friendly lines at the table. */
+    talk: (client: Client, data: any) => {
+      const who = this.talkerFor(client), now = Date.now();
+      if (!who || !isTableTalk(data?.line) || !this.match || this.state.lesson || now < (this.talked.get(client.sessionId) ?? 0)) { return; }
+      this.talked.set(client.sessionId, now + TALK_MS);
+      this.say(who.from, data.line, who.player);
+      const bot = this.state.sides.findIndex((side) => side.regular && side.bot), answer = ANSWERS[data.line as TableTalk];
+      if (bot !== -1 && answer && Math.random() < 0.6) { this.regularSays(bot, answer); }
+    },
+    /** Asks the other player of the match that just ended to be friends. */
+    friendAfter: async (client: Client) => {
+      const seat = this.seats.indexOf(client.sessionId);
+      if (this.state.phase !== "over" || seat === -1 || !this.friendly()) { return; }
+      const me = this.players[seat], other = this.lastPlayers[1 - seat];
+      if (!me || !other || me === other || this.lastPlayers[seat] !== me) { return; }
+      try {
+        const reason = await askFriend(me, other);
+        client.send("friendAfter", { relation: await this.relation(me, other), reason: reason ?? "" });
+        if (!reason) {
+          const bond = (await bondsOf(other)).find((one) => one.other === me), name = this.state.sides[seat].name;
+          bondChanged(me, other, bond && { to: other, type: "friendNews", data: bond.kind === "friend" ? { kind: "made", name } : { kind: "ask", id: bond.id, name } });
+        }
+      } catch (e) { console.error("friends:", whatFailed(e)); client.send("friendAfter", { relation: "", reason: "That didn't work. Try again" }); }
+    },
     act: (client: Client, data: unknown) => {
       const action = readAction(data);
       const seat = this.seatFor(client);
@@ -148,7 +212,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     /** Which of their decks to play with, as often as they like until the match starts. */
     pickDeck: (client: Client, data: any) => {
       const seat = this.seats.indexOf(client.sessionId);
-      if (seat !== -1 && Number.isInteger(data?.id) && (this.state.phase === "waiting" || this.state.phase === "choosing")) { this.picked[seat] = data.id; }
+      if (seat !== -1 && Number.isInteger(data?.id) && (this.state.phase === "waiting" || this.state.phase === "choosing" || (this.state.phase === "over" && !this.starting))) { this.picked[seat] = data.id; this.state.sides[seat].rematch = this.state.phase === "over" ? false : this.state.sides[seat].rematch; }
     },
     rematch: (client: Client) => {
       const side = this.state.sides[this.seats.indexOf(client.sessionId)];
@@ -163,6 +227,60 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   protected seatFor(client: Client) { return this.seats.indexOf(client.sessionId); }
   /** In co-op, which of the two crew members (0 or 1) this client is, or undefined outside co-op. */
   protected crewFor(_client: Client): number | undefined { return undefined; }
+  /** Where a player's table talk shows: 0 or 1 for a side, 2 for the partner waiting in The Long Night. */
+  protected talkerFor(client: Client): { from: number; player: string } | null {
+    const seat = this.seats.indexOf(client.sessionId);
+    return seat === -1 ? null : { from: seat, player: this.players[seat] };
+  }
+  /** Whose ears a client's are, to know whom they blocked. */
+  protected listener(client: Client): string { return this.players[this.seats.indexOf(client.sessionId)] ?? ""; }
+
+  private say(from: number, line: TableTalk, player: string) {
+    const regular = this.state.sides[from]?.regular ?? "";
+    const text = (isRegular(regular) && REGULARS[regular].lines[line]) || TABLE_TALK[line];
+    for (const client of this.clients) {
+      if (player && keepingApart(player, this.listener(client))) { continue; }
+      client.send("talk", { from, line, text });
+    }
+  }
+
+  private regularSays(seat: number, line: TableTalk) {
+    const { match } = this, regular = this.state.sides[seat].regular;
+    this.wait(900, () => { if (this.match === match && this.state.sides[seat].regular === regular) { this.say(seat, line, ""); } });
+  }
+
+  /** A regular has a word now and then. */
+  private react(events: GameEvent[]) {
+    const bot = this.state.sides.findIndex((side) => side.regular && side.bot);
+    if (bot === -1 || this.said >= 4) { return; }
+    for (const event of events) {
+      const line: TableTalk | null = event.type === "capture" && event.seat !== bot ? "nice"
+        : event.type === "play" && event.seat !== bot && ["rare", "super"].includes(CARDS[event.card]?.rarity) ? "wow" : null;
+      if (line && Math.random() < 0.35) { this.said++; this.regularSays(bot, line); return; }
+    }
+  }
+
+  /** Whether this is an ordinary match between two people. */
+  private friendly() {
+    const [a, b] = this.lastPlayers;
+    return this.timed && !this.againstBot && !!a && !!b && a !== b;
+  }
+  private async relation(me: string, other: string) {
+    const relation = await related(me, other);
+    return relation === "blockedBy" ? "none" : relation;
+  }
+  /** Tells both players of a finished match whether they can add each other. */
+  private tellFriend() {
+    if (!this.friendly()) { return; }
+    this.lastPlayers.forEach(async (player, seat) => {
+      const id = this.seats[seat], other = this.lastPlayers[1 - seat];
+      if (!id || this.players[seat] !== player) { return; }
+      try {
+        const relation = await this.relation(player, other);
+        if (this.players[seat] === player) { this.clients.getById(id)?.send("friendAfter", { relation, reason: "" }); }
+      } catch (e) { console.error("friends:", whatFailed(e)); }
+    });
+  }
 
   /** Played at a table in someone's room, not in the café. */
   atHome = false;
@@ -173,6 +291,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     // two guests who asked each other, with all tables taken
     if (options?.offFloor === true) { this.setPrivate(true); }
     for (let i = 0; i < 2; i++) { this.state.sides.push(new SideState()); }
+    this.unlisten = onBondChange((a, b) => { if (this.lastPlayers.includes(a) && this.lastPlayers.includes(b) && ["finisher", "over"].includes(this.state.phase)) { this.tellFriend(); } });
     for (let i = 0; i < MOONS; i++) { this.state.moons.push(new MoonState()); }
     this.state.seconds = BOT_WAIT_SECONDS;
     this.clock.setInterval(() => this.everySecond(), 1000);
@@ -181,7 +300,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   async onJoin(client: Client, options: any) {
     if (options?.spectate && this.match) { return; }
     const player = typeof options?.player === "string" ? options.player : "";
-    const own = player ? await discordName(player) : null;
+    const own = player ? await publicName(player) : null;
+    if (player && !this.players.includes(player)) { await blocksChanged(player).catch((e) => console.error("friends:", whatFailed(e))); }
     // someone else can have sat down while that was read
     const seat = this.seats.indexOf("");
     this.seats[seat] = client.sessionId;
@@ -189,6 +309,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     const side = this.state.sides[seat];
     side.name = allowedName(options?.name, own, this.state.sides[1 - seat].name);
     side.bot = false;
+    side.regular = "";
     side.connected = true;
     side.planets.clear();
     side.planets.push(...choosePlanets(options?.planets));
@@ -197,6 +318,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
 
   /** Both players are there: a moment to switch decks, then the match starts. */
   private chooseDecks() {
+    this.state.browsing = false;
     this.state.phase = "choosing";
     this.state.seconds = CHOOSE_SECONDS;
     this.countdown = this.clock.setInterval(() => { if (--this.state.seconds === 0) { this.startMatch(); } }, 1000 * this.pace);
@@ -223,11 +345,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.seats[seat] = "";
     this.players[seat] = "";
     this.picked[seat] = 0;
+    this.talked.delete(client.sessionId);
     if (this.state.phase === "waiting" || this.state.phase === "choosing") {
       this.countdown?.clear();
       if (this.state.phase === "choosing") { this.state.phase = "waiting"; this.state.seconds = BOT_WAIT_SECONDS; }
       this.state.sides[seat].name = "";
       if (this.patientSeat === seat) { this.state.patient = false; }
+      this.state.browsing = false;
+      this.regular = "";
     } else {
       this.seatBot(seat);
       if (this.state.phase === "over") { this.tryRematch(); }
@@ -244,7 +369,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   }
 
   /** What was just earned still gets saved. */
-  async onDispose() { await settled(); }
+  async onDispose() { this.unlisten(); await settled(); }
+  private unlisten = () => {};
 
   /** Where a player sits in this match, or -1. */
   seatOf(player: string) { return this.players.indexOf(player); }
@@ -263,6 +389,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     const side = this.state.sides[seat];
     side.name = BOT_NAME;
     side.bot = true;
+    side.regular = "";
     side.connected = true;
     if (side.planets.length === 0) { side.planets.push(...choosePlanets(null)); }
   }
@@ -276,7 +403,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private everySecond() {
     const { state } = this;
     if (state.phase === "waiting" && this.clients.length === 1) {
-      if (state.patient) { return; }
+      if (state.patient || state.browsing) { return; }
       if (state.seconds > 0) { state.seconds--; }
       if (state.seconds === 0) { this.callBot(); }
     } else if (state.phase === "playing" && this.hasClock()) {
@@ -304,7 +431,11 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.maxClients = 2 + SPECTATORS;
     for (const side of this.state.sides) { side.rematch = false; }
     this.againstBot = this.state.sides.some((side) => side.bot);
+    this.lastPlayers = [...this.players];
+    this.seed = Math.floor(Math.random() * 2 ** 31);
     this.begin(this.deal(profiles));
+    const bot = this.state.sides.findIndex((side) => side.regular && side.bot);
+    if (bot !== -1) { this.regularSays(bot, "luck"); }
   }
 
   /** Puts a match on the table, and starts its first turn. */
@@ -312,6 +443,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.actions = [0, 0];
     this.tallies = [{}, {}];
     this.state.plays.clear();
+    this.state.recap = "";
+    this.recap = new RecapRecorder(match);
+    this.said = 0;
     this.match = match;
     for (const client of this.clients) { this.sendDeck(client); }
     this.beginTurn();
@@ -327,10 +461,17 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.seats.forEach((_, seat) => { [this.decks[seat], this.energies[seat], this.looks[seat]] = this.personalDecks(seat, profiles[seat]); });
     this.state.sides.forEach((side, seat) => {
       if (side.bot) {
-        // a new player's starter deck meets another one, a real collection meets the best cards
+        // a new player's starter deck meets a gentle regular, a real collection meets a stronger one
         const strong = this.decks[1 - seat].filter((id) => ["rare", "super"].includes(CARDS[id].rarity)).length > 2;
-        const planets = choosePlanets([...side.planets]);
-        this.decks[seat] = strong ? buildDeck(planets, Math.random) : starterDeck(planets);
+        const beaten = profiles[1 - seat]?.regulars ?? [];
+        const before = isRegular(side.regular) ? side.regular : "";
+        const id = this.nextRegular ? pickRegular(strong || REGULARS[before || "pip"].level !== "easy", beaten, Math.random, before)
+          : this.regular || before || pickRegular(strong, beaten, Math.random);
+        this.regular = "";
+        this.nextRegular = false;
+        side.regular = id;
+        side.name = REGULARS[id].name;
+        this.decks[seat] = [...REGULARS[id].deck];
         this.energies[seat] = autoEnergy(this.decks[seat], {});
       }
     });
@@ -343,7 +484,10 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   protected isMissed() { return false; }
 
   /** What a bot does next, or null to end its turn. */
-  protected think(seat: number): Action | null { return nextAction(this.match, seat); }
+  protected think(seat: number): Action | null {
+    const { regular } = this.state.sides[seat];
+    return isRegular(regular) && this.againstBot ? nextAction(this.match, seat, REGULARS[regular].style, this.seed) : nextAction(this.match, seat);
+  }
 
   /** The deck a player picked or played last, its energy deck and how its cards look, or borrowed ones when they have none. */
   private personalDecks(seat: number, profile: Profile | null): [deck: string[], energy: string[], looks: Record<string, string[]>] {
@@ -371,9 +515,11 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       // a rematch can change these before it's saved
       const won = this.match.winner === seat, { againstBot } = this, id = this.seats[seat];
       const done: Tally = { ...this.tallies[seat], matches: 1, win: won ? 1 : 0 };
+      const regular = won && againstBot ? this.state.sides[1 - seat].regular : "";
       this.save((async () => {
         const { reward, orders } = await updateProfile(player, (profile) => {
           finishStep(profile, "match");
+          if (isRegular(regular) && !profile.regulars.includes(regular)) { profile.regulars.push(regular); }
           return { reward: payMatch(profile, won, againstBot, today), orders: fillOrders(profile, today, done) };
         });
         const profile = await loadProfile(player);
@@ -402,6 +548,10 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private end(events: GameEvent[]) {
     this.state.phase = "finisher";
     this.publish(events);
+    if (this.recap && !this.state.lesson) { this.state.recap = writeRecap(this.recap.result(this.match)); }
+    const bot = this.state.sides.findIndex((side) => side.regular && side.bot);
+    if (bot !== -1) { this.regularSays(bot, "gg"); }
+    this.tellFriend();
     this.pay();
     this.wait(FINISHER_SECONDS * 1000, () => this.afterMatch());
   }
@@ -508,6 +658,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     const { match, state } = this;
     this.log(events);
     tally(this.tallies, events);
+    this.recap?.observe(match, events);
+    if (state.phase !== "finisher") { this.react(events); }
     state.round = match.round;
     state.turn = match.turn;
     state.first = match.first;
@@ -541,8 +693,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     Object.assign(state.showdown, showdown);
     // Tricks and Actions are only ever added to and taken from the end
     while (state.showdown.chain.length > chain.length) { state.showdown.chain.pop(); }
-    for (const { id, seat, card, monster = -1, moon = -1, source, gear = -1, look = "", crew = -1 } of chain.slice(state.showdown.chain.length)) {
-      state.showdown.chain.push(new ChainState({ id, seat, card, monster, moon, source, gear, look, crew }));
+    for (const { id, seat, card, monster = -1, moon = -1, source, gear = -1, look = "", crew = -1, twice = false } of chain.slice(state.showdown.chain.length)) {
+      state.showdown.chain.push(new ChainState({ id, seat, card, monster, moon, source, gear, look, crew, twice }));
     }
     if (events.length > 0) { this.broadcast("events", events); }
     for (const client of this.clients) { this.sendHand(client); }

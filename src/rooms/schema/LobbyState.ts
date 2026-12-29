@@ -84,6 +84,8 @@ export const TableState = schema({
   status: t.string<TableStatus>().default("free"),
   /** A bot sits on the chair no guest is on. */
   bot: t.boolean().default(false),
+  /** Which café regular that bot is, or "". */
+  regular: t.string().default(""),
   /** What to write above it: who waits, or the score. */
   text: t.string().default(""),
   /** The chair whose move it is, or -1. */

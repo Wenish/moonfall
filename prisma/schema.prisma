@@ -127,3 +127,19 @@ model NightScore {
   @@index([day, score])
   @@map("night_scores")
 }
+
+/// Friends, requests to be friends and blocks between two players. Read and changed only through `src/friends.ts`.
+model Bond {
+  /// What clients name it by: random, never a player id.
+  id   String   @id
+  /// Who asked or blocked.
+  from String
+  to   String
+  /// "ask", "friend" or "block".
+  kind String
+  at   DateTime @default(now())
+
+  @@unique([from, to])
+  @@index([to])
+  @@map("bonds")
+}

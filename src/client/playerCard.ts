@@ -1,14 +1,11 @@
-import { Vector3, View3D } from "@pixi/3d";
-import { Container, Graphics, Rectangle, RenderTexture, Sprite, Texture, type Application } from "pixi.js";
+import { Container, Graphics, Rectangle } from "pixi.js";
 import { CARDS, PLANETS } from "../shared/cards.js";
 import { readLook as readCardLook, TOP_GRADE } from "../shared/grading.js";
-import { readLook as readAvatarLook } from "../shared/look.js";
+import type { BondRelation } from "../shared/friends.js";
+import type { Portraits } from "./portraits.js";
 import { LEVELS } from "../shared/night.js";
 import { PLANET_GROUPS, type PlanetGroup, type PlayerCard } from "../shared/playerCard.js";
-import { applyPose, createPose, poseAt } from "./avatarMotion.js";
-import { createAvatar, restOf, type Avatar } from "./avatars.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
-import { light, WARDROBE_LIGHT } from "./lights.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { audio } from "./sound.js";
 import { mixColor as mix } from "./style.js";
@@ -17,8 +14,7 @@ import { CASE_EDGE } from "./wear.js";
 import { Button, type Tooltip } from "./widgets.js";
 
 const WIDTH = 320, BASE_HEIGHT = 198, FOOT = 42;
-const PORTRAIT_PX = 128, PORTRAIT_R = 22, PORTRAIT_X = 38, PORTRAIT_Y = 36;
-const MAX_PORTRAITS = 24, STUDIO_FOV = 24;
+const PORTRAIT_R = 22, PORTRAIT_X = 38, PORTRAIT_Y = 36;
 const MINI_SCALE = 0.24, BIG_SCALE = 0.76;
 const SHOWCASE_X = 224, SHOWCASE_Y = 72, SHOWCASE_W = 82, SHOWCASE_H = 114;
 const BAR_X = 14, BAR_Y = 92, BAR_W = 200, BAR_H = 10;
@@ -89,81 +85,22 @@ function drawCoffeeIcon(g: Graphics, x: number, y: number, color: number) {
     .stroke({ width: 1.3, color: COLORS.lampLight, cap: "round" });
 }
 
-/** Off-screen 3D bust portraits cached by packed look string; renders one per frame so clicks never hitch. */
-function createPortraitCache(app: Application) {
-  const cache = new Map<string, RenderTexture>();
-  const pending = new Map<string, { avatar: Avatar; loaded: boolean }>();
-  const pose = createPose();
-  let studio: { view: View3D; holder: Container; eye: Vector3 } | null = null;
-
-  function ensureStudio() {
-    if (studio) { return studio; }
-    const view = new View3D({ autoResize: false, width: PORTRAIT_PX, height: PORTRAIT_PX, eventMode: "none", ...WARDROBE_LIGHT.view });
-    const holder = new Container();
-    light(view.root, WARDROBE_LIGHT);
-    view.camera.fov = STUDIO_FOV;
-    holder.addChild(view);
-    studio = { view, holder, eye: new Vector3() };
-    return studio;
-  }
-
-  return {
-    get(packed: string): Texture | null {
-      const hit = cache.get(packed);
-      if (hit) {
-        // refresh LRU order
-        cache.delete(packed);
-        cache.set(packed, hit);
-        return hit;
-      }
-      if (!pending.has(packed)) {
-        const avatar = createAvatar(readAvatarLook(packed));
-        const entry = { avatar, loaded: false };
-        avatar.ready.then(() => { entry.loaded = true; }).catch(() => { pending.delete(packed); avatar.destroy(); });
-        pending.set(packed, entry);
-      }
-      return null;
-    },
-    /** Shoots at most one loaded portrait per frame. Returns the packed look that just finished, if any. */
-    update(): string | null {
-      for (const [packed, entry] of pending) {
-        if (!entry.loaded) { continue; }
-        pending.delete(packed);
-        const { avatar } = entry;
-        const { view, holder, eye } = ensureStudio();
-        const tall = Math.max(0.72, (avatar.tall - 0.34) * 1.06);
-        const y = 0.36 + tall / 2;
-        const back = tall / (2 * Math.tan((STUDIO_FOV * Math.PI) / 360)), pitch = 0.12;
-        view.camera.position.set(0, y + Math.sin(pitch) * back, Math.cos(pitch) * back);
-        view.camera.lookAt(eye.set(0, y, 0));
-        view.root.addChild(avatar.node);
-        avatar.node.rotation.y = -0.26;
-        applyPose(poseAt({ time: 0.4, seed: 0, gait: 0, stride: 0, sit: 0, calm: true }, pose), avatar.skeleton, restOf(avatar.feminine));
-        const texture = RenderTexture.create({ width: PORTRAIT_PX, height: PORTRAIT_PX, resolution: 1, antialias: true });
-        app.renderer.render({ container: holder, target: texture, clearColor: [0, 0, 0, 0] });
-        avatar.destroy();
-        cache.set(packed, texture);
-        if (cache.size > MAX_PORTRAITS) {
-          const oldest = cache.keys().next().value;
-          if (oldest !== undefined) { cache.get(oldest)?.destroy(true); cache.delete(oldest); }
-        }
-        return packed;
-      }
-      return null;
-    },
-  };
-}
-
 export interface PlayerCardActions {
   close(): void;
   visit(homeId: string): void;
   milestones(): void;
   invite(): void;
   play(guest: string): void;
+  name(): void;
+  /** What that guest is to you, and whether you muted them. */
+  bond(guest: string): { relation: BondRelation | ""; muted: boolean };
+  friend(guest: string): void;
+  mute(guest: string): void;
+  block(guest: string): void;
 }
 
 /** Compact player card shown at the top-left when clicking any guest or yourself on a walkable floor. */
-export function createPlayerCard(app: Application, art: CardArt, tooltip: Tooltip, actions: PlayerCardActions) {
+export function createPlayerCard(portraits: Portraits, art: CardArt, tooltip: Tooltip, actions: PlayerCardActions) {
   const root = new Container({ visible: false });
   const cardBox = new Container({ eventMode: "static" });
   cardBox.on("pointerdown", (e) => e.stopPropagation());
@@ -171,11 +108,7 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
   const accent = new Graphics();
 
   // Header: portrait + name + cozy title + close button
-  const portraitBg = new Graphics();
-  const portraitSprite = new Sprite({ anchor: 0.5, x: PORTRAIT_X, y: PORTRAIT_Y, width: PORTRAIT_R * 2, height: PORTRAIT_R * 2, visible: false });
-  const portraitMask = new Graphics().circle(PORTRAIT_X, PORTRAIT_Y, PORTRAIT_R - 1).fill(0xffffff);
-  portraitSprite.mask = portraitMask;
-  const portraitRing = new Graphics();
+  const portrait = new Container({ x: PORTRAIT_X, y: PORTRAIT_Y });
 
   const nameText = label("", 18, { fontWeight: "900", fill: COLORS.text });
   nameText.anchor.set(0, 0.5);
@@ -259,6 +192,27 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
   milestonesButton.position.set(14, 196);
   const inviteButton = new Button("Invite a friend", HALF, 34, "quiet", leaving(() => actions.invite()));
   inviteButton.position.set(22 + HALF, 196);
+  const THIRD = (WIDTH - 44) / 3;
+  const nameButton = new Button("Change name", WIDTH - 28, 34, "quiet", leaving(() => actions.name()));
+  const keep = (then: (guest: string) => void) => () => { if (current) { then(current.guest); redraw(); } };
+  let sure = false;
+  const friendButton = new Button("Add friend", THIRD + 20, 34, "quiet", keep((guest) => actions.friend(guest)));
+  const muteButton = new Button("Mute", THIRD - 10, 34, "quiet", keep((guest) => actions.mute(guest)));
+  const blockButton = new Button("Block", THIRD - 10, 34, "quiet", () => {
+    if (!current) { return; }
+    if (actions.bond(current.guest).relation !== "blocked" && !sure) { sure = true; blockButton.set("Sure?"); return; }
+    sure = false;
+    actions.block(current.guest);
+    redraw();
+  });
+  tooltip.attach(muteButton, () => ({ title: "Mute", text: "Hides their chat and emotes until you reload the page." }));
+  tooltip.attach(blockButton, () => ({ title: "Block", text: "No more chat, trades, matches or friend requests between you. You can undo it in your friends list." }));
+  const social = new Container({ y: 196 + FOOT });
+  nameButton.x = 14;
+  friendButton.x = 14;
+  muteButton.x = 14 + THIRD + 28;
+  blockButton.x = WIDTH - 14 - (THIRD - 10);
+  social.addChild(nameButton, friendButton, muteButton, blockButton);
   const earned = new Container({ hitArea: new Rectangle(-44, -9, 44, 18) }), earnedText = label("", 12, { fontWeight: "800", fill: COLORS.teal }), earnedStar = new Graphics();
   earned.addChild(earnedStar, earnedText);
   earnedText.anchor.set(1, 0.5);
@@ -275,12 +229,11 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
   bigPreview.addChild(bigCard, bigNoteBg, bigNote);
 
   cardBox.addChild(
-    back, accent, portraitBg, portraitMask, portraitSprite, portraitRing, nameText, titleText, close,
-    collectionZone, nightZone, matchPill.zone, tradePill.zone, coffeePill.zone, showcaseZone, visitButton, playButton, milestonesButton, inviteButton, earned,
+    back, accent, portrait, nameText, titleText, close,
+    collectionZone, nightZone, matchPill.zone, tradePill.zone, coffeePill.zone, showcaseZone, visitButton, playButton, milestonesButton, inviteButton, social, earned,
   );
   root.addChild(cardBox, bigPreview);
 
-  const portraits = createPortraitCache(app);
   let current: PlayerCard | null = null;
   let isSelf = false;
   let hereHomeId = "";
@@ -346,17 +299,19 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
     }
   });
 
+  let shownLook = "";
   function refreshPortrait() {
-    if (!current) { return; }
-    const tex = portraits.get(current.look);
-    portraitSprite.visible = tex !== null;
-    if (tex) { portraitSprite.texture = tex; }
+    const key = `${current.look}/${isSelf}`;
+    if (key === shownLook) { return; }
+    shownLook = key;
+    for (const child of portrait.removeChildren()) { child.destroy({ children: true }); }
+    portrait.addChild(portraits.view(current.look, PORTRAIT_R, isSelf ? COLORS.teal : COLORS.line));
   }
 
   function redraw() {
     if (!current) { return; }
     const canVisit = Boolean(current.openHome && !(hereHomeId && hereHomeId === current.openHome.id));
-    cardHeight = BASE_HEIGHT + (canVisit ? 2 : 1) * FOOT;
+    cardHeight = BASE_HEIGHT + (canVisit ? 3 : 2) * FOOT;
 
     // Outer card chrome + top accent strip
     back.clear();
@@ -366,10 +321,6 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
       .roundRect(18, 1.5, WIDTH - 36, 2.5, 2)
       .fill({ color: isSelf ? COLORS.teal : COLORS.lamp, alpha: 0.85 });
 
-    // Portrait frame + moon crest placeholder
-    portraitBg.clear().circle(PORTRAIT_X, PORTRAIT_Y, PORTRAIT_R).fill(COLORS.inset);
-    drawMoon(portraitBg, PORTRAIT_X, PORTRAIT_Y, 10, COLORS.line);
-    portraitRing.clear().circle(PORTRAIT_X, PORTRAIT_Y, PORTRAIT_R).stroke({ width: 2, color: isSelf ? COLORS.teal : COLORS.line });
     refreshPortrait();
 
     // Name & automatic cozy title
@@ -481,7 +432,17 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
     playButton.visible = !isSelf;
     milestonesButton.visible = inviteButton.visible = isSelf;
     // Visit room button
-    visitButton.y = 196 + FOOT;
+    nameButton.visible = isSelf;
+    friendButton.visible = muteButton.visible = blockButton.visible = !isSelf;
+    if (!isSelf) {
+      const { relation, muted } = actions.bond(current.guest);
+      blockButton.set(relation === "blocked" ? "Unblock" : sure ? "Sure?" : "Block");
+      muteButton.set(muted ? "Unmute" : "Mute", relation !== "blocked");
+      const friends: Record<string, [string, boolean]> = { "": ["Add friend", true], friend: ["Friends", false], outgoing: ["Asked", false], incoming: ["Say yes", true], blocked: ["Blocked", false] };
+      friendButton.set(...friends[relation]);
+      playButton.set("Play together", relation !== "blocked");
+    }
+    visitButton.y = 196 + FOOT * 2;
     visitButton.visible = canVisit;
     if (canVisit && current.openHome) {
       const verb = isSelf ? "Go to" : "Visit";
@@ -521,7 +482,7 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
       cardBox.scale.set(zoom);
       cardBox.position.set((width - WIDTH * zoom) / 2, 84 + 58 * Math.min(touchZoom(width, height, scale), (width - 16) / 476));
     } else {
-      const zoom = shape === "flat" ? Math.min(touchZoom(width, height, scale), Math.max(0.8, (height - 230) / cardHeight)) : 1;
+      const zoom = shape === "flat" ? Math.min(touchZoom(width, height, scale), Math.max(0.8, (height - 200) / cardHeight)) : 1;
       cardBox.scale.set(zoom);
       cardBox.position.set(20, 80);
     }
@@ -529,6 +490,7 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
   }
 
   function show(card: PlayerCard, options: { self: boolean; homeId?: string }) {
+    if (current?.guest !== card.guest) { sure = false; }
     current = card;
     isSelf = options.self;
     hereHomeId = options.homeId ?? "";
@@ -565,9 +527,7 @@ export function createPlayerCard(app: Application, art: CardArt, tooltip: Toolti
       root.visible = current !== null && !suppressed;
       if (root.visible) { position(); }
     },
-    tick() {
-      const finished = portraits.update();
-      if (finished && current && current.look === finished) { refreshPortrait(); }
-    },
+    /** What you are to each other changed. */
+    refresh() { if (current) { redraw(); } },
   };
 }

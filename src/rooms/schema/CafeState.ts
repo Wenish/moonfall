@@ -57,6 +57,7 @@ export const ChainState = schema({
   look: t.string().default(""),
   /** Co-op crew member (0 or 1) for seat 0, or -1 outside co-op. */
   crew: t.int8().default(-1),
+  twice: t.boolean().default(false),
 }, "ChainState");
 export type ChainState = SchemaType<typeof ChainState>;
 
@@ -94,6 +95,8 @@ export type ShowdownState = SchemaType<typeof ShowdownState>;
 export const SideState = schema({
   name: t.string().default(""),
   bot: t.boolean().default(false),
+  /** Which café regular plays here, or "". See `regulars.ts`. */
+  regular: t.string().default(""),
   connected: t.boolean().default(true),
   rematch: t.boolean().default(false),
   planets: t.array("string"),
@@ -108,6 +111,7 @@ export const SideState = schema({
   goal: t.uint8().default(WIN_SCORE),
   charms: t.array("string"),
   polished: t.array("string"),
+  fired: t.array("string"),
   lost: t.string().default(""),
   /** The last Trick played, how many there were this turn, and what waits for the next one: see `Side` in the rules. */
   spent: t.string().default(""),
@@ -152,5 +156,9 @@ export const CafeState = schema({
   night: t.boolean().default(false),
   /** Whoever waits here wants a player: no bot sits down. */
   patient: t.boolean().default(false),
+  /** Whoever waits here is choosing a regular, so no bot sits down meanwhile. */
+  browsing: t.boolean().default(false),
+  /** How the match went, once it's over: see `readRecap`. */
+  recap: t.string().default(""),
 }, "CafeState");
 export type CafeState = SchemaType<typeof CafeState>;
