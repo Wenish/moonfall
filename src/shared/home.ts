@@ -211,18 +211,25 @@ class Queue {
   }
 }
 
-/** Walking around in a room with these pieces. Make a new one when a piece comes, goes or moves. */
-export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
+/** Whether guests walk over or through a piece: a rug, or a gate that's open. */
+export const passable = ({ kind, on }: Where & { on?: boolean }) => !!(FURNITURE[kind].flat || (FURNITURE[kind].gate && on));
+
+/** Walking around in a room with these pieces. Make a new one when a piece comes, goes or moves, or a gate opens or closes. */
+export function createHomePlace(layout: Layout, pieces: (Where & { on?: boolean })[]): HomePlace {
   const width = widthOf(layout), depth = layout.map.length;
   const free = Array.from({ length: width * depth }, (_, i) => {
     const tile = tileAt(layout, i % width, Math.floor(i / width));
     return tile === "." || tile === "D";
   });
+  const shut = new Set<number>();
   for (const piece of pieces) {
-    if (FURNITURE[piece.kind].flat) { continue; }
+    if (passable(piece)) { continue; }
     const [across, deep] = sizeOf(piece);
     for (let x = Math.max(0, piece.x); x < Math.min(width, piece.x + across); x++) {
-      for (let z = Math.max(0, piece.z); z < Math.min(depth, piece.z + deep); z++) { free[z * width + x] = false; }
+      for (let z = Math.max(0, piece.z); z < Math.min(depth, piece.z + deep); z++) {
+        if (FURNITURE[piece.kind].gate && free[z * width + x]) { shut.add(z * width + x); }
+        free[z * width + x] = false;
+      }
     }
   }
   const isFree = (x: number, z: number) => x >= 0 && z >= 0 && x < width && z < depth && free[z * width + x];
@@ -246,7 +253,7 @@ export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
   }
 
   /** How to get from a tile to all others: how far each is, and the one before it on the way. */
-  function ways(from: number) {
+  function ways(from: number, can: (x: number, z: number) => boolean = isFree) {
     const far = Array<number>(free.length).fill(Infinity), before = Array<number>(free.length).fill(-1), waiting = new Queue();
     far[from] = 0;
     waiting.push(from, 0);
@@ -257,7 +264,7 @@ export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
       for (let dx = -1; dx <= 1; dx++) {
         for (let dz = -1; dz <= 1; dz++) {
           // never across the corner of a piece
-          if ((!dx && !dz) || !isFree(x + dx, z + dz) || (dx && dz && !(isFree(x + dx, z) && isFree(x, z + dz)))) { continue; }
+          if ((!dx && !dz) || !can(x + dx, z + dz) || (dx && dz && !(can(x + dx, z) && can(x, z + dz)))) { continue; }
           const next = (z + dz) * width + x + dx, long = far[here] + (dx && dz ? DIAGONAL : 1);
           if (long < far[next] - 1e-9) { far[next] = long; before[next] = here; waiting.push(next, long); }
         }
@@ -265,7 +272,8 @@ export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
     }
     return { far, before };
   }
-  const fromDoor = ways(under(doorOf(layout))).far;
+  // behind a closed gate nobody is walled in for good
+  const fromDoor = ways(under(doorOf(layout)), shut.size ? (x, z) => isFree(x, z) || (x >= 0 && x < width && shut.has(z * width + x)) : isFree).far;
 
   function straight(a: Spot, b: Spot): boolean {
     const steps = Math.ceil(distance(a, b) / 0.08);
@@ -304,7 +312,7 @@ export function createHomePlace(layout: Layout, pieces: Where[]): HomePlace {
       const { far } = ways(under(from));
       let best = -1;
       free.forEach((ok, tile) => {
-        if (!ok || far[tile] === Infinity || awayFrom(layout, piece, middle(tile)) > TILE * 0.6) { return; }
+        if (!ok || far[tile] === Infinity || awayFrom(layout, piece, middle(tile)) > TILE * 0.6 || (FURNITURE[piece.kind].gate && awayFrom(layout, piece, middle(tile)) === 0)) { return; }
         if (best === -1 || far[tile] < far[best]) { best = tile; }
       });
       return best === -1 ? this.clear(middleOf(layout, piece)) : middle(best);

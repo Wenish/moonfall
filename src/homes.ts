@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { finishStep, type Profile } from "./shared/collection.js";
-import { FURNITURE, MAX_OF_A_KIND, addFurniture, isFurniture, takeFurniture } from "./shared/furniture.js";
+import { FURNITURE, MAX_OF_A_KIND, addFurniture, isFurniture, switches, takeFurniture } from "./shared/furniture.js";
 import { ACCESS, LAYOUTS, MAX_HOMES, buildPrice, cleanHomeName, homePrice, isFloor, isKind, isLayout, isWall, readWhere, whyNotPlace, type Access, type Piece } from "./shared/home.js";
 import { db, type Db, type Saving } from "./storage.js";
 
@@ -133,9 +133,10 @@ export const packPiece = (saving: Saving, player: string, profile: Profile, id: 
   addFurniture(profile.furniture, mine.kind);
 });
 
+/** Switches a lamp on or off, or opens or closes a gate. */
 export const switchLamp = (saving: Saving, player: string, id: string, piece: unknown) => furnish(saving, player, id, (home) => {
   const mine = home.pieces.find((other) => other.id === piece);
-  if (!mine || !FURNITURE[mine.kind].lamp) { return "It isn't there anymore"; }
+  if (!mine || !switches(mine.kind)) { return "It isn't there anymore"; }
   mine.on = !mine.on;
 });
 

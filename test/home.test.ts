@@ -1,8 +1,8 @@
 import assert from "assert";
 
-import { FURNITURE, GROUPS, ROLES, SETS, TILE, addFurniture, kindsOf, takeFurniture, wrapOf, type Inventory } from "../src/shared/furniture.js";
+import { FURNITURE, GROUPS, ROLES, SETS, TILE, addFurniture, dividersOf, kindsOf, takeFurniture, wrapOf, type Inventory } from "../src/shared/furniture.js";
 import {
-  KINDS, LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, buildPrice, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
+  KINDS, LAYOUTS, MAX_TABLES, PIECE_REACH, SIZES, STORE, STORE_PIECES, awayFrom, buildPrice, chairOn, cleanHomeName, createHomePlace, doorOf, homePrice, inRoom, middleOf, passable, pieceOn, readWhere, seatOn, sizeOf, tileUnder, whyNotPlace, type Layout, type Piece,
 } from "../src/shared/home.js";
 import { distance, type Spot, type Walker } from "../src/shared/lobby.js";
 
@@ -41,10 +41,10 @@ describe("rooms", () => {
 });
 
 describe("furniture", () => {
-  it("has 147 pieces that cost something, with seats that are on them", () => {
+  it("has 163 pieces that cost something, with seats that are on them", () => {
     const all = GROUPS.flatMap(([, pieces]) => pieces);
-    assert.strictEqual(all.length, 147);
-    assert.strictEqual(Object.keys(FURNITURE).length, 147);
+    assert.strictEqual(all.length, 163);
+    assert.strictEqual(Object.keys(FURNITURE).length, 163);
     for (const { id, set, price, size: [across, deep], seats = [], flat, table } of all) {
       assert.ok(price >= 20 && price <= (set === "legends" ? 800 : 400), id);
       assert.ok(!flat || (!seats.length && !table), id);
@@ -54,10 +54,11 @@ describe("furniture", () => {
 
   it("comes in sets, and each themed one furnishes a bedroom, a living room and a kitchen", () => {
     assert.strictEqual(SETS.length, 8);
-    assert.strictEqual(kindsOf("cafe").length, 24);
-    assert.strictEqual(kindsOf("legends").length, 15);
+    assert.strictEqual(kindsOf("cafe").length, 26);
+    assert.strictEqual(kindsOf("legends").length, 17);
+    for (const { id } of SETS) { assert.deepStrictEqual(dividersOf(id), [`${id}-divider`, `${id}-gate`]); }
     for (const { id } of SETS.slice(2)) {
-      assert.deepStrictEqual(kindsOf(id), Object.keys(ROLES).map((role) => `${id}-${role}`));
+      assert.deepStrictEqual(kindsOf(id), [...Object.keys(ROLES), "divider", "gate"].map((role) => `${id}-${role}`));
       for (const room of ["Bedroom", "Living room", "Kitchen"]) { assert.ok(kindsOf(id).filter((kind) => FURNITURE[kind].room === room).length >= 5, `${id} ${room}`); }
     }
   });
@@ -137,7 +138,7 @@ describe("furniture", () => {
 
 /** Walks from one spot to another, checking every step, and returns where it ends. */
 function walk(layout: Layout, pieces: Piece[], from: Spot, goal: Spot, place = createHomePlace(layout, pieces)): Spot {
-  const solid = pieces.filter(({ kind }) => !FURNITURE[kind].flat);
+  const solid = pieces.filter((each) => !passable(each));
   const w: Walker = { ...from, dx: 0, dz: 0, goal: { ...goal } };
   for (let i = 0; i < 1200 && w.goal; i++) {
     place.step(w, 0.05);
@@ -187,5 +188,16 @@ describe("walking in a room", () => {
     assert.ok(distance(near, spot) > 0.1 && distance(near, spot) < TILE * 1.2);
     assert.deepStrictEqual(createHomePlace(studio, []).settle(spot), spot);
     assert.deepStrictEqual(createHomePlace(studio, [...wall, piece("chair", 7, 3)]).settle(inRoom(studio, 4.5, 5.5)), doorOf(studio));
+  });
+
+  it("goes through an open gate, stops at a closed one, and leaves who is behind it there", () => {
+    const dividers = [0, 1, 2, 4, 5, 6, 7].map((x) => piece("pop-divider", x, 3)), gate = piece("pop-gate", 3, 3), shut = [...dividers, { ...gate, on: false }];
+    const from = inRoom(studio, 3.5, 1.5), behind = inRoom(studio, 3.5, 5.5);
+    assert.ok(distance(walk(studio, [...dividers, gate], from, behind), behind) < 0.01);
+    assert.strictEqual(tileUnder(studio, walk(studio, shut, from, behind))[1], 2);
+    const place = createHomePlace(studio, shut);
+    assert.deepStrictEqual(place.settle(behind), behind);
+    assert.ok(awayFrom(studio, gate, place.settle(middleOf(studio, gate))) > 0.1, "steps out of a gate that closes");
+    assert.ok(awayFrom(studio, gate, createHomePlace(studio, [...dividers, gate]).beside(gate, from)) > 0, "stands beside an open gate");
   });
 });

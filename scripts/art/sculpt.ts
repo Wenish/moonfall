@@ -405,18 +405,29 @@ function pack(models: Record<string, Sculpture>): Buffer {
 // `npm run art:models -- check pop` only measures the furniture whose id starts with "pop", and writes nothing
 if (process.argv[2] === "check") {
   const { FURNITURE, TILE } = await import("../../src/shared/furniture.js"), { LAMP_LIGHTS } = await import("../../src/client/homeParts.js");
-  const wanted = Object.values(FURNITURE).filter(({ id, set, table }) => !table && (!process.argv[3] || set === process.argv[3] || id.startsWith(process.argv[3])));
+  const wanted = Object.values(FURNITURE).filter(({ id, set, table, divider, gate }) => !table && (!process.argv[3] || set === process.argv[3] || id.startsWith(process.argv[3]) || (process.argv[3] === "dividers" && (divider || gate))));
   let wrong = 0;
-  for (const { id, size: [across, deep], seats = [], flat, lamp } of wanted) {
+  // as pack() stores them, which can push a point just over an edge
+  const stored = (name: string) => {
+    const raw = sculpt(name, HOME_PROPS[name], 36, 0).positions, size = raw.reduce((most, x) => Math.max(most, Math.abs(x)), 0), kept = Number(size.toFixed(4));
+    return raw.map((x) => Math.fround((Math.round(clamp(x / size, -1, 1) * 32767) / 32767) * kept));
+  };
+  for (const { id, size: [across, deep], seats = [], flat, lamp, divider, gate } of wanted) {
     const parts = HOME_PROPS[`home-${id}`], say = (what: string) => { wrong++; console.log(`${id}: ${what}`); };
     if (!parts) { say("no model"); continue; }
-    const raw = sculpt(`home-${id}`, parts, 36, 0).positions, size = raw.reduce((most, x) => Math.max(most, Math.abs(x)), 0), kept = Number(size.toFixed(4));
-    // as pack() stores them, which can push a point just over an edge
-    const positions = raw.map((x) => Math.fround((Math.round(clamp(x / size, -1, 1) * 32767) / 32767) * kept)), room = flat ? 0.001 : -0.03, found = new Set<string>();
+    const positions = stored(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate ? 0.001 : room, found = new Set<string>();
     if (positions.length / 3 > 1300) { say(`${positions.length / 3} points`); }
+    if (gate) {
+      if (!HOME_PROPS[`home-${id}-leaf`]) { say("no leaf"); } else {
+        const leaf = stored(`home-${id}-leaf`);
+        if (leaf.length / 3 > 1300) { say(`leaf has ${leaf.length / 3} points`); }
+        for (let i = 0; i < leaf.length; i += 3) { if (leaf[i] < -0.05 || leaf[i] > 0.341 || Math.abs(leaf[i + 2]) > 0.08 || leaf[i + 1] <= -0.02) { say(`leaf sticks out at ${leaf.slice(i, i + 3).map((v) => v.toFixed(2)).join(", ")}`); break; } }
+      }
+    }
     for (let i = 0; i < positions.length; i += 3) {
       const [x, y, z] = positions.slice(i, i + 3), at = `${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)}`;
-      if (Math.abs(x) > (across * TILE) / 2 + room || Math.abs(z) > (deep * TILE) / 2 + room) { if (!found.has("out")) { found.add("out"); say(`sticks out at ${at}`); } }
+      if (gate && Math.abs(x) < 0.28 && y > 0.03 && y < 1.2 && !found.has("way")) { found.add("way"); say(`blocks the way through at ${at}`); }
+      if (Math.abs(x) > (across * TILE) / 2 + side || Math.abs(z) > (deep * TILE) / 2 + room) { if (!found.has("out")) { found.add("out"); say(`sticks out at ${at}`); } }
       if (y <= -0.02 || (flat && y >= 0.0201)) { if (!found.has("y")) { found.add("y"); say(`under the floor or too high at ${at}`); } }
       for (const seat of seats) { if (Math.abs(x - seat.x) <= 0.17 && Math.abs(z - seat.z) <= 0.17 && y >= seat.height + 0.03 && y <= seat.height + 0.9 && !found.has("seat")) { found.add("seat"); say(`in the way of a seat at ${at}`); } }
     }
@@ -428,8 +439,9 @@ if (process.argv[2] === "check") {
 
 // `npm run art:models -- only pop out.bin` bakes just that set into a file of its own, to look at it
 if (process.argv[2] === "only") {
-  const { kindsOf } = await import("../../src/shared/furniture.js");
-  const some = Object.fromEntries(kindsOf(process.argv[3]).filter((kind) => HOME_PROPS[`home-${kind}`]).map((kind) => [`home-${kind}`, sculpt(`home-${kind}`, HOME_PROPS[`home-${kind}`], 36, 0)]));
+  const { SETS, dividersOf, kindsOf } = await import("../../src/shared/furniture.js");
+  const kinds = process.argv[3] === "dividers" ? SETS.flatMap(({ id }) => dividersOf(id)) : kindsOf(process.argv[3]);
+  const some = Object.fromEntries(kinds.flatMap((kind) => [`home-${kind}`, `home-${kind}-leaf`]).filter((name) => HOME_PROPS[name]).map((name) => [name, sculpt(name, HOME_PROPS[name], 36, 0)]));
   writeFileSync(process.argv[4], pack(some));
   process.exit(0);
 }

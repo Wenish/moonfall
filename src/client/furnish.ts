@@ -1,6 +1,6 @@
 import { Container, Graphics, Point, Rectangle } from "pixi.js";
 import type { OwnProfile } from "../shared/collection.js";
-import { FURNITURE } from "../shared/furniture.js";
+import { FURNITURE, switches } from "../shared/furniture.js";
 import { HOME_NAME_LENGTH, SIZES, sizeOf, whyNotPlace, type Access, type Piece } from "../shared/home.js";
 import { createDialog } from "./dialog.js";
 import { countTag, createFurnitureTile, type FurniturePictures, type FurnitureTile } from "./furnitureTiles.js";
@@ -159,10 +159,11 @@ export function createFurnish(grid: HomeFloor["grid"], pictures: FurniturePictur
   }
   function redraw() {
     const piece = held ?? selectedPiece(), standing = !!piece?.id;
-    const buttons: [Button, boolean][] = [[put, !!held], [turn, !!piece], [pack, standing], [lamp, !held && !!piece && !!FURNITURE[piece.kind].lamp], [stop, !!held]];
+    const buttons: [Button, boolean][] = [[put, !!held], [turn, !!piece], [pack, standing], [lamp, !held && !!piece && switches(piece.kind)], [stop, !!held]];
     turn.set(touch ? "Turn" : "Turn (R)");
     pack.set(touch ? "Pack up" : "Pack up (X)");
-    lamp.set((selectedPiece()?.on ?? true) ? "Switch off" : "Switch on");
+    const on = selectedPiece()?.on ?? true;
+    lamp.set(piece && FURNITURE[piece.kind].gate ? (on ? "Close gate" : "Open gate") : on ? "Switch off" : "Switch on");
     put.set("Put it here", !!held && problem(held) === null);
     let x = 0;
     for (const [button, on] of buttons) { button.visible = on; if (on) { button.x = x; x += button.width + 8; } }

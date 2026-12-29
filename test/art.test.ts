@@ -32,14 +32,20 @@ describe("art", () => {
   it("has a light model for every piece of furniture that stays on its tiles, with its seats free", () => {
     // the game table is the café's
     const pieces = Object.values(FURNITURE).filter(({ table }) => !table);
-    assert.deepStrictEqual(Object.keys(HOME_PROPS).sort(), [...pieces.map(({ id }) => `home-${id}`), "home-lift", "home-counter"].sort());
+    assert.deepStrictEqual(Object.keys(HOME_PROPS).sort(), [...pieces.map(({ id }) => `home-${id}`), ...pieces.filter(({ gate }) => gate).map(({ id }) => `home-${id}-leaf`), "home-lift", "home-counter"].sort());
     for (const id of ["home-lift", "home-counter"]) { assert.ok(models.get(id).positions.length / 3 <= 2000, id); }
-    for (const { id, size: [across, deep], seats = [], flat } of pieces) {
-      const { positions } = models.get(`home-${id}`), room = flat ? 0.001 : -0.03;
+    for (const { id, size: [across, deep], seats = [], flat, divider, gate } of pieces) {
+      const { positions } = models.get(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate ? 0.001 : room;
       assert.ok(positions.length / 3 <= 1300, `${id} has ${positions.length / 3} points`);
+      if (gate) {
+        const leaf = models.get(`home-${id}-leaf`).positions;
+        assert.ok(leaf.length / 3 <= 1300, `${id}'s leaf has ${leaf.length / 3} points`);
+        for (let i = 0; i < leaf.length; i += 3) { assert.ok(leaf[i] >= -0.05 && leaf[i] <= 0.341 && Math.abs(leaf[i + 2]) <= 0.08 && leaf[i + 1] > -0.02, `${id}'s leaf sticks out`); }
+      }
       for (let i = 0; i < positions.length; i += 3) {
         const [x, y, z] = positions.slice(i, i + 3);
-        assert.ok(Math.abs(x) <= (across * TILE) / 2 + room && Math.abs(z) <= (deep * TILE) / 2 + room, `${id} sticks out at ${x}, ${y}, ${z}`);
+        assert.ok(!gate || Math.abs(x) >= 0.28 || y <= 0.03 || y >= 1.2, `${id} blocks the way through at ${x}, ${y}, ${z}`);
+        assert.ok(Math.abs(x) <= (across * TILE) / 2 + side && Math.abs(z) <= (deep * TILE) / 2 + room, `${id} sticks out at ${x}, ${y}, ${z}`);
         assert.ok(y > -0.02 && (!flat || y < 0.0201), `${id} is under the floor or too high at ${x}, ${y}, ${z}`);
         for (const seat of seats) { assert.ok(Math.abs(x - seat.x) > 0.17 || Math.abs(z - seat.z) > 0.17 || y < seat.height + 0.03 || y > seat.height + 0.9, `${id} is in the way of who sits on it at ${x}, ${y}, ${z}`); }
       }

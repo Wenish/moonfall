@@ -1443,7 +1443,7 @@ async function main() {
       : near?.kind === "table" ? (sitter ? [`Play ${sitter}`, `${sitter} is waiting for an opponent`] : ["Sit here", "Sit down and someone can join you, or a bot"])
       : near?.kind === "seat" ? ["Sit down", kind.name]
       : near?.kind === "up" ? ["Get up", "Or just walk off"]
-      : near?.kind === "lamp" ? [piece.on ? "Switch off" : "Switch on", kind.name]
+      : near?.kind === "lamp" ? [kind.gate ? (piece.on ? "Close gate" : "Open gate") : piece.on ? "Switch off" : "Switch on", kind.name]
       : near?.kind === "ware" ? ["Buy this", `${kind.name}, ${kind.price} coins\n${kind.about}`]
       : near?.kind === "counter" ? ["Catalog", "Everything we sell, set by set"]
       : host ? ["Furnish", pieces ? "Your room. Set it up the way you like it" : "Your room is empty. The lift takes you to the furniture store"]

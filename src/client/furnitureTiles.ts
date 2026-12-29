@@ -10,13 +10,27 @@ import { tile as surface } from "./widgets.js";
 
 const PIXELS = 224;
 
-/** A piece of furniture as it stands in a room, and what shines on it if it's a lamp, to switch. */
-export function buildPiece(kind: string): { node: Container3D; model: Container3D; lamp: Container3D | null } {
-  const node = new Container3D(), { table } = FURNITURE[kind], model = buildModel(table ? "room-table" : `home-${kind}`), lamp = LAMP_LIGHTS[kind] ? build(LAMP_LIGHTS[kind]) : null;
+/** Where a gate's two leaves hang. */
+const HINGE = 0.34;
+
+/** A piece of furniture as it stands in a room, what shines on it if it's a lamp, and a gate's leaves. */
+export function buildPiece(kind: string): { node: Container3D; model: Container3D; lamp: Container3D | null; swing: ((open: number) => void) | null } {
+  const node = new Container3D(), { table, gate } = FURNITURE[kind], model = buildModel(table ? "room-table" : `home-${kind}`), lamp = LAMP_LIGHTS[kind] ? build(LAMP_LIGHTS[kind]) : null;
   if (table) { model.scale.set(GAME_TABLE_SCALE, GAME_TABLE_SCALE, GAME_TABLE_SCALE); }
   node.addChild(model);
   if (lamp) { node.addChild(lamp); }
-  return { node, model, lamp };
+  let swing: ((open: number) => void) | null = null;
+  if (gate) {
+    const leaves = [-1, 1].map((side) => {
+      const leaf = buildModel(`home-${kind}-leaf`);
+      leaf.position.x = side * HINGE;
+      node.addChild(leaf);
+      return leaf;
+    });
+    swing = (open) => { leaves[0].rotation.y = -open * (Math.PI / 2); leaves[1].rotation.y = Math.PI + open * (Math.PI / 2); };
+    swing(0);
+  }
+  return { node, model, lamp, swing };
 }
 
 /** Pictures of the furniture, taken of the real models the first time each is needed. */

@@ -8,7 +8,8 @@ import { Application, Assets } from "pixi.js";
 import { LAMP_LIGHTS, heightOf } from "../../../src/client/homeParts.js";
 import { CAFE, light } from "../../../src/client/lights.js";
 import { build, buildModel, loadModels, type Part } from "../../../src/client/models.js";
-import { FURNITURE, GAME_TABLE_SCALE, TILE, kindsOf } from "../../../src/shared/furniture.js";
+import { buildPiece } from "../../../src/client/furnitureTiles.js";
+import { FURNITURE, GAME_TABLE_SCALE, SETS, TILE, dividersOf, kindsOf as ofSet } from "../../../src/shared/furniture.js";
 import { PALETTE } from "../../../src/client/style.js";
 
 const app = new Application();
@@ -30,8 +31,11 @@ const guest = (x: number, y: number, z: number): Container3D => {
   model.position.set(x, y - (y ? 0.09 : 0), z);
   return model;
 };
+const kindsOf = (id: string) => (id === "dividers" ? SETS.flatMap((set) => dividersOf(set.id)) : ofSet(id));
 function put(id: string, x: number, z: number, turn: number, on: boolean, seated: boolean) {
-  const piece = new Container3D({ parent: stage }), table = id === "game-table", model = buildModel(table ? "room-table" : `home-${id}`);
+  const piece = new Container3D({ parent: stage }), table = id === "game-table";
+  if (FURNITURE[id]?.gate) { const { node, swing } = buildPiece(id); swing(on ? 1 : 0); piece.addChild(node); piece.position.set(x, 0, z); piece.rotation.y = (turn * Math.PI) / 2; return; }
+  const model = buildModel(table ? "room-table" : `home-${id}`);
   if (table) { model.scale.set(GAME_TABLE_SCALE); }
   piece.addChild(model);
   if (on && LAMP_LIGHTS[id]) { piece.addChild(build(LAMP_LIGHTS[id])); }
@@ -53,6 +57,14 @@ Object.assign(globalThis, {
   /** One set together, in rows. */
   set(id: string, on: boolean) {
     clear();
+    if (id === "dividers") {
+      // each set's divider, closed gate and open gate in a row
+      SETS.forEach((set, i) => {
+        const [divider, gate] = dividersOf(set.id), x = (i % 4 - 1.5) * 3.5, z = i < 4 ? -1.6 : 1.6;
+        put(divider, x - TILE, z, 0, false, false); put(gate, x, z, 0, false, false); put(gate, x + TILE, z, 0, true, false);
+      });
+      return look(0, 0, 0.4, 12.5);
+    }
     const rows: string[][] = [[]];
     let used = 0;
     for (const kind of kindsOf(id).sort((a, b) => heightOf(b) - heightOf(a))) {

@@ -2,7 +2,7 @@
 //   sheet.png    each piece from the front, from its side, from behind, and with guests on it. White lines are its tiles
 //   room.png     all of them on the café's floor, and room-off.png with the lamps switched off
 // With `ids`, as "sofa,lift", only the sheet of these. With "set:pop" that set's sheets and `set.png` of all of it together,
-// baked into a file of its own, so it needn't be in models.bin yet.
+// baked into a file of its own, so it needn't be in models.bin yet. "set:dividers" shows every set's divider and gate.
 import { mkdirSync, rmSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";

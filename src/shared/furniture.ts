@@ -21,6 +21,10 @@ export interface Furniture {
   flat?: boolean;
   /** Its owner can switch it on and off. */
   lamp?: boolean;
+  /** A wall across its tile that joins up with the next one. */
+  divider?: boolean;
+  /** Its owner opens and closes it. Guests walk through while it's open. */
+  gate?: boolean;
   /** Two sit down here to play a match. */
   table?: boolean;
   /** The id of its collection in `SETS`. */
@@ -29,7 +33,7 @@ export interface Furniture {
   room?: RoomUse;
 }
 
-export type Group = "Seats" | "Tables" | "Shelves" | "Kitchen" | "Plants" | "Rugs" | "Lamps" | "Extras";
+export type Group = "Seats" | "Tables" | "Shelves" | "Kitchen" | "Plants" | "Rugs" | "Lamps" | "Dividers" | "Extras";
 
 const row = (count: number, apart: number, z: number, height: number): Seat[] => Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * apart, z, height }));
 
@@ -76,12 +80,16 @@ const CAFE: [Group, Omit<Furniture, "set">[]][] = [
 
 const ALL: [Group, Furniture][] = [...CAFE.flatMap(([group, pieces]) => pieces.map((piece): [Group, Furniture] => [group, { ...piece, set: "cafe" }])), ...NEW_FURNITURE];
 /** In the order they're shown. */
-export const GROUPS: [Group, Furniture[]][] = (["Seats", "Tables", "Shelves", "Kitchen", "Plants", "Rugs", "Lamps", "Extras"] as Group[]).map((group) => [group, ALL.filter(([g]) => g === group).map(([, piece]) => piece)]);
+export const GROUPS: [Group, Furniture[]][] = (["Seats", "Tables", "Shelves", "Kitchen", "Plants", "Rugs", "Lamps", "Dividers", "Extras"] as Group[]).map((group) => [group, ALL.filter(([g]) => g === group).map(([, piece]) => piece)]);
 
 /** By set, in the order of `SETS`. */
 export const FURNITURE: Record<string, Furniture> = Object.fromEntries(SETS.flatMap(({ id }) => ALL.filter(([, piece]) => piece.set === id)).map(([, piece]) => [piece.id, piece]));
 /** The kinds of one set. */
 export const kindsOf = (set: string): string[] => Object.keys(FURNITURE).filter((kind) => FURNITURE[kind].set === set);
+/** The divider and the gate of one set. */
+export const dividersOf = (set: string): string[] => kindsOf(set).filter((kind) => FURNITURE[kind].divider || FURNITURE[kind].gate);
+/** Whether its owner can switch it: a lamp or a gate. */
+export const switches = (kind: string) => !!(FURNITURE[kind].lamp || FURNITURE[kind].gate);
 export const isFurniture = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(FURNITURE, id);
 
 /** What a new piece is wrapped in, from plain to precious: cardboard, a box with a ribbon, dark lacquer, and a vault of stone and light. */

@@ -1,4 +1,4 @@
-import { SETS, type Role } from "./furniture.js";
+import { FURNITURE, SETS, dividersOf, type Role } from "./furniture.js";
 import type { Layout, Piece } from "./home.js";
 
 /**
@@ -64,4 +64,10 @@ const HOME: [Role, number, number, number?][] = [
 export const HOME_AREAS: [from: number, to: number][] = [[0, 5.5], [5.5, 12.5], [12.5, 19]];
 
 const spotsOf = (set: string): Spot[] => (set === "cafe" ? CAFE : set === "legends" ? LEGENDS : HOME.map(([role, x, z, turn]) => [`${set}-${role}`, x, z, turn]));
-export const STORE_PIECES: Piece[] = SHOWROOMS.flatMap((room) => spotsOf(room.set).map(([kind, x, z, turn = 0]) => ({ id: kind, kind, x: room.x + x, z: room.z + z, turn, on: true })));
+/** Where a showroom's divider and gate stand side by side. */
+const WALL_AT: Record<string, [number, number]> = { cafe: [10, 5], legends: [5, 5] };
+export const STORE_PIECES: Piece[] = SHOWROOMS.flatMap((room) => {
+  const [wx, wz] = WALL_AT[room.set] ?? [5, 5];
+  const walls = dividersOf(room.set).map((kind, i): Spot => [kind, wx + i, wz]);
+  return [...spotsOf(room.set), ...walls].map(([kind, x, z, turn = 0]) => ({ id: kind, kind, x: room.x + x, z: room.z + z, turn, on: !FURNITURE[kind].gate }));
+});

@@ -14,6 +14,8 @@ export interface SetModels {
   lights?: Record<string, Part[]>;
   pools?: Record<string, [color: number, wide: number, alpha: number]>;
   rolls?: Record<string, [thick: number, out: number, back: number]>;
+  /** One leaf of each gate, hinged at x = 0 and reaching to x = 0.33. */
+  leaves?: Record<string, Part[]>;
 }
 
 export const FLAT: V3 = [Math.PI / 2, 0, 0];

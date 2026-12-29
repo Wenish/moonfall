@@ -105,6 +105,24 @@ describe("the lift and players' rooms", () => {
     assert.deepStrictEqual([[...room.state.pieces.keys()], (await loadProfile(ben.player)).furniture], [[lamp], { chair: 1 }]);
   });
 
+  it("let the owner close a gate behind a guest, who stays where they are", async () => {
+    const [ana, ben] = [await guest({ furniture: { "cabin-divider": 7, "cabin-gate": 1 } }), await guest()];
+    const room = await ana.make();
+    for (const x of [0, 2, 3, 4, 5, 6, 7]) { await ana.place("cabin-divider", x, 2); }
+    const gate = await ana.place("cabin-gate", 1, 2);
+    await ben.ride(room.home.id);
+    await ben.walk(tile(1, 4));
+    ben.floor.send("switchLamp", { id: gate });
+    await until("ben can't close it", () => ben.denied.length === 1);
+    ana.floor.send("switchLamp", { id: gate });
+    await until("the gate is closed", () => !ben.floor.state.pieces.get(gate).on);
+    assert.ok(distance(room.state.guests.get(ben.id), tile(1, 4)) < 0.05, "ben stays behind it");
+    assert.strictEqual((await loadHome(room.home.id)).pieces.find(({ id }) => id === gate).on, false);
+    ana.floor.send("switchLamp", { id: gate });
+    await until("the gate is open again", () => ben.floor.state.pieces.get(gate).on);
+    await ben.walk(tile(1, 1));
+  });
+
   it("keep a room as it was while nobody is in it, and open it only once", async () => {
     const ana = await guest({ furniture: { sofa: 1 } }), others = await Promise.all([guest(), guest(), guest()]);
     const { home: { id } } = await ana.make("loft", "Attic");

@@ -2,7 +2,7 @@ import { Container3D, FlatMaterial, Material3D, Mesh3D, PlaneGeometry, Vector3, 
 import { Point, type Texture } from "pixi.js";
 import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { GuestState } from "../rooms/schema/LobbyState.js";
-import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
+import { FURNITURE, GAME_TABLE_SCALE, TILE, switches } from "../shared/furniture.js";
 import {
   FLOORS, LAYOUTS, MAX_TABLES, PIECE_REACH, STORE, WALLS, atLift, awayFrom, chairOn, createHomePlace, doorOf, inRoom, middleOf, pieceOn, reachOf, seatOn, sizeOf, tileUnder, type HomePlace, type Layout, type Piece, type RoomPart,
 } from "../shared/home.js";
@@ -68,7 +68,9 @@ export function buildShell(layout: Layout, lit = true): Container3D {
   return shell;
 }
 
-interface Shown { node: Container3D; lamp: Container3D | null; piece: Piece; /** 0 to 1 while it pops in. */ born: number; angle: number; }
+interface Shown { node: Container3D; lamp: Container3D | null; piece: Piece; /** 0 to 1 while it pops in. */ born: number; angle: number; swing: ((open: number) => void) | null; open: number; }
+/** The meshes of a piece that can be clicked. */
+const meshesOf = (node: Container3D, kind: string): unknown[] => (FURNITURE[kind].gate ? node.children.flatMap((part) => part.children) : node.children[0].children);
 
 /** The furniture store and the players' rooms. Draws their state, like `lobby.ts` does for the café. */
 export function createHome(view: View3D) {
@@ -124,20 +126,20 @@ export function createHome(view: View3D) {
   let close = 0, over = 0, facing = 0, entering = true, viewed: RoomPart | null = null;
   const lean = (from: Vector3, x: number, y: number, z: number, k: number) => from.set(from.x + (x - from.x) * k, from.y + (y - from.y) * k, from.z + (z - from.z) * k);
 
-  function modelOf(kind: string): { node: Container3D; lamp: Container3D | null } {
-    const { node, lamp } = buildPiece(kind);
-    if (!lamp) { return { node, lamp }; }
+  function modelOf(kind: string) {
+    const { node, lamp, swing } = buildPiece(kind);
+    if (!lamp) { return { node, lamp, swing }; }
     const [color, wide, alpha] = LAMP_POOLS[kind];
     const pool = new Mesh3D({ geometry: SQUARE, material: halo(color, alpha, 0), parent: lamp });
     pool.rotation.x = -Math.PI / 2;
     pool.position.y = 0.028;
     pool.scale.set(wide, wide, 1);
     for (const mesh of lamp.children as Mesh3D[]) { mesh.castShadow = false; }
-    return { node, lamp };
+    return { node, lamp, swing };
   }
   function drop(id: string) {
-    const { node } = shown.get(id);
-    for (const child of node.children[0].children) { meshes.delete(child); }
+    const { node, piece } = shown.get(id);
+    for (const child of meshesOf(node, piece.kind)) { meshes.delete(child); }
     node.destroy({ children: true });
     shown.delete(id);
   }
@@ -196,17 +198,19 @@ export function createHome(view: View3D) {
     state.pieces.forEach(({ kind, x, z, turn, on, table }, id) => {
       const known = shown.get(id), piece: Piece = { id, kind, x, z, turn, on };
       if (known) { known.piece = piece; return; }
-      const { node, lamp } = modelOf(kind);
+      const { node, lamp, swing } = modelOf(kind);
       // the guests draw tables where one can play
       if (table !== -1) { node.children[0].visible = false; }
       const at = middleOf(layout, piece);
       node.position.set(at.x, 0, at.z);
       node.rotation.y = turn * (Math.PI / 2);
       furniture.addChild(node);
-      for (const child of node.children[0].children) { meshes.set(child, id); }
-      shown.set(id, { node, lamp, piece, born: fresh ? 0 : 1, angle: turn * (Math.PI / 2) });
+      for (const child of meshesOf(node, kind)) { meshes.set(child, id); }
+      const open = on ? 1 : 0;
+      swing?.(open);
+      shown.set(id, { node, lamp, piece, born: fresh ? 0 : 1, angle: turn * (Math.PI / 2), swing, open });
     });
-    const now = pieces().map(({ kind, x, z, turn }) => [kind, x, z, turn].join()).join("|") || "none";
+    const now = pieces().map(({ kind, x, z, turn, on }) => [kind, x, z, turn, FURNITURE[kind].gate && on].join()).join("|") || "none";
     if (now !== standing) { standing = now; place = createHomePlace(layout, pieces()); }
   }
 
@@ -214,11 +218,11 @@ export function createHome(view: View3D) {
   const hasSeat = (id: string, { kind }: Piece) => { const { seats = [] } = FURNITURE[kind]; return seats.length > [...state.guests.values()].filter(({ seat }) => seat === id).length; };
   /** What to do with a piece here, or null. */
   function useOf(id: string, piece: Piece): Target | null {
-    const { table, lamp } = FURNITURE[piece.kind], at = state.pieces.get(id)?.table ?? -1;
+    const { table } = FURNITURE[piece.kind], at = state.pieces.get(id)?.table ?? -1;
     if (isStore()) { return { kind: "ware", piece: id }; }
     if (table) { return at !== -1 && state.tables[at]?.status !== "playing" ? { kind: "table", table: at } : null; }
     if (hasSeat(id, piece)) { return { kind: "seat", piece: id }; }
-    return lamp && self()?.host ? { kind: "lamp", piece: id } : null;
+    return switches(piece.kind) && self()?.host ? { kind: "lamp", piece: id } : null;
   }
   const atCounter = () => isStore() && distance(me, inRoom(STORE, COUNTER.x, COUNTER.front)) < 1.3;
   /** Whether a piece is close enough to use, and in the store on this side of the walls. */
@@ -374,6 +378,10 @@ export function createHome(view: View3D) {
         node.scale.set(size, size, size);
         node.visible = id !== hiddenPiece && (!isStore() || (Math.abs(at.x - focus.x) < 20 && at.z - focus.z > -20 && at.z - focus.z < 9));
         if (lamp) { lamp.visible = piece.on; }
+        if (entry.swing && entry.open !== (piece.on ? 1 : 0)) {
+          entry.open = piece.on ? Math.min(1, entry.open + dt * 3) : Math.max(0, entry.open - dt * 3);
+          entry.swing(entry.open * entry.open * (3 - 2 * entry.open));
+        }
       }
       people.hideTable(hiddenPiece ? state?.pieces.get(hiddenPiece)?.table ?? -1 : -1);
       if (ghost) {

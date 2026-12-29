@@ -187,6 +187,22 @@ const LEGENDS: Furniture[] = [
   legend("fan", "Breeze fan", "A cool wind from the outer moons.", 250, [1, 1], { lamp: true }),
 ];
 
+/** A divider and a gate for every set. */
+const WALLS: Record<string, { price: number; divider: [string, string]; gate: [string, string] }> = {
+  cafe: { price: 30, divider: ["Café railing", "Keeps the queue in line."], gate: ["Café gate", "Open for guests, closed after hours."] },
+  legends: { price: 250, divider: ["Velvet rope", "Only for the very important."], gate: ["Royal gate", "Golden doors for a grand entrance."] },
+  pop: { price: 30, divider: ["Bubble divider", "Round windows in bright plastic."], gate: ["Pop gate", "Swings open with a smile."] },
+  loft: { price: 30, divider: ["Glass partition", "Splits the room and keeps the view."], gate: ["Steel gate", "Pipes on sturdy hinges."] },
+  cabin: { price: 30, divider: ["Log fence", "A fence from the woods of Mosshara."], gate: ["Garden gate", "Leads into the mossy garden."] },
+  frost: { price: 30, divider: ["Ice screen", "A pane of frost that never melts."], gate: ["Crystal gate", "Two doors of pale ice."] },
+  manor: { price: 40, divider: ["Manor balustrade", "Polished wood and brass."], gate: ["Manor gate", "The butler opens it for you."] },
+  castle: { price: 40, divider: ["Castle wall", "Stone that has stood for ages."], gate: ["Castle gate", "Iron doors under a pointed arch."] },
+};
+const walls = Object.entries(WALLS).flatMap(([set, { price, divider, gate }]): [Group, Furniture][] => [
+  ["Dividers", { id: `${set}-divider`, name: divider[0], about: divider[1], price, size: [1, 1], divider: true, set }],
+  ["Dividers", { id: `${set}-gate`, name: gate[0], about: gate[1], price: set === "legends" ? 350 : price * 2, size: [1, 1], gate: true, set }],
+]);
+
 /** The new pieces, each with the group it belongs to. */
 export const NEW_FURNITURE: [Group, Furniture][] = [
   ...LEGENDS.map((piece): [Group, Furniture] => [piece.lamp ? "Lamps" : piece.seats ? "Seats" : "Extras", piece]),
@@ -194,4 +210,5 @@ export const NEW_FURNITURE: [Group, Furniture][] = [
     const { group, price, ...shape } = ROLES[role], [name, about] = words[role];
     return [group, { id: `${set}-${role}`, name, about, price: Math.round((price * scale) / 10) * 10, ...shape, set }];
   })),
+  ...walls,
 ];
