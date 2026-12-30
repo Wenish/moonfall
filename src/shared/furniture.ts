@@ -25,8 +25,8 @@ export interface Furniture {
   divider?: boolean;
   /** One of the store's own low walls, which is a divider too. */
   barrier?: boolean;
-  /** Its owner opens and closes it. Guests walk through while it's open. A laser gate is closed while its lasers shine. */
-  gate?: true | "laser";
+  /** Its owner opens and closes it. Guests walk through while it's open. A laser gate is closed while its lasers shine. A flap is a barrier's gate. */
+  gate?: true | "laser" | "flap";
   /** Two sit down here to play a match. */
   table?: boolean;
   /** The id of its collection in `SETS`. */

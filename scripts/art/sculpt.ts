@@ -415,7 +415,7 @@ if (process.argv[2] === "check") {
   for (const { id, size: [across, deep], seats = [], flat, lamp, divider, gate } of wanted) {
     const parts = HOME_PROPS[`home-${id}`], say = (what: string) => { wrong++; console.log(`${id}: ${what}`); };
     if (!parts) { say("no model"); continue; }
-    const positions = stored(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate === true ? 0.001 : room, found = new Set<string>();
+    const positions = stored(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate === true || gate === "flap" ? 0.001 : room, found = new Set<string>();
     if (positions.length / 3 > 1300) { say(`${positions.length / 3} points`); }
     if (gate === true) {
       if (!HOME_PROPS[`home-${id}-leaf`]) { say("no leaf"); } else {

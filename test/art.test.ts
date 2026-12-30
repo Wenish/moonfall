@@ -35,7 +35,7 @@ describe("art", () => {
     assert.deepStrictEqual(Object.keys(HOME_PROPS).sort(), [...pieces.map(({ id }) => `home-${id}`), ...pieces.filter(({ gate }) => gate === true).map(({ id }) => `home-${id}-leaf`), "home-lift", "home-counter"].sort());
     for (const id of ["home-lift", "home-counter"]) { assert.ok(models.get(id).positions.length / 3 <= 2000, id); }
     for (const { id, size: [across, deep], seats = [], flat, divider, gate } of pieces) {
-      const { positions } = models.get(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate === true ? 0.001 : room;
+      const { positions } = models.get(`home-${id}`), room = flat ? 0.001 : -0.03, side = divider || gate === true || gate === "flap" ? 0.001 : room;
       assert.ok(positions.length / 3 <= 1300, `${id} has ${positions.length / 3} points`);
       if (gate === true) {
         const leaf = models.get(`home-${id}-leaf`).positions;

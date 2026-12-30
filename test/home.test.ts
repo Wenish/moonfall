@@ -42,10 +42,10 @@ describe("rooms", () => {
 });
 
 describe("furniture", () => {
-  it("has 172 pieces that cost something, with seats that are on them", () => {
+  it("has 181 pieces that cost something, with seats that are on them", () => {
     const all = GROUPS.flatMap(([, pieces]) => pieces);
-    assert.strictEqual(all.length, 172);
-    assert.strictEqual(Object.keys(FURNITURE).length, 172);
+    assert.strictEqual(all.length, 181);
+    assert.strictEqual(Object.keys(FURNITURE).length, 181);
     for (const { id, set, price, size: [across, deep], seats = [], flat, table } of all) {
       assert.ok(price >= 20 && price <= (set === "legends" ? 800 : 400), id);
       assert.ok(!flat || (!seats.length && !table), id);
@@ -55,11 +55,11 @@ describe("furniture", () => {
 
   it("comes in sets, and each themed one furnishes a bedroom, a living room and a kitchen", () => {
     assert.strictEqual(SETS.length, 8);
-    assert.strictEqual(kindsOf("cafe").length, 28);
-    assert.strictEqual(kindsOf("legends").length, 18);
+    assert.strictEqual(kindsOf("cafe").length, 30);
+    assert.strictEqual(kindsOf("legends").length, 19);
     for (const { id } of SETS) { assert.deepStrictEqual(dividersOf(id), [`${id}-divider`, `${id}-gate`]); }
     for (const { id } of SETS.slice(2)) {
-      assert.deepStrictEqual(kindsOf(id), [...Object.keys(ROLES), "divider", "gate", "barrier"].map((role) => `${id}-${role}`));
+      assert.deepStrictEqual(kindsOf(id), [...Object.keys(ROLES), "divider", "gate", "barrier", "barrier-gate"].map((role) => `${id}-${role}`));
       for (const room of ["Bedroom", "Living room", "Kitchen"]) { assert.ok(kindsOf(id).filter((kind) => FURNITURE[kind].room === room).length >= 5, `${id} ${room}`); }
     }
   });
@@ -217,6 +217,13 @@ describe("walking in a room", () => {
     assert.deepStrictEqual(place.settle(behind), behind);
     assert.ok(awayFrom(studio, gate, place.settle(middleOf(studio, gate))) > 0.1, "steps out of a gate that closes");
     assert.ok(awayFrom(studio, gate, createHomePlace(studio, [...dividers, gate]).beside(gate, from)) > 0, "stands beside an open gate");
+  });
+
+  it("goes through a barrier gate only while it's open", () => {
+    const barriers = [0, 1, 2, 4, 5, 6, 7].map((x) => piece("pop-barrier", x, 3)), gate = piece("pop-barrier-gate", 3, 3);
+    const from = inRoom(studio, 3.5, 1.5), behind = inRoom(studio, 3.5, 5.5);
+    assert.ok(distance(walk(studio, [...barriers, gate], from, behind), behind) < 0.01);
+    assert.strictEqual(tileUnder(studio, walk(studio, [...barriers, { ...gate, on: false }], from, behind))[1], 2);
   });
 
   it("goes through the laser gate only while its lasers are off", () => {

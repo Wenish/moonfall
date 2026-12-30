@@ -1,6 +1,7 @@
 import { Container3D, Vector3, View3D } from "@pixi/3d";
 import { Container, Graphics, RenderTexture, Sprite, Texture, type Application, type Point } from "pixi.js";
 import { FURNITURE, GAME_TABLE_SCALE, TILE } from "../shared/furniture.js";
+import { FLAP_HINGE, flapParts } from "./furniture/barriers.js";
 import { HOME_PROPS, LAMP_LIGHTS, heightOf } from "./homeParts.js";
 import { light, SHOWCASE } from "./lights.js";
 import { build, buildModel } from "./models.js";
@@ -30,6 +31,14 @@ export function buildPiece(kind: string): { node: Container3D; model: Container3
       return leaf;
     });
     swing = (open) => { leaves[0].rotation.y = -open * (Math.PI / 2); leaves[1].rotation.y = Math.PI + open * (Math.PI / 2); };
+    swing(0);
+  } else if (gate === "flap") {
+    const parts = flapParts(kind), top = build(parts.top), panel = build(parts.panel);
+    top.position.set(-FLAP_HINGE, 0.59, 0);
+    // flush with the front of the barrier, so its line of light goes on
+    panel.position.set(-FLAP_HINGE, 0, 0.15);
+    node.addChild(top, panel);
+    swing = (open) => { top.rotation.z = open * (Math.PI * 0.38); panel.rotation.y = -open * (Math.PI / 2); };
     swing(0);
   }
   return { node, model, lamp, swing };

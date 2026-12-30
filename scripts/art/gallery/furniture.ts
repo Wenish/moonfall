@@ -34,7 +34,7 @@ const guest = (x: number, y: number, z: number): Container3D => {
 const kindsOf = (id: string) => (id === "dividers" ? SETS.flatMap((set) => dividersOf(set.id)) : ofSet(id));
 function put(id: string, x: number, z: number, turn: number, on: boolean, seated: boolean) {
   const piece = new Container3D({ parent: stage }), table = id === "game-table";
-  if (FURNITURE[id]?.gate === true) { const { node, swing } = buildPiece(id); swing(on ? 1 : 0); piece.addChild(node); piece.position.set(x, 0, z); piece.rotation.y = (turn * Math.PI) / 2; return; }
+  if (FURNITURE[id]?.gate === true || FURNITURE[id]?.gate === "flap") { const { node, swing } = buildPiece(id); swing(on ? 1 : 0); piece.addChild(node); piece.position.set(x, 0, z); piece.rotation.y = (turn * Math.PI) / 2; return; }
   const model = FURNITURE[id]?.barrier ? buildPiece(id).node : buildModel(table ? "room-table" : `home-${id}`);
   if (table) { model.scale.set(GAME_TABLE_SCALE); }
   piece.addChild(model);

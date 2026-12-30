@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2026-12-30 barrier-gates: A gate with a top that flips up for every barrier
 - [done] 2026-12-30 store-loop: The store's way ends at the counter, its planet is behind it, and its barriers are sold
 - [done] 2026-12-30 laser-gate: The laser gate opens and closes
 - [done] 2026-12-29 gates: A room divider and a gate that opens for every furniture set

@@ -84,9 +84,13 @@ export const HOME_AREAS: [from: number, to: number][] = [[0, 5.5], [5.5, 12.5], 
 const spotsOf = (set: string): Spot[] => (set === "cafe" ? CAFE : set === "legends" ? LEGENDS : HOME.map(([role, x, z, turn]) => [`${set}-${role}`, x, z, turn]));
 /** Where a showroom's divider and gate stand side by side. */
 const WALL_AT: Record<string, [number, number]> = { cafe: [10, 5], legends: [5, 5] };
+/** Where a showroom's barrier gate stands. */
+const FLAP_AT: Record<string, [number, number]> = { cafe: [12, 3], legends: [8, 5] };
 export const STORE_PIECES: Piece[] = SHOWROOMS.flatMap((room) => {
   const [wx, wz] = WALL_AT[room.set] ?? [5, 5];
-  const kinds = [...dividersOf(room.set), `${room.set}-barrier`, ...(room.set === "cafe" ? ["store-barrier"] : [])];
-  const walls = kinds.map((kind, i): Spot => [kind, wx + i, wz]);
-  return [...spotsOf(room.set), ...walls].map(([kind, x, z, turn = 0]) => ({ id: kind, kind, x: room.x + x, z: room.z + z, turn, on: FURNITURE[kind].gate !== true }));
+  const walls = [...dividersOf(room.set), `${room.set}-barrier`].map((kind, i): Spot => [kind, wx + i, wz]);
+  const [gx, gz] = FLAP_AT[room.set] ?? [8, 5];
+  walls.push([`${room.set}-barrier-gate`, gx, gz]);
+  if (room.set === "cafe") { walls.push(["store-barrier", 13, 5], ["store-barrier-gate", 16, 5]); }
+  return [...spotsOf(room.set), ...walls].map(([kind, x, z, turn = 0]) => ({ id: kind, kind, x: room.x + x, z: room.z + z, turn, on: FURNITURE[kind].gate !== true && FURNITURE[kind].gate !== "flap" }));
 });

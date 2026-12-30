@@ -25,6 +25,29 @@ export function barrierParts(kind: string, x: number, z: number, long: number, c
   ];
 }
 
+const KINDS = [...SETS.map(({ id }) => `${id}-barrier`), "store-barrier"];
+/** Where a barrier gate's posts end and its top and panel are hinged. */
+export const FLAP_HINGE = 0.3;
+const POST = TILE / 2 - FLAP_HINGE, SPAN = FLAP_HINGE * 2 - 0.01;
+
+/** A barrier gate's top, hinged at x = 0 and y = 0, and the panel under it, hinged at x = 0 and z = 0. */
+export function flapParts(gate: string): { top: Part[]; panel: Part[] } {
+  const { wall, light } = BARRIER_LOOKS[gate.replace(/-gate$/, "")];
+  return {
+    top: [
+      ["box", BARRIER_DARK, [SPAN / 2, 0.04, 0], [SPAN, 0.08, 0.48]], ["box", 0xc08a4a, [0.01, 0.04, 0], [0.04, 0.1, 0.3], undefined, undefined, "metal"],
+      ...[1, -1].map((s): Part => ["box", light, [SPAN / 2, 0.04, s * 0.245], [SPAN, 0.025, 0.015], undefined, 1.3]),
+    ],
+    panel: [
+      ["box", wall, [SPAN / 2, 0.3, 0], [SPAN, 0.58, 0.1]],
+      ...[1, -1].flatMap((s): Part[] => [["box", light, [SPAN / 2, 0.54, s * 0.06], [SPAN, 0.03, 0.03], undefined, 1.3], ["box", BARRIER_DARK, [SPAN / 2, 0.07, s * 0.06], [SPAN, 0.12, 0.04]]]),
+    ],
+  };
+}
+
 export const BARRIERS: SetModels = {
-  models: Object.fromEntries([...SETS.map(({ id }) => `${id}-barrier`), "store-barrier"].map((kind) => [kind, barrierParts(kind, 0, 0, TILE, 0, [1, -1])])),
+  models: Object.fromEntries(KINDS.flatMap((kind) => [
+    [kind, barrierParts(kind, 0, 0, TILE, 0, [1, -1])],
+    [`${kind}-gate`, [-1, 1].flatMap((s) => barrierParts(kind, s * (FLAP_HINGE + POST / 2), 0, POST, 0, [1, -1]))],
+  ])),
 };
