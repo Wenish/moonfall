@@ -51,22 +51,6 @@ describe("health", () => {
     });
   });
 
-  it("says which commit runs without asking the database", async () => {
-    const before = process.env.RAILWAY_GIT_COMMIT_SHA;
-    let asked = 0;
-    try {
-      await ask(async () => { asked++; }, async (get) => {
-        delete process.env.RAILWAY_GIT_COMMIT_SHA;
-        assert.deepStrictEqual(await get("/health/version"), { code: 200, body: { commit: "" } });
-        process.env.RAILWAY_GIT_COMMIT_SHA = "abc123";
-        assert.deepStrictEqual(await get("/health/version"), { code: 200, body: { commit: "abc123" } });
-      });
-    } finally {
-      if (before === undefined) { delete process.env.RAILWAY_GIT_COMMIT_SHA; } else { process.env.RAILWAY_GIT_COMMIT_SHA = before; }
-    }
-    assert.strictEqual(asked, 0);
-  });
-
   it("starts by itself once the database is back", async () => {
     let tries = 0;
     await keepTrying(async () => { if (++tries < 3) { throw new Error("away"); } }, 1);

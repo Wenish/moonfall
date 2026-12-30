@@ -2,10 +2,15 @@ import assert from "assert";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { deploys, serverChanges } from "../scripts/deploy/serverMatches.js";
+import railway from "../.railway/railway.js";
 
 /** Railway deploys only when a file in `watchPatterns` changed: what isn't in there never gets to the players. */
 describe("railway", () => {
+  const [server] = (railway as any)({}).resources;
+  const patterns: string[] = server.build.watchPatterns;
+  /** `*` is anything in one folder, `**` anything below it. */
+  const rules = patterns.map((p) => new RegExp("^" + p.replace(/[.+()[\]{}^$|?\\]/g, "\\$&").replace(/\*+/g, (stars) => stars === "*" ? "[^/]*" : ".*") + "$"));
+  const deploys = (file: string) => rules.some((rule) => rule.test("/" + file));
 
   /** Every file of ours that the server imports, from its first one on. */
   function serverFiles() {
@@ -35,11 +40,7 @@ describe("railway", () => {
 
   it("doesn't deploy, and end the matches, for the client, art, texts and tests", () => {
     const others = [...readdirSync("src/client").map((name) => `src/client/${name}`), "public/assets/x.glb", "index.html", "README.md", "GAME.md",
-      ".env.client", ".github/workflows/ci.yml", ".github/workflows/release.yml", "scripts/deploy/serverMatches.ts", "test/rules.test.ts", "scripts/balance.ts"];
+      ".env.client", ".github/workflows/ci.yml", "test/rules.test.ts", "scripts/balance.ts"];
     assert.deepStrictEqual(others.filter(deploys), []);
-  });
-
-  it("only counts what the server needs when comparing the live server with a commit", () => {
-    assert.deepStrictEqual(serverChanges(["src/client/friends.ts", "src/friends.ts", "README.md", "src/shared/friends.ts"]), ["src/friends.ts", "src/shared/friends.ts"]);
   });
 });
