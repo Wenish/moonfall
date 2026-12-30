@@ -603,8 +603,7 @@ const NEEDS: Record<string, (match: Match, seat: number, target: Monster, moon?:
   "vitrix-prints": (match, seat) => allOf(match, seat).some((m) => hasAction(match, m)) ? null : "None of your monsters has an Action",
   "mosshara-feast": (match, seat) => allOf(match, seat).some((m) => hasAction(match, m)) ? null : "None of your monsters has an Action",
   "nocthra-seance": (match, seat) => match.sides[seat].lost ? null : "You haven't lost a monster yet",
-  "nocthra-bargain": someFoe,
-  "nocthra-eclipse": (match) => [0, 1].some((s) => allOf(match, s).length > 1) ? null : "Nobody has more than one monster",
+  "nocthra-eclipse": (match, seat) => allOf(match, other(seat)).length > 1 ? null : "They need more than one monster",
   "nocthra-echo": (match, seat) => match.sides[seat].lost ? null : "You haven't lost a monster yet",
   "cindra-fan": (match, seat, target) => fighting(match, target) ?? (match.turn === seat ? null : "You aren't attacking"),
   "cindra-spit": inShowdown,
@@ -892,10 +891,10 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     for (const m of enemies) { weaken(m, 1); }
     return enemies.length > 0;
   },
-  "nocthra-angler": (match, self, events) => {
-    const target = byPower(match, allOf(match, self.owner).filter((m) => m !== self)).at(-1);
+  "nocthra-angler": (match, self) => {
+    const target = byPower(match, foes(match, self.owner)).at(-1);
     if (!target) { return false; }
-    destroy(match, target, events);
+    weaken(target, 2);
     return true;
   },
   "nocthra-raccoon": (match, self) => { match.sides[self.owner].energy += 2; return true; },
@@ -1108,7 +1107,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     weaken(target, 3);
     return true;
   },
-  "nocthra-kabuto": (_match, self) => { weaken(self, 1); return true; },
+  "nocthra-kabuto": (_match, self) => { boost(self, 1); return true; },
   "nocthra-shogun": (match, self) => {
     const enemies = allOf(match, other(self.owner));
     for (const m of enemies) { weaken(m, 2); }
@@ -1241,7 +1240,7 @@ const DOCK_GEAR_EFFECTS: Record<string, (match: Match, seat: number, events: Gam
     armor(m, 1);
     return true;
   },
-  "nocthra-chime": (match, seat) => onOne(byPower(match, foes(match, seat))[0], (m) => weaken(m, 1)),
+  "nocthra-chime": (match, seat) => onOne(byPower(match, foes(match, seat))[0], (m) => weaken(m, 2)),
 };
 
 /** Fires triggered effects on standalone Dock Gears standing in `seat`'s dock. Unattached Equipment is inactive. */
@@ -1394,7 +1393,10 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     match.sides[seat].energy += flip(match.sides[seat], 2);
   },
   "cafe-lotus": (match, seat) => { flip(match.sides[seat], 2); }, // its energy comes next turn
-  "nocthra-t2": (_match, _seat, target) => pin(target),
+  "nocthra-t2": (match, seat, target) => {
+    pin(target);
+    draw(match, seat);
+  },
   "cafe-t1": (match, seat) => { look(match, seat, LOOK_CARDS); },
   "nocthra-t3": (match, seat, _target, moon) => { match.moons[moon].shadow |= 1 << seat; },
 
@@ -1422,12 +1424,12 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
   },
   "nocthra-roast": (match, seat, target, _moon, events) => {
     destroy(match, target, events);
-    draw(match, seat);
-    draw(match, seat);
+    for (let i = 0; i < 3; i++) { draw(match, seat); }
   },
-  "nocthra-dim": (_match, _seat, target) => weaken(target, 2),
+  "nocthra-dim": (_match, _seat, target) => weaken(target, 3),
   "nocthra-echo": (match, seat) => {
     returnLost(match, match.sides[seat]);
+    draw(match, seat);
   },
   "nocthra-invite": (match, seat, target) => take(match, target, seat),
 
@@ -1462,10 +1464,9 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     asCrew(match, other(seat), crew, () => { match.sides[other(seat)].spent = ""; });
     match.sides[seat].hand.push({ id: match.nextId++, card, look });
   },
-  "nocthra-bargain": (match, seat, target, _moon, events) => {
-    const power = powerOf(match, target);
-    destroy(match, target, events);
-    hit(byPower(match, foes(match, seat))[0], power, events);
+  "nocthra-bargain": (match, seat, target) => {
+    weaken(target, 2);
+    onOne(byPower(match, allOf(match, seat)).at(-1), (m) => boost(m, 2));
   },
   "cindra-double": (match, _seat, target) => {
     surge(target, 2);
@@ -1490,10 +1491,11 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     const power = powerOf(match, target);
     destroy(match, target, events);
     match.sides[seat].energy += power;
+    draw(match, seat);
+    draw(match, seat);
   },
-  "nocthra-eclipse": (match, _seat, _target, _moon, events) => {
-    const doomed = [0, 1].flatMap((s) => byPower(match, allOf(match, s)).slice(1));
-    for (const m of doomed) { destroy(match, m, events); }
+  "nocthra-eclipse": (match, seat, _target, _moon, events) => {
+    for (const m of byPower(match, allOf(match, other(seat))).slice(1)) { destroy(match, m, events); }
   },
 
   "cindra-sauce": (match, seat, target, _moon, events) => hit(target, encore(match, seat) ? 4 : 2, events),
@@ -1556,22 +1558,27 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     returnSpent(match, match.sides[seat]);
     match.sides[seat].spent = "nocthra-leftovers";
   },
-  "nocthra-borrow": (_match, _seat, target) => {
+  "nocthra-borrow": (match, seat, target) => {
     surge(target, 3);
-    weaken(target, 2);
+    if (encore(match, seat)) { draw(match, seat); }
   },
   "nocthra-fright": (match, seat, target) => weaken(target, encore(match, seat) ? 3 : 1),
-  "nocthra-loan": (match, seat) => { match.sides[seat].energy += 4; },
-  "nocthra-goat": (match, seat, target, _moon, events) => {
-    const [enemy] = byPower(match, at(match, match.showdown.moon, other(seat)).filter((m) => !m.dazed));
-    destroy(match, target, events);
-    if (enemy) { daze(enemy); }
+  "nocthra-loan": (match, seat) => {
+    match.sides[seat].energy += 4;
+    draw(match, seat);
   },
-  "nocthra-ticket": (_match, _seat, target) => { target.fate = FATES.hand; },
-  "nocthra-oil": (match, seat, target) => {
-    weaken(target, 1);
-    for (let i = 0; i < 3; i++) { draw(match, seat); }
+  "nocthra-goat": (match, seat) => {
+    const enemies = byPower(match, at(match, match.showdown.moon, other(seat)));
+    onOne(enemies.find((m) => !m.dazed) ?? enemies[0], (m) => {
+      daze(m);
+      weaken(m, 1);
+    });
   },
+  "nocthra-ticket": (_match, _seat, target) => {
+    surge(target, 2);
+    target.fate = FATES.hand;
+  },
+  "nocthra-oil": (match, seat) => { for (let i = encore(match, seat) ? 3 : 2; i > 0; i--) { draw(match, seat); } },
   "nocthra-shells": (match, seat, target) => {
     const [enemy] = byPower(match, at(match, match.showdown.moon, other(seat)));
     if (!enemy) { return; }
@@ -1648,6 +1655,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     const enemy = outmatched(match, seat, powerOf(match, target));
     destroy(match, target, events);
     if (enemy) { destroy(match, enemy, events); }
+    draw(match, seat);
   },
 };
 
@@ -1705,7 +1713,10 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
   "mosshara-acorn": (_match, self) => boost(self, self.bonus),
 
   "nocthra-rat": (match, self) => { draw(match, self.owner); },
-  "nocthra-possum": (match, self) => { match.sides[self.owner].energy += 3; },
+  "nocthra-possum": (match, self) => {
+    match.sides[self.owner].energy += 3;
+    draw(match, self.owner);
+  },
   "nocthra-hen": (_match, _self, target) => weaken(target, 1),
   "nocthra-gopher": (match, self) => {
     returnLost(match, match.sides[self.owner]);
@@ -1715,7 +1726,10 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
     boost(self, 1);
   },
   "nocthra-sheep": (_match, _self, target) => pin(target),
-  "nocthra-vole": (_match, self, _target, _events, worth) => boost(self, worth),
+  "nocthra-vole": (match, self, _target, _events, worth) => {
+    boost(self, worth);
+    draw(match, self.owner);
+  },
   "nocthra-magpie": (match, self, target) => {
     const seat = self.owner;
     const given = byPower(match, allOf(match, seat).filter((m) => m !== self)).at(-1);
@@ -1738,7 +1752,8 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
   "vitrix-astrolabe": (match, _self, _target, _events, _worth, seat) => { look(match, seat, 2); },
   "nocthra-censer": (match, _self, target, events, _worth, seat) => {
     destroy(match, target, events);
-    match.sides[seat].energy += 2;
+    match.sides[seat].energy += 3;
+    draw(match, seat);
     draw(match, seat);
   },
 

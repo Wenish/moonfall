@@ -199,9 +199,8 @@ describe("7th century", () => {
       assert.strictEqual(find(ninja).damage, 0);
       assert.match(refused("cindra-finale"), /hidden by Stealth/);
       const mine = put(0, "cindra-m6", DOCK);
-      assert.match(refused("nocthra-bargain", { monster: mine }), /energy card|hidden by Stealth/);
       match.sides[0].energies = match.sides[0].energies.map(() => "nocthra-e1");
-      assert.match(refused("nocthra-bargain", { monster: mine }), /hidden by Stealth/);
+      assert.match(refused("nocthra-bargain", { monster: ninja }), /Stealth/);
       assert.match(refused("nocthra-bow", { monster: mine }), /hidden by Stealth/);
       play("nocthra-spider");
       assert.strictEqual(find(ninja).owner, 1, "it can't be taken either");
@@ -394,9 +393,12 @@ describe("7th century", () => {
     assert.strictEqual(docked().filter((card) => card === "nocthra-m1").length, 3, "with its Encore");
     match.gears.push({ id: match.nextId++, owner: 0, card: "nocthra-kabuto", on: kitten, acts: 0, look: "" });
     const worn = power(kitten);
-    assert.strictEqual(worn, CARDS["nocthra-kitten"].power + 4 + 4, "Boosts and Gear");
-    finishTurn(match);
-    assert.strictEqual(power(kitten), worn - 1);
+    assert.strictEqual(worn, CARDS["nocthra-kitten"].power + 4 + 3, "Boosts and Gear");
+    match.monsters = match.monsters.filter((m) => m.owner === 0);
+    put(1, "cindra-m1", 1);
+    attack(kitten, 1);
+    passThrough(match);
+    assert.strictEqual(find(kitten).bonus, 5, "Cursed Kabuto feeds on a kill");
   });
 
   it("Nocthra: Final Bow, Lantern Yokai, Tengu Crow and Dusk Shinobi", () => {

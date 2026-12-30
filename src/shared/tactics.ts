@@ -232,7 +232,7 @@ const answer: Tactic = {
   missed: "A few energy kept for their turn would have saved the moon. Spending everything is what they hope for.",
   turns: 2,
   create: (nextId) => situation({
-    scores: [7, 7], energy: [9, 7], hands: [[WRAP, COLOSSUS], [FLARE, "cafe-m6"]],
+    scores: [7, 7], energy: [7, 7], hands: [[WRAP, COLOSSUS], [FLARE, "cafe-m6"]],
     pieces: [[HERON, ME, 0], [JELLY, ME, DOCK, { pinned: true }], [HOUND, BOT, 1], [CHICK, BOT, DOCK]],
   }, nextId),
   /** It attacks with its little one, and shoots. */

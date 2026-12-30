@@ -45,7 +45,7 @@ const LIST: Regular[] = [
       "pants-cargo-shorts", ["shoes-retro", { accent: 0xe0483e }], ["hat-cap", { primary: 0xe0483e, secondary: 0xffe3c0 }], ["back-small", { primary: 0xf2b544, secondary: 0xe58a3c }]),
     deck: deck(["cindra-m1", "cindra-m4", "cindra-t2", "cindra-match", "cindra-toad", "mosshara-m1", "mosshara-m4", "mosshara-t2", "mosshara-squirrel", "mosshara-slug"],
       ["cafe-m5", "cafe-m6"]),
-    style: style({ attack: 1.3, hand: 0.85, mistakes: 0.2 }),
+    style: style({ attack: 1.3, hand: 0.85, mistakes: 0.28 }),
     lines: {
       luck: "Let's have fun!", nice: "Ooh, how did you do that?", wow: "Whoaaa!",
       oops: "Whoops, I meant to do that.", thanks: "Aww, thanks!", gg: "Again sometime? Pretty please?",
@@ -56,9 +56,9 @@ const LIST: Regular[] = [
     about: "Knits between turns and plays Vitrix and Nocthra without any hurry.",
     look: outfit("feminine", 0x8d5338, ["hair-bob", { primary: 0xe6e0ea }], "face-relaxed", ["top-cardigan", { primary: 0xd3c2f2, accent: 0x3f78e0 }],
       ["pants-wide", { primary: 0x5a5566, secondary: 0x8b8698 }], ["shoes-slip-on", { primary: 0xa274dc }], ["glasses-round", { primary: 0x3f78e0 }], "neck-necklace"),
-    deck: deck(["vitrix-m1", "vitrix-m4", "vitrix-t2", "vitrix-shrimp", "vitrix-seal", "nocthra-m1", "nocthra-m4", "nocthra-t2", "nocthra-moth", "nocthra-bat"],
+    deck: deck(["vitrix-m1", "vitrix-m4", "vitrix-t2", "vitrix-shrimp", "vitrix-seal", "nocthra-m1", "nocthra-m4", "nocthra-t2", "nocthra-moth", "nocthra-dim"],
       ["cafe-m6", "vitrix-slime"]),
-    style: style({ attack: 0.7, hand: 1.15, mistakes: 0.25 }),
+    style: style({ attack: 0.7, hand: 1.15, mistakes: 0.45 }),
     lines: {
       luck: "Have a lovely game, dear.", nice: "How thoughtful of you.", wow: "Oh my, look at that.",
       oops: "I must have dropped a stitch.", thanks: "That's very kind.", gg: "That was delightful.",
@@ -82,7 +82,7 @@ const LIST: Regular[] = [
     about: "Takes her time and fills the table with Mosshara and Vitrix.",
     look: outfit("feminine", 0xffe0c8, ["hair-buns", { primary: 0x36b3b0, secondary: 0xf2b544 }], "face-curious", "top-space",
       "pants-space", "shoes-space", "ears-moon-headphones", "back-astronaut"),
-    deck: deck(["mosshara-cub", "mosshara-panda", "mosshara-bee", "mosshara-marshal", "mosshara-elk", "vitrix-rabbit", "vitrix-m4", "vitrix-kappa", "vitrix-wrap", "mosshara-queen", "mosshara-bear"],
+    deck: deck(["mosshara-cub", "mosshara-squirrel", "mosshara-m4b", "mosshara-marshal", "mosshara-elk", "vitrix-rabbit", "vitrix-m4", "vitrix-kappa", "vitrix-wrap", "mosshara-queen", "mosshara-bear"],
       ["vitrix-t2", "mosshara-t2"]),
     style: style({ board: 1.2, hand: 1.1, attack: 0.8, energy: 1.2, mistakes: 0.12 }),
     lines: {
@@ -108,7 +108,7 @@ const LIST: Regular[] = [
     about: "The champion of the corner table. Burns through with Cindra and Mosshara.",
     look: outfit("masculine", 0x432822, ["hair-curls", { primary: 0x8a8494 }], "face-serious", ["top-varsity", { primary: 0xad3845, accent: 0xf2b544, detail: 0xf2b544 }],
       ["pants-chinos", { primary: 0x353141 }], ["shoes-chunky", { secondary: 0xe0483e, accent: 0xf2b544 }], "hat-crown", "hand-watch", ["glasses-square", { primary: 0xf2b544 }]),
-    deck: deck(["cindra-hamster", "cindra-oni", "cindra-boar", "cindra-newt", "cindra-g", "cindra-duel", "cindra-sauce", "mosshara-m1", "mosshara-doubles", "mosshara-g", "mosshara-marshal", "mosshara-ladybug"],
+    deck: deck(["cindra-m2", "cindra-boar", "cindra-bull", "cindra-rhino", "cindra-g", "cindra-duel", "mosshara-squirrel", "mosshara-m2", "mosshara-m4b", "mosshara-seeds", "mosshara-marshal", "mosshara-ladybug"],
       ["mosshara-queen"]),
     style: style({ attack: 1.15, board: 1.05, energy: 1.05, deep: true }),
     lines: {

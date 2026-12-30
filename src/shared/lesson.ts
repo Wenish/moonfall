@@ -11,7 +11,7 @@ import {
  */
 const RAY = "vitrix-m2", SOIL = "mosshara-t2";
 /** What the player draws, first card first. The rest of the starter deck comes after it, without other Tricks. */
-const DRAWS = ["cindra-m1", "cafe-m2", SOIL, "cafe-m5", "cafe-m3", "mosshara-m1"];
+const DRAWS = ["cindra-m1", "cafe-m2", SOIL, "cafe-m5", "mosshara-m1", "cafe-m6", "cafe-m3"];
 const LESSON_SCORES = [5, 4];
 
 /** The player sits on seat 0 and begins, the bot has seat 1 and already holds the right moon. */

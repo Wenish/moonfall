@@ -300,7 +300,7 @@ describe("The Long Night", () => {
     startTurn(match);
     assert.strictEqual(match.turn, 0);
 
-    assert.deepStrictEqual([0, 1, 2].map((stop) => goalOf(fighting("nest", { stop }))), [4, 6, 8]);
+    assert.deepStrictEqual([0, 1, 2].map((stop) => goalOf(fighting("nest", { stop }))), [4, 6, 9]);
     assert.strictEqual(goalOf(fighting("siege", { level: 1 })), goalOf(fighting("siege")) + 1);
     assert.strictEqual(goalOf(fighting("enkai", { level: 5 })), goalOf(fighting("enkai", { level: 4 })) + 1);
     assert.strictEqual(start(1, 3).light, START_LIGHT - 4);
@@ -412,6 +412,7 @@ describe("The Long Night for two", () => {
   it("takes turns: one, the enemy, the other, the enemy, and both draw and flip energy each time", () => {
     const { run, match } = fighting((run) => { run.charms = []; }), decks = run.crew.map(({ deck }) => [...deck].sort());
     assert.strictEqual(goalOf(run), 4, "it takes a point more");
+    assert.deepStrictEqual([0, 1, 2].map((stop) => goalOf({ ...run, foe: "nest", stop, way: [0, 0] })), [7, 10, 14], "and later more than that");
     const seen: number[][] = [];
     for (let turn = 0; turn < 8; turn++) {
       startTurn(match);

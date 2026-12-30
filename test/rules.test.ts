@@ -1,6 +1,6 @@
 import assert from "assert";
 import { nextAction } from "../src/shared/bot.js";
-import { CARDS, CENTURIES, KEYWORDS, PLANET_IDS, TRIGGERS, abilitiesOf, effectText, explain, isDockGear, isEquipment, keywordsOn, type Keyword, type PlanetId } from "../src/shared/cards.js";
+import { CARDS, baseOf, CENTURIES, KEYWORDS, PLANET_IDS, TRIGGERS, abilitiesOf, effectText, explain, isDockGear, isEquipment, keywordsOn, type Keyword, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MAX, autoEnergy, buildDeck, starterDeck } from "../src/shared/collection.js";
 import { PLANET_PILE } from "../src/shared/constants.js";
 import { DOCK, act, activeSeat, clash, costOf, createMatch, dockGears, equipUsesOf, finishTurn, flippedOf, gearUsesOf, gearsOn, glowing, leavePartner, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
@@ -96,6 +96,24 @@ describe("rules", () => {
       if (recycle) { assert.deepStrictEqual(Object.keys(recycle), [planet], name); }
       assert.ok(cost > 0 && (century < 3 || !planet || recycle[planet] > 0), name);
     }
+  });
+
+  it("costs as much energy as a monster has Power, but for those that keep paying off or don't come alone", () => {
+    const more: Record<string, number> = {
+      "cindra-match": 1, "cindra-phoenix": 1, "cindra-skull": 1, "vitrix-shrimp": 1, "mosshara-cub": 1, "mosshara-newt": 1, "mosshara-ladybug": 1, "mosshara-tanuki": 1, "mosshara-oak": 1, "mosshara-sloth": 1, "mosshara-mofu": 1,
+      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1,
+      "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1,
+    };
+    for (const { id, name, type, cost, power } of Object.values(CARDS)) {
+      if (type === "monster") { assert.strictEqual(cost, power + (more[baseOf(id)] ?? 0), name); }
+    }
+  });
+
+  it("only has 5 violet cards that ask for one of your own, and none that weaken them", () => {
+    const violet = Object.values(CARDS).filter(({ planet }) => planet === "nocthra");
+    const asks = violet.filter(({ effect, action }) => action?.sacrifice || /Destroy 1 of your|Destroy your/.test(`${effect} ${action?.effect ?? ""}`)).map(({ id }) => id);
+    assert.deepStrictEqual(asks.sort(), ["nocthra-bow", "nocthra-censer", "nocthra-pact", "nocthra-roast", "nocthra-vole"]);
+    assert.ok(violet.every(({ effect }) => !/(your monsters|this monster) [^.]*\{weaken/.test(effect)));
   });
 
   it("flips two energy cards each turn, and three on the second player's first", () => {
@@ -657,20 +675,26 @@ describe("rules", () => {
     assert.match(refused(match, "nocthra-invite", { monster: strong }), /4 Power/);
     match.sides[0].hand = [];
     play(match, "nocthra-roast", { monster: moth });
-    assert.deepStrictEqual([power(match, strong), power(match, cat), match.sides[0].hand.length], [3, 3, 2]);
+    assert.deepStrictEqual([power(match, strong), power(match, cat), match.sides[0].hand.length], [3, 3, 3]);
     assert.strictEqual(match.sides[0].energy, 20 - CARDS["nocthra-roast"].cost + 2);
     play(match, "nocthra-dim", { monster: bean });
     assert.strictEqual(find(match, bean), undefined, "no Power left");
     play(match, "nocthra-invite", { monster: strong });
     assert.strictEqual(find(match, strong).owner, 0);
     assert.strictEqual(match.sides[0].lost, "nocthra-moth");
+    match.sides[0].deck = ["cindra-m2"];
     play(match, "nocthra-echo");
-    assert.strictEqual(match.sides[0].hand.at(-1).card, "nocthra-moth");
+    assert.deepStrictEqual(match.sides[0].hand.slice(-2).map(({ card }) => card), ["nocthra-moth", "cindra-m2"], "and one from the deck");
 
-    match = table();
-    const owl = put(match, 0, "nocthra-m1", DOCK);
+    match = rich("nocthra");
+    const owl = put(match, 0, "nocthra-m1", DOCK), big = put(match, 1, "cindra-m4", DOCK), small = put(match, 1, "cindra-m1", DOCK);
     play(match, "nocthra-angler");
-    assert.strictEqual(find(match, owl), undefined);
+    assert.deepStrictEqual([!!find(match, owl), find(match, small), find(match, big).bonus], [true, undefined, 0], "it takes the weakest enemy, not your own");
+    match.sides[0].deck = Array(3).fill("cindra-m1");
+    play(match, "nocthra-t2", { monster: big });
+    assert.deepStrictEqual([find(match, big).pinned, match.sides[0].deck.length], [true, 2]);
+    play(match, "nocthra-roast", { monster: owl });
+    match.monsters = match.monsters.filter((m) => m.owner === 0);
     play(match, "nocthra-ferry");
     assert.ok(match.monsters.some((m) => m.owner === 0 && m.card === "nocthra-m1"));
     const bat = put(match, 0, "nocthra-bat", DOCK);
@@ -880,23 +904,27 @@ describe("rules", () => {
     let match = rich("nocthra");
     const slime = put(match, 0, "nocthra-slime", DOCK), hedgehog = put(match, 0, "nocthra-hedgehog", DOCK);
     const strong = put(match, 1, "nocthra-m6", 0), weak = put(match, 1, "nocthra-m1", DOCK);
-    play(match, "nocthra-bargain", { monster: slime });
-    assert.ok(find(match, hedgehog));
-    assert.deepStrictEqual([find(match, strong).damage, find(match, strong).bonus], [2, -1]);
+    play(match, "nocthra-bargain", { monster: strong });
+    assert.deepStrictEqual([strong, slime, hedgehog].map((id) => find(match, id).bonus), [-3, 2, 0], "Weaken 2 and the hedgehog's 1, and Boost 2 for the weakest");
+    play(match, "nocthra-roast", { monster: slime });
     assert.strictEqual(match.monsters.filter((m) => m.card === "nocthra-m1" && m.owner === 0).length, 1);
     play(match, "nocthra-spider");
     assert.strictEqual(find(match, weak).owner, 0);
     match = rich("nocthra");
     const inkling = put(match, 0, "nocthra-m1", DOCK), moose = put(match, 0, "nocthra-moose", DOCK), empress = put(match, 0, "nocthra-empress", 1);
     const enemy = put(match, 1, "nocthra-m6", 0), docked = put(match, 1, "nocthra-m1", DOCK), beside = put(match, 1, "nocthra-m2", 0);
+    match.sides[0].deck = Array(3).fill("cindra-m1");
+    const energy = match.sides[0].energy;
     play(match, "nocthra-pact", { monster: inkling });
+    assert.deepStrictEqual([match.sides[0].energy, match.sides[0].deck.length], [energy - 1 + 2, 1], "its Power as energy, and 2 cards");
     assert.strictEqual(find(match, enemy).bonus, -2);
     assert.strictEqual(match.monsters.filter((m) => m.card === "nocthra-m1" && m.owner === 0).length, 1);
     play(match, "nocthra-creep", { moon: 0 });
     assert.deepStrictEqual([enemy, beside, docked].map((id) => find(match, id).bonus), [-4, -2, 0]);
     play(match, "nocthra-eclipse");
     assert.deepStrictEqual(match.monsters.filter((m) => m.owner === 1).length, 1);
-    assert.ok(find(match, empress) && !find(match, moose));
+    assert.ok(find(match, empress) && find(match, moose), "only enemies");
+    assert.match(refused(match, "nocthra-eclipse"), /more than one/);
   });
 
   const use = (match: Match, monster: number, target?: number, gear = false) => {
@@ -936,7 +964,7 @@ describe("rules", () => {
       act(match, 0, uses[0]);
       if (showdown) { act(match, 1, { type: "pass" }); assert.strictEqual(match.showdown?.chain.length ?? 0, 0); }
       assert.notStrictEqual(JSON.stringify({ ...match, showdown: null }), before, card.name);
-      const gain = card.id === "nocthra-possum" ? 3 : card.id === "nocthra-censer" ? 2 : 0;
+      const gain = card.id === "nocthra-possum" ? 3 : card.id === "nocthra-censer" ? 3 : 0;
       assert.ok(match.sides[0].energy === 20 - cost + gain, card.name);
       assert.strictEqual(match.sides[0].pile.length, recycle?.[card.planet] ?? 0, card.name);
     }
@@ -1043,10 +1071,12 @@ describe("rules", () => {
   it("sacrifices first, and then does what was paid for", () => {
     const match = rich("nocthra");
     const vole = put(match, 0, "nocthra-vole", DOCK), slime = put(match, 0, "nocthra-slime", DOCK, { bonus: 3 }), cat = put(match, 0, "nocthra-cat", DOCK);
+    match.sides[0].deck = ["cindra-m1"];
     assert.match(cannot(match, vole, vole), /another/);
     use(match, vole, slime);
     assert.deepStrictEqual([find(match, vole).bonus, find(match, slime), find(match, cat).bonus], [5, undefined, 1]);
     assert.ok(match.monsters.some((m) => m.card === "nocthra-m1"), "On Death works");
+    assert.strictEqual(match.sides[0].hand.at(-1).card, "cindra-m1", "and a card");
     const crab = put(match, 0, "cindra-crab", DOCK), front = put(match, 1, "nocthra-m1", 0);
     use(match, crab, front);
     assert.deepStrictEqual([find(match, crab), find(match, front)], [undefined, undefined]);
@@ -1289,13 +1319,13 @@ describe("rules", () => {
     assert.strictEqual(power(match, foeDock), CARDS["cindra-m4"].power, "Hollow Reliquary does not affect docked enemies");
     const sacrifice = put(match, 0, "nocthra-m1", DOCK);
     const censer = dockGears(match, 0).find((g) => g.card === "nocthra-censer");
-    match.sides[0].deck = ["nocthra-m2"];
+    match.sides[0].deck = ["nocthra-m2", "nocthra-m2"];
     const eBefore = match.sides[0].energy, hBefore = match.sides[0].hand.length;
     act(match, 0, { type: "activate", gear: censer.id, target: sacrifice });
     assert.strictEqual(find(match, sacrifice), undefined, "Eclipse Censer destroys the chosen ally");
-    assert.strictEqual(match.sides[0].energy, eBefore - 1 + 2, "Eclipse Censer nets +1 energy (costs 1, gains 2)");
-    assert.strictEqual(match.sides[0].hand.length, hBefore + 1, "Eclipse Censer draws 1");
-    assert.strictEqual(find(match, foeDock).bonus, -1, "Shadow Chime weakens strongest enemy when an ally falls");
+    assert.strictEqual(match.sides[0].energy, eBefore - 1 + 3, "Eclipse Censer nets +2 energy (costs 1, gains 3)");
+    assert.strictEqual(match.sides[0].hand.length, hBefore + 2, "Eclipse Censer draws 2");
+    assert.strictEqual(find(match, foeDock).bonus, -2, "Shadow Chime weakens strongest enemy when an ally falls");
   });
 
   it("lets both co-op players share focus and priority in showdowns, requiring both to pass", () => {

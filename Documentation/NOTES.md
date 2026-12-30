@@ -14,9 +14,11 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Card ids are never reused in a room, also not in a rematch, or hands show the wrong pictures.
 
 ## Balance
-- `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes.
+- `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes. Don't run it at the same time as the tests: together they can run out of memory, and test files stop without a message.
 - Bots play Gear with Actions, sacrifices and extra energy badly, so check those cards with real players.
-- If they turn out too strong, first raise the energy cost of Dose of Insanity to 4, Deny to 2 and Deathskull in Space Wood to 7.
+- Monsters cost energy = Power. To balance one, change its Power cost first, then its effect, and only then add 1 energy: then it goes in the list in `test/rules.test.ts`.
+- Cheaper monsters also change The Long Night, for one and for two: measure `night 0` and `night 0 two`, and set `GOALS` and `MORE_FOR_TWO` in `night.ts`.
+- If these super rares turn out too strong, first raise the energy cost of Dose of Insanity to 4, Deny to 2 and Deathskull in Space Wood to 7.
 - `npx tsx scripts/regulars.ts <games>` plays every café regular against the plain bot. `nextAction()` without a style is what The Long Night and `balance.ts` use: keep it as it is.
 - Booster odds and grading prices are tight: a test keeps a booster worth less than it costs.
 

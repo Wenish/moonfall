@@ -18,7 +18,9 @@ export const CAMPFIRE = 8, DAYBREAK = 4;
 /** From this round on the dark takes Light. */
 export const DARK = 10;
 /** The points an enemy takes at each stop, and at the very first place. */
-const GOALS = { first: 3, fight: [4, 6, 8], elite: [5, 7, 8], boss: [7, 9, 10] };
+const GOALS = { first: 3, fight: [4, 6, 9], elite: [5, 7, 9], boss: [7, 10, 11] };
+/** What enemies take on top of that from two who travel together, by stop. */
+const MORE_FOR_TWO = { first: 1, fight: [3, 4, 5], elite: [3, 4, 5], boss: [4, 5, 6] };
 const DUST = { fight: 25, elite: 45, boss: 60 };
 /** Coins, for each stop. A whole run pays about 430. */
 export const NIGHT_COINS = { fight: [15, 20, 30], elite: [25, 35, 50], boss: [40, 60, 90], firstBoss: 60 };
@@ -430,7 +432,7 @@ export function decide(run: Run, seat: number, data: { pick?: unknown; what?: un
 export function goalOf(run: Run): number {
   const { kind } = FOES[run.foe], first = run.stop === 0 && run.way.length === 1;
   const more = (kind === "elite" && run.level >= 1) || (kind === "boss" && run.level >= 5) ? 1 : 0;
-  return (first ? GOALS.first : GOALS[kind][run.stop]) + more + (run.crew.length > 1 ? (kind === "boss" ? 3 : 1) : 0);
+  return (first ? GOALS.first : GOALS[kind][run.stop]) + more + (run.crew.length < 2 ? 0 : first ? MORE_FOR_TWO.first : MORE_FOR_TWO[kind][run.stop]);
 }
 /** The rules of who they fight now. */
 export function rulesOf(run: Run, foe = FOES[run.foe]): string[] {

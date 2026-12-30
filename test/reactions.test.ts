@@ -142,7 +142,7 @@ describe("6th century", () => {
     assert.deepStrictEqual([find(second), find(first).damage, find(first).armor], [undefined, 0, 4]);
     match.monsters = match.monsters.filter((m) => m.id === first);
     act(match, 1, { type: "play", card: hold(1, "nocthra-dim"), monster: first });
-    assert.deepStrictEqual([find(first).armor, power(first)], [4, 3], "no help against Weaken");
+    assert.deepStrictEqual([find(first).armor, power(first)], [4, 2], "no help against Weaken");
   });
 
   it("makes monsters harmless with Daze, until the turn ends", () => {
@@ -169,7 +169,7 @@ describe("6th century", () => {
 
   it("answers Tricks: stops cheap ones, and turns others around", () => {
     table("vitrix");
-    const mine = put(0, "vitrix-m6", DOCK), enemy = put(1, "nocthra-m6", 0), docked = put(1, "nocthra-m2", DOCK);
+    const mine = put(0, "vitrix-m6", DOCK), enemy = put(1, "nocthra-m6", 0), docked = put(1, "mosshara-m4", DOCK);
     attack(mine);
     pass();
     play("nocthra-dim", { monster: mine });
@@ -179,7 +179,7 @@ describe("6th century", () => {
     settle();
     pass();
     pass();
-    assert.deepStrictEqual([find(mine).bonus, find(docked).bonus], [0, -2]);
+    assert.deepStrictEqual([find(mine).bonus, find(docked).bonus], [0, -3]);
     while (activeSeat(match) !== 1) { pass(); }
     play("nocthra-borrow", { monster: enemy });
     assert.match(refused("vitrix-sender", { monster: docked }), /aimed at one of your monsters/);
@@ -212,7 +212,7 @@ describe("6th century", () => {
   it("prepares answers: Cold Brew and Hourglass make them cheaper, never free", () => {
     table("vitrix");
     const mine = put(0, "cindra-m1", 0, { gear: "vitrix-glass" }), cost = (id: string) => costOf(match, 0, CARDS[id]);
-    assert.deepStrictEqual(["vitrix-whiteout", "vitrix-note", "vitrix-star", "vitrix-m2"].map(cost), [3, 1, 10, 4], "only Showdown Tricks, and at least 1");
+    assert.deepStrictEqual(["vitrix-whiteout", "vitrix-note", "vitrix-star", "vitrix-m2"].map(cost), [3, 1, 10, 3], "only Showdown Tricks, and at least 1");
     play("vitrix-brew");
     assert.strictEqual(cost("vitrix-whiteout"), 1);
     finishTurn(match);
@@ -251,10 +251,11 @@ describe("6th century", () => {
     table("nocthra");
     const owl = put(0, "nocthra-m4", DOCK, { look: "7g/1" });
     play("nocthra-ticket", { monster: owl });
+    assert.strictEqual(find(owl).surge, 2);
     assert.match(refused("nocthra-ticket", { monster: owl }), /already/);
     play("nocthra-roast", { monster: owl });
     assert.strictEqual(find(owl), undefined);
-    assert.deepStrictEqual(hand().sort(), ["cindra-m1", "cindra-m1", "cindra-m1", "nocthra-m4"], "On Death still works");
+    assert.deepStrictEqual(hand().sort(), [...Array(4).fill("cindra-m1"), "nocthra-m4"], "On Death still works");
     assert.strictEqual(match.sides[0].hand.find((c) => c.card === "nocthra-m4").look, "7g/1");
     assert.strictEqual(match.sides[0].lost, "");
     const other = put(0, "nocthra-m1", DOCK);
@@ -265,6 +266,7 @@ describe("6th century", () => {
 
   it("returns cheap Tricks, never Leftovers", () => {
     table("nocthra");
+    match.sides[0].deck = [];
     assert.match(refused("nocthra-leftovers"), /no Trick/);
     const worm = put(0, "nocthra-worm", DOCK), before = match.sides[0].energy;
     play("nocthra-loan");
@@ -298,15 +300,24 @@ describe("6th century", () => {
     assert.strictEqual(power(mine), 2, "only for this turn");
 
     table("nocthra");
-    const brave = put(0, "cindra-m1", DOCK), given = put(0, "nocthra-m1", DOCK), big = put(1, "mosshara-m6", 0), small = put(1, "mosshara-m1", 0);
+    assert.match(refused("nocthra-goat"), /showdown/);
+    const brave = put(0, "cindra-m1", DOCK), big = put(1, "mosshara-m6", 0), small = put(1, "mosshara-m1", 0);
     attack(brave);
-    play("nocthra-goat", { monster: given });
+    play("nocthra-goat");
     settle();
-    assert.deepStrictEqual([find(given), find(big).dazed, find(small).dazed], [undefined, true, false]);
+    assert.deepStrictEqual([big, small].map((id) => [find(id).dazed, find(id).bonus]), [[true, -1], [false, 0]]);
     passThrough(match);
-    const tough = put(0, "cindra-m4", DOCK), cards = hand().length;
-    play("nocthra-oil", { monster: tough });
-    assert.deepStrictEqual([power(tough), hand().length], [4, cards + 3]);
+
+    table("nocthra");
+    const tough = put(0, "cindra-m4", DOCK);
+    let cards = hand().length;
+    play("nocthra-oil");
+    assert.strictEqual(hand().length, cards + 2);
+    play("nocthra-borrow", { monster: tough });
+    assert.deepStrictEqual([power(tough), hand().length], [8, cards + 3], "Encore draws 1");
+    cards = hand().length;
+    play("nocthra-oil");
+    assert.strictEqual(hand().length, cards + 3, "Encore: 3 instead");
   });
 
   it("goes in and out through the Revolving Door", () => {

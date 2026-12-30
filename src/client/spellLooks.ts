@@ -49,7 +49,7 @@ export const OBJECTS: Record<string, ShapeId> = {
 };
 /** Where the text alone would lead to something else. */
 export const ACTS: Record<string, Act> = {
-  "cindra-meteor": "fall", "cindra-rain": "fall", "cindra-spit": "fall", "cindra-bite": "slash", "nocthra-oil": "fan", "nocthra-ticket": "close", "mosshara-path": "sprout", "nocthra-needle": "shot", "cindra-double": "rise", "nocthra-creep": "bind",
+  "cindra-meteor": "fall", "cindra-rain": "fall", "cindra-spit": "fall", "cindra-bite": "slash", "nocthra-oil": "fan", "nocthra-ticket": "close", "mosshara-path": "sprout", "nocthra-needle": "shot", "cindra-double": "rise", "nocthra-creep": "bind", "nocthra-bargain": "press",
 };
 
 /** Read from top to bottom: the first that fits the text of a Trick is what it does. */

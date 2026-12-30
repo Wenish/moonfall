@@ -263,8 +263,8 @@ Runs against bots, alone or for two, with the pull of a game like Slay the Spire
 - **Coins and boosters**, paid after each fight: 15, 20 and 30 coins for fights by stop, 25, 35 and 50 for strong enemies, 40, 60 and 90 for the bosses, and 60 more for the first boss of the day. Every boss beaten also brings a free booster at the cashier (in both normal and daily runs). A won run is about 430 coins and 3 free boosters. Lost fights pay nothing, there are no stamps, and levels don't pay more.
 - **Levels:** winning a run opens the next of 10 levels, and brings an extra free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).
 - **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
-- **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and polished cards; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. In showdowns both share focus and priority: either can play Showdown Tricks or use Showdown Actions with their own hand and energy, and both pass to hand focus or priority over. Enemies take more points (+1 for fights and strong enemies, +3 for bosses). Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, the other can keep playing alone right away; if neither plays on alone (or the server restarts), the same two players can continue the run together from "For two" at the airlock, or either can choose to go on alone or give up. No daily run for two.
-- **Balance:** the bot wins 16% of runs on level 0 (23% for two) and under 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
+- **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and polished cards; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. In showdowns both share focus and priority: either can play Showdown Tricks or use Showdown Actions with their own hand and energy, and both pass to hand focus or priority over. Enemies take more points (+1 in the very first fight, then +3, +4 and +5 by stop, one more for bosses). Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, the other can keep playing alone right away; if neither plays on alone (or the server restarts), the same two players can continue the run together from "For two" at the airlock, or either can choose to go on alone or give up. No daily run for two.
+- **Balance:** the bot wins 22% of runs on level 0 (45% for two) and 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
 
 ## Cards
 
@@ -279,7 +279,7 @@ In the 1st century each planet has 7 cards: monsters of four sizes, called 1, 2,
 | Thornling, green | On Death: Boost 1 for your weakest | many that make each other bigger |
 | Shadeling, violet | On Death: Pin the strongest enemy in their dock | losses that pay, and pinning |
 
-Mosshara has an eighth card, **Space Unicorn**: a monster with 3 Power that draws a card whenever it moves.
+Mosshara has an eighth card, **Space Unicorn**: a monster for 3 energy with 3 Power that draws a card whenever it moves.
 
 Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that destroys all monsters on both moons, your own too. The docks are safe, "On Death" still fires, and it can't be played in a showdown. Keep a ready monster in the dock and you can take an empty moon in the same turn.
 
@@ -288,7 +288,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Cindra, red | 55 Cancri e | Ambush | 3 damage to an enemy monster | 2 damage to all enemies on a moon |
 | Vitrix, blue | HD 189733 b | Drift | Send an enemy to its dock | Ready two monsters: the one you pick and your strongest other one that can't move |
 | Mosshara, green | K2-18 b | Grow 3 | Boost 2 | Flip 2 extra energy cards, with their energy right away |
-| Nocthra, violet | TrES-2 b | Shell 2 | Pin an enemy | Your monsters on a moon get +2 Power each until your next turn |
+| Nocthra, violet | TrES-2 b | Shell 2 | Pin an enemy, draw 1 card | Your monsters on a moon get +2 Power each until your next turn |
 
 **Power costs**: a card can cost Power of its planet's color besides energy. The code calls it `recycle`, so it isn't mixed up with the Power of monsters; players read "2 Cindra Power".
 - **Planets on the table:** three columns, sorted by color. One that can still pay energy floats and glows; a spent one lies dark, and a recycled one bursts and leaves its place empty. Both players see both sides, and dots at the edge of the screen repeat them. What flips next is a secret, even to its owner. Rarer energy cards have rings, a moon or gold hoops around their planet.
@@ -298,7 +298,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **The energy deck** always has 12 cards of the deck's one or two colors, at least 1 of each. You choose how many of each color in the Energy tab of the deck browser: + swaps a card in for a plainer one of its color, or for one of the other color. By default it follows the Power your cards cost, at least 4 of each. It's made to fit whenever the deck changes (`fitEnergy`), so it can always be played.
 - **Energy cards to collect:** each planet has a common, an uncommon, a rare and a super rare one (Ember, Flare, Corona and Heart of Cindra; Drizzle, Squall, Aurora, Heart of Vitrix; Sprout, Blossom, Canopy, Heart of Mosshara; Dusk, Midnight, Eclipse, Heart of Nocthra). As in Riftbound all of a color play the same; rarity is about looks. The café lends everyone the commons. Any number of copies fits.
 - **In planet boosters** an energy card can take any place of its rarity, half as likely as another card there, and at most 1 per booster. Energy boosters have nothing else.
-- **What cards cost** is energy, plus Power on the 3rd century, older rares and the 1st century's biggest common. Prices were set by simulation (`scripts/balance.ts <games> tune`), so there's no fixed curve.
+- **What cards cost** is energy, plus Power on the 3rd century, older rares and the 1st century's biggest common. **A monster costs as much energy as it has Power.** Its Power cost pays for a strong effect. Only a few cost 1 or 2 energy more, because they keep paying off or bring company, and four cost less. A test in `test/rules.test.ts` has the list. Tricks and Gear are priced by simulation (`scripts/balance.ts <games> cards`).
+- **Violet is worth playing:** its cards are clear advantages. Only five ask for one of your own monsters (Dark Roast, Eclipse Pact, Final Bow, Count Vole, Eclipse Censer), and each pays more than it takes. None weakens your own monsters. Keep it so with new ones: a drawback is rare, and only for something really strong.
 - Costs of two colors work in the rules, but no card has one: it would only fit one of the six pairs of planets.
 
 **Actions**: a monster or Gear can have an Action, used again and again for a price of its own, apart from what the card cost.
@@ -320,7 +321,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Dojo Hamster, common | Monster | 2 | 1 | 3 | On Attack: Give this monster Surge 2. |
-| Akita Ashigaru, common | Monster | 4 | 1 | 3 | Ambush. On Kill: Draw 1 card. |
+| Akita Ashigaru, common | Monster | 3 | 1 | 3 | Ambush. On Kill: Draw 1 card. |
 | Meteor Macaque, common | Monster | 3 | 1 | 3 | On Loss: Deal 1 damage to the strongest enemy. |
 | Shuriken Storm, common | Showdown Trick | 2 | 1 |  | Deal 1 damage to 1 enemy on a moon for each of your monsters there. |
 | Kiai!, common | Showdown Trick | 3 | 2 |  | Give 1 of your monsters Surge 2. Draw 1 card. |
@@ -328,7 +329,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Taiko Oni, uncommon | Monster | 5 | 1 | 5 | On Attack: Give your other monsters there Surge 2. |
 | Flare Naginata, uncommon | Gear | 2 | 2 | +1 | On Kill: Ready this monster. |
 | Duel at Dawn, rare | Trick | 4 | 2 |  | Your strongest monster and 1 enemy deal damage equal to their Power to each other. |
-| Enkai, the Comet Ronin, rare | Monster | 10 | 3 | 9 | Ambush. On Attack: Deal 4 damage to the strongest enemy there. Showdown Action, 2 energy + 1 Cindra Power: Give this monster Surge 3. |
+| Enkai, the Comet Ronin, rare | Monster | 9 | 3 | 9 | Ambush. On Attack: Deal 4 damage to the strongest enemy there. Showdown Action, 2 energy + 1 Cindra Power: Give this monster Surge 3. |
 
 *Vitrix*
 
@@ -343,22 +344,22 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Shinobi Scarf, uncommon | Gear | 2 | 1 | +2 | While Worn: Gives +2 Power and Stealth. |
 | Torii Gate, uncommon | Trick | 5 | 1 |  | Move your monsters from 1 moon to the other one, as many as fit. |
 | Thousand Cranes, rare | Trick | 3 | 2 |  | Give your monsters on moons Shield. Draw 1 card for each, up to 3. |
-| Tsurumi, Crane Kunoichi, rare | Monster | 9 | 3 | 8 | Stealth, Drift. On Attack: Daze all enemies there. |
+| Tsurumi, Crane Kunoichi, rare | Monster | 8 | 3 | 8 | Stealth, Drift. On Attack: Daze all enemies there. |
 
 *Mosshara*
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Sumo Panda, common | Monster | 4 | 1 | 4 | On Play: Give this monster Armor 1. |
-| Cosmic Tanuki, common | Monster | 4 | 1 | 2 | On Play: Put 1 Thornling in your dock. |
+| Cosmic Tanuki, common | Monster | 3 | 1 | 2 | On Play: Put 1 Thornling in your dock. |
 | Star Kodama, common | Monster | 2 | 1 | 2 | End of Turn: Give your strongest other monster Armor 1. |
 | Tea Ceremony, common | Showdown Trick | 2 | 1 |  | Heal all your monsters and give them Armor 1. |
 | Bamboo Guard, common | Showdown Trick | 2 | 1 |  | Give 1 of your monsters Boost 1 and Armor 2. |
-| Astral Kitsune, uncommon | Monster | 5 | 1 | 3 | Stealth, Grow 4. |
+| Astral Kitsune, uncommon | Monster | 3 | 1 | 3 | Stealth, Grow 4. |
 | Bonsai Armor, uncommon | Gear | 3 | 1 | +1 | Start of Turn: Give this monster Boost 1. |
 | Petal Formation, uncommon | Trick | 3 | 1 |  | Give your monsters on 1 moon Boost 1. If there are 3 or more: Boost 2 instead. |
 | Seedling Doubles, rare | Trick | 4 | 2 |  | Put 2 new copies of 1 of your monsters that costs 3 energy or less in your dock. |
-| Midori, the Dreaming Kirin, rare | Monster | 11 | 3 | 7 | Grow 4. End of Turn: Give all your other monsters Boost 1 and Armor 1. |
+| Midori, the Dreaming Kirin, rare | Monster | 9 | 3 | 7 | Grow 4. End of Turn: Give all your other monsters Boost 1 and Armor 1. |
 
 *Nocthra*
 
@@ -368,12 +369,12 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Lantern Yokai, common | Monster | 3 | 1 | 3 | On Death: Flip 1 extra energy card. |
 | Tengu Crow, common | Monster | 4 | 1 | 4 | On Kill: Return the last monster you lost to your hand. |
 | Poison Needle, common | Showdown Trick | 1 | 1 |  | Give 1 enemy Weaken 1 and Pin it. |
-| Honor the Fallen, common | Trick | 2 | 1 |  | Give 1 of your monsters Boosts equal to the Power of the last monster you lost, up to 4. |
-| Dusk Shinobi, uncommon | Monster | 5 | 1 | 4 | Stealth. On Capture: Give the strongest enemy Weaken 3. |
-| Cursed Kabuto, uncommon | Gear | 1 | 1 | +4 | End of Turn: Give this monster Weaken 1. |
-| Night Parade, uncommon | Trick | 5 | 1 |  | Put 2 Shadelings in your dock. Encore: 3 instead. |
-| Final Bow, rare | Showdown Trick | 2 | 2 |  | Destroy 1 of your monsters, then the strongest enemy with as much Power or less. |
-| Gasha, the Hollow Shogun, rare | Monster | 10 | 3 | 9 | On Play: Give all enemies Weaken 2. Showdown Action, 2 energy + 1 Nocthra Power: Give the strongest enemy there Weaken 2. |
+| Honor the Fallen, common | Trick | 3 | 1 |  | Give 1 of your monsters Boosts equal to the Power of the last monster you lost, up to 4. |
+| Dusk Shinobi, uncommon | Monster | 4 | 1 | 4 | Stealth. On Capture: Give the strongest enemy Weaken 3. |
+| Cursed Kabuto, uncommon | Gear | 2 | 1 | +3 | On Kill: Give this monster Boost 1. |
+| Night Parade, uncommon | Trick | 4 | 1 |  | Put 2 Shadelings in your dock. Encore: 3 instead. |
+| Final Bow, rare | Showdown Trick | 2 | 1 |  | Destroy 1 of your monsters, then the strongest enemy with as much Power or less. Draw 1 card. |
+| Gasha, the Hollow Shogun, rare | Monster | 9 | 3 | 9 | On Play: Give all enemies Weaken 2. Showdown Action, 2 energy + 1 Nocthra Power: Give the strongest enemy there Weaken 2. |
 
 *Mofus*
 
@@ -401,9 +402,9 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Horizon's Edge** (super rare Equipment, 9 energy, Equip 4, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and when its wearer falls it detaches to your dock until you pay Equip 4 to hand it to someone else. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
 - **Thunder Bolt** (super rare Showdown Trick, 5 energy, no Power, any deck): destroy 1 enemy, whatever Shield or Armor it has. On a moon it finds anyone, in its dock Stealth protects. It says what it does and does it for a fair price: with two copies a bot won about as often as with two Kettle Hounds (54.7% and 54.0% of 432 games). For 6 or 7 energy it was a little behind them.
 - **Mofus** (one super rare for exactly 2 energy per planet) are small, round and fluffy, from Japanese "mofu mofu", and the cute side of the super rares. Each does in small what its planet does, costs no Power, and is playable on the first turn. Won with two copies in the deck, bot against bot, 108 games each: Hinoko 62%, Koyuki 55%, Wakaba 61%, Kage 58%, next to 56% for two Kettle Hounds. That's good for its cost but no must, about ±9 of it is chance. Bots never have them.
-- **Colors:** Cindra attacks and deals damage. Vitrix steps aside, draws and dazes. Mosshara stands together, with Armor and Boosts. Nocthra weakens, and uses who it lost.
+- **Colors:** Cindra attacks and deals damage. Vitrix steps aside, draws and dazes. Mosshara stands together, with Armor and Boosts. Nocthra weakens and pins, and brings back who it lost.
 - **Where they come from:** planet boosters, at the same odds as before, and the cashier's single cards. Starter decks stay as they were.
-- **Balance**, bot against bot with all seven centuries: Cindra 51%, Vitrix 50%, Mosshara 50%, Nocthra 50% of 940 games per pair of decks. All 40 are between +1.9 (Midori) and -2.3 (Final Bow) in the last run, about ±1.5 of which is chance. Bots hardly ever play Flare Naginata and Bonsai Armor, and don't use Stealth to wait for a better moment, so their numbers say little about those: watch them with real players.
+- **Balance**, bot against bot with all seven centuries and today's costs: Cindra 49%, Vitrix 47%, Mosshara 51%, Nocthra 53%, 8 rounds, the first player wins 56%. Before monsters cost their Power, all 40 were between +1.9 (Midori) and -2.3 (Final Bow) in the last run, about ±1.5 of which is chance. Bots hardly ever play Flare Naginata and Bonsai Armor, and don't use Stealth to wait for a better moment, so their numbers say little about those: watch them with real players.
 
 **The 6th century** is about Tricks: 35 of its 43 cards are Tricks, 22 of them Showdown Tricks. 10 per planet (8 Tricks, 1 monster, 1 Gear; 5 commons, 3 uncommons, 2 rares) and 3 Tricks for the café (2 uncommons, 1 rare). They're cheap, so a turn has room for two or three, and energy kept for the enemy's turn is worth something.
 
@@ -421,7 +422,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Last Call, uncommon | Trick | 3 | 1 |  | Ready 1 of your monsters. Encore: Give it Surge 2 too. |
 | Empty the Tank, uncommon | Showdown Trick | 1 | 2 |  | Use up to 5 of the energy you have left. Deal that much damage to 1 enemy. |
 | Sparkler, uncommon | Gear | 2 | 1 | +1 | On Trick: Give this monster Surge 1. Showdown Action, 1 energy + 1 Cindra Power: Double this monster's Surges. |
-| Popcorn Golem, rare | Monster | 5 | 2 | 4 | On Trick: Deal 1 damage to the weakest enemy. Showdown Action, 1 energy: Give this monster Surge 1 for each Trick you've played this turn. |
+| Popcorn Golem, rare | Monster | 4 | 1 | 4 | On Trick: Deal 1 damage to the weakest enemy. Showdown Action, 1 energy: Give this monster Surge 1 for each Trick you've played this turn. |
 | Grand Finale, rare | Showdown Trick | 3 | 2 |  | Deal 2 damage to the weakest enemy, once for each Trick you've played this turn, up to 5 times. |
 
 *Vitrix*
@@ -435,7 +436,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Note to Self, common | Showdown Trick | 1 | 1 |  | Draw 1 card. Encore: Draw 2 instead. |
 | Whiteout, uncommon | Showdown Trick | 4 | 2 |  | Daze all enemies in this showdown. |
 | Hourglass, uncommon | Gear | 2 | 1 | +1 | While Worn: Your first Showdown Trick each turn costs 1 energy less, but at least 1. Showdown Action, 2 energy + 1 Vitrix Power: Daze 1 enemy there. |
-| Origami Crane, uncommon | Monster | 4 | 1 | 3 | On Reaction: Give all your monsters in that showdown Armor 1. Showdown Action, 1 energy: Send this monster from its moon to your dock. |
+| Origami Crane, uncommon | Monster | 3 | 1 | 3 | On Reaction: Give all your monsters in that showdown Armor 1. Showdown Action, 1 energy: Send this monster from its moon to your dock. |
 | Return to Sender, rare | Showdown Trick | 2 | 2 |  | Turn the enemy Trick it answers from 1 of your monsters onto 1 enemy. |
 | Echo Chamber, rare | Trick | 2 | 2 |  | The next other Trick you play this turn happens twice. |
 
@@ -451,7 +452,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Stand Behind Me, uncommon | Showdown Trick | 2 | 1 |  | Give 1 of your monsters on a moon Armor 3. It takes damage before your others there. |
 | Potluck, uncommon | Trick | 2 | 1 |  | Draw 1 card for every 2 of your monsters, up to 3. |
 | Tea Cozy, uncommon | Gear | 2 | 1 | +1 | While Worn: Has +2 Power while you have 2 energy or more left. Showdown Action, 1 energy: Give this monster Armor 2. |
-| Watering Elephant, rare | Monster | 6 | 2 | 5 | On Trick: Give your weakest other monster Boost 1. Showdown Action, 2 energy: Give 1 of your monsters Armor 2. |
+| Watering Elephant, rare | Monster | 5 | 2 | 5 | On Trick: Give your weakest other monster Boost 1. Showdown Action, 2 energy: Give 1 of your monsters Armor 2. |
 | Safety Net, rare | Showdown Trick | 3 | 2 |  | Your monsters on 1 moon go to your dock and heal instead of being destroyed, once each until the end of this turn. |
 
 *Nocthra*
@@ -459,15 +460,15 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Leftovers, common | Trick | 1 | 1 |  | Return the last other Trick you played to your hand, if it costs 3 energy or less. |
-| Borrowed Time, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 3 and Weaken 2. |
+| Borrowed Time, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 3. Encore: Draw 1 card too. |
 | Stage Fright, common | Showdown Trick | 2 | 1 |  | Give 1 enemy Weaken 1. Encore: Weaken 3 instead. |
-| Loan Shark, common | Trick | 1 | 1 |  | Gain 4 energy. |
-| Scapegoat, common | Showdown Trick | 1 | 1 |  | Destroy 1 of your monsters. Daze the strongest enemy in this showdown. |
-| Return Ticket, uncommon | Showdown Trick | 1 | 1 |  | If 1 of your monsters is destroyed this turn, return it to your hand. |
-| Midnight Oil, uncommon | Trick | 2 | 1 |  | Give 1 of your monsters Weaken 1. Draw 3 cards. |
+| Loan Shark, common | Trick | 1 | 1 |  | Gain 4 energy. Draw 1 card. |
+| Scapegoat, common | Showdown Trick | 3 | 1 |  | Daze the strongest enemy in this showdown and give it Weaken 1. |
+| Return Ticket, uncommon | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 2. If it's destroyed this turn, return it to your hand. |
+| Midnight Oil, uncommon | Trick | 2 | 1 |  | Draw 2 cards. Encore: Draw 3 instead. |
 | Witch Hat, uncommon | Gear | 3 | 1 | +1 | On Reaction: Give the strongest enemy there Weaken 1. Action, 1 energy + exhaust: Flip 1 extra energy card. |
-| Bookworm, rare | Monster | 5 | 2 | 4 | On Trick: Gain 1 energy. Action, 1 energy + 1 Nocthra Power: Return the last Trick you played to your hand, if it costs 3 energy or less. |
-| Shell Game, rare | Showdown Trick | 2 | 2 |  | Until the end of this turn, 1 of your monsters and the strongest enemy trade Power in this showdown. |
+| Bookworm, rare | Monster | 4 | 2 | 4 | On Trick: Gain 1 energy. Action, 1 energy + 1 Nocthra Power: Return the last Trick you played to your hand, if it costs 3 energy or less. |
+| Shell Game, rare | Showdown Trick | 3 | 2 |  | Until the end of this turn, 1 of your monsters and the strongest enemy trade Power in this showdown. |
 
 *Café*
 
@@ -479,13 +480,13 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 - **When a Trick can be played:** a Trick is for your own turn outside showdowns; a Showdown Trick works there too, on either player's turn. Every Trick shows which it is in its top right corner: a bright bolt for a Showdown Trick, a quiet clock for the others (`drawTiming` in `theme.ts`). Its explanation says the same in words.
 - **In the hand** cards that can't be played are dim, and pointing at one says why first, in red ("Not enough energy", "You aren't attacking"). A Trick that costs less right now shows that number in green over the printed one (`costOf()` in `rules.ts`; everything that needs a card's price has to ask it). A polished Trick or Gear has the Power it doesn't cost anymore crossed out in green (`priceOf()` gives both).
-- **Colors:** Cindra deals damage and pushes attackers, more of it for each Trick in a turn. Vitrix dazes, stops and redirects, and makes the next Trick cheaper. Mosshara protects with Armor, grows and brings company. Nocthra uses things twice: Tricks from the discard, losses, and Power borrowed from later. The café's three fit any deck and need no Power.
-- **Checked by what they do:** no card changed its color. Close calls: Scapegoat dazes, which is Vitrix's, but pays with a monster of its own, so it's violet. Paper Plane moves without being Ready, which would be red. Potluck draws for having many monsters, so it's green, not blue. Loan Shark's energy is gone by your next turn, while Compost's planet stays: violet and green.
+- **Colors:** Cindra deals damage and pushes attackers, more of it for each Trick in a turn. Vitrix dazes, stops and redirects, and makes the next Trick cheaper. Mosshara protects with Armor, grows and brings company. Nocthra uses things twice: Tricks from the discard, and monsters it lost. The café's three fit any deck and need no Power.
+- **Checked by what they do:** no card changed its color. Close calls: Scapegoat dazes, which is Vitrix's, but weakens as well, so it's violet. Paper Plane moves without being Ready, which would be red. Potluck draws for having many monsters, so it's green, not blue. Loan Shark's energy is gone by your next turn, while Compost's planet stays: violet and green.
 - **Decks it makes possible:** Cindra with many small Tricks (Sparkler, Popcorn Golem, Grand Finale), Vitrix that keeps its energy for the enemy's turn (Hourglass, Cold Brew, Origami Crane), Mosshara that can't be pushed off a moon (Tea Cozy, Group Hug, Safety Net), Nocthra that plays the same Trick again (Bookworm, Leftovers, Loan Shark).
-- **Together:** Echo Chamber doubles any Trick, also of another color. Cold Brew and Hourglass add up, down to 1 energy. Shell Game is best with your smallest monster there. Return Ticket on whoever Scapegoat takes brings it back. Fan the Flames on a monster with Sparkler, then its Action, is the biggest single attack.
+- **Together:** Echo Chamber doubles any Trick, also of another color. Cold Brew and Hourglass add up, down to 1 energy. Shell Game is best with your smallest monster there. Return Ticket on whoever Final Bow takes brings it back. Fan the Flames on a monster with Sparkler, then its Action, is the biggest single attack.
 - **With older cards:** Boba Wisp, Library Kraken and every other On Trick, Star Charts for more Tricks, Dark Roast with Return Ticket. Deny answers all of it, and it's the first set that gives Deny much to do.
 - **What keeps it from running away:** Leftovers can't return a Leftovers, both ways to return a Trick stop at 3 energy and cost Power each time, and Bookworm's works once per turn. Costs never fall below 1. Echo Chamber can't double another Echo Chamber, and a doubled Trick counts as one for Encore, On Trick and Grand Finale, which stops at 5. Safety Net saves each monster once.
-- **Balance**, bot against bot with all six centuries: Cindra 50%, Vitrix 49.5%, Mosshara 50%, Nocthra 50%. One run of `balance.ts … cards` is off by up to 5 points for a single card, so these are averages of six: all 43 are between +2.9 (Grease Fire) and -3.6 (Note to Self, Midnight Oil), within what older cards do (Seed Bomb +3.7, Star Charts -3.8). Two were changed for it: Borrowed Time has Weaken 2 instead of 1, Midnight Oil costs 2 with Weaken 1 instead of 1 with Weaken 2. Bots hardly ever play Return to Sender, Echo Chamber, Last Call, Loan Shark or Gear with an Action, and don't keep energy for the enemy's turn, so their numbers say little: watch those with real players.
+- **Balance**, bot against bot with all six centuries: Cindra 50%, Vitrix 49.5%, Mosshara 50%, Nocthra 50%. One run of `balance.ts … cards` is off by up to 5 points for a single card, so these are averages of six: all 43 are between +2.9 (Grease Fire) and -3.6 (Note to Self, Midnight Oil), within what older cards do (Seed Bomb +3.7, Star Charts -3.8). Those numbers are from before monsters cost their Power and violet was reworked. Bots hardly ever play Return to Sender, Echo Chamber, Last Call, Loan Shark or Gear with an Action, and don't keep energy for the enemy's turn, so their numbers say little: watch those with real players.
 - **Not there yet:** own worlds for the 9 rares, which borrow those of older ones.
 
 **The 5th century** is a set of 19 cards: 7 travelling monsters (3 of the planets and 4 of the café) and 12 standalone Dock Gears (3 per planet: 1 common, 1 uncommon, 1 rare).
@@ -493,12 +494,12 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Planet | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|---|
 | Crystal Drone, common | Monster | Cindra | 3 | 1 | 3 | On Death: Deal 2 damage to the weakest enemy. |
-| Cosmic Slime, common | Monster | Vitrix | 3 | 1 | 2 | On Death: Draw 1 card. |
-| Nebula Drone, uncommon | Monster | Vitrix | 4 | 1 | 3 | Warp. Action, exhaust: Deal 1 damage to 1 enemy on a moon. |
-| Void Scout, uncommon | Monster | Café | 3 |  | 2 | Drift. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
-| Tea Turret, uncommon | Monster | Café | 4 |  | 3 | Showdown Action, 2 energy: Deal 1 damage to 1 enemy there. |
-| Astral Wraith, rare | Monster | Café | 6 |  | 4 | Warp. On Attack: Weaken 1 for the strongest enemy there. |
-| Astro Golem, rare | Monster | Café | 8 |  | 6 | Shell 2. Action, 2 energy: Give this monster Shield. |
+| Cosmic Slime, common | Monster | Vitrix | 2 | 1 | 2 | On Death: Draw 1 card. |
+| Nebula Drone, uncommon | Monster | Vitrix | 3 | 1 | 3 | Warp. Action, exhaust: Deal 1 damage to 1 enemy on a moon. |
+| Void Scout, uncommon | Monster | Café | 2 |  | 2 | Drift. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Tea Turret, uncommon | Monster | Café | 3 |  | 3 | Showdown Action, 2 energy: Deal 1 damage to 1 enemy there. |
+| Astral Wraith, rare | Monster | Café | 5 |  | 4 | Warp. On Attack: Weaken 1 for the strongest enemy there. |
+| Astro Golem, rare | Monster | Café | 7 |  | 6 | Shell 2. Action, 2 energy: Give this monster Shield. |
 | Ember Brazier, common | Gear | Cindra | 2 | 1 | — | On Attack: Give your attacking monster Surge 1. |
 | Starlight Mortar, uncommon | Gear | Cindra | 3 | 1 | — | Action, 2 energy: Deal 1 damage to 1 enemy on a moon. |
 | Nova Furnace, rare | Gear | Cindra | 4 | 2 | — | On Recycle: Deal 1 damage to the strongest enemy and give your monsters on moons Surge 1. |
@@ -508,8 +509,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Starlight Sprinkler, common | Gear | Mosshara | 2 | 1 | — | Start of Turn: Give your weakest monster Boost 1. |
 | Moonvine Trellis, uncommon | Gear | Mosshara | 3 | 1 | — | In Dock: Your monsters on moons have +1 Power while you have 2 or more monsters there. |
 | Orbital Greenhouse, rare | Gear | Mosshara | 5 | 2 | — | End of Turn: Put 1 Thornling in your dock and give it Armor 1. |
-| Shadow Chime, common | Gear | Nocthra | 2 | 1 | — | On Loss: Give the strongest enemy Weaken 1. |
-| Eclipse Censer, uncommon | Gear | Nocthra | 3 | 1 | — | Action, 1 energy: Destroy 1 of your monsters. Gain 2 energy and draw 1 card. |
+| Shadow Chime, common | Gear | Nocthra | 3 | 1 | — | On Loss: Give the strongest enemy Weaken 2. |
+| Eclipse Censer, uncommon | Gear | Nocthra | 2 | 1 | — | Action, 1 energy: Destroy 1 of your monsters. Gain 3 energy and draw 2 cards. |
 | Hollow Reliquary, rare | Gear | Nocthra | 4 | 2 | — | In Dock: Enemies on moons have -1 Power, to a minimum of 1. |
 
 **The 4th century** adds 42 cards: 10 per planet (5 commons, 3 uncommons, 2 rares) and 2 for the café, an uncommon and a rare. Dose of Insanity (see "Café cards") came to it later. Every monster and Gear has an Action.
@@ -519,14 +520,14 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Lighter Gecko, common | Monster | 2 | 1 | 2 | Action, 1 energy: Deal 1 damage to 1 enemy. |
-| Bellows Wombat, common | Monster | 4 | 1 | 3 | Showdown Action, 2 energy: Give this monster Surge 2. |
+| Bellows Wombat, common | Monster | 3 | 1 | 3 | Showdown Action, 2 energy: Give this monster Surge 2. |
 | Mortar Crab, common | Monster | 3 | 1 | 3 | Showdown Action, sacrifice itself: Deal 4 damage to 1 enemy. |
 | Candelabra Goat, common | Monster | 4 | 1 | 4 | Action, 1 Cindra Power: Ready this monster. |
 | Pepper Grinder, common | Gear | 2 | 1 | +1 | Showdown Action, 2 energy: Deal 1 damage to all enemies there. |
-| Ember Archer, uncommon | Monster | 4 | 2 | 4 | Action, exhaust: Deal 2 damage to 1 enemy on a moon. |
-| Campfire Bison, uncommon | Monster | 6 | 2 | 5 | Showdown Action, 3 energy: Give all your monsters Surge 1. |
+| Ember Archer, uncommon | Monster | 4 | 1 | 4 | Action, exhaust: Deal 2 damage to 1 enemy on a moon. |
+| Campfire Bison, uncommon | Monster | 5 | 1 | 5 | Showdown Action, 3 energy: Give all your monsters Surge 1. |
 | Double Shot, uncommon | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 2. It can use its Action again this turn. |
-| Magma Hydra, rare | Monster | 7 | 2 | 6 | Action, 1 energy + 1 Cindra Power: Deal 2 damage to 1 enemy. Works 3 times each turn. |
+| Magma Hydra, rare | Monster | 6 | 1 | 6 | Action, 1 energy + 1 Cindra Power: Deal 2 damage to 1 enemy. Works 3 times each turn. |
 | Comet Skillet, rare | Gear | 3 | 2 | +2 | Showdown Action, 3 energy + 1 Cindra Power: Deal damage equal to this monster's Power to 1 enemy there. |
 
 *Vitrix*
@@ -534,14 +535,14 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Star Gondolier, common | Monster | 3 | 1 | 3 | Action, 2 energy: Move 1 of your monsters from its moon to the other one. |
-| Walrus Warden, common | Monster | 5 | 1 | 4 | Showdown Action, 2 energy: Give 1 of your other monsters Shield. |
-| Sonar Orca, common | Monster | 4 | 1 | 3 | Action, 1 energy + exhaust: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Walrus Warden, common | Monster | 4 | 1 | 4 | Showdown Action, 2 energy: Give 1 of your other monsters Shield. |
+| Sonar Orca, common | Monster | 3 | 1 | 3 | Action, 1 energy + exhaust: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
 | Propeller Puffin, common | Monster | 4 | 1 | 4 | Action, 2 energy + exhaust: Send 1 enemy with 3 Power or less from its moon to its dock. |
 | Ice Skates, common | Gear | 2 | 1 | +1 | Action, 2 energy: Send this monster from its moon to your dock and Ready it. |
-| Beacon Hermit, uncommon | Monster | 5 | 2 | 4 | Showdown Action, 2 energy + 1 Vitrix Power: Send 1 enemy there to its dock. |
+| Beacon Hermit, uncommon | Monster | 4 | 1 | 4 | Showdown Action, 2 energy + 1 Vitrix Power: Send 1 enemy there to its dock. |
 | Force Umbrella, uncommon | Gear | 3 | 1 | +1 | Shield. Showdown Action, 1 Vitrix Power: Give this monster Shield. |
 | Blueprints, uncommon | Trick | 2 | 1 |  | Draw 1 card for each of your monsters with an Action, up to 3. |
-| Chronarch, rare | Monster | 6 | 2 | 5 | Action, 1 Vitrix Power + exhaust: Ready all your other monsters. |
+| Chronarch, rare | Monster | 5 | 1 | 5 | Action, 1 Vitrix Power + exhaust: Ready all your other monsters. |
 | Echo Narwhal, rare | Monster | 6 | 2 | 6 | Showdown Action, 2 energy + 1 Vitrix Power: Stop the enemy Trick or Action it answers. |
 
 *Mosshara*
@@ -549,42 +550,42 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Teacup Wren, common | Monster | 2 | 1 | 2 | Action, 1 energy + exhaust: Give 1 of your other monsters Boost 1. |
-| Hot Spring Capybara, common | Monster | 4 | 1 | 3 | Showdown Action, 2 energy: Heal 1 of your monsters and give it Boost 1. |
-| Cabbage Rabbit, common | Monster | 4 | 1 | 3 | Action, 3 energy: Put 1 Thornling in your dock. |
+| Hot Spring Capybara, common | Monster | 3 | 1 | 3 | Showdown Action, 2 energy: Heal 1 of your monsters and give it Boost 1. |
+| Cabbage Rabbit, common | Monster | 3 | 1 | 3 | Action, 3 energy: Put 1 Thornling in your dock. |
 | Gardener Goose, common | Monster | 3 | 1 | 3 | Action, 1 Mosshara Power: Give your other monsters on its moon Boost 1. |
 | Flower Pot, common | Gear | 1 | 1 | +1 | Action, 1 energy + exhaust: Give this monster Boost 2. |
-| Walking Hive, uncommon | Monster | 5 | 2 | 4 | Showdown Action, 3 energy: Put 1 Thornling on this monster's moon. |
-| Haystack Yak, uncommon | Monster | 6 | 2 | 5 | Grow 2. Showdown Action, 2 energy: Give this monster Surge 1 for each of your other monsters. |
+| Walking Hive, uncommon | Monster | 4 | 2 | 4 | Showdown Action, 3 energy: Put 1 Thornling on this monster's moon. |
+| Haystack Yak, uncommon | Monster | 5 | 2 | 5 | Grow 2. Showdown Action, 2 energy: Give this monster Surge 1 for each of your other monsters. |
 | Harvest Feast, uncommon | Trick | 3 | 2 |  | Give Boost 2 to all your monsters with an Action. |
-| Terrarium Sage, rare | Monster | 7 | 2 | 5 | Action, 2 energy + 1 Mosshara Power + exhaust: Put a new copy of 1 of your other monsters in your dock. |
+| Terrarium Sage, rare | Monster | 6 | 2 | 5 | Action, 2 energy + 1 Mosshara Power + exhaust: Put a new copy of 1 of your other monsters in your dock. |
 | Golden Acorn, rare | Gear | 2 | 2 | +1 | Action, 2 energy + 1 Mosshara Power: Double this monster's Boosts. |
 
 *Nocthra*
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Candle Rat, common | Monster | 2 | 1 | 2 | Action, sacrifice another: Draw 1 card. |
-| Pawnshop Possum, common | Monster | 3 | 1 | 3 | Action, 1 Nocthra Power: Gain 3 energy. |
-| Jinx Raven, common | Monster | 4 | 1 | 3 | Action, 1 energy + exhaust: Give 1 enemy Weaken 1. |
-| Gravedigger Gopher, common | Monster | 4 | 1 | 3 | Action, 2 energy + exhaust: Return the last monster you lost to your hand. |
+| Candle Rat, common | Monster | 2 | 1 | 2 | Action, 2 energy: Draw 1 card. |
+| Pawnshop Possum, common | Monster | 3 | 1 | 3 | Action, 1 Nocthra Power: Gain 3 energy and draw 1 card. |
+| Jinx Raven, common | Monster | 3 | 1 | 3 | Action, 1 energy + exhaust: Give 1 enemy Weaken 1. |
+| Gravedigger Gopher, common | Monster | 3 | 1 | 3 | Action, 1 energy + exhaust: Return the last monster you lost to your hand. |
 | Leech Lantern, common | Gear | 2 | 1 | +1 | Showdown Action, 2 energy: Give the strongest enemy there Weaken 1 and this monster Boost 1. |
-| Pillow Sheep, uncommon | Monster | 5 | 2 | 5 | Action, 2 energy + exhaust: Pin 1 enemy. |
-| Count Vole, uncommon | Monster | 5 | 2 | 4 | Action, 1 energy + sacrifice another: Give this monster Boosts equal to the other one's Power. |
-| Moonlight Séance, uncommon | Trick | 4 | 2 |  | Put the last monster you lost into your dock and Ready it. |
-| Magpie Baron, rare | Monster | 5 | 1 | 4 | Action, 2 energy + 1 Nocthra Power + exhaust: Trade your weakest other monster for 1 enemy. Both go to their new owner's dock. |
-| Eclipse Mask, rare | Gear | 3 | 2 | +2 | Showdown Action, sacrifice another: Give all enemies there Weaken 2. |
+| Pillow Sheep, uncommon | Monster | 5 | 1 | 5 | Action, 1 energy + exhaust: Pin 1 enemy. |
+| Count Vole, uncommon | Monster | 4 | 2 | 4 | Action, sacrifice another: Give this monster Boosts equal to the other one's Power. Draw 1 card. |
+| Moonlight Séance, uncommon | Trick | 5 | 2 |  | Put the last monster you lost into your dock and Ready it. |
+| Magpie Baron, rare | Monster | 4 | 2 | 4 | Action, 2 energy + 1 Nocthra Power + exhaust: Trade your weakest other monster for 1 enemy. Both go to their new owner's dock. |
+| Eclipse Mask, rare | Gear | 3 | 2 | +2 | Showdown Action, 2 energy + 1 Nocthra Power: Give all enemies there Weaken 2. |
 
 *Café*
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Travel Mug, uncommon | Gear | 3 |  | +1 | Action, 2 energy + exhaust: Draw 1 card. |
-| Red Panda Ronin, rare | Monster | 7 |  | 5 | Action, 2 energy + exhaust: Ready 1 of your other monsters. It can use its Action again this turn. |
+| Red Panda Ronin, rare | Monster | 6 |  | 5 | Action, 2 energy + exhaust: Ready 1 of your other monsters. It can use its Action again this turn. |
 
-- **Colors:** Cindra pays for damage and one big turn, Vitrix for where monsters are and for Shields and answers, Mosshara for growth that takes several turns, Nocthra with its planets and its own monsters. The café's two go with anything and need no Power.
+- **Colors:** Cindra pays for damage and one big turn, Vitrix for where monsters are and for Shields and answers, Mosshara for growth that takes several turns, Nocthra with its planets, and now and then with a monster of its own. The café's two go with anything and need no Power.
 - **Checked by what they do:** no card changed its color. Mortar Crab sacrifices, but only itself and for damage, so it's red. Candelabra Goat gets Ready to attack, not to reposition. Pawnshop Possum makes energy, but out of a planet, so it's violet.
 - **Together:** Exhaust Actions cost nothing extra for whoever stays on a moon. Red Panda Ronin and Double Shot let an Action work twice, Chronarch readies everyone who was exhausted. Teacup Wren and Flower Pot make the Boosts that Golden Acorn doubles. Harvest Feast and Blueprints count Actions, from Gear too.
-- **With older cards:** On Recycle monsters (Drill Mole, Quill Hedgehog, Scarecrow Keeper) feed on Actions that cost Power. Thornlings and Shadelings are what Count Vole, Candle Rat and Eclipse Mask eat, with Umbra Cat and Midnight Empress watching. Terrarium Sage copies a Mushroom Queen.
+- **With older cards:** On Recycle monsters (Drill Mole, Quill Hedgehog, Scarecrow Keeper) feed on Actions that cost Power. Thornlings and Shadelings are what Count Vole and Eclipse Censer eat, with Umbra Cat and Midnight Empress watching. Terrarium Sage copies a Mushroom Queen.
 - **Balance**, bot against bot with all four centuries: Cindra 51%, Vitrix 49%, Mosshara 49%, Nocthra 51%, the first player wins 56%, 9 rounds. All 42 are within 3.3 points per copy: best Mortar Crab, Double Shot (+2.4) and Moonlight Séance (+2.2), weakest Harvest Feast (-3.2) and Gravedigger Gopher (-2.8). Bots rarely play Gear with an Action, so those numbers say little.
 - **Not there yet:** flavor text, which no card supports, and own worlds for the 9 rares, which borrow those of older ones.
 
@@ -596,13 +597,13 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 |---|---|---|---|---|---|
 | Fuse Weasel, common | Monster | 3 | 1 | 3 | On Attack: Deal 2 damage to the weakest enemy there. |
 | Drill Mole, common | Monster | 4 | 1 | 4 | On Recycle: Give this monster Surge 2. |
-| Lava Lynx, common | Monster | 6 | 1 | 4 | Ambush. On Kill: Give this monster Boost 2. |
+| Lava Lynx, common | Monster | 4 | 1 | 4 | Ambush. On Kill: Give this monster Boost 2. |
 | Pocket Meteor, common | Showdown Trick | 5 | 1 |  | Deal 4 damage to 1 enemy. |
 | Flashover, common | Showdown Trick | 4 | 1 |  | Give your monsters on 1 moon Surge 2. |
 | Salsa Hyena, uncommon | Monster | 2 | 2 | 4 | On Recycle: Deal 2 damage to the weakest enemy. |
 | Backdraft, uncommon | Showdown Trick | 2 | 2 |  | Deal 4 damage to all monsters on 1 moon, yours too. |
 | Siege Salamander, uncommon | Monster | 6 | 2 | 7 | On Capture: Deal 3 damage to all enemies on the other moon. |
-| Nova Wyvern, rare | Monster | 8 | 3 | 7 | Ambush. On Attack: Deal 2 damage to all enemies there. |
+| Nova Wyvern, rare | Monster | 7 | 2 | 7 | Ambush. On Attack: Deal 2 damage to all enemies there. |
 | Chain Reaction, rare | Trick | 5 | 3 |  | Deal 4 damage to 1 enemy. If that destroys it, repeat this on the strongest one left. |
 
 **Deathskull in Space Wood** (super rare Monster, 6 energy + 2 Cindra Power, Power 5, an extra 3rd century card): Ambush. On Play: Deal 1 damage to all enemies, in the dock too, and Surge 1 for this monster for each of them. The fuller their table, the harder it hits, at once, and on an empty one it can still take a moon right away. Two copies win about as much as two Nova Wyverns or Comet Phoenixes, bot against bot. Bots never have it.
@@ -618,12 +619,12 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Vitrix Power | Power stat | Text |
 |---|---|---|---|---|---|
 | Snapshot Minnow, common | Monster | 3 | 1 | 3 | Warp. |
-| Prism Turtle, common | Monster | 4 | 1 | 3 | On Recycle: Give this monster Shield. |
+| Prism Turtle, common | Monster | 3 | 1 | 3 | On Recycle: Give this monster Shield. |
 | Saucer Squid, common | Monster | 5 | 1 | 5 | On Play: Send the weakest enemy on a moon to its dock. |
 | Rain Check, common | Showdown Trick | 3 | 1 |  | Send all attackers in this showdown to their dock. |
 | Star Charts, common | Trick | 1 | 1 |  | Draw 2 cards. |
 | Portal Belt, uncommon | Gear | 4 | 1 | +2 | Gives +2 Power and Warp. |
-| Umbrella Ray, uncommon | Monster | 5 | 2 | 4 | On Attack: Give all your monsters there Shield. |
+| Umbrella Ray, uncommon | Monster | 4 | 1 | 4 | On Attack: Give all your monsters there Shield. |
 | High Tide, uncommon | Trick | 2 | 1 |  | Send all enemies on 1 moon to their dock. |
 | Gravity Manta, rare | Monster | 6 | 3 | 6 | Warp. On Attack: Send the strongest enemy there to its dock and Pin it. |
 | Null Signal, rare | Showdown Trick | 1 | 1 |  | Stop the enemy Trick it answers and put that card in your hand. |
@@ -633,30 +634,30 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Mosshara Power | Power stat | Text |
 |---|---|---|---|---|---|
 | Honeydipper Bee, common | Monster | 3 | 1 | 3 | On Move: Give your strongest other monster Boost 1. |
-| Turnip Badger, common | Monster | 5 | 1 | 4 | On Capture: Put 1 Thornling in your dock. |
-| Topiary Ram, common | Monster | 6 | 1 | 4 | Grow 2, Formation 2. |
+| Turnip Badger, common | Monster | 4 | 1 | 4 | On Capture: Put 1 Thornling in your dock. |
+| Topiary Ram, common | Monster | 4 | 1 | 4 | Grow 2, Formation 2. |
 | Regrowth, common | Showdown Trick | 2 | 1 |  | Heal your monsters on 1 moon and give them Boost 1. |
 | Garden Path, common | Trick | 2 | 1 |  | Put 1 Thornling on each moon where you have monsters. |
 | Scarecrow Keeper, uncommon | Monster | 4 | 2 | 4 | On Recycle: Put 1 Thornling in your dock. |
 | Flower Crown, uncommon | Gear | 1 | 1 | +1 | Gives +1 Power and Formation 3. |
-| Lantern Elk, uncommon | Monster | 6 | 2 | 5 | Start of Turn: Give all your monsters on moons Boost 1. |
-| Grandmother Oak, rare | Monster | 7 | 2 | 5 | On Play: Put a new copy of your strongest other monster in your dock. |
+| Lantern Elk, uncommon | Monster | 5 | 2 | 5 | Start of Turn: Give all your monsters on moons Boost 1. |
+| Grandmother Oak, rare | Monster | 6 | 2 | 5 | On Play: Put a new copy of your strongest other monster in your dock. |
 | Overbloom, rare | Trick | 2 | 3 |  | Double the Power of 1 of your monsters for as long as it lives. |
 
-*Nocthra: bargains. Losses turn into Shadelings, damage, energy and Weaken.*
+*Nocthra: the night gives back. Losses turn into Shadelings, damage, energy and cards, and enemies get weaker.*
 
 | Card | Type | Energy | Nocthra Power | Power stat | Text |
 |---|---|---|---|---|---|
-| Inkwell Slime, common | Monster | 3 | 1 | 2 | On Death: Put 1 Shadeling in your dock. |
-| Quill Hedgehog, common | Monster | 5 | 1 | 4 | On Recycle: Give the strongest enemy Weaken 1. |
-| Dusk Jackal, common | Monster | 5 | 1 | 4 | Shell 2. On Kill: Draw 1 card. |
-| Dark Bargain, common | Showdown Trick | 1 | 1 |  | Destroy 1 of your monsters. Deal its Power as damage to the strongest enemy. |
+| Inkwell Slime, common | Monster | 2 | 1 | 2 | On Death: Put 1 Shadeling in your dock. |
+| Quill Hedgehog, common | Monster | 4 | 2 | 4 | On Recycle: Give the strongest enemy Weaken 1. |
+| Dusk Jackal, common | Monster | 4 | 1 | 4 | Shell 2. On Kill: Draw 1 card. |
+| Dark Bargain, common | Showdown Trick | 3 | 1 |  | Give 1 enemy Weaken 2 and your weakest monster Boost 2. |
 | Creeping Dark, common | Showdown Trick | 4 | 2 |  | Give all enemies on 1 moon Weaken 2. |
-| Puppet Spider, uncommon | Monster | 8 | 2 | 4 | On Play: Take the weakest enemy into your dock. |
-| Eclipse Pact, uncommon | Trick | 1 | 1 |  | Destroy 1 of your monsters. Gain energy equal to its Power. |
+| Puppet Spider, uncommon | Monster | 6 | 2 | 4 | On Play: Take the weakest enemy into your dock. |
+| Eclipse Pact, uncommon | Trick | 1 | 1 |  | Destroy 1 of your monsters. Gain energy equal to its Power and draw 2 cards. |
 | Chandelier Moose, uncommon | Monster | 5 | 2 | 5 | On Loss: Give the strongest enemy Weaken 2. |
-| Midnight Empress, rare | Monster | 7 | 2 | 6 | On Loss: Put 1 Shadeling in your dock. |
-| Total Eclipse, rare | Trick | 5 | 3 |  | Destroy all monsters but the strongest one of each player. |
+| Midnight Empress, rare | Monster | 6 | 2 | 6 | On Loss: Put 1 Shadeling in your dock. |
+| Total Eclipse, rare | Trick | 7 | 3 |  | Destroy all enemies but the strongest one. |
 
 - **Build around it:** On Recycle rewards a deck full of Power costs (Drill Mole, Salsa Hyena, Prism Turtle, Scarecrow Keeper, Quill Hedgehog).
 - **With older cards:** Midnight Empress and Inkwell Slime feed Dark Roast and Umbra Cat. Eclipse Pact and Grill Boar give back energy after planets were destroyed, and Moonbloom flips new ones. Garden Path fills moons for Hedgehog Marshal, Honeydipper Bee likes Drift Fins, Backdraft prepares Last Bite, and Overbloom doubles a Great Grove Bear.
@@ -669,61 +670,61 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Cost | Power | Text |
 |---|---|---|---|---|
-| Matchbox Mimic, common | Monster | 3 | 1 | On Attack: Surge 2 for itself |
-| Kaboom Toad, common | Monster | 4 | 2 | On Death: 2 damage to the strongest enemy on its moon |
-| Grill Boar, common | Monster | 5 | 4 | On Kill: 3 energy |
+| Matchbox Mimic, common | Monster | 2 | 1 | On Attack: Surge 2 for itself |
+| Kaboom Toad, common | Monster | 2 | 2 | On Death: 2 damage to the strongest enemy on its moon |
+| Grill Boar, common | Monster | 4 | 4 | On Kill: 3 energy |
 | Overheat, common | Showdown Trick | 4 | | Surge 3 for 1 of yours |
 | Ember Rain, common | Showdown Trick | 3 | | 1 damage to all enemies, in the dock too |
-| Pepper Rooster, uncommon | Monster | 5 | 3 | On Attack: Surge 1 for all of yours |
+| Pepper Rooster, uncommon | Monster | 3 | 3 | On Attack: Surge 1 for all of yours |
 | Last Bite, uncommon | Showdown Trick | 4 | | Destroy 1 damaged enemy |
-| Caldera Bull, uncommon | Monster | 8 | 6 | On Kill: 3 damage to the strongest enemy in their dock |
-| Comet Phoenix, rare | Monster | 8 + 1 | 5 | Ambush. On Death: back to your hand |
-| Solar Rhino, rare | Monster | 7 + 1 | 6 | On Kill: Ready all of yours |
+| Caldera Bull, uncommon | Monster | 6 | 6 | On Kill: 3 damage to the strongest enemy in their dock |
+| Comet Phoenix, rare | Monster | 6 + 1 | 5 | Ambush. On Death: back to your hand |
+| Solar Rhino, rare | Monster | 6 + 1 | 6 | On Kill: Ready all of yours |
 
 *Vitrix, blue: control.* Shields win time, On Trick rewards a deck full of Tricks, and monsters end up where they shouldn't be.
 
 | Card | Type | Cost | Power | Text |
 |---|---|---|---|---|
 | Lightbulb Shrimp, common | Monster | 2 | 1 | On Trick: Boost 1 for itself |
-| Snow Globe Seal, common | Monster | 4 | 2 | Shield |
-| Telescope Heron, common | Monster | 4 | 3 | On Play: keep 1 of your top 2 cards |
+| Snow Globe Seal, common | Monster | 2 | 2 | Shield |
+| Telescope Heron, common | Monster | 3 | 3 | On Play: keep 1 of your top 2 cards |
 | Slipstream, common | Showdown Trick | 2 | | Send 1 of yours to your dock and Ready it |
 | Bubble Wrap, common | Showdown Trick | 2 | | Shield for 1 of yours, draw 1 |
 | Bubble Helmet, uncommon | Gear | 3 | +1 | Shield |
 | Absolute Zero, uncommon | Trick | 7 | | Pin all enemies in their dock |
-| Faucet Eel, uncommon | Monster | 8 | 4 | On Attack: the weakest enemy there goes to its dock |
+| Faucet Eel, uncommon | Monster | 4 | 4 | On Attack: the weakest enemy there goes to its dock |
 | Orbit Swap, rare | Trick | 3 + 1 | | Swap the monsters of both moons |
-| Library Kraken, rare | Monster | 6 + 1 | 5 | On Trick: draw 1 |
+| Library Kraken, rare | Monster | 5 + 1 | 5 | On Trick: draw 1 |
 
 *Mosshara, green: grow wide.* It fills the table with Thornlings, and Formation, the Marshal, Garden Party and the Bear turn numbers into Power.
 
 | Card | Type | Cost | Power | Text |
 |---|---|---|---|---|
 | Clover Cub, common | Monster | 2 | 1 | Formation 2 |
-| Blossom Slug, common | Monster | 4 | 2 | On Death: Boost 2 for your strongest |
-| Acorn Squirrel, common | Monster | 5 | 2 | On Play: 1 Thornling in your dock |
-| Sprinkler Axolotl, common | Monster | 6 | 3 | End of Turn: Boost 1 for your weakest other one |
+| Blossom Slug, common | Monster | 2 | 2 | On Death: Boost 2 for your strongest |
+| Acorn Squirrel, common | Monster | 4 | 2 | On Play: 1 Thornling in your dock |
+| Sprinkler Axolotl, common | Monster | 4 | 3 | End of Turn: Boost 1 for your weakest other one |
 | Garden Party, common | Trick | 4 | | Boost 1 for all of yours |
 | Seed Bomb, uncommon | Trick | 5 | | 2 Thornlings in your dock |
-| Solar Ladybug, uncommon | Monster | 4 | 2 | Start of Turn: 2 energy |
-| Hedgehog Marshal, uncommon | Monster | 5 | 4 | On a Moon: +1 Power for your others there |
-| Mushroom Queen, rare | Monster | 8 + 1 | 4 | End of Turn: 1 Thornling in your dock |
-| Great Grove Bear, rare | Monster | 8 + 1 | 4 | On a Moon: +1 Power for each other monster you have, anywhere |
+| Solar Ladybug, uncommon | Monster | 3 | 2 | Start of Turn: 2 energy |
+| Hedgehog Marshal, uncommon | Monster | 4 | 4 | On a Moon: +1 Power for your others there |
+| Mushroom Queen, rare | Monster | 6 + 1 | 4 | End of Turn: 1 Thornling in your dock |
+| Great Grove Bear, rare | Monster | 6 + 1 | 4 | On a Moon: +1 Power for each other monster you have, anywhere |
 
-*Nocthra, violet: trade.* Its own losses pay in cards, energy and Power, and Weaken makes enemies small enough to take.
+*Nocthra, violet: trade.* Weaken makes enemies small enough to take, and its own losses pay in cards, energy and Power.
 
 | Card | Type | Cost | Power | Text |
 |---|---|---|---|---|
-| Lampshade Moth, common | Monster | 3 | 1 | On Death: Weaken 2 for the strongest enemy |
-| Umbra Cat, common | Monster | 3 | 2 | On Loss: Boost 1 for itself |
-| Juicebox Bat, common | Monster | 5 | 3 | On Attack: Weaken 1 for all enemies there |
-| Dark Roast, common | Trick | 2 | | Destroy 1 of yours, draw 2 |
-| Dim the Lights, common | Showdown Trick | 4 | | Weaken 2 for 1 enemy |
-| Night Echo, uncommon | Trick | 2 | | The last monster you lost returns to your hand |
-| Abyss Angler, uncommon | Monster | 5 | 5 | On Play: destroy your weakest other monster |
-| Trashcan Raccoon, uncommon | Monster | 4 | 3 | On Loss: 2 energy |
-| Moonlit Invitation, rare | Trick | 9 + 1 | | Take 1 enemy with 4 Power or less, as shown now, into your dock |
-| Nebula Ferryman, rare | Monster | 8 + 1 | 5 | On Play: the last monster you lost returns to your dock |
+| Lampshade Moth, common | Monster | 2 | 2 | On Death: Weaken 2 for the strongest enemy |
+| Umbra Cat, common | Monster | 2 | 2 | On Loss: Boost 1 for itself |
+| Juicebox Bat, common | Monster | 4 + 1 | 4 | On Attack: Weaken 1 for all enemies there |
+| Dark Roast, common | Trick | 1 |  | Destroy 1 of yours, draw 3 |
+| Dim the Lights, common | Showdown Trick | 4 + 1 |  | Weaken 3 for 1 enemy |
+| Night Echo, uncommon | Trick | 1 |  | The last monster you lost returns to your hand, draw 1 |
+| Abyss Angler, uncommon | Monster | 5 + 1 | 5 | On Play: Weaken 2 for the weakest enemy |
+| Trashcan Raccoon, uncommon | Monster | 3 | 3 | On Loss: 2 energy |
+| Moonlit Invitation, rare | Trick | 8 + 1 |  | Take 1 enemy with 4 Power or less, as shown now, into your dock |
+| Nebula Ferryman, rare | Monster | 6 + 1 | 5 | On Play: the last monster you lost returns to your dock |
 
 - **Across planets:** Dark Roast sets off every On Death (Kaboom Toad, Blossom Slug, Comet Phoenix), Drift Fins make Faucet Eel attack more, Shields save a Hedgehog Marshal, and any cheap Tricks feed Library Kraken.
 - **Colors checked by what a card does:** the Phoenix comes back like a violet card, but it's an Ambush attacker, so it's red. Pinning is violet's, but a whole dock standing still is control, so Absolute Zero is blue. Energy comes from kills in red, over time in green and from losses in violet.
@@ -752,7 +753,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Action | Click the monster, who wears the Gear, or the Dock Gear to pay the price and use it, once per turn | Lighter Gecko, Travel Mug, Starlight Mortar |
 | Equip | Pay this price on your turn (outside a showdown) to attach an unattached Equipment from your dock to one of your monsters | Rocket Kettle, Horizon's Edge |
 | Exhaust | Part of a price: can't move any more this turn | Ember Archer |
-| Sacrifice | Part of a price: the monster is destroyed first | Candle Rat |
+| Sacrifice | Part of a price: the monster is destroyed first | Count Vole |
 
 - Ambush, Drift, Warp, Grow, Shell, Formation, Shield and Stealth are abilities: a monster has them itself or from its Gear. The same one twice doesn't add up, the higher number counts.
 - A new keyword needs a mechanic that at least two cards share, or will. One card's own effect stays text.
@@ -784,10 +785,10 @@ Effect wording: start with a verb (Deal, Destroy, Draw, Give, Pin, Ready, Send, 
 
 **Café cards** belong to no planet and go with every deck, on top of the two planet colors:
 - **The café's own monsters** (common): everyone has two of each from the start and no booster holds them. They have no color, so they share: small gifts to whoever is with them, which go with any deck.
-  - Espresso Cat (cost 4, Power 3): On Play: Surge 2 for your strongest other monster.
-  - Kettle Hound (5, 4): On Play: Boost 1 for your weakest other monster.
-  - Croissant Ram (8, 6): On Attack: Surge 2 for itself.
-  - Torte Colossus (9, 7): On Death: Boost 1 for all of yours, a slice for everyone.
+  - Espresso Cat (cost 3, Power 3): On Play: Surge 2 for your strongest other monster.
+  - Kettle Hound (4, 4): On Play: Boost 1 for your weakest other monster.
+  - Croissant Ram (6, 6): On Attack: Surge 2 for itself.
+  - Torte Colossus (7, 7): On Death: Boost 1 for all of yours, a slice for everyone.
 - **Stacked Coffee** (rare Trick, cost 1, the lowest cost there is): look at the top 3 cards of your deck, keep 1, the others go to the bottom. Only you see them. Nothing else can be done until you pick; if time runs out you keep the top one.
 - **Dark Space Lotus** (super rare Trick, cost 2): flip 2 extra energy cards. Their energy comes from your next turn on, unlike Moonbloom's. Bots never have it.
 - **Horizon's Edge** (super rare Gear, cost 9) and **Thunder Bolt** (super rare Showdown Trick, cost 5), both 7th century: see there. Bots never have them.
