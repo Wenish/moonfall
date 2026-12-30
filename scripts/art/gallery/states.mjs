@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -855,6 +855,55 @@ try {
     await pages[1].setViewportSize({ width: 390, height: 844 });
     await pages[1].waitForTimeout(1200);
     await shot(pages[1], "match-tall");
+  }
+  if (wants("damaged")) {
+    // damaged monsters of all sizes, pointed at, aimed at, in a showdown and on a phone
+    const page = await open(4, ["cindra", "vitrix"]);
+    await page.keyboard.press("Space");
+    await page.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 });
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 200 && room.state.phase !== "playing"; i++) { await page.waitForTimeout(100); }
+    room.nextStep?.clear();
+    room.schedule = () => {}; // the regular waits: damage heals when a turn ends
+    const { match } = room, named = (name) => Object.keys(CARDS).find((id) => CARDS[id].name === name);
+    const put = (owner, name, zone, more) => {
+      const id = match.nextId++;
+      match.monsters.push({ id, owner, card: named(name), zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", ...more });
+      return id;
+    };
+    match.turn = 0;
+    put(1, "Magma Hydra", 0, { damage: 2 });
+    put(1, "Boba Wisp", 0, { damage: 1, armor: 2 });
+    put(1, "Storm Jelly", 1, { damage: 3, bonus: -1 });
+    put(1, "Oven Golem", -1, {});
+    const mover = put(0, "Enkai, the Comet Ronin", -1, { damage: 4, bonus: 3 });
+    put(0, "Ember Archer", -1, { damage: 2, bonus: 2 });
+    put(0, "Boba Wisp", -1, { damage: 1, tired: true });
+    put(0, "Storm Jelly", -1, {});
+    match.sides[0].energy = 12;
+    match.sides[0].hand = [{ id: match.nextId++, card: named("Flare Shot") }];
+    room.state.seconds = 90;
+    room.publish([]);
+    await page.waitForTimeout(3500);
+    await shot(page, "damaged");
+    await page.mouse.move(460, 480);
+    await page.waitForTimeout(600);
+    await shot(page, "damaged-pointed");
+    // the archer's Action: no card is in the way of what it would do
+    await page.mouse.click(608, 455);
+    await page.waitForTimeout(600);
+    await page.mouse.click(780, 521);
+    await page.mouse.move(400, 235, { steps: 4 });
+    await page.waitForTimeout(600);
+    await shot(page, "damaged-aimed");
+    await page.keyboard.press("Escape");
+    room.perform(0, { type: "move", monster: mover, to: 0 });
+    await page.waitForTimeout(1800);
+    await shot(page, "damaged-showdown");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(1200);
+    await shot(page, "damaged-tall");
+    await page.context().close();
   }
   if (wants("social")) {
     // café regulars, forecasts, table talk, the recap and friends

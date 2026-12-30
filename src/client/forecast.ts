@@ -33,6 +33,8 @@ function cross() {
 /** What a move would do. Each answer is worked out once for a state of the match. */
 export function createForecast() {
   const root = new Container({ eventMode: "none" });
+  /** Changes in Power only show while somebody aims, so they're in front of the card and the ring they aim with. */
+  const front = new Container({ eventMode: "none" });
   let match: Match | null = null, key = "", seat = 0, viewer = -1, crew: number | undefined;
   const known = new Map<string, Outcome | null | number>();
   const moons = new Map<number, Container>(), pieces = new Map<number, Container>();
@@ -44,14 +46,14 @@ export function createForecast() {
     return known.get(what) as T;
   }
   function clear() {
-    for (const child of root.removeChildren()) { child.destroy({ children: true }); }
+    for (const child of [...root.removeChildren(), ...front.removeChildren()]) { child.destroy({ children: true }); }
     moons.clear();
     pieces.clear();
     drawn = "";
   }
 
   return {
-    root,
+    root, front,
     /** `next` in the order of the rules. `crew` is which of two plays in The Long Night. */
     set(next: Match | null, bottom: number, who: number, which?: number) {
       if (!next) { match = null; key = ""; known.clear(); return clear(); }
@@ -81,10 +83,10 @@ export function createForecast() {
         const delta = by - damage, good = (delta > 0) === (seatOf(id) === seat);
         const node = mark(delta > 0 ? `+${delta}` : String(delta), good ? STRONG : COLORS.danger);
         pieces.set(id, node);
-        root.addChild(node);
+        front.addChild(node);
       }
     },
-    place(moon: (i: number) => Container | null, piece: (id: number) => Container | null) {
+    place(moon: (i: number) => Container | null, piece: (id: number) => { x: number; y: number } | null) {
       for (const [i, node] of moons) { const at = moon(i); node.visible = !!at; if (at) { node.position.set(at.x, at.y + 31); } }
       for (const [id, node] of pieces) {
         const at = piece(id);

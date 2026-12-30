@@ -279,7 +279,7 @@ async function main() {
   const pendingMoves = new Map<number, { to: number; from: number; until: number }>();
   const floaters: Floater[] = [];
   /** `jolt` is 1 just after taking damage: the number jumps. */
-  const powers = new Map<number, { root: Container; text: Text; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
+  const powers = new Map<number, { root: Container; text: Text; wounds: Graphics; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
   const gearBolts = new Map<number, Graphics>();
   /** Monsters a swarm is on its way to: their numbers don't change before it lands. */
   const struck = new Set<number>();
@@ -798,12 +798,13 @@ async function main() {
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
   ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
-  app.stage.addChild(lines, ui, aim);
+  app.stage.addChild(lines, ui, aim, forecast.front);
 
   function layout() {
     const { width, height } = app.screen;
     const scale = Math.max(0.5, Math.min(1.7, Math.min(width / 1180, height / 720)));
     ui.scale.set(scale);
+    forecast.front.scale.set(scale);
     size = { width: width / scale, height: height / scale };
     app.stage.hitArea = new Rectangle(0, 0, width, height);
     menu.layout(size.width, size.height, scale);
@@ -2112,6 +2113,19 @@ async function main() {
     return node;
   }
 
+  /** Under the Power of who is damaged: a piece for each Power, the lost ones red. The number stays, since that's what it still deals. */
+  function drawWounds(g: Graphics, power: number, damage: number) {
+    const width = 46, height = 7, lost = Math.min(power, damage), pieces = power <= 10 ? power : 1, gap = 2;
+    const piece = (width - gap * (pieces - 1)) / pieces;
+    g.clear().roundRect(-width / 2 - 3, -3, width + 6, height + 6, 5).fill(COLORS.space);
+    if (pieces === 1) { // too many to tell apart, or only one
+      const left = width * (power > 0 ? (power - lost) / power : 0);
+      g.rect(-width / 2, 0, left, height).fill(COLORS.text).rect(-width / 2 + left, 0, width - left, height).fill(COLORS.danger);
+      return;
+    }
+    for (let i = 0; i < pieces; i++) { g.rect(-width / 2 + i * (piece + gap), 0, piece, height).fill(i < power - lost ? COLORS.text : COLORS.danger); }
+  }
+
   function syncLabels() {
     const alive = new Set(match.monsters.map((m) => m.id));
     for (const [id, { root }] of powers) {
@@ -2126,6 +2140,7 @@ async function main() {
         text.anchor.set(0.5);
         note.anchor.set(0.5);
         note.position.y = -24;
+        const wounds = new Graphics({ y: 18 });
         const bolt = new Graphics({ x: 30, y: -6 });
         const armor = new Container({ x: -32, y: -2 });
         const plates = label("", 17, { fontWeight: "900", fill: COLORS.ink });
@@ -2134,15 +2149,17 @@ async function main() {
         // the hood of someone in Stealth
         const sign = new Graphics({ y: -4 }).circle(0, 0, 14).fill(COLORS.space).circle(0, 0, 12).fill(STEALTH).poly([9, 3, 17, 0, 15, 8]).fill(STEALTH)
           .roundRect(-9, -5, 18, 8, 4).fill(COLORS.text).circle(-4, -1, 2.2).circle(4, -1, 2.2).fill(COLORS.space);
-        root.addChild(text, note, bolt, armor, sign);
+        root.addChild(wounds, text, note, bolt, armor, sign);
         labels.addChild(root);
-        entry = { root, text, note, bolt, armor, sign, jolt: 0 };
+        entry = { root, text, wounds, note, bolt, armor, sign, jolt: 0 };
         powers.set(m.id, entry);
       }
       if (struck.has(m.id)) { continue; }
       const power = powerOf(match, m);
-      entry.text.text = String(power - m.damage);
-      entry.text.style.fill = m.damage > 0 ? COLORS.danger : power > CARDS[m.card].power ? 0xa8f0a0 : power < CARDS[m.card].power ? 0xc9a6ff : COLORS.text;
+      entry.text.text = String(power);
+      entry.wounds.visible = m.damage > 0;
+      if (entry.wounds.visible) { drawWounds(entry.wounds, power, m.damage); }
+      entry.text.style.fill = power > CARDS[m.card].power ? 0xa8f0a0 : power < CARDS[m.card].power ? 0xc9a6ff : COLORS.text;
       // a spark for who has an Action, lit while it can be used
       entry.bolt.visible = acts(m);
       if (entry.bolt.visible) {
@@ -2192,6 +2209,11 @@ async function main() {
 
   function describe(m: Monster): string {
     const notes: string[] = m.owner === seat && stateNote(m.card) ? [stateNote(m.card)] : [];
+    if (m.damage > 0) {
+      const power = powerOf(match, m);
+      notes.push(`Damaged: ${m.damage} of ${power}, heals at end of turn`);
+      if (!m.dazed) { notes.push(`Still deals ${power} in a clash`); }
+    }
     if (m.grown) { notes.push(`Grow: +${m.grown} so far`); }
     if (m.bonus) { notes.push(m.bonus > 0 ? `Boost: +${m.bonus}` : `Weaken: ${m.bonus}`); }
     if (m.surge) { notes.push(`${m.surge > 0 ? "Surge: +" : ""}${m.surge} ${m.surge > 0 ? "" : "Power "}this turn`); }
@@ -2527,7 +2549,10 @@ async function main() {
       }
     }
     forecast.show(lines, outcome, changes, owner);
-    forecast.place((i) => (moonLabels[i].root.visible ? moonLabels[i].root : null), (id) => { const p = powers.get(id)?.root; return p?.visible ? p : null; });
+    forecast.place((i) => (moonLabels[i].root.visible ? moonLabels[i].root : null), (id) => {
+      const entry = powers.get(id);
+      return entry?.root.visible ? { x: entry.root.x, y: entry.root.y + (entry.wounds.visible ? 10 : 0) } : null;
+    });
   }
 
   /** What dropping the card here would do, or null. */
