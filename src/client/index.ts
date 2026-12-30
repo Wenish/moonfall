@@ -278,8 +278,9 @@ async function main() {
   const pendingCards = new Map<number, number>();
   const pendingMoves = new Map<number, { to: number; from: number; until: number }>();
   const floaters: Floater[] = [];
+  interface Wounds { root: Container; bar: Graphics; left: Text; }
   /** `jolt` is 1 just after taking damage: the number jumps. */
-  const powers = new Map<number, { root: Container; text: Text; wounds: Graphics; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
+  const powers = new Map<number, { root: Container; text: Text; wounds: Wounds; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
   const gearBolts = new Map<number, Graphics>();
   /** Monsters a swarm is on its way to: their numbers don't change before it lands. */
   const struck = new Set<number>();
@@ -2113,17 +2114,21 @@ async function main() {
     return node;
   }
 
-  /** Under the Power of who is damaged: a piece for each Power, the lost ones red. The number stays, since that's what it still deals. */
-  function drawWounds(g: Graphics, power: number, damage: number) {
-    const width = 46, height = 7, lost = Math.min(power, damage), pieces = power <= 10 ? power : 1, gap = 2;
+  /** Under the Power of who is damaged: a piece for each Power, the lost ones red, and how much is left. The large number stays, since that's what it still deals. */
+  function drawWounds({ root, bar, left }: Wounds, power: number, damage: number) {
+    const width = 46, height = 7, rest = Math.max(0, power - damage), pieces = power <= 10 ? power : 1, gap = 2;
     const piece = (width - gap * (pieces - 1)) / pieces;
-    g.clear().roundRect(-width / 2 - 3, -3, width + 6, height + 6, 5).fill(COLORS.space);
+    left.text = String(rest);
+    left.position.set(width + 5, height / 2);
+    const whole = width + 5 + left.width;
+    root.x = -whole / 2;
+    bar.clear().roundRect(-3, -3, width + 6, height + 6, 5).roundRect(width - 6, height / 2 - 9, left.width + 15, 18, 6).fill(COLORS.space);
     if (pieces === 1) { // too many to tell apart, or only one
-      const left = width * (power > 0 ? (power - lost) / power : 0);
-      g.rect(-width / 2, 0, left, height).fill(COLORS.text).rect(-width / 2 + left, 0, width - left, height).fill(COLORS.danger);
+      const kept = width * (power > 0 ? rest / power : 0);
+      bar.rect(0, 0, kept, height).fill(COLORS.text).rect(kept, 0, width - kept, height).fill(COLORS.danger);
       return;
     }
-    for (let i = 0; i < pieces; i++) { g.rect(-width / 2 + i * (piece + gap), 0, piece, height).fill(i < power - lost ? COLORS.text : COLORS.danger); }
+    for (let i = 0; i < pieces; i++) { bar.rect(i * (piece + gap), 0, piece, height).fill(i < rest ? COLORS.text : COLORS.danger); }
   }
 
   function syncLabels() {
@@ -2140,7 +2145,9 @@ async function main() {
         text.anchor.set(0.5);
         note.anchor.set(0.5);
         note.position.y = -24;
-        const wounds = new Graphics({ y: 18 });
+        const wounds: Wounds = { root: new Container({ y: 18 }), bar: new Graphics(), left: label("", 15, { fontWeight: "900" }) };
+        wounds.left.anchor.set(0, 0.5);
+        wounds.root.addChild(wounds.bar, wounds.left);
         const bolt = new Graphics({ x: 30, y: -6 });
         const armor = new Container({ x: -32, y: -2 });
         const plates = label("", 17, { fontWeight: "900", fill: COLORS.ink });
@@ -2149,7 +2156,7 @@ async function main() {
         // the hood of someone in Stealth
         const sign = new Graphics({ y: -4 }).circle(0, 0, 14).fill(COLORS.space).circle(0, 0, 12).fill(STEALTH).poly([9, 3, 17, 0, 15, 8]).fill(STEALTH)
           .roundRect(-9, -5, 18, 8, 4).fill(COLORS.text).circle(-4, -1, 2.2).circle(4, -1, 2.2).fill(COLORS.space);
-        root.addChild(wounds, text, note, bolt, armor, sign);
+        root.addChild(wounds.root, text, note, bolt, armor, sign);
         labels.addChild(root);
         entry = { root, text, wounds, note, bolt, armor, sign, jolt: 0 };
         powers.set(m.id, entry);
@@ -2157,8 +2164,8 @@ async function main() {
       if (struck.has(m.id)) { continue; }
       const power = powerOf(match, m);
       entry.text.text = String(power);
-      entry.wounds.visible = m.damage > 0;
-      if (entry.wounds.visible) { drawWounds(entry.wounds, power, m.damage); }
+      entry.wounds.root.visible = m.damage > 0;
+      if (entry.wounds.root.visible) { drawWounds(entry.wounds, power, m.damage); }
       entry.text.style.fill = power > CARDS[m.card].power ? 0xa8f0a0 : power < CARDS[m.card].power ? 0xc9a6ff : COLORS.text;
       // a spark for who has an Action, lit while it can be used
       entry.bolt.visible = acts(m);
@@ -2551,7 +2558,7 @@ async function main() {
     forecast.show(lines, outcome, changes, owner);
     forecast.place((i) => (moonLabels[i].root.visible ? moonLabels[i].root : null), (id) => {
       const entry = powers.get(id);
-      return entry?.root.visible ? { x: entry.root.x, y: entry.root.y + (entry.wounds.visible ? 10 : 0) } : null;
+      return entry?.root.visible ? { x: entry.root.x, y: entry.root.y + (entry.wounds.root.visible ? 12 : 0) } : null;
     });
   }
 
