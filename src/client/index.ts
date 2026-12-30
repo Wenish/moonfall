@@ -86,6 +86,8 @@ const CARD_SCALE = 0.42;
 const CHEAPER = 0xa8f0a0;
 /** The sign of monsters in Stealth. */
 const STEALTH = 0x8f9cff;
+/** What a damaged monster has left: a paler, yellower light than the amber of what can be used. */
+const LIFE = 0xffec80;
 /** The largest a card gets under a held finger. */
 const TOUCH_SCALE = 1.6;
 /** What a finger hides around its tip, in screen pixels. */
@@ -280,7 +282,7 @@ async function main() {
   const floaters: Floater[] = [];
   interface Wounds { root: Container; bar: Graphics; left: Text; }
   /** `jolt` is 1 just after taking damage: the number jumps. */
-  const powers = new Map<number, { root: Container; text: Text; wounds: Wounds; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
+  const powers = new Map<number, { root: Container; text: Text; wounds: Wounds; trend: Graphics; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
   const gearBolts = new Map<number, Graphics>();
   /** Monsters a swarm is on its way to: their numbers don't change before it lands. */
   const struck = new Set<number>();
@@ -2114,9 +2116,9 @@ async function main() {
     return node;
   }
 
-  /** Under the Power of who is damaged: a piece for each Power, the lost ones red, and how much is left. The large number stays, since that's what it still deals. */
+  /** Under the Power of who is damaged: a piece for each Power and how much is left. The lost ones are red and only a thin line, so it doesn't take colors to see them. The large number stays, since that's what it still deals. */
   function drawWounds({ root, bar, left }: Wounds, power: number, damage: number) {
-    const width = 46, height = 7, rest = Math.max(0, power - damage), pieces = power <= 10 ? power : 1, gap = 2;
+    const width = 46, height = 7, rest = Math.max(0, power - damage), pieces = power <= 10 ? power : 1, gap = 2, thin = 2;
     const piece = (width - gap * (pieces - 1)) / pieces;
     left.text = String(rest);
     left.position.set(width + 5, height / 2);
@@ -2125,10 +2127,12 @@ async function main() {
     bar.clear().roundRect(-3, -3, width + 6, height + 6, 5).roundRect(width - 6, height / 2 - 9, left.width + 15, 18, 6).fill(COLORS.space);
     if (pieces === 1) { // too many to tell apart, or only one
       const kept = width * (power > 0 ? rest / power : 0);
-      bar.rect(0, 0, kept, height).fill(COLORS.text).rect(kept, 0, width - kept, height).fill(COLORS.danger);
+      bar.rect(0, 0, kept, height).fill(LIFE).rect(kept, (height - thin) / 2, width - kept, thin).fill(COLORS.danger);
       return;
     }
-    for (let i = 0; i < pieces; i++) { bar.rect(i * (piece + gap), 0, piece, height).fill(i < rest ? COLORS.text : COLORS.danger); }
+    for (let i = 0; i < pieces; i++) {
+      if (i < rest) { bar.rect(i * (piece + gap), 0, piece, height).fill(LIFE); } else { bar.rect(i * (piece + gap), (height - thin) / 2, piece, thin).fill(COLORS.danger); }
+    }
   }
 
   function syncLabels() {
@@ -2145,10 +2149,11 @@ async function main() {
         text.anchor.set(0.5);
         note.anchor.set(0.5);
         note.position.y = -24;
-        const wounds: Wounds = { root: new Container({ y: 18 }), bar: new Graphics(), left: label("", 15, { fontWeight: "900" }) };
+        const wounds: Wounds = { root: new Container({ y: 18 }), bar: new Graphics(), left: label("", 15, { fontWeight: "900", fill: LIFE }) };
         wounds.left.anchor.set(0, 0.5);
         wounds.root.addChild(wounds.bar, wounds.left);
-        const bolt = new Graphics({ x: 30, y: -6 });
+        const trend = new Graphics({ y: -1 });
+        const bolt = new Graphics({ y: -6 });
         const armor = new Container({ x: -32, y: -2 });
         const plates = label("", 17, { fontWeight: "900", fill: COLORS.ink });
         plates.anchor.set(0.5);
@@ -2156,9 +2161,9 @@ async function main() {
         // the hood of someone in Stealth
         const sign = new Graphics({ y: -4 }).circle(0, 0, 14).fill(COLORS.space).circle(0, 0, 12).fill(STEALTH).poly([9, 3, 17, 0, 15, 8]).fill(STEALTH)
           .roundRect(-9, -5, 18, 8, 4).fill(COLORS.text).circle(-4, -1, 2.2).circle(4, -1, 2.2).fill(COLORS.space);
-        root.addChild(wounds.root, text, note, bolt, armor, sign);
+        root.addChild(wounds.root, text, trend, note, bolt, armor, sign);
         labels.addChild(root);
-        entry = { root, text, wounds, note, bolt, armor, sign, jolt: 0 };
+        entry = { root, text, wounds, trend, note, bolt, armor, sign, jolt: 0 };
         powers.set(m.id, entry);
       }
       if (struck.has(m.id)) { continue; }
@@ -2166,7 +2171,13 @@ async function main() {
       entry.text.text = String(power);
       entry.wounds.root.visible = m.damage > 0;
       if (entry.wounds.root.visible) { drawWounds(entry.wounds, power, m.damage); }
-      entry.text.style.fill = power > CARDS[m.card].power ? 0xa8f0a0 : power < CARDS[m.card].power ? 0xc9a6ff : COLORS.text;
+      // stronger or weaker than on its card: a color, and an arrow for whoever can't tell the colors apart
+      const change = Math.sign(power - CARDS[m.card].power), color = change > 0 ? 0xa8f0a0 : change < 0 ? 0xc9a6ff : COLORS.text;
+      entry.text.style.fill = color;
+      entry.trend.visible = change !== 0;
+      const digits = 9 * entry.text.text.length;
+      if (change) { entry.trend.clear().poly([-5, change * 4, 5, change * 4, 0, change * -5]).stroke({ width: 5, color: COLORS.space, join: "round" }).fill(color).x = digits + 6; }
+      entry.bolt.x = change ? Math.max(30, digits + 25) : 30;
       // a spark for who has an Action, lit while it can be used
       entry.bolt.visible = acts(m);
       if (entry.bolt.visible) {

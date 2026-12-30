@@ -886,6 +886,13 @@ try {
     room.publish([]);
     await page.waitForTimeout(3500);
     await shot(page, "damaged");
+    // the same as the colorblind see it: nothing may depend on a color alone
+    const eyes = await page.context().newCDPSession(page);
+    for (const type of ["deuteranopia", "protanopia", "tritanopia", "achromatopsia"]) {
+      await eyes.send("Emulation.setEmulatedVisionDeficiency", { type });
+      await shot(page, `damaged-${type}`);
+    }
+    await eyes.send("Emulation.setEmulatedVisionDeficiency", { type: "none" });
     await page.mouse.move(460, 480);
     await page.waitForTimeout(600);
     await shot(page, "damaged-pointed");
