@@ -192,6 +192,9 @@ const ENERGY_TERMS = (name: string): Term[] => [
   { name: "Rarity", meaning: "Only for looks, on the table too." },
 ];
 
+/** Said on cards that name Mofus, because they come without anyone having seen their card. */
+const mofuTerm = (): Term => ({ name: "Mofu", meaning: `A small monster, one kind per planet: ${PLANET_IDS.map((id) => `${CARDS[`${id}-mofu`].name.split(",")[0]} (${PLANETS[id].name})`).join(", ")}. You get one for each color of your energy deck, or two of the same with only one color.` });
+
 /** What its Power cost and each keyword and trigger on a card mean. */
 export const explain = (card: Card): Term[] => card.type === "energy" ? ENERGY_TERMS(PLANETS[card.planet].name) : [
   ...recycled(card).map(([planet, count]) => ({
@@ -200,6 +203,7 @@ export const explain = (card: Card): Term[] => card.type === "energy" ? ENERGY_T
   })),
   ...keywordsOn(card).map(([keyword, value]) => keywordTerm(keyword, value)),
   ...(card.trigger ? [TRIGGERS[card.trigger]] : []),
+  ...(/\bMofus?\b/.test(`${card.effect} ${card.action?.effect ?? ""}`) ? [mofuTerm()] : []),
   ...(card.type === "gear" && card.equip && !card.trigger ? [{ name: "Equipment", meaning: `Gives +${card.power} Power to the monster wearing it.` }] : []),
   ...(card.type === "gear" && !card.equip && !card.trigger ? [{ name: "Gear", meaning: "Stands in your dock and is ready on the turn you play it." }] : []),
 ];
@@ -632,6 +636,8 @@ seventh("cindra", "mofu", "monster", "super", 2, 0, "Hinoko, the Ember Mofu", { 
 seventh("vitrix", "mofu", "monster", "super", 2, 0, "Koyuki, the Frost Mofu", { power: 2, trigger: "casting", effect: "Give this monster {armor:1}." });
 seventh("mosshara", "mofu", "monster", "super", 2, 0, "Wakaba, the Meadow Mofu", { power: 1, trigger: "capturing", effect: "Put 1 new copy of this monster in your dock." });
 seventh("nocthra", "mofu", "monster", "super", 2, 0, "Kage, the Dusk Mofu", { power: 2, trigger: "destroyed", effect: "Give all enemies on its moon {weaken:1}." });
+// and who looks after them. Which Mofus come is up to the energy deck: see "flock" in rules.ts
+seventh(undefined, "herder", "monster", "super", 5, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
 
 /**
  * Energy cards, four per planet: a common, an uncommon, a rare and a super rare. As in Riftbound they all do the same,
@@ -652,6 +658,9 @@ export const CARDS: Record<string, Card> = Object.fromEntries(list.map((card) =>
 
 /** The card whose rules this one follows: itself, or for an alternate picture the one it's of. */
 export const baseOf = (id: string) => CARDS[id].altOf ?? id;
+
+/** One of the four Mofus. Their herder isn't one. */
+export const isMofu = (id: string) => baseOf(id).endsWith("-mofu");
 
 /** Less energy than this, and no Trick can be played in a showdown. */
 export const CHEAPEST_RESPONSE = Math.min(...list.filter((card) => card.showdown).map((card) => card.cost));

@@ -658,6 +658,65 @@ ${FLUFFY}vec3 front() {
 }
 `,
 
+  // Chubei, the Mofu Herder: his flock comes home over the hills, one color for each planet, under a moon like the one on his crook
+  "cafe-herder": `
+#define SUPER
+#define ALIVE 0.72
+const vec3 TRIM = vec3(1.0, 0.84, 0.54);
+${SHINE}
+/** One of the flock, about 1 wide, around the origin: its color with how much of it there is. */
+vec4 mofu(vec2 p, vec3 coat, float blink) {
+  float a = atan(p.y, p.x), r = length(p * vec2(0.94, 1.06)), curls = 0.36 + 0.030 * abs(sin(a * 5.0 + 0.6));
+  float in_ = ramp(0.015, -0.015, r - curls);
+  vec3 c = coat * (0.55 + 0.75 * ramp(0.30, -0.36, p.y)) + vec3(1.0, 0.9, 0.8) * ramp(0.05, 0.0, abs(r - curls + 0.03)) * 0.18;
+  float face = length((p - vec2(0.0, 0.03)) * vec2(0.80, 1.10)) - 0.20;
+  c = mix(c, vec3(1.0, 0.92, 0.80), ramp(0.015, -0.015, face));
+  vec2 e = vec2(abs(p.x) - 0.095, (p.y - 0.02) / blink);
+  return vec4(mix(c, vec3(0.12, 0.05, 0.16), ramp(0.012, -0.008, length(e * vec2(1.25, 1.0)) - 0.042)), in_);
+}
+vec3 coatOf(float n) { return n < 0.5 ? vec3(1.0, 0.44, 0.26) : n < 1.5 ? vec3(0.42, 0.72, 1.0) : n < 2.5 ? vec3(0.52, 0.88, 0.40) : vec3(0.70, 0.50, 1.0); }
+vec3 scene() {
+  vec2 far = at(5.0);
+  vec3 c = mix(vec3(0.03, 0.03, 0.13), vec3(0.42, 0.18, 0.34), ramp(-1.2, 0.35, far.y + fbm(far * 1.3) * 0.45)) + vec3(1.0, 0.94, 0.84) * (motes(at(6.0), 7.0, vec2(0), 0.10) + motes(at(5.4) + 5.0, 12.0, vec2(0), 0.11) * 0.6);
+  // the moon is a crescent, large and low
+  vec2 m = at(3.3) - vec2(0.40, -0.66); float r = length(m), crescent = max(r - 0.44, 0.39 - length(m - vec2(-0.15, 0.07)));
+  c = mix(c, vec3(1.0, 0.90, 0.62) * (0.88 + 0.12 * noise(m * 7.0)), ramp(0.012, -0.012, crescent)) + vec3(1.0, 0.66, 0.34) * exp(-max(crescent, 0.0) * 3.6) * 0.34;
+  // hill behind hill, and on each the flock hops along, all to the same side
+  for (int i = 0; i < 4; i++) {
+    float n = float(i); vec2 q = at(3.9 - n * 0.72);
+    float x = q.x + n * 2.3, hill = -0.66 + n * 0.23 + 0.13 * sin(x * 1.5) + 0.05 * sin(x * 3.7 + n);
+    float size = 0.32 + n * 0.055, go = (q.x - uTime * (0.045 + n * 0.012)) / (size * 2.6) + n * 1.7, id = floor(go), h = hash(vec2(id, n + 3.0));
+    float here = (id + 0.5 - n * 1.7) * size * 2.6 + uTime * (0.045 + n * 0.012) + (h - 0.5) * size * 0.9, hx = here + n * 2.3;
+    float ground = -0.66 + n * 0.23 + 0.13 * sin(hx * 1.5) + 0.05 * sin(hx * 3.7 + n), hop = abs(sin(uTime * (1.7 + h) + h * 20.0));
+    vec2 l = (q - vec2(here, ground - size * (0.30 + 0.26 * hop))) / size; l.y *= 1.0 + 0.16 * (1.0 - hop) ;
+    vec3 coat = coatOf(mod(id + n * 2.0, 4.0)); vec4 one = mofu(l, coat, fract(uTime * 0.21 + h * 5.0) > 0.96 ? 0.15 : 1.0);
+    float some = step(0.22, h);
+    c += coat * exp(-max(length(l) - 0.3, 0.0) * 4.5) * 0.36 * some;
+    c = mix(c, one.rgb * (1.05 + n * 0.12), one.a * some);
+    // grass, darker the closer it is, with a rim of moonlight
+    float blades = 0.020 * abs(fract(q.x * (15.0 - n * 2.0) + 0.3 * sin(uTime * 0.8 + q.x * 2.0)) - 0.5) * (1.0 + n);
+    float d = q.y - hill - blades;
+    vec3 grass = mix(vec3(0.20, 0.17, 0.36), vec3(0.06, 0.10, 0.18), n / 3.0) + vec3(0.10, 0.20, 0.14) * noise(q * vec2(9.0, 4.0));
+    c = mix(c, grass + vec3(1.0, 0.78, 0.50) * exp(-max(d, 0.0) * 20.0) * 0.34, ramp(-0.008, 0.008, d));
+  }
+  return c;
+}
+vec3 foil(vec2 p) {
+  // wool: curls that wind up, each the other way round than its neighbour
+  vec2 q = turn(0.35) * p * 3.3; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 cell = floor(q), h = hash2(cell), f = fract(q) - 0.5;
+  f.x *= mod(cell.x + cell.y, 2.0) * 2.0 - 1.0; f = turn(h.x * TAU) * f; float r = length(f), a = atan(f.y, f.x) / TAU;
+  float curl = ramp(0.15, 0.02, abs(fract(r * 7.5 - a) - 0.5)) * ramp(0.47, 0.41, r) * ramp(0.03, 0.09, r);
+  float lit = pow(0.5 + 0.5 * sin(h.y * 4.0 + dot(p, vec2(1.8, 2.0)) + dot(uTilt, vec2(4.6, 3.6)) - uTime * 0.3), 5.0);
+  vec3 colors = prism(h.x * 0.3 + p.y * 0.3);
+  return mix(vec3(1.0, 0.82, 0.52), colors, 0.45) * curl * (0.05 + lit * 0.62) + mix(vec3(1.0, 0.94, 0.80), colors, 0.4) * (sweep(p, vec2(0.65, 0.55), 5.5) * 0.30 + glitter(p, 22.0) * 0.8 + sparks(p, 3.4) * 1.1);
+}
+${FLUFFY}vec3 front() {
+  // fluff that came off, in the light of the moon
+  vec3 c = vec3(1.0, 0.86, 0.62) * (motes(at(-0.40), 2.8, vec2(0.09, -0.06), 0.08) + motes(at(-0.85) + 4.0, 1.7, vec2(0.12, -0.05), 0.05));
+  return c;
+}
+`,
+
   // Horizon's Edge: a black hole bends the sky around the blade, and the blade has cut the sky open
   "cafe-sword": `
 #define SUPER

@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2026-12-30 mofu-herder: A neutral super rare that calls the Mofus and whistles them ready
 - [done] 2026-12-30 violet-cards: Violet cards worth playing, and 1 energy for 1 Power on every monster
 - [done] 2026-12-30 barrier-gates: A gate with a top that flips up for every barrier
 - [done] 2026-12-30 store-loop: The store's way ends at the counter, its planet is behind it, and its barriers are sold

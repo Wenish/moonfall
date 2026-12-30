@@ -312,9 +312,9 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - An Action isn't a Trick: On Trick doesn't fire and Null Signal can't stop it. Paying Power for one does fire On Recycle on your other monsters. Using one doesn't exhaust anybody unless its price says so.
 - In code: `action` on a card in `cards.ts`, its effect in `ACTIONS` and what else it needs in `ACTION_NEEDS` in `rules.ts`. `usesOf()` lists every way to use one, for the client, the bot and automatic passes.
 
-**The 7th century** is 50 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and a sword and a bolt of lightning for everyone.
+**The 7th century** is 51 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
 
-![The 7th century without its Mofus](Documentation/ArtDirection/images/century-7-cards.webp)
+![The 7th century without its Mofus and their herder](Documentation/ArtDirection/images/century-7-cards.webp)
 
 ![The four Mofus](Documentation/ArtDirection/images/century-7-mofus.webp)
 
@@ -393,6 +393,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 |---|---|---|---|---|---|
 | Horizon's Edge, super rare | Gear | 9 |  | +4 | On Attack: Destroy all enemies there. |
 | Thunder Bolt, super rare | Showdown Trick | 5 |  |  | Destroy 1 enemy. |
+| Chubei, the Mofu Herder, super rare | Monster | 5 |  | 2 | On Play: Put 2 Mofus of your planets in your dock. Action, 2 energy: Ready all your Mofus and give them Surge 1. |
 
 - **Stealth** is the set's new keyword: while a monster with it is in its dock, the enemy can't target it. Not with Tricks or Actions, and "the strongest enemy" skips it for the next one. Whoever owns it always can, and so can everyone once it's on a moon. "All enemies" still means all, for nothing is picked. 6 monsters and Shinobi Scarf have it. The rule is `hidden()` in `rules.ts`: new cards that pick an enemy by themselves use `foes()`, not `allOf()`.
 - **In the match** a monster in Stealth is a shadow you can see through, the enemy's a little more than your own, with a masked face beside its Power. It steps out of it as it leaves the dock. Pointing at it explains it, and aiming at it anyway says why that doesn't work.
@@ -404,6 +405,10 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Horizon's Edge** (super rare Equipment, 9 energy, Equip 4, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and when its wearer falls it detaches to your dock until you pay Equip 4 to hand it to someone else. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
 - **Thunder Bolt** (super rare Showdown Trick, 5 energy, no Power, any deck): destroy 1 enemy, whatever Shield or Armor it has. On a moon it finds anyone, in its dock Stealth protects. It says what it does and does it for a fair price: with two copies a bot won about as often as with two Kettle Hounds (54.7% and 54.0% of 432 games). For 6 or 7 energy it was a little behind them.
 - **Mofus** (one super rare for exactly 2 energy per planet) are small, round and fluffy, from Japanese "mofu mofu", and the cute side of the super rares. Each does in small what its planet does, costs no Power, and is playable on the first turn. Won with two copies in the deck, bot against bot, 108 games each: Hinoko 62%, Koyuki 55%, Wakaba 61%, Kage 58%, next to 56% for two Kettle Hounds. That's good for its cost but no must, about ±9 of it is chance. Bots never have them.
+- **Chubei, the Mofu Herder** (super rare monster, 5 energy, no Power, any deck) brings the Mofus together. A deck has room for two kinds at most, so he brings his own: one for each color of the energy deck, or two of the same if it has only one. In The Long Night it's 2 as well, however many planets there are.
+  - **His whistle** readies all your Mofus and gives them Surge 1, once a turn and not in showdowns. For 7 energy he comes, whistles, and both go to a moon in the same turn. Later a Mofu that has moved already moves again. Pinned ones stay, and he isn't a Mofu himself.
+  - **He's frail on purpose:** 2 Power for 5 energy, because he never comes alone. Who wants to stop the flock goes for him first.
+  - **Balance:** with two copies a bot won 57.3%, with two Kettle Hounds 53.9% (3,456 games each). With 3 Power it was 62.4%, for 6 energy with 3 Power 54.8%. What the whistle costs hardly matters to bots, because they don't plan turns around it. Watch him with real players who have Mofus of their own.
 - **Colors:** Cindra attacks and deals damage. Vitrix steps aside, draws and dazes. Mosshara stands together, with Armor and Boosts. Nocthra weakens and pins, and brings back who it lost.
 - **Where they come from:** planet boosters, at the same odds as before, and the cashier's single cards. Starter decks stay as they were.
 - **Balance**, bot against bot with all seven centuries and today's costs: Cindra 49%, Vitrix 47%, Mosshara 51%, Nocthra 53%, 8 rounds, the first player wins 56%. Before monsters cost their Power, all 40 were between +1.9 (Midori) and -2.3 (Final Bow) in the last run, about ±1.5 of which is chance. Bots hardly ever play Flare Naginata and Bonsai Armor, and don't use Stealth to wait for a better moment, so their numbers say little about those: watch them with real players.
@@ -912,5 +917,6 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 | Koyuki, the Frost Mofu (super rare) | northern lights over snowy hills with firs, in falling snow | snow crystals and frost |
 | Wakaba, the Meadow Mofu (super rare) | a meadow at night with fireflies and dandelion seeds under a crescent moon | clover |
 | Kage, the Dusk Mofu (super rare) | an alley of paper lanterns as it gets dark | waves |
+| Chubei, the Mofu Herder (super rare) | his flock hops home over the hills at night, one color for each planet, under a crescent like the one on his crook | curls of wool |
 | Horizon's Edge (super rare) | a black hole bends the sky around the blade, and the blade has cut the sky open. Its frame is a thin orbit with small worlds on it, bent where the cut leaves the card | rings crowding towards the hole, and broken glass along the cut, each piece a prism |
 | Thunder Bolt (super rare) | the drums of a thunder god under their cloud, and the storm they called goes on behind them, lit from within by its lightning | the branches lightning burns into glass, with a charge running out along them |

@@ -17,7 +17,7 @@ Things that only appear on cards (Tricks, Gear, energy) are made the same way fr
 
 ## You need
 
-- Blender 4.5 (`BLENDER` if it isn't in the usual place)
+- Blender 4.5 or 5.2 (`BLENDER` if it isn't in the usual place)
 - A Python with `numpy`, `scipy`, `pillow` and `xatlas` (`PYTHON`)
 - The npm packages `@gltf-transform/core`, `@gltf-transform/extensions` and `meshoptimizer`, which pack the model (`ART_NODE`, `~/moonhold-art` if it isn't set)
 

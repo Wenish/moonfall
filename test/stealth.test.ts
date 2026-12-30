@@ -1,6 +1,6 @@
 import assert from "assert";
 import { nextAction } from "../src/shared/bot.js";
-import { CARDS, PLANET_IDS, baseOf, totalCost, type PlanetId } from "../src/shared/cards.js";
+import { CARDS, PLANET_IDS, baseOf, explain, isMofu, totalCost, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MIN, autoDeck, boosterPool, buildDeck, copiesIn, copiesOf, whyNotAdd, whyNotDeck } from "../src/shared/collection.js";
 import {
   DOCK, act, activeSeat, clash, createMatch, finishTurn, gearsOn, hidden, movesLeft, passThrough, powerOf, startTurn, whyNot, type Match,
@@ -71,9 +71,9 @@ describe("7th century", () => {
     rich();
   };
 
-  it("is 50 cards: 40 with a planet, a second picture of each planet's flagship, a Mofu for each, and a sword and a bolt for everyone", () => {
-    assert.strictEqual(SET.length, 50);
-    assert.deepStrictEqual(SET.filter(({ planet }) => !planet).map(({ id, type, rarity }) => [id, type, rarity]), [["cafe-sword", "gear", "super"], ["cafe-thunder", "trick", "super"]]);
+  it("is 51 cards: 40 with a planet, a second picture of each planet's flagship, a Mofu for each and their herder, and a sword and a bolt for everyone", () => {
+    assert.strictEqual(SET.length, 51);
+    assert.deepStrictEqual(SET.filter(({ planet }) => !planet).map(({ id, type, rarity }) => [id, type, rarity]), [["cafe-sword", "gear", "super"], ["cafe-thunder", "trick", "super"], ["cafe-herder", "monster", "super"]]);
     for (const planet of PLANET_IDS) {
       const cards = SET.filter((card) => card.planet === planet && !card.altOf && card.rarity !== "super");
       assert.strictEqual(cards.length, 10);
@@ -121,6 +121,55 @@ describe("7th century", () => {
     clash(match, 0);
     assert.strictEqual(find(kage), undefined);
     assert.strictEqual(power(strong), was - 1);
+  });
+
+  it("has a herder who calls a Mofu of each color, and whistles all of them ready", () => {
+    const mofus = () => docked().filter((card) => isMofu(card));
+    const mixed = () => { match.sides[0].energies = match.sides[0].energies.map((_, i) => `${i < 6 ? "cindra" : "mosshara"}-e1`); };
+    table();
+    mixed();
+    const other = put(0, "cindra-m1", DOCK, { tired: true }), herder = play("cafe-herder");
+    assert.deepStrictEqual(mofus(), ["cindra-mofu", "mosshara-mofu"]);
+    const [hinoko, wakaba] = match.monsters.filter(({ card }) => isMofu(card)).map(({ id }) => id);
+    assert.deepStrictEqual([movesLeft(match, find(hinoko)), movesLeft(match, find(wakaba)), power(hinoko), power(wakaba)], [1, 0, 2, 1], "Ambush works, the others rest");
+    // the whistle works at once, on Mofus only, and once a turn
+    const energy = match.sides[0].energy;
+    use(herder);
+    assert.strictEqual(match.sides[0].energy, energy - CARDS["cafe-herder"].action.cost);
+    assert.deepStrictEqual([hinoko, wakaba, other, herder].map((id) => [movesLeft(match, find(id)), find(id).surge]), [[1, 1], [1, 1], [0, 0], [0, 0]]);
+    assert.ok(whyNot(match, 0, { type: "activate", monster: herder }));
+    // a new moon each, and one more Wakaba for hers
+    attack(hinoko, 0);
+    attack(wakaba, 1);
+    finishTurn(match);
+    assert.strictEqual(match.sides[0].score, 2);
+    assert.deepStrictEqual(mofus(), ["mosshara-mofu"]);
+    assert.deepStrictEqual([power(hinoko), power(wakaba)], [2, 1], "the Surge is over");
+    // with one color it's two of the same, whatever planets the side is said to have
+    table("nocthra", "cindra");
+    match.sides[0].planets = ["nocthra", "vitrix"];
+    play("cafe-herder");
+    assert.deepStrictEqual(mofus(), ["nocthra-mofu", "nocthra-mofu"]);
+    // a full dock takes no more
+    table();
+    for (let i = 0; i < 6; i++) { put(0, "cindra-m1", DOCK); }
+    play("cafe-herder");
+    assert.deepStrictEqual(mofus(), ["cindra-mofu"]);
+    // it needs a Mofu to whistle for, one that has moved can move again, and a pinned one stays where it is
+    table();
+    const alone = put(0, "cafe-herder", DOCK);
+    assert.strictEqual(whyNot(match, 0, { type: "activate", monster: alone }), "You have no Mofus");
+    const theirs = put(1, "nocthra-mofu", DOCK, { tired: true });
+    assert.ok(whyNot(match, 0, { type: "activate", monster: alone }), "the enemy's don't count");
+    const moved = put(0, "vitrix-mofu", 1, { used: 1 }), pinned = put(0, "cindra-mofu", DOCK, { pinned: true });
+    use(alone);
+    assert.deepStrictEqual([moved, pinned].map((id) => movesLeft(match, find(id))), [1, 0]);
+    assert.deepStrictEqual([find(theirs).tired, find(theirs).surge], [true, 0]);
+    // the card says which Mofus there are, and only cards that name them do
+    const told = (id: string) => explain(CARDS[id]).filter(({ name }) => name === "Mofu").map(({ meaning }) => meaning);
+    assert.ok(["Hinoko", "Koyuki", "Wakaba", "Kage"].every((name) => told("cafe-herder")[0].includes(name)));
+    assert.deepStrictEqual(told("cindra-mofu"), []);
+    for (const planet of PLANET_IDS) { assert.ok(boosterPool(planet, "super").includes(CARDS["cafe-herder"])); }
   });
 
   it("keeps an alternate picture the same card in everything but its looks", () => {

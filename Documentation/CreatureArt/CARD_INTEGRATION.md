@@ -32,6 +32,7 @@ All text is left-aligned. Under the name stands only the type, in the planet's c
 | You see | Do |
 |---|---|
 | The face is hidden or turned away | give it an angle in `TURNS` in `paint.py`: 0.2 to 0.4 to either side. Without one it's chance |
+| A badge covers what a rare holds up | make room in `FRAMES` in `paint.py`: smaller, further right or down |
 | Something covers the eyes from above, like the brim of a hat | lift it in the model: the camera looks down a little |
 | A tall thin part makes everything else tiny | shorten it. The figure is fitted by its height |
 | It disappears in the world behind it | one lighter main color in the model, not a brighter world |

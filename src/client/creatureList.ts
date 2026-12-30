@@ -2,6 +2,7 @@
 export const CREATURES: ReadonlySet<string> = new Set([
   "cafe-barista",
   "cafe-golem",
+  "cafe-herder",
   "cafe-m2",
   "cafe-m3",
   "cafe-m5",

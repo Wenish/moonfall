@@ -1,4 +1,4 @@
-import { CARDS, CHEAPEST_RESPONSE, PLANETS, baseOf, isDockGear, isEquipment, recycled, type Ability, type Aim, type Card, type CardAction, type Cost, type PlanetId, type Trigger } from "./cards.js";
+import { CARDS, CHEAPEST_RESPONSE, PLANETS, baseOf, isDockGear, isEquipment, isMofu, recycled, type Ability, type Aim, type Card, type CardAction, type Cost, type PlanetId, type Trigger } from "./cards.js";
 import { CHARMS, type Moment } from "./charms.js";
 import { CHANNEL, LAST_ROUND, LOOK_CARDS, MOONS, MOON_SLOTS, OPENING_HAND, PLANET_PILE, WIN_SCORE } from "./constants.js";
 
@@ -699,6 +699,7 @@ const ACTION_NEEDS: Record<string, Need> = {
   "nocthra-hat": (match, seat) => unflipped(match, seat),
   "nocthra-worm": (match, seat) => whyNotAgain(match.sides[seat]),
   "nocthra-shogun": enemiesThere,
+  "cafe-herder": (match, seat) => allOf(match, seat).some((m) => isMofu(m.card)) ? null : "You have no Mofus",
 };
 /** The most energy a Trick or an Action may cost to be stopped by Wrong Order. */
 const CHEAP_ORDER = 3;
@@ -761,6 +762,12 @@ function sprout(match: Match, owner: number, events: GameEvent[], card = "mossha
   if (at(match, zone, owner).length >= (zone === DOCK ? DOCK_CROWD : MOON_SLOTS)) { return false; }
   summon(match, owner, card, events).zone = zone;
   return true;
+}
+
+/** The 2 Mofus that come when they're called: one for each color of the energy deck. `side.planets` can have a planet the deck doesn't play. */
+function flock(match: Match, seat: number): string[] {
+  const colors = [...new Set(match.sides[seat].energies.map((id) => CARDS[id].planet))];
+  return [colors[0], colors[1] ?? colors[0]].map((planet) => `${planet}-mofu`);
 }
 
 function look(match: Match, seat: number, count: number): boolean {
@@ -1121,6 +1128,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     for (const m of enemies) { weaken(m, 1); }
     return enemies.length > 0;
   },
+  "cafe-herder": (match, self, events) => flock(match, self.owner).map((card) => sprout(match, self.owner, events, card)).some(Boolean),
   "cafe-sword": (match, self, events) => {
     const enemies = at(match, self.zone, other(self.owner));
     for (const m of enemies) { destroy(match, m, events); }
@@ -1767,6 +1775,12 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
   "nocthra-worm": (match, self) => returnSpent(match, match.sides[self.owner]),
   "cindra-ronin": (_match, self) => surge(self, 3),
   "nocthra-shogun": (match, self) => weaken(byPower(match, at(match, self.zone, other(self.owner)))[0], 2),
+  "cafe-herder": (match, self) => {
+    for (const m of allOf(match, self.owner).filter(({ card }) => isMofu(card))) {
+      ready(m);
+      surge(m, 1);
+    }
+  },
 };
 
 /** Pays for an Action and uses it, or puts it on the chain of a showdown. The price is gone even if it then does nothing. */

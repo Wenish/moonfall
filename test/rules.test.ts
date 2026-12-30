@@ -83,7 +83,7 @@ describe("rules", () => {
   it("has 5 commons, 3 uncommons and 2 rares per planet from the 2nd century on", () => {
     for (const century of [2, 3, 4, 6, 7]) {
       const fresh = Object.values(CARDS).filter((card) => card.century === century && card.type !== "energy" && !(card.planet && card.rarity === "super"));
-      assert.deepStrictEqual(fresh.filter((card) => !card.planet).map(({ rarity }) => rarity), century === 4 ? ["uncommon", "rare", "super"] : century === 6 ? ["uncommon", "uncommon", "rare"] : century === 7 ? ["super", "super"] : []);
+      assert.deepStrictEqual(fresh.filter((card) => !card.planet).map(({ rarity }) => rarity), century === 4 ? ["uncommon", "rare", "super"] : century === 6 ? ["uncommon", "uncommon", "rare"] : century === 7 ? ["super", "super", "super"] : []);
       assert.strictEqual(fresh.filter((card) => card.planet).length, 40);
       for (const planet of PLANET_IDS) {
         const count = (rarity: string) => fresh.filter((card) => card.planet === planet && card.rarity === rarity).length;
@@ -101,7 +101,7 @@ describe("rules", () => {
   it("costs as much energy as a monster has Power, but for those that keep paying off or don't come alone", () => {
     const more: Record<string, number> = {
       "cindra-match": 1, "cindra-phoenix": 1, "cindra-skull": 1, "vitrix-shrimp": 1, "mosshara-cub": 1, "mosshara-newt": 1, "mosshara-ladybug": 1, "mosshara-tanuki": 1, "mosshara-oak": 1, "mosshara-sloth": 1, "mosshara-mofu": 1,
-      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1,
+      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 3,
       "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1,
     };
     for (const { id, name, type, cost, power } of Object.values(CARDS)) {
@@ -952,7 +952,7 @@ describe("rules", () => {
       const dockedGear = isDockGear(card);
       const self = put(match, 0, card.type === "gear" ? "cindra-m2" : card.id, 0, { gear: isEquipment(card) ? card.id : "", bonus: 1, surge: 1, tired: card.id === "cindra-goat" });
       if (dockedGear) { match.gears.push({ id: match.nextId++, owner: 0, card: card.id, on: DOCK, acts: 0, look: "" }); }
-      put(match, 0, "cindra-m1", 0, { tired });
+      put(match, 0, card.id === "cafe-herder" ? "cindra-mofu" : "cindra-m1", 0, { tired });
       put(match, 1, "nocthra-m1", showdown ? 0 : 1);
       match.sides[0].deck = ["cindra-m1", "cindra-m1"];
       Object.assign(match.sides[0], { lost: "cindra-m1", spent: "nocthra-goat", tricks: 1 });

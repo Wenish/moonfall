@@ -26,7 +26,9 @@ while args:
     else: only.append(a)
 LINES = [line.split() for line in open(f"{WORK}/cards.txt")]; CARDS = {c: r for c, r, *_ in LINES}
 STEP = {c: int(step) for c, _, step, *_ in LINES}
-TURNS = {"vitrix-heron": -0.85, "nocthra-m6": 0.34, "nocthra-t2": 0.12, "vitrix-slip": 0.2, "nocthra-loan": 0.75, "cafe-sword": 0.10, "cindra-shuriken": 0.18, "cindra-kiai": -0.22, "cafe-thunder": 0.14, "cindra-duel": 0.10, "cindra-naginata": 0.15, "vitrix-parry": 0.18, "vitrix-torii": 0.26, "vitrix-kunoichi-alt": 0.14, "mosshara-petals": 0.14, "nocthra-bow": 0.12, "nocthra-shogun-alt": 0.20, "mosshara-ryu-alt": 0.95}  # who has a best side. Otherwise it's chance
+TURNS = {"cafe-herder": -0.45, "vitrix-heron": -0.85, "nocthra-m6": 0.34, "nocthra-t2": 0.12, "vitrix-slip": 0.2, "nocthra-loan": 0.75, "cafe-sword": 0.10, "cindra-shuriken": 0.18, "cindra-kiai": -0.22, "cafe-thunder": 0.14, "cindra-duel": 0.10, "cindra-naginata": 0.15, "vitrix-parry": 0.18, "vitrix-torii": 0.26, "vitrix-kunoichi-alt": 0.14, "mosshara-petals": 0.14, "nocthra-bow": 0.12, "nocthra-shogun-alt": 0.20, "mosshara-ryu-alt": 0.95}  # who has a best side. Otherwise it's chance
+"""Rares that hold something up where the card has its badges: how much of the picture the figure takes, and how far it goes right and down."""
+FRAMES = {"cafe-herder": (0.87, 0.055, 0.045)}
 
 def rgb(h, k=1.0):
     c = [((h >> s) & 255) / 255 for s in (16, 8, 0)]; return tuple((x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) * k for x in c)
@@ -128,7 +130,7 @@ for card in todo:
         if kind == "framed":
             camera(points, turn, pitch, 0.83, 640 / 527, (0, -0.035)); lights(world, turn); stage(planet, STEP[card], turn, mirror); size = (640, 527)
         elif kind == "figure":
-            camera(points, turn * 0.7, 0.12, 0.88, 1.0); bpy.context.scene.camera.data.dof.use_dof = False; lights(world, turn * 0.7); size = (560, 560)
+            fill, right, down = FRAMES.get(card, (0.88, 0, 0)); camera(points, turn * 0.7, 0.12, fill, 1.0); lens = bpy.context.scene.camera.data; lens.dof.use_dof = False; lens.shift_x, lens.shift_y = -right, down; lights(world, turn * 0.7); size = (560, 560)
         else:
             camera(points, turn, 0.10, 0.5, 450 / 624, (0, -0.16)); bpy.data.objects.remove(ob); lights(world, turn); stage(planet, STEP[card], turn, mirror); size = (450, 624)
         image, depth = shoot(tag, *size, SAMPLES if kind != "back" else max(8, SAMPLES // 2)); result[kind] = image; result[f"{kind}_z"] = depth

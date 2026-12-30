@@ -1,6 +1,6 @@
 # How far along we are
 
-**Everything is made.** All 141 creatures on cards, every object on a Trick, Gear or energy card, and all worlds behind them come from `scripts/creatures/`.
+**Everything is made.** All 142 creatures on cards, every object on a Trick, Gear or energy card, and all worlds behind them come from `scripts/creatures/`.
 Every creature was looked at in the review room and passes `npm run creatures:check`, and every card was repainted and looked at.
 
 The ideas are written at the top of each creature's own file. Card ids never change, because players' collections are saved by them; names may.
@@ -163,6 +163,7 @@ The ideas are written at the top of each creature's own file. Card ids never cha
 |---|---|---|
 | `cafe-barista` | Red Panda Ronin |  |
 | `cafe-golem` | Astro Golem | new in the 5th century |
+| `cafe-herder` | Chubei, the Mofu Herder | new in the 7th century |
 | `cafe-m2` | Espresso Cat | Sugarglass Stalker |
 | `cafe-m3` | Kettle Hound |  |
 | `cafe-m5` | Croissant Ram | Crescent Ram |

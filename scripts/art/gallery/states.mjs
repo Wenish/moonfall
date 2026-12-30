@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [herder] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -903,6 +903,39 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(1200);
     await shot(page, "damaged-tall");
+    await page.context().close();
+  }
+  if (wants("herder")) {
+    // the Mofu Herder comes, his flock with him, and one whistle later both of them go to a moon
+    const page = await open(4, ["cindra", "mosshara"]);
+    await page.keyboard.press("Space");
+    await page.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 });
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 200 && room.state.phase !== "playing"; i++) { await page.waitForTimeout(100); }
+    room.nextStep?.clear();
+    room.schedule = () => {}; // the regular waits
+    const { match } = room, card = match.nextId++, mine = (name) => match.monsters.find((m) => m.owner === 0 && m.card === name)?.id;
+    match.turn = 0;
+    match.sides[0].pile = match.sides[0].pile.slice(-3);
+    match.sides[0].energy = 9;
+    match.sides[0].hand = [{ id: card, card: "cafe-herder" }];
+    room.state.seconds = 90;
+    room.publish([]);
+    await page.waitForTimeout(2500);
+    await page.mouse.move(640, 690, { steps: 4 });
+    await page.waitForTimeout(1200);
+    await shot(page, "herder-card");
+    await page.mouse.move(640, 60);
+    room.perform(0, { type: "play", card });
+    await page.waitForTimeout(3500);
+    await shot(page, "herder-came");
+    room.perform(0, { type: "activate", monster: mine("cafe-herder") });
+    await page.waitForTimeout(700);
+    await shot(page, "herder-whistle");
+    room.perform(0, { type: "move", monster: mine("cindra-mofu"), to: 0 });
+    room.perform(0, { type: "move", monster: mine("mosshara-mofu"), to: 1 });
+    await page.waitForTimeout(2500);
+    await shot(page, "herder-moons");
     await page.context().close();
   }
   if (wants("social")) {
