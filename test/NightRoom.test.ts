@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openLocal } from "../src/localDatabase.js";
-import { GoesOnElsewhere, boardOf, giveUp, loadNight, loadPair, openNight, planetToday, reopenPair, saveNight, startNight, startPair, today } from "../src/nights.js";
+import { GoesOnElsewhere, boardOf, giveUp, loadNight, loadPair, openNight, dailyStart, reopenPair, saveNight, startNight, startPair, today } from "../src/nights.js";
 import { loadProfile, playerOf, updateProfile } from "../src/profiles.js";
 import type { NightRoom } from "../src/rooms/NightRoom.js";
 import { PLANET_IDS } from "../src/shared/cards.js";
@@ -31,6 +31,7 @@ describe("runs of The Long Night, saved", () => {
     for (const data of [
       {}, { planet: "pluto" }, { planet: "cindra" }, { planet: "cindra", card: "vitrix-m2", copy: 6 }, { planet: "cindra", card: "cindra-m2", copy: 9 },
       { planet: "cindra", card: "cindra-m6", copy: 1 }, { ...BEGIN, copy: 5, level: 1 }, { ...BEGIN, copy: 5, level: -1 }, { ...BEGIN, copy: 5, level: 0.5 }, { ...BEGIN, copy: 5, level: "0" },
+      { ...BEGIN, copy: 5, lantern: "lamp-moth" }, { ...BEGIN, copy: 5, lantern: "crown" }, { ...BEGIN, copy: 5, lantern: 3 },
     ]) { assert.ok((await startNight(player, data)).reason, JSON.stringify(data)); }
     assert.strictEqual(await loadNight(player, ""), null);
     assert.ok(!(await loadProfile(player)).guide.done.includes("night"));
@@ -40,6 +41,38 @@ describe("runs of The Long Night, saved", () => {
     assert.strictEqual((await loadProfile(player)).copies["cindra-m2"].length, 1, "it stays theirs");
     assert.ok((await startNight(player, BEGIN)).reason, "one run at a time");
     assert.ok((await startNight(await traveller(), { planet: "nocthra", card: LENT.nocthra })).day === "", "who has no cards borrows one");
+  });
+
+  it("carry a lantern, and keep what they opened: also when they're lost or given up, and for two", async () => {
+    const lamps = async (player: string) => (await loadProfile(player)).night.lanterns;
+    // someone from before there were lanterns has earned some already
+    const veteran = await traveller({ night: { level: 3, beaten: [0, 2], wins: 2, bonus: "2026-01-01" } as Profile["night"] });
+    const { night } = await loadProfile(veteran);
+    assert.deepStrictEqual([night.lanterns, night.dawns, night.level], [["lamp-moth", "lamp-hollow"], { "lamp-cafe": 2 }, 3]);
+    assert.deepStrictEqual(await startNight(veteran, { ...BEGIN, lantern: "lamp-moth" }), { day: "" });
+    const { run, step } = await openNight(veteran, "");
+    assert.deepStrictEqual([run.lanterns, run.charms, run.most], [["lamp-moth"], ["lamp-moth"], START_LIGHT - 4]);
+    Object.assign(run, { over: "lost", opened: ["lamp-magpie"] });
+    await saveNight([{ player: veteran, step }], "Mochi", run, []);
+    assert.deepStrictEqual(await lamps(veteran), ["lamp-moth", "lamp-hollow", "lamp-magpie"], "no fight was won, and it still counts");
+
+    const quitter = await traveller();
+    await startNight(quitter, { ...BEGIN, lantern: "lamp-tinker" });
+    const open = await openNight(quitter, "");
+    open.run.opened = ["lamp-paper"];
+    await saveNight([{ player: quitter, step: open.step }], "Mochi", open.run, []);
+    assert.deepStrictEqual(await lamps(quitter), [], "not before it's over");
+    assert.ok(await giveUp(quitter, "", "Mochi"));
+    assert.deepStrictEqual(await lamps(quitter), ["lamp-paper"]);
+
+    const { savers, run: both } = await startPair([veteran, quitter], [{ ...BEGIN, lantern: "lamp-hollow" }, { ...BEGIN, lantern: "lamp-paper" }]);
+    assert.deepStrictEqual([both.lanterns, both.charms], [["lamp-hollow", "lamp-paper"], ["lamp-hollow", "lamp-paper"]]);
+    Object.assign(both, { foe: "deathskull", stop: 2, way: [0] });
+    both.crew.forEach((who) => { who.tasks = []; });
+    await saveNight(savers, "Mochi", both, [endFight(both, true, 0)]);
+    const dawns = async (player: string) => (await loadProfile(player)).night.dawns;
+    assert.deepStrictEqual([await dawns(veteran), await dawns(quitter)], [{ "lamp-cafe": 2, "lamp-hollow": 0 }, { "lamp-paper": 0 }], "each with their own");
+    assert.ok((await startPair([veteran, await traveller()], [BEGIN, { ...BEGIN, lantern: "lamp-hollow" }])).reason);
   });
 
   it("can only go on in the room that opened them last, and pay every fight once", async () => {
@@ -60,7 +93,7 @@ describe("runs of The Long Night, saved", () => {
     const runs: { run: Run; step: number }[] = [];
     for (const player of [ana, ben]) { assert.deepStrictEqual(await startNight(player, { daily: true }), { day }); runs.push(await openNight(player, day)); }
     assert.deepStrictEqual(runs[0].run, runs[1].run);
-    assert.strictEqual(runs[0].run.crew[0].planets[0], await planetToday());
+    assert.deepStrictEqual({ planet: runs[0].run.crew[0].planets[0], lantern: runs[0].run.lanterns[0] }, await dailyStart());
     assert.strictEqual(runs[0].run.crew[0].own, null, "nobody brings anything along");
     const end = async (player: string, fights: number, { run, step } = runs[0]) => {
       run.won.fight = fights;

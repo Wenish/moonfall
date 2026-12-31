@@ -74,12 +74,12 @@ const SCENES: Record<string, () => Run | void> = {
     const g = new Graphics().rect(0, 0, size.width, size.height).fill(COLORS.panel);
     sheet.addChild(g);
     Object.keys(CHARMS).forEach((id, i) => {
-      const badge = charmBadge(id, 74), small = charmBadge(id, 34), name = label(CHARMS[id].name, 12, { fontWeight: "700" });
-      const x = 62 + (i % 10) * 124, y = 58 + Math.floor(i / 10) * 122;
-      badge.position.set(x, y); small.position.set(x + 58, y + 18); name.anchor.set(0.5, 0); name.position.set(x + 10, y + 42);
+      const badge = charmBadge(id, 54), small = charmBadge(id, 26), name = label(CHARMS[id].name, 10, { fontWeight: "700" });
+      const x = 44 + (i % 13) * 97, y = 40 + Math.floor(i / 13) * 92;
+      badge.position.set(x, y); small.position.set(x + 42, y + 14); name.anchor.set(0.5, 0); name.position.set(x + 6, y + 31);
       sheet.addChild(badge, small, name);
     });
-    (["fight", "elite", "boss", "trader", "campfire", "encounter", "treasure"] as const).forEach((kind, i) => { const sign = drawPlace(new Graphics(), kind); sign.position.set(80 + i * 110, size.height - 50); sign.scale.set(2); sheet.addChild(sign); });
+    (["fight", "elite", "boss", "trader", "campfire", "encounter", "treasure"] as const).forEach((kind, i) => { const sign = drawPlace(new Graphics(), kind); sign.position.set(80 + i * 110, size.height - 32); sign.scale.set(1.3); sheet.addChild(sign); });
   },
 };
 Object.assign(window, {

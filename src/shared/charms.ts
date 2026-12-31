@@ -17,12 +17,12 @@ export type Moment =
   /** An enemy is weakened. */
   | "weakened";
 
-export type CharmRarity = "common" | "uncommon" | "boss" | "foe";
+export type CharmRarity = "common" | "uncommon" | "boss" | "lantern" | "foe";
 
 export interface Charm {
   id: string;
   name: string;
-  /** Boss charms only come from bosses. Those of enemies ("foe") never belong to a player. */
+  /** Boss charms only come from bosses, a lantern is picked before a run: see `lanterns.ts`. Those of enemies ("foe") never belong to a player. */
   rarity: CharmRarity;
   /** For the player, also when an enemy has it. Keywords are written like in cards: {boost:1}. */
   text: string;
@@ -83,6 +83,13 @@ const LIST: Charm[] = [
   { id: "radio", name: "Shell Radio", rarity: "boss", themes: ["tricks"], when: "turnStart", text: "The first Trick you play in each of your turns happens twice." },
   { id: "greenhouse", name: "Greenhouse", rarity: "boss", when: "turnEnd", text: "End of Turn: If your dock is empty, put 1 Thornling there." },
   { id: "lantern", name: "Big Lantern", rarity: "boss", text: "Your lantern holds 10 more Light, and gets them now." },
+
+  // --- what they carry from the start ---
+  { id: "lamp-tinker", name: "Tinker's Lantern", rarity: "lantern", themes: ["gear"], when: "geared", once: true, text: "The first Gear you play each turn costs 1 energy less, but at least 1. 2 Gears more to begin with." },
+  { id: "lamp-moth", name: "Moth Lantern", rarity: "lantern", themes: ["fall"], text: "What your monsters do On Death happens twice. 2 of them more to begin with, but 4 Light less." },
+  { id: "lamp-paper", name: "Paper Lantern", rarity: "lantern", themes: ["move"], when: "moving", nth: 2, text: "The second time you move each turn, that monster gets {surge:2}. 2 good movers more to begin with, but 7 Light less." },
+  { id: "lamp-magpie", name: "Magpie Lantern", rarity: "lantern", text: "60 stardust more to begin with, and one free swap of cards or goods at each stop. Campfires give 2 Light less." },
+  { id: "lamp-hollow", name: "Hollow Lantern", rarity: "lantern", when: "begin", text: "Start of Fight: Draw 1 card. 5 Light more to begin with, but without the café's 2 large monsters." },
 
   // --- what enemies have ---
   { id: "foe-furnace", name: "Furnace", rarity: "foe", when: "turnStart", text: "At the start of its turn, it deals 1 damage to all your monsters on moons." },

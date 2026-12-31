@@ -799,7 +799,7 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     guest.prize = "";
   }
 
-  private async sendProfile(client: Client) {
+  protected async sendProfile(client: Client) {
     const player = this.players.get(client.sessionId);
     if (!player) { return; }
     const profile = await loadProfile(player);

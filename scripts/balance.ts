@@ -3,6 +3,7 @@
 // Every card at once, by how much more often a random deck wins with it in: npx tsx scripts/balance.ts <games> cards
 // Echoes of Eternity, including super rares: npx tsx scripts/balance.ts <games per pairing> echoes [seed]
 // Whole runs of The Long Night, played by bots on all cores: npx tsx scripts/balance.ts <runs> night [level] [two]
+// With each of the six lanterns in turn: LANTERNS=1 in front of that, or LANTERNS=lamp-moth,lamp-paper for some
 // The same again and again, making strong cards dearer and weak ones cheaper by 1 energy: npx tsx scripts/balance.ts <games> tune [rounds]
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -15,6 +16,7 @@ import { DARES } from "../src/shared/dares.js";
 import { chance, shuffled, rerollPrice, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
 import { ENCOUNTERS } from "../src/shared/encounters.js";
 import { ENGRAVINGS, canEngrave } from "../src/shared/engravings.js";
+import { LANTERNS, LANTERN_IDS, isLantern } from "../src/shared/lanterns.js";
 import { leaning } from "../src/shared/themes.js";
 import { createMatch, startTurn, type Match } from "../src/shared/rules.js";
 
@@ -128,6 +130,8 @@ function liking(run: Run, id: string, { deck } = run.crew[0]): number {
   const card = CARDS[id], support = deck.filter((other) => CARDS[other].type !== "monster").length;
   return RARITY.indexOf(card.rarity) * 1.2 + (card.type === "monster" ? card.power * 0.35 : support * 4 > deck.length ? -3 : 0.5) - Math.max(0, totalCost(card) - 7) * 0.9;
 }
+/** The lanterns to try, from the variable LANTERNS: ids with commas, or 1 for all. */
+const LAMPS = process.env.LANTERNS === "1" ? LANTERN_IDS : (process.env.LANTERNS?.split(",") ?? []).filter(isLantern);
 const pickOne = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)];
 const bestOf = (ids: string[], value: (id: string) => number) => ids.reduce((best, id, i) => (value(id) > value(ids[best]) ? i : best), 0);
 /** Decides like someone who knows the game a little. */
@@ -138,7 +142,7 @@ function decideWell(run: Run, seat = 0) {
   const toRemove = () => bestOf(who.deck, (id) => -liking(run, id, who));
   if (task.kind === "cards") {
     const pick = bestOf(task.cards, (id) => liking(run, id, who));
-    if (task.from && liking(run, task.cards[pick], who) < 1.6 && rerollPrice(who) <= Math.min(25, who.dust - 60)) { return choose(0, "reroll"); }
+    if (task.from && liking(run, task.cards[pick], who) < 1.6 && rerollPrice(who, run.charms) <= Math.min(25, who.dust - 60)) { return choose(0, "reroll"); }
     choose(liking(run, task.cards[pick], who) > 0.6 || who.deck.length < 16 ? pick : -1);
   } else if (task.kind === "dare") {
     choose(process.env.NO_DARES || run.light < run.most * 0.5 ? -1 : Math.floor(Math.random() * task.dares.length));
@@ -169,15 +173,15 @@ function decideWell(run: Run, seat = 0) {
     else if (!task.removed && who.dust >= task.remove && who.deck.length > 10) { choose(toRemove(), "remove"); } else { choose(-1); }
   }
 }
-interface Told { seed: number; planet: PlanetId; won: boolean; bosses: number; fights: number; rounds: number; coins: number; light: number; lostTo: string; lostAt: string; charms: string[]; marks: string[]; hurt: [foe: string, points: number, stop: number][]; dared: [dare: string, kept: boolean, points: number][]; deck: number; }
+interface Told { seed: number; lantern: string; planet: PlanetId; won: boolean; bosses: number; fights: number; rounds: number; coins: number; light: number; lostTo: string; lostAt: string; charms: string[]; marks: string[]; hurt: [foe: string, points: number, stop: number][]; dared: [dare: string, kept: boolean, points: number][]; deck: number; }
 function playFight(match: Match): number {
   let turns = 0;
   while (match.winner === -1) { startTurn(match); if (match.winner === -1) { if (match.turn === 0) { turns++; } playTurn(match); } }
   return turns;
 }
 function playNight(seed: number, level: number, two: boolean): Told {
-  const planet = PLANET_IDS[seed % 4], run = createRun({ seed: Math.floor(Math.random() * 2 ** 31), level, crew: [planet, ...(two ? [PLANET_IDS[(seed >> 2) % 4]] : [])].map((planet) => ({ planet, own: { card: "cafe-m3", look: "" } })) });
-  const told: Told = { seed, planet, won: false, bosses: 0, fights: 0, rounds: 0, coins: 0, light: 0, lostTo: "", lostAt: "", charms: [], marks: [], hurt: [], dared: [], deck: 0 };
+  const planet = PLANET_IDS[seed % 4], run = createRun({ seed: Math.floor(Math.random() * 2 ** 31), level, crew: [planet, ...(two ? [PLANET_IDS[(seed >> 2) % 4]] : [])].map((planet) => ({ planet, own: { card: "cafe-m3", look: "" }, ...(LAMPS.length ? { lantern: LAMPS[(seed >> 2) % LAMPS.length] } : {}) })) });
+  const told: Told = { seed, planet, lantern: run.lanterns[0], won: false, bosses: 0, fights: 0, rounds: 0, coins: 0, light: 0, lostTo: "", lostAt: "", charms: [], marks: [], hurt: [], dared: [], deck: 0 };
   while (!run.over) {
     const busy = run.crew.findIndex(({ tasks }) => tasks.length);
     if (busy !== -1) { decideWell(run, busy); continue; }
@@ -207,6 +211,7 @@ async function rateNights(level: number, two: boolean) {
   console.log(`Level ${level}${two ? " for two" : ""}, ${told.length} runs: won ${share(told, ({ won }) => won)}, past the first boss ${share(told, ({ bosses }) => bosses > 0)}, the second ${share(told, ({ bosses }) => bosses > 1)}`);
   console.log(`Fights: ${mean(told.flatMap(({ rounds, fights }) => rounds / fights))} rounds each. A won run has ${mean(winners.map(({ fights }) => fights))}, pays ${mean(winners.map(({ coins }) => coins))} coins, ends with ${mean(winners.map(({ light }) => light))} Light, ${mean(winners.map(({ deck }) => deck))} cards and ${mean(winners.map(({ charms }) => charms.length))} charms`);
   for (const planet of PLANET_IDS) { const of = told.filter((t) => t.planet === planet); console.log(`${planet}: won ${share(of, ({ won }) => won)}, past the first boss ${share(of, ({ bosses }) => bosses > 0)}`); }
+  if (LAMPS.length) { for (const id of LAMPS) { const of = told.filter(({ lantern }) => lantern === id); console.log(`${LANTERNS[id].name}: won ${share(of, ({ won }) => won)} of ${of.length}, past the first boss ${share(of, ({ bosses }) => bosses > 0)}`); } }
   const count = (keys: string[]) => Object.entries(keys.reduce<Record<string, number>>((sum, key) => ({ ...sum, [key]: (sum[key] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
   console.log(`Lost at: ${count(told.filter(({ lostAt }) => lostAt).map(({ lostAt }) => lostAt)).map(([at, n]) => `${at} ${n}`).join(", ")}`);
   const fights = told.flatMap(({ hurt }) => hurt);

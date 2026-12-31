@@ -24,7 +24,7 @@ describe("player card and community stats", () => {
     profile.stats.matches = 12;
     profile.stats.trades = 3;
     profile.stats.coffees = 5;
-    profile.night = { level: 4, beaten: [0, 1, 2, 3], wins: 6, bonus: "" };
+    profile.night = { level: 4, beaten: [0, 1, 2, 3], wins: 6, bonus: "", lanterns: [], dawns: {} };
     profile.stats.nightPairs = 2;
 
     const card = summarizePlayerCard(profile, { guest: "g1", name: "Mocha", look: packLook(STARTERS[0]), rooms: 1 });

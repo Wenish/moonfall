@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshMilestones, freshOrders, freshProfile, freshStats, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
+import { lampsOf } from "./shared/lanterns.js";
 import { newCopy, type Copy } from "./shared/grading.js";
 import { STARTERS, cleanLook, type Look } from "./shared/look.js";
 import { whoIs } from "./discord.js";
@@ -48,6 +49,8 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
   profile.orders = { ...freshOrders(), ...saved.orders };
   profile.milestones = { ...freshMilestones(), ...saved.milestones };
   profile.night = { ...freshProfile().night, ...saved.night };
+  // from before there were lanterns
+  if (saved.night && !saved.night.lanterns) { Object.assign(profile.night, lampsOf(profile.night)); }
   profile.regulars = Array.isArray(saved.regulars) ? [...new Set(saved.regulars)] : [];
   if (!saved.decks && only?.length) { Object.assign(profile, { decks: [{ id: 1, name: "My deck", cards: only, energy: energy ?? [] }], current: 1 }); }
   profile.look = cleanLook(saved.look, firstLook(player));

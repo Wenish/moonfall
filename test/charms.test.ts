@@ -86,6 +86,10 @@ const PROOFS: Record<string, () => void> = {
     startTurn(m); pass(m);
     assert.strictEqual(m.monsters.length, 1, "there's one in the dock already");
   },
+  "lamp-tinker"() { const m = table(["lamp-tinker"]), gear = CARDS["cindra-furnace"], costs = [costOf(m, 0, gear)]; play(m, gear.id); costs.push(costOf(m, 0, gear)); assert.deepStrictEqual(costs, [gear.cost - 1, gear.cost]); assert.strictEqual(costOf(m, 0, CARDS[CHICK]), CARDS[CHICK].cost); },
+  "lamp-moth"() { const m = table(["lamp-moth"]); put(m, 0, "vitrix-slime", DOCK, { damage: 9 }); put(m, 0, "cindra-phoenix", DOCK, { damage: 9 }); play(m, "vitrix-charts"); assert.deepStrictEqual(m.sides[0].hand.map(({ card }) => card).filter((card) => card === "cindra-phoenix").length, 1, "one phoenix is enough"); assert.strictEqual(m.sides[0].hand.length, 2 + 2 + 1); },
+  "lamp-paper"() { const m = table(["lamp-paper"]), mine = [0, 1, 1].map(() => put(m, 0, CHICK)); mine.forEach((one, i) => { move(m, one.id, [0, 1, 1][i]); }); assert.deepStrictEqual(mine.map(({ surge }) => surge), [0, 2, 0]); },
+  "lamp-hollow"() { const m = fresh(["lamp-hollow"]); startTurn(m); assert.strictEqual(m.sides[0].hand.length, 4 + 1 + 1); },
 
   "foe-furnace"() { const m = table([], ["foe-furnace"]), there = put(m, 0, "cafe-m3", 0), home = put(m, 0, "cafe-m3"); pass(m); assert.deepStrictEqual([there.damage, home.damage], [1, 0]); },
   "foe-feathers"() { const m = table([], ["foe-feathers"]), mine = put(m, 0, "cafe-m5", 0), foe = put(m, 1, "cafe-m5"); pass(m); move(m, foe.id, 0); assert.ok(mine.dazed); },
@@ -105,7 +109,7 @@ const PROOFS: Record<string, () => void> = {
   "foe-tide"() { const m = table([], ["foe-tide"]), weak = put(m, 0, CHICK, 0), strong = put(m, 0, "cafe-m5", 1); pass(m); assert.deepStrictEqual([weak.zone, strong.zone], [DOCK, 1]); },
 };
 /** Charms that only matter between fights. */
-const ON_THE_WAY = ["jar", "purse", "plaster", "loupe", "lantern"];
+const ON_THE_WAY = ["jar", "purse", "plaster", "loupe", "lantern", "lamp-magpie"];
 
 describe("charms", () => {
   for (const [id, prove] of Object.entries(PROOFS)) { it(`${CHARMS[id].name} does what it says`, prove); }

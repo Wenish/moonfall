@@ -424,6 +424,7 @@ export function costOf(match: Match, seat: number, card: Card): number {
   let less = 0;
   if (card.type !== "monster" && side.polished.includes(baseOf(card.id))) { less++; }
   if (hasMark(side, card.id, "borrowed")) { less += BORROWED; }
+  if (card.type === "gear" && hasCharm(side, "lamp-tinker") && !side.fired.includes("lamp-tinker")) { less++; }
   if (card.type === "trick" && side.tricks === 0) {
     if (hasCharm(side, "ribbon")) { less++; }
     less += dockGears(match, seat).filter((g) => g.card === "vitrix-beacon").length;
@@ -1705,6 +1706,9 @@ const CHARM_EFFECTS: Record<string, (match: Match, seat: number, events: GameEve
   skates: (match, seat) => draw(match, seat),
   vane: (match, seat) => { for (const m of allOf(match, seat)) { ready(m); } return true; },
   greenhouse: (match, seat, events) => !allOf(match, seat).some(({ zone }) => zone === DOCK) && sprout(match, seat, events),
+  "lamp-tinker": () => true, // costOf asks whether it's used up
+  "lamp-paper": (_match, _seat, _events, self) => onOne(self, (m) => surge(m, 2)),
+  "lamp-hollow": (match, seat) => draw(match, seat),
 
   "foe-furnace": (match, seat, events) => {
     const enemies = allOf(match, other(seat)).filter((m) => m.zone !== DOCK);
@@ -1805,6 +1809,8 @@ function cleanup(match: Match, events: GameEvent[]) {
       match.sides[m.owner].lostLook = m.look;
       if (back) { match.sides[m.owner].hand.push({ id: match.nextId++, card: m.card, look: m.look }); }
       fire(match, "destroyed", m, events);
+      // who comes back by it can't do so twice
+      if (hasCharm(match.sides[m.owner], "lamp-moth") && !["cindra-phoenix", "nocthra-lucian"].includes(baseOf(m.card))) { fireOwn(match, "destroyed", m, events); }
       // Attached Equipment detaches and returns to its own owner's dock (even if the monster was stolen).
       for (const g of gearsOn(match, m)) { g.on = DOCK; }
       if (m.bounty > 0 && !back) { collect(match, m, events); }
@@ -2735,7 +2741,7 @@ export function leavePartner(match: Match, who: number) {
   }
 }
 /** The charms that also give the one who waits something as a fight begins: what's drawn and flipped is everyone's own. */
-const FOR_BOTH = ["cup", "battery"];
+const FOR_BOTH = ["cup", "battery", "lamp-hollow"];
 
 export function startTurn(match: Match): GameEvent[] {
   const events: GameEvent[] = [];

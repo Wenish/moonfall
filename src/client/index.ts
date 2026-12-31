@@ -11,6 +11,7 @@ import {
   type Action, type GameEvent, type Gear, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
+import { LANTERNS } from "../shared/lanterns.js";
 import { ENGRAVINGS, MARK_LIGHT, markOf } from "../shared/engravings.js";
 import type { NightNews, NightOrder, NightReward, RunView } from "../shared/night.js";
 import { STAMPS, deckToPlay, isCard, playable as playableDecks, type BoosterKind, type OwnProfile, type Reward, type Step } from "../shared/collection.js";
@@ -1262,9 +1263,10 @@ async function main() {
     });
     joined.onMessage("events", (events: GameEvent[]) => { if (current()) { showSpells(events); showSevering(showDenial(showSwarm(events))).forEach(showEvent); showCauses(events); showClashResult(events); } });
     joined.onMessage("run", (view: RunView) => { if (current()) { night.set(view); preload(view.crew.flatMap(({ deck }) => deck)); dirty = true; } });
-    joined.onMessage("paid", ({ rewards, orders, profile }: { rewards: NightReward[]; orders?: OrdersNews; profile: OwnProfile }) => {
-      setProfile(profile);
-      if (current()) { night.paid(rewards, ordersLine(orders)); }
+    joined.onMessage("paid", ({ rewards, orders, profile: next }: { rewards: NightReward[]; orders?: OrdersNews; profile: OwnProfile }) => {
+      const before = profile?.night.lanterns ?? next.night.lanterns, opened = next.night.lanterns.filter((id) => !before.includes(id) && LANTERNS[id]).map((id) => `The ${LANTERNS[id].name} is yours now`);
+      setProfile(next);
+      if (current()) { night.paid(rewards, [ordersLine(orders), ...opened].filter(Boolean).join(". ")); }
     });
     joined.onMessage("parted", (name: string) => { if (current()) { say(watching ? `${name} went back to the café` : `${name} left. You go on alone`, COLORS.lamp); dirty = true; } });
     joined.onMessage("elsewhere", () => { if (current()) { leaveTable(); say("Your run goes on in another window", COLORS.lamp); } });

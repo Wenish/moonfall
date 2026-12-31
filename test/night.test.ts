@@ -12,6 +12,7 @@ import {
   goalOf, isRun, leaveRun, payNight, placeOf, planetOfDay, rerollPrice, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
 } from "../src/shared/night.js";
 import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
+import { CAFE, LANTERNS, LANTERN_IDS, hasLantern } from "../src/shared/lanterns.js";
 import { act, finishTurn, leavePartner, powerOf, priceOf, startTurn, type Match } from "../src/shared/rules.js";
 import { leaning, themesOf } from "../src/shared/themes.js";
 
@@ -239,9 +240,9 @@ describe("The Long Night", () => {
     const run = win(CLEAN.points), [who] = run.crew;
     assert.strictEqual(who.dust - win(CLEAN.points + 1).crew[0].dust, CLEAN.dust);
     const shown = () => (who.tasks[0] as Extract<Task, { kind: "cards" }>).cards, before = shown(), had = who.dust;
-    assert.strictEqual(rerollPrice(who), 15);
+    assert.strictEqual(rerollPrice(who, []), 15);
     assert.strictEqual(decide(run, 0, { pick: 0, what: "reroll" }), undefined);
-    assert.deepStrictEqual([who.dust, rerollPrice(who), shown().length], [had - 15, 25, 3]);
+    assert.deepStrictEqual([who.dust, rerollPrice(who, []), shown().length], [had - 15, 25, 3]);
     assert.ok(!shown().some((card) => before.includes(card)), "all others");
     who.dust = 24;
     assert.ok(decide(run, 0, { pick: 0, what: "reroll" }));
@@ -261,7 +262,49 @@ describe("The Long Night", () => {
     boss.crew[0].rolls = 3;
     boss.crew[0].tasks = [];
     endFight(Object.assign(boss, { foe: "enkai" }), true, 0);
-    assert.strictEqual(rerollPrice(boss.crew[0]), 15, "cheap again at the next stop");
+    assert.strictEqual(rerollPrice(boss.crew[0], []), 15, "cheap again at the next stop");
+  });
+
+  it("begins with a lantern: cards that fit, more or less Light and stardust, and its rule as the first charm", () => {
+    const lit = (lantern: string, seed = 3, level = 0) => createRun({ seed, level, crew: [{ planet: PLANET_IDS[seed % 4], own: OWN, lantern }] });
+    for (let seed = 1; seed <= 24; seed++) {
+      const plain = createRun({ seed, crew: [{ planet: PLANET_IDS[seed % 4], own: OWN }] });
+      assert.deepStrictEqual([plain.lanterns, plain.charms], [[CAFE], []]);
+      for (const id of LANTERN_IDS) {
+        const run = lit(id, seed), [who] = run.crew, { cards, bare, most = 0, dust = 0 } = LANTERNS[id];
+        assert.ok(isRun(JSON.parse(JSON.stringify(run))), id);
+        assert.deepStrictEqual([run.charms, run.most, run.light, who.dust], [id === CAFE ? [] : [id], START_LIGHT + most, START_LIGHT + most, 40 + dust]);
+        const rest = [...who.deck];
+        for (const card of plain.crew[0].deck) { const at = rest.indexOf(card); if (at !== -1) { rest.splice(at, 1); } else { assert.ok(bare && ["cafe-m3", "cafe-m5", "cafe-m6"].includes(card), `${id} has no ${card}`); } }
+        assert.strictEqual(rest.length, cards ? 2 : 0, id);
+        assert.ok(rest.every((card) => cards(CARDS[card])), id);
+        assert.deepStrictEqual([who.deck.length, who.deck.at(-2)], [11 + (cards ? 2 : bare ? -2 : 0), plain.crew[0].deck.at(-2)], "the star stays the last one");
+      }
+    }
+    assert.ok(!isRun({ ...lit(CAFE), lanterns: ["lamp-disco"] }));
+    const magpie = lit("lamp-magpie"), [who] = magpie.crew;
+    assert.deepStrictEqual([rerollPrice(who, magpie.charms), rerollPrice({ rolls: 1 }, magpie.charms), rerollPrice({ rolls: 2 }, magpie.charms)], [0, 15, 25]);
+    assert.strictEqual(campfireLight(magpie), CAMPFIRE - 2);
+    // two who carry the same one pay its price once
+    const same = createRun({ seed: 1, crew: [{ planet: "cindra", lantern: "lamp-moth" }, { planet: "vitrix", lantern: "lamp-moth" }] });
+    assert.deepStrictEqual([same.charms, same.most, same.lanterns], [["lamp-moth"], START_LIGHT - 4, ["lamp-moth", "lamp-moth"]]);
+    leaveRun(same, 0);
+    assert.deepStrictEqual(same.lanterns, ["lamp-moth"]);
+  });
+
+  it("opens lanterns: a first boss, three kept dares, 200 stardust and a won run", () => {
+    const run = fighting("nest");
+    for (let i = 1; i <= 3; i++) { endFight(Object.assign(run, { foe: "nest", dare: { id: "awake" } }), true, 0); run.crew[0].tasks = []; run.crew[0].dust = 0; assert.deepStrictEqual(run.opened, i < 3 ? undefined : ["lamp-paper"]); }
+    run.crew[0].dust = 199;
+    endFight(Object.assign(run, { foe: "enkai" }), true, 0);
+    assert.deepStrictEqual([...run.opened].sort(), ["lamp-magpie", "lamp-moth", "lamp-paper"]);
+    const last = fighting("deathskull", { stop: 2 }), profile = freshProfile();
+    const won = endFight(last, true, 0);
+    assert.deepStrictEqual(LANTERN_IDS.filter((id) => hasLantern(profile.night, id)), [CAFE, "lamp-tinker"]);
+    payNight(profile, { ...last, level: 4, lanterns: ["lamp-tinker"] }, won, "2026-12-31");
+    payNight(profile, { ...last, level: 2, lanterns: ["lamp-tinker"] }, won, "2026-12-31");
+    payNight(profile, { ...last, day: "2026-12-31", lanterns: ["lamp-paper"] }, won, "2026-12-31");
+    assert.deepStrictEqual([profile.night.lanterns, profile.night.dawns], [["lamp-moth", "lamp-hollow"], { "lamp-tinker": 4 }], "a daily run's lantern isn't theirs");
   });
 
   it("lets them pick 1 of 2 charms from a strong enemy, never one that's offered twice, and notes all they've met", () => {
@@ -523,7 +566,7 @@ describe("The Long Night", () => {
     assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28", 0, "2026-12-28"), { coins: 90, firstBoss: NIGHT_COINS.firstBoss, boosters: 1 }, "a daily run gives the boss booster and opens no level");
     assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 90, firstBoss: 0, boosters: 2 });
     assert.deepStrictEqual(pay("deathskull", 2, "2026-12-28"), { coins: 90, firstBoss: 0, boosters: 1 });
-    assert.deepStrictEqual(profile.night, { level: 1, beaten: [0], wins: 3, bonus: "2026-12-28" });
+    assert.deepStrictEqual(profile.night, { level: 1, beaten: [0], wins: 3, bonus: "2026-12-28", lanterns: ["lamp-moth", "lamp-hollow"], dawns: { "lamp-cafe": 0 } });
     assert.strictEqual(pay("deathskull", 2, "2026-12-28", LEVELS).boosters, 2);
     assert.strictEqual(profile.night.level, LEVELS, "there's no level after the last");
     assert.deepStrictEqual([profile.coins - coins, profile.packs - packs], [15 + 25 + 100 + 60 + 150 + 90 + 90 + 90, 8]);

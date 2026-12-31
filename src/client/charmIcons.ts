@@ -96,6 +96,12 @@ const SIGNS: Record<string, Paint> = {
   radio: (g) => { line(g, STONE[0], 2, 4, -6, 10, -14); p(g, PINK[2], -12, -6, 12, -6, 12, 11, -12, 11); p(g, PINK[1], -12, -6, 3, -6, 2, 11, -12, 11); dot(g, INK, -5, 3, 5); dot(g, PINK[0], -5, 3, 2); for (const y of [-2, 2, 6]) { line(g, BONE[0], 1.8, 4, y, 9, y); } },
   greenhouse: (g) => { p(g, COLD[2], -12, -2, 0, -13, 12, -2, 12, 12, -12, 12); p(g, 0x2f8f86, -12, -2, 0, -13, 0, 12, -12, 12); leafy(g, GREEN, 0, 11, 6, -10, 0.4); leafy(g, GREEN, 0, 11, -6, -9, 0.4); g.moveTo(-12, -2).lineTo(0, -13).lineTo(12, -2).lineTo(12, 12).lineTo(-12, 12).closePath().moveTo(0, -13).lineTo(0, 12).moveTo(-12, -2).lineTo(12, -2).stroke({ width: 1.8, color: BONE[0] }); },
   lantern: (g) => { lantern(g, WARM); },
+  "lamp-cafe": (g) => { lantern(g, WARM); },
+  "lamp-tinker": (g) => { lantern(g, COLD); line(g, STONE[2], 5, 3, 13, 12, 4); line(g, STONE[0], 3, 3, 13, 12, 4); g.circle(12.5, 3.5, 3.6).stroke({ width: 2.6, color: STONE[0] }); },
+  "lamp-moth": (g) => { lantern(g, VIOLET); p(g, BONE[0], 8, -9, 2, -14, 3, -7, 6, -6); p(g, BONE[2], 8, -9, 14, -14, 13, -7, 10, -6); line(g, INK, 1.8, 8, -11, 8, -6); },
+  "lamp-paper": (g) => { g.arc(0, -10, 3.4, Math.PI, 0).stroke({ width: 1.8, color: STONE[0] }); g.ellipse(0, 1, 11, 10.5).fill(RED[2]).ellipse(-1.4, 1, 9, 10).fill(RED[1]).ellipse(-3.4, -0.4, 4.4, 7).fill(WARM[0]); for (const y of [-5, 1, 7]) { line(g, RED[2], 1.2, -10.5 + Math.abs(y - 1) * 0.35, y, 10.5 - Math.abs(y - 1) * 0.35, y); } p(g, WARM[2], -4, -11, 4, -11, 4, -8.6, -4, -8.6); p(g, WARM[2], -4, 10.6, 4, 10.6, 4, 13, -4, 13); },
+  "lamp-magpie": (g) => { lantern(g, BLUE); g.star(9, 7, 4, 6.5, 2.4).fill(BONE[0]).star(-9, -11, 4, 4.4, 1.6).fill(BONE[0]); },
+  "lamp-hollow": (g) => { g.arc(0, -9, 5, Math.PI, 0).stroke({ width: 2, color: STONE[0] }); p(g, STONE[1], -7, -9, 7, -9, 9, -6, -9, -6); p(g, INK, -8, -6, 8, -6, 7, 9, -7, 9); g.poly([-8, -6, 8, -6, 7, 9, -7, 9]).stroke({ width: 1.8, color: STONE[1] }); p(g, STONE[2], -9, 9, 9, 9, 7, 13, -7, 13); dot(g, BONE[0], 0, 5, 1.6); },
 
   "foe-furnace": (g) => { p(g, STONE[2], -11, -9, 11, -9, 13, 13, -13, 13); p(g, STONE[1], -11, -9, 0, -9, 0, 13, -13, 13); g.moveTo(-8, 11).lineTo(-8, 3).arc(0, 3, 8, Math.PI, 0).lineTo(8, 11).fill(INK); flame(g, RED, 0, 4, 0.7); },
   "foe-feathers": (g) => { for (const [a, c] of [[-0.6, 1], [0.6, 1], [0, 0]]) { const x = Math.sin(a), y = -Math.cos(a); leafy(g, c ? [BLUE[0], BLUE[1]] : [BONE[0], BLUE[0]], -x * 10, 10, x * 24, y * 24, 0.16); } },
@@ -115,8 +121,8 @@ const SIGNS: Record<string, Paint> = {
   "foe-tide": (g) => { g.moveTo(-14, 6).quadraticCurveTo(-8, -12, 4, -10).quadraticCurveTo(12, -8, 9, 0).quadraticCurveTo(6, -6, 1, -3).quadraticCurveTo(-3, 0, 2, 8).lineTo(14, 8).lineTo(14, 13).lineTo(-14, 13).closePath().fill(BLUE[1]); g.moveTo(-14, 6).quadraticCurveTo(-8, -12, 4, -10).quadraticCurveTo(-6, -6, -9, 13).lineTo(-14, 13).closePath().fill(BLUE[0]); },
 };
 
-/** The color of a charm's rim: lamp for common ones, silver, violet from bosses, and pink for what enemies have. */
-export const rimOf = (id: string) => ({ common: COLORS.lamp, uncommon: 0xc9c0ea, boss: COLORS.violet, foe: COLORS.pink })[CHARMS[id].rarity];
+/** The color of a charm's rim: lamp for common ones, silver, violet from bosses, teal for lanterns (the first one is no charm), and pink for what enemies have. */
+export const rimOf = (id: string) => ({ common: COLORS.lamp, uncommon: 0xc9c0ea, boss: COLORS.violet, lantern: COLORS.teal, foe: COLORS.pink })[CHARMS[id]?.rarity ?? "lantern"];
 
 /** A charm on its small dark plate, `size` wide and around its middle. */
 export function charmBadge(id: string, size: number): Container {

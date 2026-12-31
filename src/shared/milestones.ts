@@ -58,6 +58,8 @@ export const TRACKS: Track[] = [
   track("orders", "Order tickets", "orders finished", ({ orders }) => orders.total, [[10, 30, 0, "Barista's Helper"], [50, 0, 1, "Morning Shift"], [150, 0, 1, "Head Barista"]]),
   track("night", "Into the night", "Long Night runs won", ({ night }) => night.wins, [[1, 30, 0, "Night Lantern"], [5, 0, 1, "Lantern Bearer"], [20, 0, 1, "Dawn Chaser"]]),
   track("pairs", "Side by side", "runs won for two", ({ stats }) => stats.nightPairs, [[1, 30, 0, "Night Partner"], [5, 0, 1, "Twin Lanterns"], [15, 0, 1, "Two Against the Dark"]]),
+  // other ways to play the same night are worth it by themselves
+  track("lanterns", "Six lanterns", "lanterns that saw the morning", ({ night }) => Object.keys(night.dawns).length, [[2, 0, 0, "Lamplighter"], [4, 0, 0, "Flame Keeper"], [6, 0, 0, "Six Dawns"]]),
   // these are easy to repeat, so they only bring titles
   track("trades", "Trades", "trades completed", ({ stats }) => stats.trades, [[1, 0, 0, "Good Neighbor"], [10, 0, 0, "Friendly Trader"], [30, 0, 0, "Market Maker"]]),
   track("coffees", "Coffee breaks", "coffees brewed", ({ stats }) => stats.coffees, [[5, 0, 0, "Coffee Sipper"], [25, 0, 0, "Espresso Regular"], [100, 0, 0, "Mostly Coffee"]]),

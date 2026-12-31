@@ -91,7 +91,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   };
   const none = (text: string) => ({ text, press: () => actions.decide(-1) });
   /** Other cards or goods, for stardust. */
-  const again = (text: string) => { const price = rerollPrice(me()); return { text: `${text} for ${price}`, press: () => actions.decide(0, "reroll"), enabled: me().dust >= price }; };
+  const again = (text: string) => { const price = rerollPrice(me(), view.charms); return { text: price ? `${text} for ${price}` : `${text} for free`, press: () => actions.decide(0, "reroll"), enabled: me().dust >= price }; };
 
   function offerFor(task: Task): Offer {
     const fresh = news ?? { title: "", note: "", bonus: "" };

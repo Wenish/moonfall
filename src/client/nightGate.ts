@@ -3,6 +3,9 @@ import { CARDS, PLANETS, PLANET_IDS, effectText, type PlanetId } from "../shared
 import type { OwnProfile } from "../shared/collection.js";
 import { lookOf, readLook, type Copy } from "../shared/grading.js";
 import { BOARD, LENT, LEVELS, LEVEL_RULES, canBring, type Going, type NightNews, type NightOrder, type Scored } from "../shared/night.js";
+import { CHARMS } from "../shared/charms.js";
+import { CAFE, LANTERNS, LANTERN_IDS, hasLantern } from "../shared/lanterns.js";
+import { charmBadge } from "./charmIcons.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
 import { drawLight } from "./night.js";
 import { FOES } from "../shared/foes.js";
@@ -13,7 +16,7 @@ import { COLORS, explainText, label, term, termTags } from "./theme.js";
 import { Button, tile, type Tooltip } from "./widgets.js";
 
 /** What someone began their last run with. */
-export interface NightChoice { planet: PlanetId; level: number; card?: string; copy?: number; }
+export interface NightChoice { planet: PlanetId; level: number; card?: string; copy?: number; lantern?: string; }
 export interface GateActions {
   /** Asks the server what's going on here. */
   ask(): void;
@@ -38,6 +41,9 @@ type NightStart = Extract<NightOrder, { planet: PlanetId }>;
 /** Which of their runs: alone, today's or the one that began for two. */
 type Waiting = "run" | "daily" | "two";
 
+/** What a lantern does. The first one has no rule. */
+export const lanternText = (id: string, mark?: (name: string) => string) => (CHARMS[id] ? effectText(CHARMS[id].text, mark) : "The night as it is, without a rule of its own.");
+
 const COLUMN = 420, GAP = 28, EDGE = 24;
 /** How many runs to watch are on a page. */
 const ROWS = 6;
@@ -52,6 +58,8 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
   const choice: NightChoice = saved && saved.planet in PLANETS ? { ...saved } : { planet: PLANET_IDS[Math.floor(Math.random() * PLANET_IDS.length)], level: 0 };
   /** Which run is about to be given up, and for how long that button asks again. */
   let armed: "" | Waiting = "", waits = 0;
+  /** A lantern they can't carry yet, but want to know more about. */
+  let asked = "";
 
   const empty = (each: Container) => { for (const child of each.removeChildren()) { child.destroy({ children: true }); } };
   function write(parent: Container, text: string, size: number, x: number, y: number, { most = 0, wrap = 0, fill = COLORS.text as number, anchor = 0, bold = size > 17 } = {}) {
@@ -84,6 +92,8 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     const all = choices(choice.planet);
     return all.find(({ card, copy }) => card === choice.card && (choice.copy === undefined || copy.id === choice.copy)) ?? all.find(({ card }) => card === choice.card) ?? all[0] ?? { card: LENT[choice.planet], copy: null };
   }
+  /** The lantern they carry, or the first one if theirs isn't open here. */
+  const carried = () => (choice.lantern && profile && hasLantern(profile.night, choice.lantern) ? choice.lantern : CAFE);
   const highest = () => Math.min(LEVELS, profile?.night.level ?? 0);
   const set = (change: Partial<NightChoice>) => { Object.assign(choice, change); actions.remember({ ...choice }); draw(); };
 
@@ -168,7 +178,40 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     parent.addChild(main);
   }
   /** What they'd set out with. */
-  function chosen(): NightStart { const { card, copy } = bring(); return { planet: choice.planet, card, copy: copy?.id ?? -1, level: choice.level }; }
+  function chosen(): NightStart { const { card, copy } = bring(); return { planet: choice.planet, card, copy: copy?.id ?? -1, level: choice.level, lantern: carried() }; }
+
+  /** The six lanterns, with the highest level won with each, and what the one they carry does. */
+  function lanterns(left: Container, y: number): number {
+    const lit = carried(), shown = asked || lit, gap = 8, w = (COLUMN - gap * (LANTERN_IDS.length - 1)) / LANTERN_IDS.length;
+    LANTERN_IDS.forEach((id, i) => {
+      const open = !!profile && hasLantern(profile.night, id), dawn = profile?.night.dawns[id];
+      const node = press(left, i * (w + gap), y, w, 62, id === lit ? COLORS.lamp : null, () => { if (open) { asked = ""; set({ lantern: id }); } else { asked = asked === id ? "" : id; draw(); } });
+      const badge = charmBadge(id, 40);
+      badge.position.set(w / 2, 25);
+      badge.alpha = open ? 1 : 0.3;
+      node.addChild(badge);
+      if (!open) {
+        const lock = new Graphics({ x: w / 2, y: 27 });
+        lock.arc(0, -4, 5, Math.PI, 0).stroke({ width: 2.4, color: COLORS.text }).roundRect(-8, -4, 16, 12, 3).fill(COLORS.text);
+        node.addChild(lock);
+      } else if (dawn !== undefined) {
+        const sun = new Graphics({ x: w / 2 - 9, y: 53 });
+        node.addChild(sun.star(0, 0, 8, 5.5, 3.4).fill(COLORS.lamp));
+        write(node, String(dawn), 13, w / 2 - 1, 53, { fill: COLORS.lamp, bold: true });
+      }
+      tooltip.attach(node, () => ({ title: LANTERNS[id].name, text: [open ? "" : `To open it: ${LANTERNS[id].opens}`, lanternText(id), open ? dawn === undefined ? "It hasn't seen the morning yet." : `The highest level you won with it: ${dawn}.` : ""].filter(Boolean).join("\n") }), true);
+    });
+    const locked = shown !== lit;
+    write(left, LANTERNS[shown].name, 16, 0, y + 76, { fill: locked ? COLORS.muted : COLORS.lamp, bold: true, most: COLUMN });
+    // a long text gets a bit smaller, and wider lines with it
+    const text = locked ? `To open it: ${LANTERNS[shown].opens} ${lanternText(shown, term)}` : lanternText(shown, term);
+    for (const size of [14, 13, 12]) {
+      const words = write(left, text, size, 0, y + 87, { wrap: COLUMN, fill: COLORS.muted });
+      if (words.height <= 44 || size === 12) { break; }
+      words.destroy();
+    }
+    return y + 134;
+  }
 
   /** Where they start, which card comes along and on which level. Returns how far down it goes. */
   function equipment(left: Container, y: number): number {
@@ -194,6 +237,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     if (words.height > 74) { words.scale.set(74 / words.height); }
     if (copy) { write(own, "Change", 15, COLUMN - 16, 30, { fill: COLORS.violet, anchor: 1, bold: true }); }
     y += 148;
+    y = lanterns(left, y);
     const open = highest(), level = choice.level = Math.min(choice.level, open);
     if (open) {
       const down = new Button("‹", 46, 46, "quiet", () => set({ level: choice.level - 1 })), up = new Button("›", 46, 46, "quiet", () => set({ level: choice.level + 1 }));
@@ -306,7 +350,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     write(right, "Daily run", 21, 0, 12, { fill: COLORS.lamp });
     const hours = Math.max(1, Math.ceil((Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1) - Date.now()) / 3_600_000));
     write(right, `A new one in ${hours} h`, 15, COLUMN, 12, { fill: COLORS.muted, anchor: 1 });
-    let at = 30 + write(right, `The same night for everyone, starting with ${news ? PLANETS[news.planet].name : "one planet"} and without a card of your own. Only your first try of the day counts.`, 15, 0, 30, { wrap: COLUMN, fill: COLORS.muted }).height + 12;
+    let at = 30 + write(right, `The same night for everyone, starting with ${news ? `${PLANETS[news.planet].name}, the ${LANTERNS[news.lantern]?.name ?? "Café Lantern"}` : "one planet"} and no card of your own. Only your first try of the day counts.`, 15, 0, 30, { wrap: COLUMN, fill: COLORS.muted }).height + 12;
     const { best = [], own = null, tries = 0 } = news?.board ?? {}, shown = best.slice(0, stacked ? 5 : BOARD);
     const line = (row: Scored, place: number, mine: boolean) => {
       const node = new Container({ y: at });
@@ -370,7 +414,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
 
   return {
     root: sheet.root, isOpen: sheet.isOpen, close: sheet.close,
-    open() { page = "start"; pickedTab = false; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
+    open() { page = "start"; asked = ""; pickedTab = false; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
     set(next: NightNews) {
       const first = news === null;
       news = next;

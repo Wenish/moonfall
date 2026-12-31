@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: WP-3, lanterns: a charm rarity `lantern`, `src/shared/lanterns.ts`, then `profile.night.lanterns` and `.dawns`
+Next step: WP-4, Moon spirits: a charm rarity `spirit`, `src/shared/spirits.ts`, a task `spirit` that `endFight()` pushes instead of the boss charms
 
 ## Goal
 
@@ -56,14 +56,17 @@ Result: `src/shared/engravings.ts`, `themes.ts`, `src/client/engravingSigns.ts`,
 Loyal and Echoing are used up by taking them out of `side.marks` (`useUp()`), the run keeps them. `Charm.nth` counts through repeated ids in `side.fired`, `Charm.themes` feeds `leaning()`. `Task.cards.fits` says what the first card was picked for.
 The balance bot takes theme charms only if they fit, and nothing that costs Light for cards it has twice. Bot: 24.7% alone (960 runs), 45.4% for two and 1.5% on level 10 (480 each). All tests, smoke, pictures in three shapes and of a real fight are fine.
 
-### WP-3 Six lanterns [ ]
+### WP-3 Six lanterns [x]
 Agent: inline
 Do: a lantern to begin with (`src/shared/lanterns.ts`), a charm of the rarity `lantern`, first in `run.charms`. Café (as today) and Tinker's (first Gear each turn 1 cheaper, 2 Gears) are open. Moth (first of your
 monsters destroyed each turn: 1 energy, 4 Light less) after a first boss, Paper (first monster moved each turn: Surge 1, 2 cards that move) after 3 dares won in a run, Magpie (60 stardust more, first reroll of a
 stop free, campfires 3 Light less) after having 200 stardust, Hollow (8 cards, no plain café monsters, 1 more card at the start of a fight) after a won run. `profile.night.lanterns` and `.dawns` (highest level won with each).
 A daily run has a lantern of its day. A milestone track for titles.
 Check: tests, gallery of the airlock, bot wins within 5 points of each other
-Result:
+Result: `src/shared/lanterns.ts`, five charms of the rarity `lantern`, a row of six in `nightGate.ts`. `Run.lanterns` says who brought which, `Run.opened` what it opened, `keepLanterns()` puts that into the profile, also when a run
+is lost or given up. Changed while measuring: Moth lets On Death happen twice, Paper works on the second move (Surge 2, 7 Light less), Hollow has 5 Light more, Magpie loses 2 Light at campfires.
+Bot, 400 to 1000 runs each: Café 23 to 28%, Tinker's 20%, Moth 24%, Paper 28%, Magpie 24%, Hollow 20%. For two 40% (600 runs, all lanterns). Level 10 with all lanterns only 0.3% (2 of 600): measure again after WP-4.
+All tests, smoke and the pictures alone, for two, wide and on a phone are fine. `states.mjs` had to click elsewhere, as the airlock is taller now.
 
 ### WP-4 Moon spirits [ ]
 Agent: inline

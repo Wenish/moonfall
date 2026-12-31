@@ -123,7 +123,7 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - **Today's orders:** three small goals a day (UTC), the same for everyone, once you have a starter deck. Any starter deck can do them: finish 3 matches, win a match, capture 6 moons, score 8 by holding moons, play 12 monsters, play 5 Tricks, fight in 6 showdowns, or win 3 fights in The Long Night. Each brings 30 coins at once, and 9 in one week (from Monday, UTC) a free booster. One match adds only so much to an order, and lessons count for none. Once a day you can swap one that isn't done. They wait behind a note beside the first steps and open in their place when you click it. Going into the game, the note is closed. The end of a match or a night fight says how they moved on (`src/shared/orders.ts`).
 - **Milestones:** lasting goals to claim, on your own player card. A note under your coins says when one is ready.
   - **Binder:** a page for each century, counting its commons, uncommons and rares without the energy cards the café lends. A quarter brings 30 coins, half 50, and all of them a free booster and a title.
-  - **Guestbook:** three tiers each for matches played, cards graded 8 or more, orders finished, Long Night runs won and runs won for two. Trades and coffees bring titles only, as they're easy to repeat.
+  - **Guestbook:** three tiers each for matches played, cards graded 8 or more, orders finished, Long Night runs won and runs won for two, and for how many lanterns saw the morning. Trades, coffees and lanterns bring titles only.
   - **Titles:** wear one you earned on your player card, or keep the automatic one. The rules are in `src/shared/milestones.ts`.
 - Bots play a starter deck against decks with up to 2 rares, and a full one (`buildDeck`) against better ones, with random cards of all centuries.
 - Coins can't be bought with money. Cards change hands through the cashier and in trades, furniture in trades, coins never do.
@@ -238,12 +238,24 @@ The Colyseus server owns shuffles, timers, moves and scores. Hands are sent only
 
 ## The Long Night
 
-Runs against bots, alone or for two, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `dares.ts`, `foes.ts` (enemies), `charms.ts`, `engravings.ts`, `themes.ts` and `encounters.ts`.
+Runs against bots, alone or for two, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `lanterns.ts`, `dares.ts`, `foes.ts` (enemies), `charms.ts`, `engravings.ts`, `themes.ts` and `encounters.ts`.
 
 **The idea:** the moons have gone dark, and you carry a lantern through the night. The points of a match are the damage: yours beat the enemy, and each point they score takes 1 **Light** from you, for the whole run. So it's played like any other match, and every moon you give up hurts until the end.
 
 **The airlock**, on a landing right of the café's floor, opposite the lift, is where it begins. Its tabs are **Alone** (a run of your own, or "Go on" and "Give up" for one that waits, beside the daily run with its board), **For two** (look for a partner or join one), and **Watch**.
 - **You start** with 25 Light and 10 cards of 1 of the four planets and the café, others in every run (`firstCards()`). The core can always be played: two each of two common monsters for 2 energy, and two of the café's large plain monsters. The rest makes each run its own: two uncommon or rare monsters, a surprise of any rarity, and a star, which is a rare monster or, once in four runs, a super rare one. The first screen names the two best of them, and "Your deck" shows all. Two who start on the same planet get different ones. One card of your own of that planet or the café comes along, in its condition, and stays yours whatever happens. Whoever has none borrows one. Then you pick 1 of 3 charms.
+- **Lanterns** (`lanterns.ts`) are six ways to begin, picked at the airlock. Each has a rule for the whole night, and cards or a price that go with it. They ask for other plans and aren't stronger: the bot wins about as often with each. What opens one counts in any run, also in one that's lost later.
+
+  | Lantern | Its rule | Opens when you |
+  |---|---|---|
+  | Café Lantern | The night as it is | have it from the start |
+  | Tinker's Lantern | The first Gear you play each turn costs 1 energy less, but at least 1. 2 Gears more | have it from the start |
+  | Moth Lantern | What your monsters do On Death happens twice. 2 of them more, 4 Light less | beat the first boss of a run |
+  | Paper Lantern | The second time you move each turn, that monster gets Surge 2. 2 cards more that are good at moving, 7 Light less | keep 3 dares in one run |
+  | Magpie Lantern | 60 more stardust, and at each stop the first swap of cards or goods is free. Campfires give 2 Light less | have 200 stardust at once |
+  | Hollow Lantern | Draw 1 more card at the start of a fight, 5 Light more. The café's 2 large monsters stay at home | win a run |
+
+  Below each stands the highest level won with it, its **dawn**. There are no coins for that, only titles for 2, 4 and 6 lanterns. Two who travel together bring one each, and both work for both.
 - **The map:** three stops, two random planets and then the Far Moon, each with 6 steps and a boss. Paths split and join, on two of three steps there's more than one way, and every path ends at the boss, who can be seen from the start. About 11 fights and 40 minutes for a whole run.
 
 | Place | What happens |
@@ -281,9 +293,9 @@ Runs against bots, alone or for two, with the pull of a game like Slay the Spire
 - **It ends** when the last boss falls or your Light is gone, with what you beat and what it brought.
 - **Coins and boosters**, paid after each fight: 15, 20 and 30 coins for fights by stop, 25, 35 and 50 for strong enemies, 40, 60 and 90 for the bosses, and 60 more for the first boss of the day. Every boss beaten also brings a free booster at the cashier (in both normal and daily runs). A won run is about 430 coins and 3 free boosters. Lost fights pay nothing, there are no stamps, and levels don't pay more.
 - **Levels:** winning a run opens the next of 10 levels, and brings an extra free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).
-- **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
+- **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet and a lantern of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
 - **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and engravings; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. In showdowns both share focus and priority: either can play Showdown Tricks or use Showdown Actions with their own hand and energy, and both pass to hand focus or priority over. Enemies take more points (+1 in the very first fight, then +3, +4 and +5 by stop, one more for bosses). Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, the other can keep playing alone right away; if neither plays on alone (or the server restarts), the same two players can continue the run together from "For two" at the airlock, or either can choose to go on alone or give up. No daily run for two.
-- **Balance:** the bot wins 24% of runs on level 0 (41% for two) and 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
+- **Balance:** the bot wins 24% of runs on level 0 (45% for two) and 1% on level 10 with the Café Lantern, and 20 to 28% with the others (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
 
 ## Cards
 

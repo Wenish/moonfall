@@ -134,7 +134,7 @@ try {
     // The Long Night: from the airlock into a fight, with someone who watches on a large screen and someone on a phone
     const { GATE } = await server.ssrLoadModule("/src/shared/lobby.ts"), { roads } = await server.ssrLoadModule("/src/shared/night.ts"), { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat } = await server.ssrLoadModule("/src/shared/rules.ts");
     const { engravingsFor } = await server.ssrLoadModule("/src/shared/engravings.ts");
-    const veteran = (profile) => { profile.night = { level: 4, beaten: [0, 1, 2], wins: 4, bonus: "" }; };
+    const veteran = (profile) => { profile.night = { level: 4, beaten: [0, 1, 2], wins: 4, bonus: "", lanterns: ["lamp-moth", "lamp-paper", "lamp-hollow"], dawns: { "lamp-cafe": 2, "lamp-moth": 0 } }; };
     const player = await open(13, ["cindra", "vitrix"], veteran), viewer = await open(14, ["vitrix", "nocthra"], veteran), phone = await open(15, ["mosshara", "cindra"], veteran, true);
     const all = async (name) => { await Promise.all([viewer, phone].map((page) => page.waitForTimeout(900))); await Promise.all([shot(player, `night-${name}`), shot(viewer, `night-${name}-watched`), shot(phone, `night-${name}-phone`)]); };
     const press = async (page, x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(400); };
@@ -145,13 +145,16 @@ try {
     await player.waitForTimeout(900);
     await shot(player, "night-gate");
     await shot(phone, "night-gate-phone");
+    // the longest texts of a lantern: one they have, and how to open one they don't
+    for (const [name, x] of [["paper", 466], ["locked", 532]]) { await player.mouse.click(x, 487); await player.mouse.move(850, 400); await player.waitForTimeout(400); await shot(player, `night-gate-${name}`); }
+    await player.mouse.click(267, 487);
     await player.keyboard.press("Space");
     const run = () => matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "night")?.roomId);
     for (let i = 0; i < 80 && !run()?.run; i++) { await player.waitForTimeout(100); }
     await viewer.keyboard.press("Space");
     await viewer.waitForTimeout(900);
-    await press(viewer, 657, 80);
-    await phone.touchscreen.tap(216, 113);
+    await press(viewer, 643, 40);
+    await phone.touchscreen.tap(213, 64);
     await phone.waitForTimeout(500);
     await shot(viewer, "night-watch");
     await shot(phone, "night-watch-phone");
@@ -189,6 +192,9 @@ try {
     await me.leave();
     await viewer.waitForTimeout(1500);
     await shot(viewer, "night-gone");
+    // the next scene puts guests in their places by the order they came
+    await Promise.all([player, phone, viewer].map((page) => page.close()));
+    await new Promise((done) => { setTimeout(done, 1000); });
   }
   if (wants("pair")) {
     // The Long Night for two: they find each other at the airlock, one on a large screen and one on a phone, and someone watches
@@ -199,7 +205,7 @@ try {
     await one.waitForTimeout(1200);
     await one.keyboard.press("Space");
     await one.waitForTimeout(700);
-    await one.mouse.click(555, 80);
+    await one.mouse.click(555, 40);
     await one.waitForTimeout(700);
     await shot(one, "pair-gate");
     await one.keyboard.press("Space");
@@ -208,16 +214,17 @@ try {
     await shot(viewer, "pair-airlock");
     await other.keyboard.press("Space");
     await other.waitForTimeout(700);
-    await other.touchscreen.tap(137, 113);
+    await other.touchscreen.tap(140, 64);
     await other.waitForTimeout(700);
     await shot(other, "pair-gate-phone");
-    await other.touchscreen.tap(300, 646);
+    await other.touchscreen.tap(300, 692);
     const run = () => matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "night")?.roomId);
     for (let i = 0; i < 80 && !run()?.travellers.every(({ id }) => id); i++) { await one.waitForTimeout(100); }
     await viewer.keyboard.press("Space");
     await viewer.waitForTimeout(700);
-    await viewer.mouse.click(657, 80);
+    await viewer.mouse.click(643, 40);
     await viewer.waitForTimeout(500);
+    await shot(viewer, "pair-watch");
     await viewer.mouse.click(562, 306);
     const room = run(), does = (who, what, data) => room.messages[what](room.clients.getById(room.travellers[who].id), data);
     room.pace = 0.5;

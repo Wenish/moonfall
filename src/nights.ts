@@ -2,8 +2,9 @@ import { randomInt, randomUUID } from "node:crypto";
 import { loadProfile, updateProfile, updateProfiles } from "./profiles.js";
 import { finishStep, isPlanet, type Profile } from "./shared/collection.js";
 import { lookOf } from "./shared/grading.js";
+import { CAFE, hasLantern } from "./shared/lanterns.js";
 import { fillOrders, type OrdersNews } from "./shared/orders.js";
-import { BOARD, LENT, LEVELS, PAIR, canBring, createRun, isRun, leaveRun, payNight, planetOfDay, scoreOf, slotOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
+import { BOARD, LENT, LEVELS, PAIR, canBring, createRun, isRun, keepLanterns, lanternOfDay, leaveRun, payNight, planetOfDay, scoreOf, slotOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
 import { atomically, db, type Db, type Saving } from "./storage.js";
 import type { PlanetId } from "./shared/cards.js";
 import type { Prisma } from "./generated/prisma/client.js";
@@ -69,10 +70,14 @@ async function seedOf(day: string, to: Db): Promise<number> {
   await to.nightDay.createMany({ data: [{ day, seed: randomInt(2 ** 31 - 1) }], skipDuplicates: true });
   return (await to.nightDay.findUnique({ where: { day } })).seed;
 }
-export const planetToday = async () => planetOfDay(await seedOf(today(), db));
+/** What today's daily run begins with. */
+export async function dailyStart(): Promise<{ planet: PlanetId; lantern: string }> {
+  const seed = await seedOf(today(), db);
+  return { planet: planetOfDay(seed), lantern: lanternOfDay(seed) };
+}
 
 /** What someone wants to begin a run with. */
-export interface Start { planet?: unknown; /** A card of theirs, and which copy. */ card?: unknown; copy?: unknown; level?: unknown; daily?: unknown; }
+export interface Start { planet?: unknown; /** A card of theirs, and which copy. */ card?: unknown; copy?: unknown; level?: unknown; /** One of `LANTERNS` that they opened. */ lantern?: unknown; daily?: unknown; }
 
 /** The card they bring along: one of theirs, or a borrowed one. */
 function ownCard(profile: Profile, planet: PlanetId, { card, copy }: Start): { card: string; look: string } | string {
@@ -82,11 +87,15 @@ function ownCard(profile: Profile, planet: PlanetId, { card, copy }: Start): { c
   return own ? { card, look: lookOf(own) } : "You don't have that card anymore";
 }
 
-/** Why someone can't go to this planet with this card, or what they bring along. */
-function equip(profile: Profile, data: Start): string | { planet: PlanetId; own: { card: string; look: string } } {
+/** What someone sets out with. */
+interface Things { planet: PlanetId; own: { card: string; look: string }; lantern: string; }
+/** Why someone can't go to this planet with this card and lantern, or what they bring along. */
+function equip(profile: Profile, data: Start): string | Things {
   if (!isPlanet(data.planet)) { return "Pick a planet"; }
-  const own = ownCard(profile, data.planet, data);
-  return typeof own === "string" ? own : { planet: data.planet, own };
+  // a café page from before there were lanterns names none
+  const { lantern = CAFE } = data, own = ownCard(profile, data.planet, data);
+  if (typeof lantern !== "string" || !hasLantern(profile.night, lantern)) { return "You don't have that lantern yet"; }
+  return typeof own === "string" ? own : { planet: data.planet, own, lantern };
 }
 const isOpen = (profile: Profile, level: unknown): level is number => Number.isInteger(level) && (level as number) >= 0 && (level as number) <= Math.min(LEVELS, profile.night.level);
 async function write(saving: Saving, player: string, run: Run) {
@@ -105,7 +114,7 @@ export async function mayPair(player: string, data: Start): Promise<string | nul
 /** Begins a run for two, on a level that the first of them has opened. Returns whose fault it is when it can't. */
 export function startPair(players: [string, string], data: [Start, Start], names: [string, string] = ["", ""]): Promise<{ savers?: Saver[]; run?: Run; reason?: string; who?: number }> {
   return updateProfiles(players, async (profiles, saving) => {
-    const crew: { planet: PlanetId; own: { card: string; look: string } }[] = [], { level = 0 } = data[0];
+    const crew: Things[] = [], { level = 0 } = data[0];
     for (const [who, player] of players.entries()) {
       if (await loadNight(player, PAIR, saving.db)) { return { who, reason: "Your last run for two still waits for you" }; }
       const things = equip(profiles[who], data[who]);
@@ -151,7 +160,7 @@ export function startNight(player: string, data: Start): Promise<{ day?: string;
     let run: Run;
     if (day) {
       const seed = await seedOf(day, saving.db);
-      run = createRun({ seed, day, crew: [{ planet: planetOfDay(seed) }] });
+      run = createRun({ seed, day, crew: [{ planet: planetOfDay(seed), lantern: lanternOfDay(seed) }] });
       // what's left of earlier days can't be played on
       await saving.db.night.deleteMany({ where: { player, day: { notIn: ["", PAIR, day] } } });
     } else {
@@ -200,11 +209,13 @@ export async function saveNight(savers: Saver[], name: string, run: Run, won: Wo
     if (run.over && run.day) { await postScore(saving, players[0], name, run); }
   };
   const pair = !!run.pair && savers.length === 2;
-  const rewards = won.length ? await updateProfiles(players, async (profiles, saving) => {
+  // what a run opened counts as well when it ends without another fight won
+  const rewards = won.length || run.over ? await updateProfiles(players, async (profiles, saving) => {
     await save(saving);
     const day = today();
     return profiles.map((profile, i) => {
-      const paid = won.map((fight) => payNight(profile, run, fight, day, pair));
+      const paid = won.map((fight) => payNight(profile, run, fight, day, pair, i));
+      keepLanterns(profile, run);
       const news = fillOrders(profile, day, { night: won.length });
       if (orders) { orders[i] = news; }
       return paid;
@@ -214,12 +225,13 @@ export async function saveNight(savers: Saver[], name: string, run: Run, won: Wo
   return rewards;
 }
 
-/** Ends a run where it is. What it earned was paid already. */
+/** Ends a run where it is. Its coins were paid already, and what it opened stays theirs. */
 export function giveUp(player: string, day: string, name: string): Promise<boolean> {
-  return atomically([player], async (saving) => {
+  return updateProfile(player, async (profile, saving) => {
     const run = await loadNight(player, day, saving.db);
     if (!run) { return false; }
     run.over = "lost";
+    keepLanterns(profile, run);
     await saving.db.night.update({ where: { player_day: { player, day } }, data: { run: json(run), step: { increment: 1 } } });
     if (run.day) { await postScore(saving, player, name, run); }
     return true;
