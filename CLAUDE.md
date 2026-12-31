@@ -25,6 +25,7 @@ Moonfall is a multiplayer card game in the browser. The repo is `Wenish/moonfall
 - `src/shared/` runs on both sides. Keep it pure: no clocks, no randomness, no DOM.
 - Read `.claude/skills/colyseus` before writing room, schema or SDK code: the APIs changed in 0.18.
 - Asset URLs must be relative (`assets/x.glb`, not `/assets/x.glb`), or they 404 on hosts that serve the game from a subfolder.
+- The built client has at most 1000 files and folders, or itch.io refuses it. `npm run smoke` counts them and fails above that, and then nothing is published. Never raise the limit there: put files that are always loaded together into one, in `packs()` in `vite.config.ts`, without making them worse.
 - Call `markConnected()` once the first state has arrived. The smoke test waits for it.
 - The server is one process: the café floor reads matches directly. Restarting it ends the matches being played.
 - Railway's settings are in `.railway/railway.ts`, not in its dashboard. Only what `watchPatterns` there matches deploys the server: a new folder it imports from goes in there.
