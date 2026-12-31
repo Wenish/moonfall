@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [herder] [outlaws] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [gears] [herder] [outlaws] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -910,6 +910,44 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(1200);
     await shot(page, "damaged-tall");
+    await page.context().close();
+  }
+  if (wants("gears")) {
+    // Gears in both docks, beside few and many monsters, in windows of all shapes
+    const page = await open(8, ["cindra", "vitrix"]);
+    await page.keyboard.press("Space");
+    await page.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 });
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 200 && room.state.phase !== "playing"; i++) { await page.waitForTimeout(100); }
+    room.nextStep?.clear();
+    room.schedule = () => {}; // the regular waits
+    const { match } = room, named = (name) => Object.keys(CARDS).find((id) => CARDS[id].name === name);
+    const crew = ["Magma Hydra", "Boba Wisp", "Storm Jelly", "Oven Golem", "Ember Archer", "Boba Wisp", "Storm Jelly", "Oven Golem"], kit = ["Starlight Mortar", "Ice Skates", "Pocket Astrolabe", "Travel Mug", "Tide Beacon", "Nova Furnace"];
+    match.turn = 0;
+    match.sides[0].energy = 12;
+    room.state.seconds = 90;
+    await page.waitForTimeout(3000); // the camera moves in
+    for (const [monsters, gears] of [[0, 3], [2, 2], [5, 3], [8, 6]]) {
+      match.monsters.length = match.gears.length = 0;
+      for (const owner of [0, 1]) {
+        for (const name of crew.slice(0, monsters)) { const id = match.nextId++; match.monsters.push({ id, owner, card: named(name), zone: -1, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", bounty: 0, quick: 0 }); }
+        for (const name of kit.slice(0, gears)) { match.gears.push({ id: match.nextId++, owner, card: named(name), on: -1, acts: 0, look: "" }); }
+      }
+      room.publish([]);
+      for (const [width, height] of [[1280, 720], [390, 844], ...(monsters === 5 ? [[1024, 768], [1366, 600], [2560, 1080]] : [])]) {
+        await page.setViewportSize({ width, height });
+        await page.mouse.move(width / 2, height * 0.3);
+        await page.waitForTimeout(900);
+        await shot(page, `gears-${monsters}-${gears}-${width}x${height}`);
+        if (monsters === 5 && width === 1280) {
+          // the Ice Skates, between two other Gears: their panel opens
+          await page.mouse.click(899, 498);
+          await page.waitForTimeout(500);
+          await shot(page, "gears-clicked");
+          await page.keyboard.press("Escape");
+        }
+      }
+    }
     await page.context().close();
   }
   for (const part of ["outlaws", "entrances"].filter(wants)) {

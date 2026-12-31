@@ -7,6 +7,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `activeSeat(match)` says who can act, not `match.turn`: showdowns differ.
 - A new effect needs its text in `cards.ts` and a function in `rules.ts`: `MONSTER_EFFECTS`, `TRICKS`, `ACTIONS`, `DOCK_GEAR_EFFECTS` or `ABILITY_EFFECTS`. When it can be used goes in `NEEDS` or `ACTION_NEEDS`.
 - Gear is a first-class board object in `Match.gears` (`{ id, owner, card, on, acts, look }`, where `on === DOCK` means standing in `owner`'s dock and otherwise `on` is the wearing `Monster.id`). Equipment (`card.equip`) can be played directly onto an ally or into the dock, stacks without limit per monster, detaches to `g.owner`'s dock when its wearer dies or returns to hand, and is inactive while unattached. Standalone Dock Gears (`!card.equip`) stand in the dock and trigger via `DOCK_GEAR_EFFECTS`, `powerOf()`, `costOf()`, or `ACTIONS`.
+- Nothing to click on the table goes closer to the player than the monsters in the dock (z 1.02): in wide windows the cards in the hand cover what's there. Look at docks in windows of all shapes with `node scripts/art/gallery/states.mjs <folder> gears`.
 - Keywords are defined once, in `KEYWORDS`. A test fails for a keyword no card uses, and for a card without a keyword or effect.
 - An effect that moves a card has to pass on its `look`, or the card looks new.
 - Replace `side.pile`, never change it in place: the bot's trial copies share it.

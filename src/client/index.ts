@@ -2308,26 +2308,23 @@ async function main() {
     return handSprites.findLast((h) => !pendingCards.has(h.id) && inside(h, CARD_SCALE));
   }
 
-  function monsterUnder(p: Point, accept: (id: number) => boolean = () => true): number | undefined {
-    let best: number | undefined;
-    let bestDistance = 46 * ui.scale.x;
-    for (const id of scene.pieces.keys()) {
-      const at = accept(id) && scene.pieceOnScreen(id, 0.45);
-      const distance = at ? Math.hypot(at.x - p.x, at.y - p.y) : Infinity;
-      if (distance < bestDistance) { best = id; bestDistance = distance; }
+  /** The closest of these to a point, if it's within `reach` UI pixels. */
+  function nearest(p: Point, ids: Iterable<number>, spot: (id: number) => Point | null, reach: number): { id: number; distance: number } | undefined {
+    let best: { id: number; distance: number } | undefined;
+    for (const id of ids) {
+      const at = spot(id), distance = at ? Math.hypot(at.x - p.x, at.y - p.y) : Infinity;
+      if (distance < (best?.distance ?? reach * ui.scale.x)) { best = { id, distance }; }
     }
     return best;
   }
 
-  function gearUnder(p: Point, accept: (id: number) => boolean = () => true): number | undefined {
-    let best: number | undefined;
-    let bestDistance = 38 * ui.scale.x;
-    for (const id of scene.gearPieces.keys()) {
-      const at = accept(id) && scene.gearOnScreen(id, 0.22);
-      const distance = at ? Math.hypot(at.x - p.x, at.y - p.y) : Infinity;
-      if (distance < bestDistance) { best = id; bestDistance = distance; }
-    }
-    return best;
+  const monsterUnder = (p: Point, accept: (id: number) => boolean = () => true) => nearest(p, scene.pieces.keys(), (id) => (accept(id) ? scene.pieceOnScreen(id, 0.45) : null), 46)?.id;
+
+  /** The monster or dock Gear at a point: they stand side by side, so the closer one. */
+  function pieceUnder(p: Point): { monster?: number; gear?: number } {
+    const monster = nearest(p, scene.pieces.keys(), (id) => scene.pieceOnScreen(id, 0.45), 46), gear = nearest(p, scene.gearPieces.keys(), (id) => scene.gearOnScreen(id, 0.22), 38);
+    if (gear && !(monster && monster.distance <= gear.distance)) { return { gear: gear.id }; }
+    return monster ? { monster: monster.id } : {};
   }
 
   /** UI pixels the mouse must move on a monster or dock Gear before a click turns into a drag. */
@@ -2403,11 +2400,7 @@ async function main() {
     if (card) { return { card }; }
     if (choosing()) { return {}; }
     const bolt = boltUnder(pointer);
-    if (bolt) { return bolt; }
-    const monster = monsterUnder(pointer);
-    if (monster !== undefined) { return { monster }; }
-    const gear = gearUnder(pointer);
-    return gear !== undefined ? { gear } : {};
+    return bolt ?? pieceUnder(pointer);
   };
   app.stage.on("pointerdown", (e) => {
     playLog.close();

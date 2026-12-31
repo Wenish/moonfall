@@ -24,6 +24,7 @@ import { OBJECTS, type Cast, type Look } from "./spellLooks.js";
 import { shapeMesh } from "./spellStage.js";
 import { createSpells } from "./spells.js";
 import { audio } from "./sound.js";
+import { dockRow } from "./dockRow.js";
 import { createSwarm } from "./swarm.js";
 import { createThunder } from "./thunder.js";
 import { COLORS, sideColor } from "./theme.js";
@@ -276,12 +277,9 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
 
   function layout(match: Match) {
     for (const seat of [0, 1]) {
-      const docked = at(match, DOCK, seat);
-      const gap = Math.min(0.46, 2.7 / Math.max(1, docked.length - 1));
-      docked.forEach((m, i) => pieces.get(m.id)?.target.set((i - (docked.length - 1) / 2) * gap, 0, near(seat) * 1.02));
-      const gears = dockGears(match, seat);
-      const gearGap = Math.min(0.38, 2.2 / Math.max(1, gears.length - 1));
-      gears.forEach((g, i) => gearPieces.get(g.id)?.target.set((i - (gears.length - 1) / 2) * gearGap, 0, near(seat) * 1.26));
+      const docked = at(match, DOCK, seat), gears = dockGears(match, seat), row = dockRow(docked.length, gears.length, near(seat));
+      docked.forEach((m, i) => pieces.get(m.id)?.target.set(row.monsters[i].x, 0, near(seat) * 1.02));
+      gears.forEach((g, i) => gearPieces.get(g.id)?.target.set(row.gears[i].x, 0, near(seat) * 1.02 + row.gears[i].off));
       for (let moon = 0; moon < MOONS; moon++) {
         const landed = at(match, moon, seat);
         landed.forEach((m, i) =>
