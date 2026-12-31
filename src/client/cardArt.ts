@@ -225,7 +225,8 @@ export function createCardArt(app: Application) {
       holder.addChild(row);
       lines.push(holder);
     };
-    const pills = (card.type === "monster" || card.action) && card.abilities;
+    // most Gear names its keywords in its text, but not when that is about something else
+    const pills = (card.type === "monster" || card.action || (card.trigger && card.trigger !== "worn")) && card.abilities;
     if (pills || card.action || card.equip) {
       const row = new Container();
       let x = pills ? addKeywords(row, card, 0) : 0;

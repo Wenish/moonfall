@@ -1,17 +1,25 @@
 import { CARDS, isDockGear, totalCost } from "./cards.js";
 import { CHANNEL, MOONS } from "./constants.js";
 import {
-  DOCK, act, activeSeat, at, clash, equipUsesOf, finishTurn, flippedOf, gearUsesOf, movesLeft, other, abilityOf, passThrough, powerOf, usesOf, whyNot, whyNotCard, holdCap,
-  type Action, type HandCard, type Match,
+  DOCK, act, activeSeat, at, clash, equipUsesOf, finishTurn, flippedOf, gearUsesOf, movesLeft, other, abilityOf, passThrough, powerOf, quickdrawOf, usesOf, whyNot, whyNotCard, holdCap,
+  type Action, type HandCard, type Match, type Monster, type Trial,
 } from "./rules.js";
 
 /** A card the bot may draw but not see. */
 const UNKNOWN = "?";
 
-/** Copies what a turn can change. The bot never looks at decks or at the other hand: it only knows how many cards are left. */
-function copy(match: Match, seat: number): Match {
+/** How lucky a bot tries to be with a plan that Gambles, to see what it brings on average. */
+const LUCK = [1 / 8, 3 / 8, 5 / 8, 7 / 8];
+/** What a side may know of its deck as a match is copied: what the cards left in it cost. The rules only count them, so their order tells nothing. */
+const freshTrial = (match: Match, seat: number): Trial =>
+  ({ costs: match.sides.map(({ deck }, s) => (s === seat ? deck.map((card) => CARDS[card]?.cost ?? 0) : null)), luck: 1 / 2, gambles: 0, paid: [0, 0] });
+
+/** Copies what a turn can change. The bot never looks at the next card or at the other hand: it only knows how many cards are left, and what its own cost. */
+function copy(match: Match, seat: number, luck?: number): Match {
+  const trial = match.trial ?? freshTrial(match, seat);
   return {
     ...match,
+    trial: { ...trial, luck: luck ?? trial.luck, paid: [...trial.paid] },
     sides: match.sides.map((side, i) => ({
       ...side, deck: side.deck.map(() => UNKNOWN), looks: {},
       hand: i === seat ? [...side.hand] : [], looking: i === seat ? [...side.looking] : [],
@@ -32,6 +40,11 @@ function copy(match: Match, seat: number): Match {
  * it takes a worse option, from 0 to 1. `deep` looks one step further.
  */
 export interface BotStyle { moons: number; board: number; hand: number; energy: number; attack: number; mistakes: number; deep: boolean; }
+
+/** What one more point of Quickdraw is worth, a card a Bounty may bring, and one the enemy drew for a Bounty. */
+const QUICK = 0.7, PRICE = 0.9, PAID = 1.8;
+/** What the keywords on a monster are worth to its owner, besides its Power. */
+const keywordsWorth = (match: Match, m: Monster) => quickdrawOf(match, m) * QUICK - Math.min(m.bounty, match.sides[other(m.owner)].deck.length) * PRICE;
 
 /** How good the table looks for `seat` once this turn ends, whoever's it is. */
 function judge(before: Match, seat: number, style?: BotStyle): number {
@@ -64,7 +77,7 @@ function judge(before: Match, seat: number, style?: BotStyle): number {
     });
     for (const m of match.monsters) {
       if (m.owner !== s) { continue; }
-      value += sign * (1 + powerOf(match, m) * (m.zone === DOCK ? 1 : 1.25) - (m.pinned ? 2 : 0) + (m.shielded ? 2 : 0) + m.armor * 0.6);
+      value += sign * (1 + powerOf(match, m) * (m.zone === DOCK ? 1 : 1.25) - (m.pinned ? 2 : 0) + (m.shielded ? 2 : 0) + m.armor * 0.6 + keywordsWorth(match, m));
     }
     for (const g of match.gears) {
       if (g.owner !== s) { continue; }
@@ -73,7 +86,7 @@ function judge(before: Match, seat: number, style?: BotStyle): number {
     }
   }
   for (const { card } of match.sides[seat].hand) { value += 0.6 + (CARDS[card] ? totalCost(CARDS[card]) : 5) * 0.25; } // unknown cards count as average
-  return value;
+  return value - match.trial.paid[other(seat)] * PAID; // theirs aren't seen, so what a Bounty brought them is counted here
 }
 
 /** The same as the end of `judge`, for a table whose turn is over, weighed by a style. */
@@ -94,7 +107,7 @@ function styled(match: Match, seat: number, style: BotStyle): number {
     });
     for (const m of match.monsters) {
       if (m.owner !== s) { continue; }
-      value += sign * (1 + powerOf(match, m) * (m.zone === DOCK ? 1 : 1.25) - (m.pinned ? 2 : 0) + (m.shielded ? 2 : 0) + m.armor * 0.6) * style.board;
+      value += sign * (1 + powerOf(match, m) * (m.zone === DOCK ? 1 : 1.25) - (m.pinned ? 2 : 0) + (m.shielded ? 2 : 0) + m.armor * 0.6 + keywordsWorth(match, m)) * style.board;
     }
     for (const g of match.gears) {
       if (g.owner !== s) { continue; }
@@ -103,7 +116,7 @@ function styled(match: Match, seat: number, style: BotStyle): number {
     }
   }
   for (const { card } of match.sides[seat].hand) { value += (0.6 + (CARDS[card] ? totalCost(CARDS[card]) : 5) * 0.25) * style.hand; }
-  return value;
+  return value - match.trial.paid[other(seat)] * PAID * style.hand;
 }
 
 /** Every plan worth weighing: one card, one move, or several monsters going to one moon together. */
@@ -174,9 +187,9 @@ export function nextAction(match: Match, seat: number, style?: BotStyle, seed = 
   let best: Action | null = match.showdown ? { type: "pass" } : null;
   let bestValue = judge(match, seat) + 0.01;
   for (const plan of plans(match, seat)) {
-    const trial = copy(match, seat);
-    if (!plan.every((action) => whyNot(trial, seat, action) === null && act(trial, seat, action))) { continue; }
-    const value = judge(trial, seat);
+    const trial = tried(match, seat, plan);
+    if (!trial) { continue; }
+    const value = worth(match, seat, plan, trial);
     if (value > bestValue) {
       bestValue = value;
       best = plan[0];
@@ -194,9 +207,19 @@ function kept(match: Match, seat: number): Action {
 }
 
 /** The table after a plan, or null when it can't be done. */
-function tried(match: Match, seat: number, plan: Action[]): Match | null {
-  const trial = copy(match, seat);
+function tried(match: Match, seat: number, plan: Action[], luck?: number): Match | null {
+  const trial = copy(match, seat, luck);
   return plan.every((action) => whyNot(trial, seat, action) === null && act(trial, seat, action)) ? trial : null;
+}
+
+/** How good the table after a plan is. One that Gambles is tried with good and bad luck, and counts what that brings on average. */
+function worth(match: Match, seat: number, plan: Action[], trial: Match, style?: BotStyle): number {
+  if (trial.trial.gambles === (match.trial?.gambles ?? 0)) { return judge(trial, seat, style); }
+  const tries = LUCK.flatMap((luck) => {
+    const other = tried(match, seat, plan, luck);
+    return other ? [judge(other, seat, style)] : [];
+  });
+  return tries.length ? tries.reduce((sum, value) => sum + value, 0) / tries.length : judge(trial, seat, style);
 }
 
 /** A number from 0 to 1 that only comes from what this seat sees of the match and `seed`. */
@@ -260,7 +283,7 @@ function further(seat: number, style: BotStyle, { trial, value }: Plan, budget: 
     if (!following) { continue; }
     n++;
     budget.left--;
-    best = Math.max(best, judge(following, seat, style) + lean);
+    best = Math.max(best, worth(after, seat, order[i], following, style) + lean);
   }
   return best;
 }
@@ -277,7 +300,7 @@ function styledAction(match: Match, seat: number, style: BotStyle, seed: number)
   for (const plan of plans(match, seat)) {
     const trial = tried(match, seat, plan);
     if (!trial) { continue; }
-    const plain = judge(trial, seat, style), lean = Math.abs(plain) >= 9_000 ? 0 : leaning(match, seat, plan, style);
+    const plain = worth(match, seat, plan, trial, style), lean = Math.abs(plain) >= 9_000 ? 0 : leaning(match, seat, plan, style);
     weighed.push({ plan, trial, value: plain + lean, lean });
   }
   // a stable sort keeps the first of equal plans in front, as the plain bot does

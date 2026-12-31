@@ -10,6 +10,9 @@ const ROW = { width: 184, height: 27, gap: 4 };
 /** How large the card is that you read. */
 const BIG = 0.78;
 
+/** What the reader says about a line that isn't about something played. */
+const NEWS: Record<string, string> = { won: "\nTurned over in a Gamble, won", lost: "\nTurned over in a Gamble, lost", bounty: "\nCollected its Bounty" };
+
 interface Row { node: Container; play: PlayState; key: string; y: number; age: number; }
 
 /** The cards played in this match, the latest on top: a small picture and the name, in the color of who played it. Point at one, or tap it, to read it. */
@@ -28,7 +31,7 @@ export function createPlayLog(art: CardArt) {
   function draw(play: PlayState): Container {
     const card = CARDS[play.card], color = sideColor(play.seat === seat), h = ROW.height;
     const node = new Container({ eventMode: "static", cursor: "pointer" });
-    const name = label(card.name, 14, { fontWeight: "800", fill: play.lost ? COLORS.muted : COLORS.text });
+    const name = label(card.name, 14, { fontWeight: "800", fill: play.lost || play.news === "lost" ? COLORS.muted : COLORS.text });
     name.anchor.set(1, 0.5);
     name.scale.set(Math.min(1, (ROW.width - h - 26) / name.width));
     const width = name.width + h + 26, back = new Graphics();
@@ -40,8 +43,13 @@ export function createPlayLog(art: CardArt) {
     view.addChild(new Graphics().circle(0, 0, r).fill(COLORS.inset), picture, mask, new Graphics().circle(0, 0, r).stroke({ width: 2, color }));
     name.position.set(-h - 6, h / 2);
     node.addChild(back, name, view);
-    // a small arrow for an Action, which is something a monster on the table does
-    if (play.action) { node.addChild(new Graphics({ x: -width + 13, y: h / 2 }).poly([-3, -5, 4, 0, -3, 5]).fill(COLORS.lamp)); } else { node.addChild(new Graphics({ x: -width + 13, y: h / 2 }).roundRect(-3, -4.5, 6.5, 9, 1.5).fill(color)); }
+    // a star for a Bounty that was paid, a coin for a card a Gamble turned over, filled if it won, and a small arrow for an Action, which is something a monster on the table does
+    if (play.news === "bounty") {
+      node.addChild(new Graphics({ x: -width + 13, y: h / 2 }).star(0, 0, 5, 6.5, 3.2).fill(COLORS.lamp));
+    } else if (play.news) {
+      const coin = new Graphics({ x: -width + 13, y: h / 2 }).circle(0, 0, 4.2);
+      node.addChild(play.news === "won" ? coin.fill(COLORS.lamp) : coin.stroke({ width: 1.5, color: COLORS.muted }));
+    } else if (play.action) { node.addChild(new Graphics({ x: -width + 13, y: h / 2 }).poly([-3, -5, 4, 0, -3, 5]).fill(COLORS.lamp)); } else { node.addChild(new Graphics({ x: -width + 13, y: h / 2 }).roundRect(-3, -4.5, 6.5, 9, 1.5).fill(color)); }
     if (play.lost) { node.addChild(new Graphics().moveTo(-h - 6 - name.width, h / 2 + 1).lineTo(-h - 6, h / 2 + 1).stroke({ width: 1.5, color: COLORS.muted })); }
     node.hitArea = new Rectangle(-ROW.width, -ROW.gap / 2, ROW.width, h + ROW.gap);
     return node;
@@ -55,7 +63,7 @@ export function createPlayLog(art: CardArt) {
     face.scale.set(BIG * caseFit(copy));
     rim.clear().roundRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12, 24).fill(color);
     const who = play.seat === seat && !watching && (!play.by || play.by === own) ? "You" : play.by || names[play.seat];
-    note.text = `${who}, round ${play.round}${play.action ? "\nused its Action" : ""}${play.onto ? `${play.action ? " on" : "\non"} ${CARDS[play.onto].name}` : ""}${play.lost ? "\nIts target was gone" : ""}`;
+    note.text = `${who}, round ${play.round}${play.action ? "\nused its Action" : ""}${play.onto ? `${play.action ? " on" : "\non"} ${CARDS[play.onto].name}` : ""}${play.lost ? "\nIts target was gone" : ""}${NEWS[play.news] ?? ""}`;
     note.position.set(0, h / 2 + 12);
     placeReader();
   }

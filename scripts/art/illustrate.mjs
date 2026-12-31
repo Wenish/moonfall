@@ -16,7 +16,8 @@ const CREATURES = "node_modules/.cache/creatures";
 const ORIGINALS = ["cindra-skull", "cafe-dose", "mosshara-deny"];
 
 const run = (command, args) => new Promise((done, reject) => {
-  spawn(command, args, { stdio: ["ignore", "inherit", "inherit"] }).on("error", reject).on("exit", (code) => (code === 0 ? done() : reject(new Error(`${command} exited with ${code}`))));
+  // ART_WORK is the pictures' folder: figures have their own, whatever it says
+  spawn(command, args, { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, ART_WORK: CREATURES } }).on("error", reject).on("exit", (code) => (code === 0 ? done() : reject(new Error(`${command} exited with ${code}`))));
 });
 
 const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, appType: "custom", logLevel: "error" });

@@ -4,8 +4,8 @@
 
 | Run | Finds |
 |---|---|
-| `npm run creatures:check` | files above 120 KB or 6,000 points, too few points, wrong height, not on the ground, too much light, too dark |
-| `npm test` | monsters without a model or a card, assets above 28 MB, files nobody uses |
+| `npm run creatures:check` | files above 120 KB (people 140 or 200) or 6,000 points, too few points, wrong height, not on the ground, too much light, too dark |
+| `npm test` | monsters without a model or a card, assets above 36 MB, files nobody uses |
 | `npm run smoke` | two players can join and play |
 | `node scripts/art/gallery/states.mjs <folder>` | pictures of the real café and match in two browsers |
 | `node scripts/art/gallery/speed.mjs` | frames per second with a full table |

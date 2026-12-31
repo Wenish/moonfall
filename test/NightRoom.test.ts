@@ -196,7 +196,7 @@ describe("NightRoom", () => {
       match.sides[0].score = match.sides[0].goal - 1;
       match.monsters = [];
       Object.assign(match.moons[0], { holder: -1, heldAtStart: -1 });
-      match.monsters.push({ id: match.nextId++, owner: 0, card: "cafe-m6", zone: 0, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "" } as any);
+      match.monsters.push({ id: match.nextId++, owner: 0, card: "cafe-m6", zone: 0, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" } as any);
     } else {
       match.dark = 1;
       match.round = 20;
@@ -385,8 +385,8 @@ describe("NightRoom", () => {
     // Set up an attack on moon 0 on Ana's turn (lead = 0) with Ben holding Bubble Wrap
     const attackerId = match.nextId++, defenderId = match.nextId++, trickId = match.nextId++;
     match.monsters = [
-      { id: attackerId, owner: 0, card: "cindra-m4", zone: -1, order: attackerId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "" },
-      { id: defenderId, owner: 1, card: "mosshara-m4", zone: 0, order: defenderId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "" },
+      { id: attackerId, owner: 0, card: "cindra-m4", zone: -1, order: attackerId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" },
+      { id: defenderId, owner: 1, card: "mosshara-m4", zone: 0, order: defenderId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" },
     ];
     match.sides[0].energy = 10;
     match.partner.energy = 10;

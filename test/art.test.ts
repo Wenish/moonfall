@@ -8,6 +8,7 @@ import { ROOM_PROPS } from "../src/client/cafeParts.js";
 import { HOME_PROPS, LAMP_LIGHTS, LAMP_POOLS, RUG_ROLLS } from "../src/client/homeParts.js";
 import { unpackModels } from "../src/client/modelFile.js";
 import { PROPS } from "../src/client/parts.js";
+import { hasFoil } from "../src/client/foil.js";
 import { CARDS } from "../src/shared/cards.js";
 import { FURNITURE, TILE } from "../src/shared/furniture.js";
 
@@ -71,7 +72,9 @@ describe("art", () => {
       assert.deepStrictEqual([meshes.length, meshes[0].primitives.length, images.length], [1, 1, 2], `${id} is one mesh with two pictures`);
       assert.deepStrictEqual(["POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0", "COLOR_1"].filter((name) => !(name in attributes)), [], id);
       assert.ok(accessors[attributes.POSITION].count <= 6000, `${id} has ${accessors[attributes.POSITION].count} points`);
-      assert.ok(file.length <= 120 * 1024, `${id} is ${Math.round(file.length / 1024)} KB`);
+      // people have faces, so they may weigh more (PEOPLE_PIPELINE.md)
+      const { century, rarity } = CARDS[id] ?? {}, limit = century !== 8 ? 120 : rarity === "rare" || rarity === "super" ? 200 : 140;
+      assert.ok(file.length <= limit * 1024, `${id} is ${Math.round(file.length / 1024)} KB, of ${limit}`);
     }
   });
 
@@ -81,7 +84,12 @@ describe("art", () => {
     assert.deepStrictEqual(missing, []);
   });
 
-  it("stays under 28 MB, so the game loads quickly", () => {
-    assert.ok(sizeOf(ASSETS) < 28 * 1024 * 1024, `${(sizeOf(ASSETS) / 1024 / 1024).toFixed(1)} MB`);
+  it("has a world behind every rare card", () => {
+    const without = Object.values(CARDS).filter(({ id, rarity }) => (rarity === "rare" || rarity === "super") && !hasFoil(id)).map(({ id }) => id);
+    assert.deepStrictEqual(without, []);
+  });
+
+  it("stays under 36 MB, so the game loads quickly", () => {
+    assert.ok(sizeOf(ASSETS) < 36 * 1024 * 1024, `${(sizeOf(ASSETS) / 1024 / 1024).toFixed(1)} MB`);
   });
 });

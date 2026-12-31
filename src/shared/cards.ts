@@ -1,8 +1,8 @@
 export type PlanetId = "cindra" | "vitrix" | "mosshara" | "nocthra";
 /** Keywords a monster has, by itself or from its Gear. */
-export type Ability = "ambush" | "drift" | "grow" | "shell" | "formation" | "shield" | "warp" | "stealth";
+export type Ability = "ambush" | "drift" | "grow" | "shell" | "formation" | "shield" | "warp" | "stealth" | "quickdraw";
 /** With the ones that are done to monsters. */
-export type Keyword = Ability | "boost" | "surge" | "weaken" | "pin" | "ready" | "armor" | "daze" | "encore" | "action" | "exhaust" | "sacrifice" | "equip";
+export type Keyword = Ability | "boost" | "surge" | "weaken" | "pin" | "ready" | "armor" | "daze" | "bounty" | "gamble" | "encore" | "action" | "exhaust" | "sacrifice" | "equip";
 /** Energy cards make up a deck of their own, see "collection.ts". They're never in a hand. */
 export type CardType = "monster" | "trick" | "gear" | "energy";
 export type Rarity = "common" | "uncommon" | "rare" | "super";
@@ -16,7 +16,7 @@ export interface Planet {
 }
 
 /** When a card came to the café: the game's editions. A new set of cards gets the next one. */
-export const CENTURIES = [{ id: 1, name: "1st century" }, { id: 2, name: "2nd century" }, { id: 3, name: "3rd century" }, { id: 4, name: "4th century" }, { id: 5, name: "5th century" }, { id: 6, name: "6th century" }, { id: 7, name: "7th century" }] as const;
+export const CENTURIES = [{ id: 1, name: "1st century" }, { id: 2, name: "2nd century" }, { id: 3, name: "3rd century" }, { id: 4, name: "4th century" }, { id: 5, name: "5th century" }, { id: 6, name: "6th century" }, { id: 7, name: "7th century" }, { id: 8, name: "Neon Outlaws" }] as const;
 export type Century = (typeof CENTURIES)[number]["id"];
 
 /** Energy, and Power by color: what a card costs to play, or an Action to use. */
@@ -97,6 +97,7 @@ export const TRIGGERS = {
   recycling: { name: "On Recycle", meaning: "Each time you pay Power for another card or its Action, on either player's turn, before that does anything." },
   killing: { name: "On Kill", meaning: "When it's still standing after a clash that destroyed an enemy, on either player's turn." },
   destroyed: { name: "On Death", meaning: "When it's destroyed or its Power is used up, on either player's turn." },
+  collecting: { name: "On Bounty", meaning: "Each time you collect a Bounty, on either player's turn. Once for each monster, whatever its number." },
   mourning: { name: "On Loss", meaning: "Each time another of your monsters is destroyed, on either player's turn." },
   turnEnd: { name: "End of Turn", meaning: "At the end of each of your turns, after moons are captured, on a moon or in the dock." },
   standing: { name: "On a Moon", meaning: "For as long as it stands on a moon." },
@@ -118,6 +119,7 @@ export const KEYWORDS: Record<Keyword, { name: string; numbered?: true; meaning:
   shield: { name: "Shield", meaning: "Blocks the next damage it takes, all of it, and is then used up. Doesn't stop Destroy or Weaken." },
   warp: { name: "Warp", meaning: "Can move from one moon straight to the other, without going back to the dock first." },
   stealth: { name: "Stealth", meaning: "The enemy can't target it in its dock, only on a moon. You always can." },
+  quickdraw: { name: "Quickdraw", numbered: true, meaning: "Right before a clash it's in, it deals X damage to the strongest enemy there. Both sides draw at once. Quickdraws add up, and dazed monsters don't draw." },
   boost: { name: "Boost", numbered: true, meaning: "+X Power for as long as the monster lives. Boosts add up." },
   surge: { name: "Surge", numbered: true, meaning: "+X Power until the end of this turn. Surges add up." },
   weaken: { name: "Weaken", numbered: true, meaning: "-X Power for as long as the monster lives. It adds up, and a monster with no Power left is destroyed." },
@@ -125,6 +127,8 @@ export const KEYWORDS: Record<Keyword, { name: string; numbered?: true; meaning:
   ready: { name: "Ready", meaning: "It can move again this turn, even if it just arrived. Doesn't undo Pin." },
   armor: { name: "Armor", numbered: true, meaning: "Takes the next X damage in the monster's place, and is used up by it. Armor adds up. Doesn't stop Destroy or Weaken." },
   daze: { name: "Daze", meaning: "A dazed monster deals no damage in clashes until the end of this turn. It takes damage as always." },
+  bounty: { name: "Bounty", numbered: true, meaning: "A mark that stays on a monster. When it's destroyed, the other player draws X from their deck. Bounties add up, to 9 at most." },
+  gamble: { name: "Gamble", numbered: true, meaning: "Turn over your top card, then put it at the bottom of your deck. You win if it costs X energy or more. With an empty deck you lose." },
   encore: { name: "Encore", meaning: "What follows happens if you've played another Trick this turn, before this one or after it on the chain." },
   action: { name: "Action", meaning: "Click the monster, or who wears the Gear, to pay this price and use it. Once per turn, from the turn it's played." },
   exhaust: { name: "Exhaust", meaning: "Part of a price: it can't move any more this turn. Only a monster that can still move can pay it." },
@@ -132,9 +136,9 @@ export const KEYWORDS: Record<Keyword, { name: string; numbered?: true; meaning:
   equip: { name: "Equip", meaning: "When this Gear is in your dock, pay this cost on your turn to attach it to 1 of your monsters. It stays in your dock when its wearer is destroyed." },
 };
 
-/** As printed: "Drift", "Shell 2". */
-export const keywordName = (keyword: Keyword, value: number | string) =>
-  KEYWORDS[keyword].numbered ? `${KEYWORDS[keyword].name} ${value}` : KEYWORDS[keyword].name;
+/** As printed: "Drift", "Shell 2". Without a number for any of its kind: "if it has a Bounty". */
+export const keywordName = (keyword: Keyword, value?: number | string) =>
+  KEYWORDS[keyword].numbered && value !== undefined ? `${KEYWORDS[keyword].name} ${value}` : KEYWORDS[keyword].name;
 
 export interface Term { name: string; meaning: string; }
 export const keywordTerm = (keyword: Keyword, value: number | string = "X"): Term =>
@@ -638,6 +642,90 @@ seventh("mosshara", "mofu", "monster", "super", 2, 0, "Wakaba, the Meadow Mofu",
 seventh("nocthra", "mofu", "monster", "super", 2, 0, "Kage, the Dusk Mofu", { power: 2, trigger: "destroyed", effect: "Give all enemies on its moon {weaken:1}." });
 // and who looks after them. Which Mofus come is up to the energy deck: see "flock" in rules.ts
 seventh(undefined, "herder", "monster", "super", 5, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
+
+/**
+ * The 8th century, Neon Outlaws: gunslingers, marshals and gamblers of the space frontier. 15 for each planet, 2 of them super rares, and
+ * three of the café's. What each is for, and the rules of its keywords: Documentation/Expansions/NeonOutlaws/CARDS.md.
+ */
+function eighth(planet: PlanetId | undefined, id: string, type: CardType, rarity: Rarity, cost: number, recycle: number, name: string, rest: Partial<Card>) {
+  list.push({
+    id: `${planet ?? "cafe"}-${id}`, name, century: 8, planet, type, cost, ...(recycle ? { recycle: { [planet]: recycle } } : {}), power: 0, rarity,
+    aim: type === "gear" ? "ally" : "table", effect: "", ...(type === "trick" ? { trigger: "played" as const } : {}), ...rest,
+  });
+}
+
+// Red shoots first: damage before the clash, and more for whoever wins it
+eighth("cindra", "gunner", "monster", "common", 3, 1, "Frontier Gunner", { power: 3, abilities: { quickdraw: 1 } });
+eighth("cindra", "raider", "monster", "common", 4, 1, "Dustborn Raider", { power: 4, trigger: "attacking", effect: "Deal 1 damage to all enemies there." });
+eighth("cindra", "mustang", "monster", "common", 2, 1, "Chrome Mustang", { power: 2, action: { cost: 2, exhaust: true, aim: "other", effect: "{ready} 1 of your other monsters." } });
+eighth("cindra", "reload", "trick", "common", 1, 1, "Quick Reload", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {quickdraw:2} until the end of this turn." });
+eighth("cindra", "draw", "trick", "common", 2, 1, "Draw!", { showdown: true, effect: "Deal 3 damage to the strongest enemy in this showdown. If it has more Power than your strongest there, deal 3 to yours too." });
+eighth("cindra", "pistol", "gear", "common", 1, 1, "Standard Plasma Pistol", { equip: { cost: 1 }, power: 1, abilities: { quickdraw: 1 }, trigger: "worn", effect: "Gives +1 Power and {quickdraw:1}." });
+eighth("cindra", "ruby", "monster", "uncommon", 4, 1, "Ruby Riot", { power: 4, trigger: "standing", effect: "Has +1 Power for each of your Gears, up to 3." });
+eighth("cindra", "amber", "monster", "uncommon", 3, 1, "Amber Fang", { power: 3, trigger: "attacking", effect: "Give this monster {surge:1} for each enemy there." });
+eighth("cindra", "ricochet", "trick", "uncommon", 4, 2, "Ricochet", { aim: "enemy", showdown: true, effect: "Deal 3 damage to 1 enemy, then 2 to the strongest other one, then 1 to the next strongest." });
+eighth("cindra", "sixshooter", "gear", "uncommon", 3, 1, "Six-Shooter Mk. IV", { equip: { cost: 2 }, power: 1, action: { cost: 2, times: 3, aim: "table", showdown: true, effect: "Deal 1 damage to the strongest enemy there. Works 3 times each turn." } });
+eighth("cindra", "cherry", "monster", "rare", 5, 2, "Cherry Dynamite", { power: 5, action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there." } });
+eighth("cindra", "dante", "monster", "rare", 6, 2, "Dante Wildfire", { power: 6, abilities: { warp: 1 }, trigger: "killing", effect: "{ready} this monster." });
+eighth("cindra", "peacemaker", "gear", "rare", 3, 2, "The Peacemaker", { equip: { cost: 2 }, power: 2, abilities: { quickdraw: 2 }, trigger: "killing", effect: "Draw 1 card." });
+eighth("cindra", "scarlett", "monster", "super", 6, 2, "Scarlett Vayne", { power: 6, abilities: { quickdraw: 2 }, trigger: "killing", effect: "Deal 3 damage to the strongest enemy on the other moon.", flavor: "Queen of the Outlaws." });
+eighth("cindra", "jax", "monster", "super", 8, 3, "Jax Hellborn", { power: 8, trigger: "attacking", effect: "Use up to 4 of the energy you have left. Deal that much damage to all enemies there.", flavor: "The Last Gunslinger." });
+
+// Blue has backup: who fights is settled in the middle of the fight, and small bets are safe ones
+eighth("vitrix", "bartender", "monster", "common", 2, 1, "Saloon Bartender", { power: 2, action: { cost: 1, aim: "table", effect: "{gamble:3}. If you win, draw 1 card." } });
+eighth("vitrix", "deputy", "monster", "common", 2, 1, "Colony Deputy", { power: 2, trigger: "capturing", effect: "{pin} the strongest enemy in their dock." });
+eighth("vitrix", "courier", "monster", "common", 3, 1, "Neon Courier", { power: 3, trigger: "capturing", effect: "Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1." });
+eighth("vitrix", "warning", "trick", "common", 2, 1, "Warning Shot", { aim: "enemyOnMoon", showdown: true, effect: "Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card." });
+eighth("vitrix", "escape", "trick", "common", 1, 1, "Emergency Escape", { aim: "moon", friendly: true, showdown: true, effect: "Send your monsters on 1 moon to your dock and {ready} them." });
+eighth("vitrix", "cartridges", "gear", "common", 2, 1, "Energy Cartridges", { equip: { cost: 1 }, power: 1, trigger: "reacting", effect: "Give this monster {surge:2}." });
+eighth("vitrix", "leon", "monster", "uncommon", 4, 1, "Leon Sterling", { power: 4, action: { cost: 2, aim: "table", showdown: true, effect: "Move this monster from your dock into this showdown." } });
+eighth("vitrix", "marcus", "monster", "uncommon", 5, 1, "Marcus Hale", { power: 5, trigger: "standing", effect: "The enemy's Tricks and Actions can only pick this monster there." });
+eighth("vitrix", "duststorm", "trick", "uncommon", 2, 1, "Duststorm Ambush", { aim: "ally", showdown: true, effect: "Swap 1 of your monsters in this showdown with the strongest one in your dock." });
+eighth("vitrix", "lasso", "gear", "uncommon", 3, 1, "Plasma Lasso", { equip: { cost: 2 }, power: 1, action: { cost: 1, recycle: { vitrix: 1 }, aim: "enemy", showdown: true, effect: "Pull 1 enemy from its dock into this showdown." } });
+eighth("vitrix", "cole", "monster", "rare", 5, 2, "Cole Maverick", { power: 5, abilities: { warp: 1 }, trigger: "moving", effect: "{gamble:3}. If you win, draw 1 card and give this monster {shield}." });
+eighth("vitrix", "victoria", "monster", "rare", 6, 2, "Victoria Steele", { power: 6, trigger: "reacting", effect: "Send the weakest enemy in that showdown to its dock." });
+eighth("vitrix", "spurs", "gear", "rare", 2, 2, "Phantom Spurs", { equip: { cost: 1 }, power: 1, abilities: { drift: 1, warp: 1 }, trigger: "moving", effect: "Give this monster {armor:1}." });
+eighth("vitrix", "nyxara", "monster", "super", 6, 2, "Nyxara", { power: 6, abilities: { warp: 1 }, action: { cost: 2, aim: "other", showdown: true, effect: "Move 1 of your other monsters from your dock to this monster's moon." }, flavor: "Void Rider." });
+eighth("vitrix", "seraphine", "monster", "super", 8, 3, "Seraphine Six", { power: 8, trigger: "turnEnd", effect: "Use up to 6 of the energy you have left. For every 2, {pin} the strongest enemy that isn't pinned yet.", flavor: "Angel of Death." });
+
+// Green hunts: every Bounty is a trail, and whoever follows it comes back bigger
+eighth("mosshara", "prospector", "monster", "common", 3, 1, "Asteroid Prospector", { power: 3, trigger: "capturing", effect: "Flip 1 extra energy card." });
+eighth("mosshara", "huntress", "monster", "common", 3, 1, "Desert Huntress", { power: 3, trigger: "played", effect: "Put {bounty:1} on the strongest enemy." });
+eighth("mosshara", "raptor", "monster", "common", 4, 1, "Frontier Raptor", { power: 4, trigger: "attacking", effect: "Give this monster {boost:1}." });
+eighth("mosshara", "covering", "trick", "common", 2, 1, "Covering Fire", { aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {armor:1} and deal 1 damage to all enemies there." });
+eighth("mosshara", "sunset", "trick", "common", 2, 1, "Into the Sunset", { aim: "ally", showdown: true, effect: "Send 1 of your monsters from its moon to your dock and give it {boost:2}." });
+eighth("mosshara", "holster", "gear", "common", 1, 1, "Reinforced Holster", { equip: { cost: 1 }, power: 1, trigger: "attacking", effect: "Give this monster {armor:2}." });
+eighth("mosshara", "ivy", "monster", "uncommon", 4, 1, "Ivy Thorn", { power: 4, action: { cost: 1, recycle: { mosshara: 1 }, aim: "other", effect: "Give 1 of your other monsters that costs 3 energy or less {boost:2}." } });
+eighth("mosshara", "kai", "monster", "uncommon", 4, 1, "Kai Redwood", { power: 4, abilities: { grow: 2 }, trigger: "collecting", effect: "Give this monster {boost:2}." });
+eighth("mosshara", "stampede", "trick", "uncommon", 4, 2, "Neon Stampede", { aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {surge:1} for each of them." });
+eighth("mosshara", "duster", "gear", "uncommon", 3, 1, "Outlaw's Duster", { equip: { cost: 2 }, power: 1, trigger: "turnStart", effect: "Give this monster {armor:3} if it has none." });
+eighth("mosshara", "jade", "monster", "rare", 5, 2, "Jade Wilder", { power: 5, trigger: "killing", effect: "Put a new copy of the last monster the enemy lost in your dock, if it costs 5 energy or less." });
+eighth("mosshara", "knox", "monster", "rare", 6, 2, "Hunter Knox", { power: 6, trigger: "played", effect: "Put {bounty:1} on all enemies." });
+eighth("mosshara", "noon", "trick", "rare", 4, 2, "High Noon", { aim: "ally", showdown: true, effect: "Give 1 of your monsters Boosts until it has as much Power as the strongest enemy, and {surge:1}." });
+eighth("mosshara", "cross", "monster", "super", 7, 2, "Alexander Cross", { power: 7, trigger: "collecting", effect: "Give all your monsters {boost:1}.", action: { cost: 1, aim: "enemyOnMoon", effect: "Put {bounty:1} on 1 enemy on a moon." }, flavor: "High Marshal." });
+eighth("mosshara", "atlas", "monster", "super", 9, 3, "Atlas Kane", { power: 9, trigger: "capturing", effect: "Give all your monsters there {boost:2} and {armor:2}.", flavor: "Frontier Titan." });
+
+// Violet sets the prices: on heads, and on the next card
+eighth("nocthra", "enforcer", "monster", "common", 4, 1, "Railway Enforcer", { power: 4, trigger: "mourning", effect: "Give this monster {armor:2}." });
+eighth("nocthra", "gambler", "monster", "common", 2, 1, "Backstreet Gambler", { power: 2, trigger: "played", effect: "{gamble:3}. If you win, give the strongest enemy {weaken:2}." });
+eighth("nocthra", "drifter", "monster", "common", 3, 1, "Wanted Drifter", { power: 4, trigger: "played", effect: "Put {bounty:1} on this monster." });
+eighth("nocthra", "collected", "trick", "common", 2, 1, "Bounty Collected", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:2}. If that destroys it, draw 2 cards." });
+eighth("nocthra", "brawl", "trick", "common", 3, 1, "Saloon Brawl", { showdown: true, effect: "Give the strongest enemy in this showdown {weaken:1} for each other monster there, up to 4." });
+eighth("nocthra", "bandana", "gear", "common", 1, 1, "Outlaw's Bandana", { equip: { cost: 1 }, power: 1, trigger: "attacking", effect: "Give the strongest enemy there {weaken:1}." });
+eighth("nocthra", "sierra", "monster", "uncommon", 4, 1, "Sierra Frost", { power: 4, action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Give 1 enemy on a moon {weaken:1}, or {weaken:3} if it has a {bounty}." } });
+eighth("nocthra", "silas", "monster", "uncommon", 3, 1, "Silas Crow", { power: 3, trigger: "casting", effect: "{gamble:3}. If you win, give the weakest enemy {weaken:1}." });
+eighth("nocthra", "wanted", "trick", "uncommon", 1, 1, "Wanted Dead or Alive", { aim: "enemy", showdown: true, effect: "Put {bounty:2} on 1 enemy and give it {weaken:1}." });
+eighth("nocthra", "luckystar", "gear", "uncommon", 2, 1, "Lucky Star", { aim: "table", trigger: "turnStart", effect: "{gamble:3}. If you win, gain 2 energy." });
+eighth("nocthra", "vincent", "monster", "rare", 5, 2, "Vincent Noir", { power: 5, trigger: "collecting", effect: "Give the strongest enemy {weaken:2} and put {bounty:1} on it.", action: { cost: 1, recycle: { nocthra: 1 }, aim: "enemy", effect: "Put {bounty:1} on 1 enemy." } });
+eighth("nocthra", "raven", "monster", "rare", 5, 2, "Raven Lux", { power: 5, abilities: { stealth: 1 }, trigger: "attacking", effect: "Destroy the weakest enemy there if it has 4 Power or less." });
+eighth("nocthra", "deadman", "trick", "rare", 3, 2, "Dead Man's Hand", { effect: "Do this 5 times: {gamble:4}, and if you win, give the strongest enemy {weaken:2}." });
+eighth("nocthra", "velvet", "monster", "super", 6, 2, "Lady Velvet", { power: 6, action: { cost: 1, times: 2, aim: "table", effect: "{gamble:3}. If you win, put that card in your hand instead. If not, give the strongest enemy {weaken:1}. Works twice each turn." }, flavor: "Mistress of Fortune." });
+eighth("nocthra", "lucian", "monster", "super", 6, 2, "Lucian Graves", { power: 6, trigger: "destroyed", effect: "Put this monster back in your dock with 2 Power less, as long as it has any left.", flavor: "The Undying." });
+
+// The café's: whoever drinks here rides for nobody
+eighth(undefined, "whiskey", "monster", "rare", 4, 0, "Whiskey", { power: 4, action: { cost: 1, aim: "other", effect: "Heal 1 of your other monsters and give it {surge:1} and {armor:1}." } });
+eighth(undefined, "express", "monster", "rare", 6, 0, "Black Market Express", { power: 6, trigger: "moving", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
+eighth(undefined, "stranger", "monster", "super", 9, 0, "The Stranger", { power: 9, trigger: "attacking", effect: "{daze} all others there but the strongest enemy.", flavor: "Beyond the Horizon." });
 
 /**
  * Energy cards, four per planet: a common, an uncommon, a rare and a super rare. As in Riftbound they all do the same,

@@ -11,6 +11,7 @@ How the game's creatures get their look, from the concept sheet to the match tab
 | Understand the look | [Style guide](CREATURE_ART_STYLE_GUIDE.md), [golden creatures](GOLDEN_CREATURES.md) |
 | Build a creature | [Pipeline](3D_ASSET_PIPELINE.md), [modeling standards](MODELING_STANDARDS.md), [materials](MATERIAL_LIBRARY.md) |
 | Paint and unwrap | [Texture and UV guide](TEXTURE_AND_UV_GUIDE.md) |
+| Build a person: face, hair, clothes, weapons | [People](PEOPLE_PIPELINE.md) |
 | Make it move | [Motion guide](MOTION_GUIDE.md) |
 | Put it on a card | [Cards](CARD_INTEGRATION.md) |
 | Know when it's finished | [Quality checks](QUALITY_ASSURANCE.md) |

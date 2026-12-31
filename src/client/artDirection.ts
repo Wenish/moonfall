@@ -277,7 +277,7 @@ export const creatureMotion: ShaderBit = {
   gl: { vertex: { beforeTransform: `{
     // the ink around a creature is a second skin, a little bigger and turned inside out (see creatures.ts)
     bool ink = aColor1.w > 1.5 / 255.0 && aColor1.w < 2.5 / 255.0;
-    if (ink) { position.xyz += normalize(normal) * 0.0085; }
+    if (ink) { position.xyz += normalize(normal) * 0.0085 * aColor1.x; }
     float follow = aColor.x * ${LIVELY}, beat = aColor.y * 6.2832 + uTime * 1.5 + modelMatrix[3].x * 3.0;
     if (aColor.z < 0.25) {
       position.xyz += vec3(sin(beat - aColor.x * 2.6) * 0.10, sin(beat * 1.3 - aColor.x * 2.0) * 0.022, cos(beat * 0.8 - aColor.x * 2.2) * 0.075) * follow;

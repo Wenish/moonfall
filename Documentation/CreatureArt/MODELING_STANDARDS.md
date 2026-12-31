@@ -49,5 +49,5 @@ The first line is the name and the one idea. Colors that come up more than once 
 - Pieces push into each other by a tenth to a third of their size. A gap between two parts is an error, unless a creature is broken on purpose.
 - One `c.add` for what is one material and moves together. 15 to 40 pieces are normal.
 - `rough` 0 for `stone`, `rock` and eyes, 0.03 to 0.06 for things that were made, 0.08 to 0.12 for what grew.
-- 800 to 3,500 triangles, 50 to 90 KB. Above 120 KB or 6,000 points the test fails.
+- 800 to 3,500 triangles, 50 to 90 KB. Above 120 KB or 6,000 points the test fails. [People](PEOPLE_PIPELINE.md#limits) may have more.
 - The camera of a match looks down from the front. Put the idea where it sees it: on the head, the back and the front, not under the belly.

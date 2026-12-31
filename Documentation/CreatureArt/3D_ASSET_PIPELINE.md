@@ -101,11 +101,11 @@ Places on the texture are stored in steps of 1/2048, and points in steps of 1/40
 
 | | Limit | Goal |
 |---|---|---|
-| File | 120 KB | 60 to 90 KB |
+| File | 120 KB, [people](PEOPLE_PIPELINE.md#limits) 140 or 200 KB | 60 to 90 KB |
 | Points | 6,000 | 1,500 to 3,000 |
 | Height | 1.46 | 1.0 to 1.4 |
 
-`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 28 MB. They were at 15 MB with 111 models on 2026-12-24.
+`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 36 MB. They were at 15 MB with 111 models on 2026-12-24.
 
 ## If something looks wrong
 

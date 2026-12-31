@@ -48,7 +48,7 @@ function situation({ scores, energy, hands, pieces }: Situation, nextId?: number
     const id = match.nextId++;
     match.monsters.push({
       id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false,
-      fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, ...more,
+      fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, ...more,
     });
     if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0 }); }
     if (zone !== DOCK) { Object.assign(match.moons[zone], { holder: owner, heldAtStart: owner }); }

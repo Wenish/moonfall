@@ -26,7 +26,7 @@ export interface Track {
 
 /** The shares of a century's cards, and what they bring. */
 export const PAGE_SHARE = [{ share: 0.25, coins: 30, packs: 0 }, { share: 0.5, coins: 50, packs: 0 }, { share: 1, coins: 0, packs: 1 }];
-const PAGE_TITLES: Record<number, string> = { 1: "Mug Keeper", 2: "Ring Gazer", 3: "Crystal Polisher", 4: "Bell Ringer", 5: "Stargazer", 6: "Wizard's Friend", 7: "Moon Blade" };
+const PAGE_TITLES: Record<number, string> = { 1: "Mug Keeper", 2: "Ring Gazer", 3: "Crystal Polisher", 4: "Bell Ringer", 5: "Stargazer", 6: "Wizard's Friend", 7: "Moon Blade", 8: "Star Sheriff" };
 
 /** A binder page: a century's commons, uncommons and rares, without the energy cards the café lends. */
 function page({ id: century, name }: { id: Century; name: string }): Track {

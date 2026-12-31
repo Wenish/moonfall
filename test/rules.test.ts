@@ -18,7 +18,7 @@ function put(match: Match, owner: number, card: string, zone: number, extra: Rec
   const id = match.nextId++;
   const { gear, ...rest } = extra;
   match.monsters.push({
-    id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", ...rest,
+    id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "", ...rest,
   });
   if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0, look: "" }); }
   return id;
@@ -102,7 +102,7 @@ describe("rules", () => {
     const more: Record<string, number> = {
       "cindra-match": 1, "cindra-phoenix": 1, "cindra-skull": 1, "vitrix-shrimp": 1, "mosshara-cub": 1, "mosshara-newt": 1, "mosshara-ladybug": 1, "mosshara-tanuki": 1, "mosshara-oak": 1, "mosshara-sloth": 1, "mosshara-mofu": 1,
       "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 3,
-      "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1,
+      "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1, "nocthra-drifter": -1,
     };
     for (const { id, name, type, cost, power } of Object.values(CARDS)) {
       if (type === "monster") { assert.strictEqual(cost, power + (more[baseOf(id)] ?? 0), name); }
@@ -948,12 +948,13 @@ describe("rules", () => {
       if (recycle) { assert.deepStrictEqual(Object.keys(recycle), [card.planet], card.name); }
       // somewhere on a table like this it can be used
       const match = rich(card.planet ?? "cindra");
-      const tired = card.id === "cindra-goat" || card.id === "vitrix-octopus";
+      const tired = ["cindra-goat", "vitrix-octopus", "cindra-mustang"].includes(card.id);
       const dockedGear = isDockGear(card);
-      const self = put(match, 0, card.type === "gear" ? "cindra-m2" : card.id, 0, { gear: isEquipment(card) ? card.id : "", bonus: 1, surge: 1, tired: card.id === "cindra-goat" });
+      const self = put(match, 0, card.type === "gear" ? "cindra-m2" : card.id, card.id === "vitrix-leon" ? DOCK : 0, { gear: isEquipment(card) ? card.id : "", bonus: 1, surge: 1, tired: card.id === "cindra-goat" });
       if (dockedGear) { match.gears.push({ id: match.nextId++, owner: 0, card: card.id, on: DOCK, acts: 0, look: "" }); }
-      put(match, 0, card.id === "cafe-herder" ? "cindra-mofu" : "cindra-m1", 0, { tired });
+      put(match, 0, card.id === "cafe-herder" ? "cindra-mofu" : "cindra-m1", card.id === "vitrix-nyxara" ? DOCK : 0, { tired });
       put(match, 1, "nocthra-m1", showdown ? 0 : 1);
+      if (card.id === "vitrix-lasso") { put(match, 1, "nocthra-m1", DOCK); } // to pull into the showdown
       match.sides[0].deck = ["cindra-m1", "cindra-m1"];
       Object.assign(match.sides[0], { lost: "cindra-m1", spent: "nocthra-goat", tricks: 1 });
       if (card.id === "nocthra-hat") { flipTo(match.sides[0], PLANET_PILE - 1); } // it flips the last one

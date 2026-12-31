@@ -649,6 +649,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       } else if (event.type === "resolve" && event.fizzled) {
         const play = [...plays].reverse().find(({ seat, card, lost }) => seat === event.seat && card === event.card && !lost);
         if (play) { play.lost = true; }
+      } else if (event.type === "gamble" || event.type === "bounty") {
+        const { seat, card } = event, news = event.type === "bounty" ? "bounty" : event.won ? "won" : "lost";
+        plays.push(new PlayState({ seat, card, look: (event.type === "gamble" && event.look) || "", round: this.match.round, news }));
       }
     }
   }

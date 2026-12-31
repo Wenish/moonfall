@@ -4,7 +4,7 @@
  */
 
 /** For the super rares: light that crosses the card as it leans, and stars that answer it. */
-const SHINE = `
+export const SHINE = `
 /** Stars with four points, each lit at its own angle. */
 float sparks(vec2 p, float count) {
   vec2 q = p * count, cell = floor(q), h = hash2(cell + 3.7);

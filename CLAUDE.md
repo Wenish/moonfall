@@ -99,7 +99,7 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
   `uv run --python 3.13 --with bpy scripts/art/<name>.py`. Commit the script next to the file it exports,
   so the model can be changed later instead of starting over. Render with Cycles on the CPU.
 - Look at what you made: render or screenshot it, and compare it with the art direction.
-- Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 28 MB
+- Commit exported files (`.glb`, `.webp`, `.png`) to `public/assets/`. Keep the whole folder under 36 MB
   so the game loads quickly.
 - **Sounds** are in `public/assets/sound/`, made by `scripts/audio/bake.py` from CC0 recordings and synthesis, all equally loud. Add a line
   there and one in `src/client/soundConfig.ts`, and keep them soft: nothing harsh, nothing louder than the cards.

@@ -7,7 +7,7 @@ const GPU = { darwin: ["--use-angle=metal"], win32: ["--use-angle=d3d11"] }[proc
 const shots = [];
 for (let i = 2; i < process.argv.length; i += 4) { shots.push(process.argv.slice(i, i + 4)); }
 
-const server = await createServer({ configFile: false, server: { port: 0, hmr: false }, logLevel: "error" });
+const server = await createServer({ configFile: false, cacheDir: process.env.VITE_CACHE, server: { port: 0, hmr: false }, logLevel: "error" });
 await server.listen();
 const browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", ...GPU] });
 let failed = false;

@@ -107,7 +107,7 @@ describe("CafeRoom", () => {
     const { room, clients } = await seatTwo();
     const { match } = room;
     const { turn } = match;
-    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0 };
     match.monsters.push(
       { ...monster, id: 901, owner: turn, card: "cindra-m4", order: 901 },
       { ...monster, id: 902, owner: 1 - turn, card: "nocthra-m1", order: 902, zone: 0, bonus: 2 },
@@ -138,7 +138,7 @@ describe("CafeRoom", () => {
     const { room, clients } = await seatTwo();
     const { match } = room;
     const { turn } = match;
-    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0 };
     match.monsters.push(
       { ...monster, id: 901, owner: turn, card: "cindra-gecko", order: 901, bonus: 3 },
       { ...monster, id: 902, owner: 1 - turn, card: "cindra-wombat", order: 902, zone: 0 },
@@ -166,7 +166,7 @@ describe("CafeRoom", () => {
   it("syncs Gear objects across dock, Equip, and Dock Gear Actions", async () => {
     const { room, clients } = await seatTwo();
     const { match } = room, { turn } = match;
-    const ally = { id: 910, owner: turn, card: "cindra-m1", zone: -1, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "" };
+    const ally = { id: 910, owner: turn, card: "cindra-m1", zone: -1, order: 0, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" };
     const foe = { ...ally, id: 911, owner: 1 - turn, card: "nocthra-m6", zone: 0 };
     match.monsters.push(ally, foe);
     match.sides[turn].energies = Array(12).fill("cindra-e1");
@@ -327,7 +327,7 @@ describe("CafeRoom", () => {
     await until("the clock would have run out on the turn", () => room.clock.elapsedTime > turnStart + 2200);
     assert.deepStrictEqual([room.state.phase, room.match.turn, room.state.seconds], ["playing", 0, 1]);
 
-    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0 };
     room.match.monsters.push(
       { ...monster, id: 901, owner: 0, card: "cindra-m2", order: 901 },
       { ...monster, id: 902, owner: 1, card: "nocthra-m6", order: 902, zone: 0 },
@@ -349,7 +349,7 @@ describe("CafeRoom", () => {
     await until("the turn times out", () => room.match.turn === 1 - turn && room.state.phase === "playing");
 
     const active = 1 - turn;
-    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0 };
     room.match.monsters.push(
       { ...monster, id: 901, owner: active, card: "cindra-m2", order: 901 },
       { ...monster, id: 902, owner: turn, card: "nocthra-m6", order: 902, zone: 0 },
@@ -372,7 +372,7 @@ describe("CafeRoom", () => {
   it("ends the match when a player starts their turn holding both moons at 7 points", async () => {
     const { room, clients } = await seatTwo();
     const { match } = room, holder = 1 - match.turn;
-    const monster = { bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0 };
+    const monster = { bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0 };
     match.sides[holder].score = 7;
     match.monsters.push(
       { ...monster, id: 901, owner: holder, card: "cindra-m1", zone: 0, order: 901 },

@@ -22,6 +22,9 @@ export const MonsterState = schema({
   acts: t.uint8().default(0),
   /** The condition of its card, see `lookOf` in `src/shared/grading.ts`. */
   look: t.string().default(""),
+  /** How many cards the other player draws when it's destroyed, and Quickdraw from Tricks this turn: see `Monster` in the rules. */
+  bounty: t.uint8().default(0),
+  quick: t.uint8().default(0),
 }, "MonsterState");
 export type MonsterState = SchemaType<typeof MonsterState>;
 
@@ -74,6 +77,8 @@ export const PlayState = schema({
   onto: t.string().default(""),
   /** Its target was gone when it was its turn on the chain. */
   lost: t.boolean().default(false),
+  /** For a line that isn't about something played: a card a Gamble turned over was "won" or "lost", or a "bounty" was paid for this monster. */
+  news: t.string<"" | "won" | "lost" | "bounty">().default(""),
 }, "PlayState");
 export type PlayState = SchemaType<typeof PlayState>;
 

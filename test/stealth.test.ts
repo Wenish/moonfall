@@ -29,7 +29,7 @@ describe("7th century", () => {
     const { gear, ...rest } = extra;
     match.monsters.push({
       id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0,
-      pinned: false, acts: 0, look: "", ...rest,
+      pinned: false, acts: 0, bounty: 0, quick: 0, look: "", ...rest,
     });
     if (gear) { match.gears.push({ id: match.nextId++, owner, card: gear, on: id, acts: 0, look: "" }); }
     return id;

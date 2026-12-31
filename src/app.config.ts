@@ -12,8 +12,9 @@ import { TacticsRoom } from "./rooms/TacticsRoom.js";
 /**
  * Goes to the default WebSocket transport, which pings every 3 seconds and drops who misses this many in a row.
  * Its own limit of 2 dropped slow computers while they were still building the table.
+ * It also drops who sends more than 4 KB at once, and the list of cards a page knows (for boosters) is longer than that since the 8th century.
  */
-const transportOptions = { pingMaxRetries: 10 };
+const transportOptions = { pingMaxRetries: 10, maxPayload: 16 * 1024 };
 
 const server = defineServer({
   ...transportOptions,

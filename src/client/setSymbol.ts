@@ -67,6 +67,19 @@ const SYMBOLS: Record<Century, (pen: Pen) => void> = {
     poly([0, -10, 3.4, -3.4, 10, 0, 3.4, 3.4, 0, 10, -3.4, 3.4, -10, 0, -3.4, -3.4]);
     dot(0, 0, 2.1, true);
   },
+  // outlaws in space: a sheriff's star with the chamber of a revolver, before a setting sun
+  8: ({ poly, dot, line }) => {
+    dot(0, 0, 8.2);
+    for (const y of [4.6, 7]) { line([-10, y, 10, y], 1.1, true); }
+    const star = (r: number) => Array.from({ length: 10 }, (_, i) => {
+      const a = (i * Math.PI) / 5 - Math.PI / 2, far = i % 2 ? r * 0.5 : r;
+      return [Math.cos(a) * far, Math.sin(a) * far];
+    }).flat();
+    poly(star(11), true);
+    poly(star(9.6));
+    dot(0, 0, 3.4, true);
+    for (let i = 0; i < 6; i++) { dot(Math.cos((i * Math.PI) / 3) * 1.9, Math.sin((i * Math.PI) / 3) * 1.9, 0.75); }
+  },
 };
 
 /** Where it is on a card: how wide, and its middle. The shader of rare cards makes it shine right there. */

@@ -7,7 +7,7 @@ import type { LobbyState } from "../rooms/schema/LobbyState.js";
 import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, isEquipment, recycled, type Card, type Cost, type PlanetId } from "../shared/cards.js";
 import { MOONS } from "../shared/constants.js";
 import {
-  DOCK, at, movesLeft, powerOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
+  DOCK, at, movesLeft, powerOf, quickdrawOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
   type Action, type GameEvent, type Gear, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
@@ -59,6 +59,7 @@ import { createDoors, createLiftPanel, type Stop } from "./liftPanel.js";
 import { createLoading } from "./loading.js";
 import type { Target } from "./guests.js";
 import { createMenu } from "./menu.js";
+import { createGambles } from "./gambles.js";
 import { createPlayedCards, type Spot } from "./played.js";
 import { createPlayLog } from "./playLog.js";
 import { createEnemyHand } from "./enemyHand.js";
@@ -211,6 +212,7 @@ async function main() {
   termsText.position.set(14, 11);
   terms.addChild(termsBack, termsText);
   const played = createPlayedCards(art);
+  const gambles = createGambles(art);
   const playLog = createPlayLog(art), enemyHand = createEnemyHand(art);
   const over = new Container();
   let size = { width: 1280, height: 720 };
@@ -282,7 +284,7 @@ async function main() {
   const floaters: Floater[] = [];
   interface Wounds { root: Container; bar: Graphics; left: Text; }
   /** `jolt` is 1 just after taking damage: the number jumps. */
-  const powers = new Map<number, { root: Container; text: Text; wounds: Wounds; trend: Graphics; note: Text; bolt: Graphics; armor: Container; sign: Graphics; jolt: number }>();
+  const powers = new Map<number, { root: Container; text: Text; wounds: Wounds; trend: Graphics; note: Text; bolt: Graphics; armor: Container; bounty: Container; quick: Container; sign: Graphics; jolt: number }>();
   const gearBolts = new Map<number, Graphics>();
   /** Monsters a swarm is on its way to: their numbers don't change before it lands. */
   const struck = new Set<number>();
@@ -800,7 +802,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, gambles.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim, forecast.front);
 
   function layout() {
@@ -1310,6 +1312,7 @@ async function main() {
     hand = [];
     looking = [];
     choice.show([]);
+    gambles.clear();
     deckView.hide();
     hud.setReward("");
     hud.clearResult();
@@ -1997,6 +2000,14 @@ async function main() {
       float("Blocked", scene.pieceOnScreen(event.monster, 0.8), COLORS.shield, 28);
     } else if (event.type === "echo") {
       float(`${CARDS[event.card].name} again`, event.monster !== undefined ? scene.pieceOnScreen(event.monster, 1.6) : scene.moonOnScreen(event.moon ?? match.showdown?.moon ?? 0), sideColor(event.seat === seat), 24);
+    } else if (event.type === "draw") {
+      scene.jab(event.monster);
+      float(`Quickdraw ${event.amount}`, scene.pieceOnScreen(event.monster, 1.6), COLORS.lamp, 24);
+    } else if (event.type === "gamble") {
+      audio.play("cardFlip");
+      gambles.show({ card: event.card, look: event.look, won: event.won, kept: event.kept === true }, `${event.seat === seat && !watching ? "You gamble" : `${nameOf(event.seat)} gambles`}: ${event.least} energy or more wins`, sideColor(event.seat === seat));
+    } else if (event.type === "bounty") {
+      float(`Bounty: ${event.amount} card${event.amount === 1 ? "" : "s"}`, scene.pieceOnScreen(event.monster, 1.4), sideColor(event.seat === seat), 26);
     } else if (event.type === "saved") {
       float("Saved", scene.pieceOnScreen(event.monster, 1.2), COLORS.shield, 26);
     } else if (event.type === "capture") {
@@ -2158,12 +2169,24 @@ async function main() {
         const plates = label("", 17, { fontWeight: "900", fill: COLORS.ink });
         plates.anchor.set(0.5);
         armor.addChild(new Graphics().poly([-14, -13, 0, -17, 14, -13, 13, 4, 0, 17, -13, 4]).fill(COLORS.shield).stroke({ width: 3, color: COLORS.space }), plates);
+        const counted = (shape: Graphics) => {
+          const mark = new Container({ y: -2 }), count = label("", 17, { fontWeight: "900", fill: COLORS.ink });
+          count.anchor.set(0.5);
+          mark.addChild(shape, count);
+          return mark;
+        };
+        // a price on its head: a sheriff's star
+        const bounty = counted(new Graphics().star(0, 0, 5, 19, 11.5).fill(COLORS.lamp).stroke({ width: 3, color: COLORS.space, join: "round" }));
+        // Quickdraw: a sight
+        const sight = new Graphics().circle(0, 0, 12).fill(COLORS.danger).stroke({ width: 3, color: COLORS.space });
+        for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { sight.moveTo(x * 11, y * 11).lineTo(x * 17, y * 17).stroke({ width: 3.5, color: COLORS.danger }); }
+        const quick = counted(sight);
         // the hood of someone in Stealth
         const sign = new Graphics({ y: -4 }).circle(0, 0, 14).fill(COLORS.space).circle(0, 0, 12).fill(STEALTH).poly([9, 3, 17, 0, 15, 8]).fill(STEALTH)
           .roundRect(-9, -5, 18, 8, 4).fill(COLORS.text).circle(-4, -1, 2.2).circle(4, -1, 2.2).fill(COLORS.space);
-        root.addChild(wounds.root, text, trend, note, bolt, armor, sign);
+        root.addChild(wounds.root, text, trend, note, bolt, armor, bounty, quick, sign);
         labels.addChild(root);
-        entry = { root, text, wounds, trend, note, bolt, armor, sign, jolt: 0 };
+        entry = { root, text, wounds, trend, note, bolt, armor, bounty, quick, sign, jolt: 0 };
         powers.set(m.id, entry);
       }
       if (struck.has(m.id)) { continue; }
@@ -2188,8 +2211,15 @@ async function main() {
       entry.note.text = m.dazed ? "dazed" : m.pinned ? "pinned" : m.tired ? "zzz" : "";
       entry.armor.visible = m.armor > 0;
       if (entry.armor.visible) { (entry.armor.children[1] as Text).text = String(m.armor); }
+      const draws = quickdrawOf(match, m);
+      for (const [mark, count] of [[entry.bounty, m.bounty], [entry.quick, draws]] as const) {
+        mark.visible = count > 0;
+        if (mark.visible) { (mark.children[1] as Text).text = String(count); }
+      }
       entry.sign.visible = hidden(match, m, 1 - m.owner);
-      entry.sign.x = entry.armor.visible ? -62 : -34;
+      // side by side, left of the number
+      let left = -2;
+      for (const mark of [entry.armor, entry.quick, entry.bounty, entry.sign]) { if (mark.visible) { left -= 32; mark.x = left; } }
     }
     const dockedGearIds = new Set<number>();
     for (const g of match.gears) {
@@ -2239,6 +2269,9 @@ async function main() {
     if (m.dazed) { notes.push("Dazed: deals no clash damage this turn"); }
     if (m.fate) { notes.push(m.fate === 1 ? "Safety Net: goes to its dock instead of being destroyed" : "Return Ticket: goes back to its owner's hand if it's destroyed"); }
     if (m.shielded) { notes.push("Shield: blocks the next damage"); }
+    if (m.bounty) { notes.push(`Bounty: ${watching ? "the other player draws" : m.owner === seat ? "the enemy draws" : "you draw"} ${m.bounty} card${m.bounty === 1 ? "" : "s"} when it's destroyed`); }
+    const draws = quickdrawOf(match, m);
+    if (draws) { notes.push(`Quickdraw: deals ${draws} damage to the strongest enemy there, right before a clash${m.quick ? `. ${m.quick} of it only this turn` : ""}`); }
     if (m.zone !== DOCK && match.moons[m.zone].shadow & (1 << m.owner)) { notes.push("Long Shadow +2"); }
     if (hidden(match, m, 1 - m.owner)) { notes.push(m.owner === seat ? "In Stealth: the enemy can't target it until it's on a moon. You can" : "In Stealth: you can't target it until it's on a moon"); }
     if (m.pinned) { notes.push("Pinned: can't move on its next turn"); }
@@ -2875,6 +2908,7 @@ async function main() {
   function stateNote(id: string): string {
     const { lost, spent, tricks } = match.sides[seat];
     if (id === "nocthra-echo" || id === "nocthra-ferry") { return `The last one you lost: ${lost ? CARDS[lost].name : "none yet"}`; }
+    if (id === "mosshara-jade") { const theirs = match.sides[1 - seat].lost; return `The last one they lost: ${theirs ? CARDS[theirs].name : "none yet"}`; }
     if (id === "nocthra-leftovers" || id === "nocthra-worm") { return `Your last Trick: ${spent ? CARDS[spent].name : "none yet"}`; }
     if (CARDS[id].type === "trick" && CARDS[id].effect.includes("{encore}")) { return tricks > 0 ? "Encore is on" : ""; }
     if (id === "cindra-finale" || id === "cindra-popcorn") { return `Tricks you've played this turn: ${tricks}`; }
@@ -3016,6 +3050,7 @@ async function main() {
       if (quiet) { played.clear(); }
       played.tick(dt, size, showdownPanel.bottom(), match.showdown?.moon ?? -1, chatArea());
       choice.tick(dt, size);
+      gambles.tick(dt, size);
       playLog.tick(dt);
       enemyHand.tick(dt);
       drawAim();

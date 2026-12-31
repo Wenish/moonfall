@@ -1,18 +1,18 @@
 import {
-  DOCK, act, at, clash, findGear, finishTurn, powerOf, totalPower, whyNot,
+  DOCK, act, at, clash, drawFirst, findGear, finishTurn, powerOf, totalPower, whyNot,
   type Action, type ChainItem, type GameEvent, type HandCard, type Match, type Side,
 } from "./rules.js";
 
 /** A card the viewer may not see. */
 const UNKNOWN = "?";
 
-/** What an action or a showdown would lead to. */
+/** What an action or a showdown would lead to. Nobody knows how a Gamble ends, so neither what a win nor what a loss brings is in it. */
 export interface Outcome {
   /** The moon it's about, `DOCK` (-1) when none is. */
   moon: number;
   /** The seat left standing alone on `moon` afterwards, -1 when nobody does. */
   holder: number;
-  /** What each seat deals in the clash, after the chain resolved. Without a clash, each seat's Power there afterwards. */
+  /** What each seat deals in the clash, after the chain resolved and Quickdraws were dealt. Without a clash, each seat's Power there afterwards. */
   power: [number, number];
   /** Monsters on the table before that are destroyed. */
   fallen: number[];
@@ -89,7 +89,9 @@ function playOut(match: Match, events: GameEvent[]): [number, number] | null {
     if (i >= limit) { throw new Error("The showdown doesn't end"); }
     const { moon, done, priority } = match.showdown;
     if (done) {
-      const power = powers(match, moon);
+      const drawn = viewOf(match, -1);
+      drawFirst(drawn, moon, []);
+      const power = powers(drawn, moon);
       events.push(...clash(match, moon));
       return power;
     }
