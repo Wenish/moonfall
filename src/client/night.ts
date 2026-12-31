@@ -1,17 +1,21 @@
 import { Container, Graphics } from "pixi.js";
-import { CARDS, PLANETS, baseOf, effectText } from "../shared/cards.js";
+import { CARDS, PLANETS, effectText } from "../shared/cards.js";
 import { CHARMS } from "../shared/charms.js";
 import { DARES, dareText, type Dared } from "../shared/dares.js";
 import { ENCOUNTERS, effectWords, type Effect } from "../shared/encounters.js";
+import { ENGRAVINGS, canEngrave, engravingText, markOf } from "../shared/engravings.js";
 import { FOES } from "../shared/foes.js";
-import { CLEAN, LEAST_CARDS, LEVEL_RULES, SKIP_DUST, campfireLight, canPolish, goalOf, rerollPrice, rulesOf, whyNotChoice, type NightReward, type Run, type RunView, type Task } from "../shared/night.js";
-import type { CardArt } from "./cardArt.js";
+import { CLEAN, LEAST_CARDS, LEVEL_RULES, SKIP_DUST, campfireLight, goalOf, rerollPrice, rulesOf, whyNotChoice, type NightReward, type Run, type RunView, type Task } from "../shared/night.js";
+import { THEMES } from "../shared/themes.js";
+import { CARD_HEIGHT, type CardArt } from "./cardArt.js";
 import { charmBadge, drawFlame, drawLantern, plane } from "./charmIcons.js";
+import { readLook } from "../shared/grading.js";
+import { engravingSign } from "./engravingSigns.js";
 import { drawPlanet } from "./menu.js";
 import { createNightMap, foePortrait } from "./nightMap.js";
 import { createNightOffers, type Form, type Item, type Offer } from "./nightOffers.js";
 import { shapeOf, touchZoom } from "./screen.js";
-import { COLORS, label } from "./theme.js";
+import { COLORS, label, term } from "./theme.js";
 import { Button, soundButton, type Tooltip } from "./widgets.js";
 
 export interface NightActions {
@@ -71,13 +75,15 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   const me = () => view.crew[view.who], watching = () => view.seat === -1, theirName = () => view.names[view.who] || "They";
   /** The cards of the deck, each once. `pick` is told the place of one of them. */
   function deckItems(take: string, pick: (index: number) => void, blocked: (card: string) => string | null = () => null): Item[] {
-    const { deck, own, polished } = me(), order = ["monster", "trick", "gear"];
+    const { deck, own } = me(), order = ["monster", "trick", "gear"];
     return [...new Set(deck)].sort((a, b) => order.indexOf(CARDS[a].type) - order.indexOf(CARDS[b].type) || CARDS[a].cost - CARDS[b].cost || a.localeCompare(b)).map((card) => {
       const count = deck.filter((other) => other === card).length;
-      return { key: card, card, look: own?.card === card ? own.look : "", polished: polished.includes(baseOf(card)), tag: count > 1 ? `×${count}` : " ", blocked: blocked(card), take, pick: () => pick(deck.indexOf(card)) };
+      return { key: card, card, look: own?.card === card ? own.look : "", mark: markOf(me(), card), tag: count > 1 ? `×${count}` : " ", blocked: blocked(card), take, pick: () => pick(deck.indexOf(card)) };
     });
   }
-  const cannotPolish = (card: string) => (canPolish(me(), card) ? null : me().polished.includes(baseOf(card)) ? "Polished already" : "Can't get any cheaper");
+  const cannotEngrave = (card: string) => (canEngrave(me(), card) ? null : `${ENGRAVINGS[markOf(me(), card)].name} already`);
+  /** A card of theirs over an offer, as it looks. */
+  const portrait = (card: string, height: number) => ({ height, make: () => { const view = art.view(card, readLook(me().own?.card === card ? me().own.look : "")), node = new Container(); view.scale.set(height / CARD_HEIGHT); node.addChild(view); return node; } });
   /** The two best cards of a first deck, apart from the one they brought: every run begins with others. The star is its last one. */
   const stars = () => {
     const { deck, own } = me(), names = [...new Set(deck)].filter((card) => card !== own?.card && ["rare", "super"].includes(CARDS[card].rarity)).slice(-2).map((card) => CARDS[card].name);
@@ -90,7 +96,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
   function offerFor(task: Task): Offer {
     const fresh = news ?? { title: "", note: "", bonus: "" };
     if (task.kind === "cards") {
-      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus}${watching() ? "" : " Pick a card for your deck."}` : watching() ? "It goes in their deck for this run." : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none(task.from ? `None, +${SKIP_DUST} stardust` : "None of them"), ...(task.from ? { again: again("Other cards") } : {}) };
+      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus}${watching() ? "" : ` Pick a card for your deck.${task.fits ? ` The first one fits your ${THEMES[task.fits]}.` : ""}`}` : watching() ? "It goes in their deck for this run." : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none(task.from ? `None, +${SKIP_DUST} stardust` : "None of them"), ...(task.from ? { again: again("Other cards") } : {}) };
     }
     if (task.kind === "dare") { return dareOffer(task.foe, task.dares); }
     if (task.kind === "charm") {
@@ -109,14 +115,22 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       };
     }
     if (task.kind === "deck") {
-      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Polish a card", `Monsters get +1 Power, Tricks and Gear cost 1 energy and 1 Power less. All copies of it shine${view.crew.length > 1 ? ", your partner's too" : ""}.`, "Polish it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
-      return { title: words[0], note: words[1], shelves: true, items: deckItems(words[2], (index) => actions.decide(index), task.what === "polish" ? cannotPolish : task.what === "remove" && me().deck.length <= LEAST_CARDS ? () => `A deck keeps at least ${LEAST_CARDS} cards` : undefined), none: none("Not now") };
+      const words = { remove: ["Take a card out", "It's gone for the rest of the run.", "Take it out"], polish: ["Engrave a card", `Next you pick what. It's on all copies of the card${view.crew.length > 1 ? ", your partner's too" : ""}, and each can have one engraving.`, "Engrave it"], copy: ["Copy a card", "You get one more of it.", "Copy it"] }[task.what];
+      return { title: words[0], note: words[1], shelves: true, items: deckItems(words[2], (index) => actions.decide(index), task.what === "polish" ? cannotEngrave : task.what === "remove" && me().deck.length <= LEAST_CARDS ? () => `A deck keeps at least ${LEAST_CARDS} cards` : undefined), none: none("Not now") };
+    }
+    if (task.kind === "engrave") {
+      const { card, options } = task, copies = me().deck.filter((other) => other === card).length;
+      return {
+        title: `Engrave ${CARDS[card].name}`, note: copies > 1 ? `It goes on all ${copies} copies, for the rest of the run.` : "For the rest of the run.", picture: portrait(card, form === "flat" ? 150 : 210),
+        items: options.map((id, i) => ({ key: id, title: ENGRAVINGS[id].name, text: effectText(engravingText(id, card), term), sign: () => { const node = new Container(); node.addChild(engravingSign(id, 80)); return node; }, take: `Make it ${ENGRAVINGS[id].name.toLowerCase()}`, pick: () => actions.decide(i) })),
+        none: none("Another card"), main: { text: "Pick one" },
+      };
     }
     if (task.kind === "campfire") {
       const back = Math.min(view.most - view.light, Math.ceil(campfireLight(view as unknown as Run) / view.crew.length)), flame = (paint: (g: Graphics) => void) => () => { const g = new Graphics(), node = new Container(); paint(g); g.scale.set(2.6); node.addChild(g); return node; };
       return { title: "A campfire", note: "Time for one thing before you go on.", items: [
         { key: "rest", title: "Rest", text: back ? `Get ${back} Light back.` : "Your lantern is full already.", sign: flame((g) => { drawFlame(g, [0xffe2b0, 0xffb45e, 0xff5a3c], 0, 0, 1.05); }), take: back ? `Rest for ${back} Light` : "Rest anyway", pick: () => actions.decide(0) },
-        { key: "polish", title: "Polish a card", text: "+1 Power for a monster, 1 energy and 1 Power less to pay for a Trick or Gear. For good.", sign: flame((g) => { plane(g, 0x7d74a6, -9, -12, 9, -12, 9, 13, -9, 13); plane(g, 0xb9b0dc, -9, -12, 1, -12, -3, 13, -9, 13); g.star(2, 0, 4, 11, 3.6).fill(0xfff1cf); }), take: "Polish a card", blocked: me().deck.some((card) => canPolish(me(), card)) ? null : "Everything shines already", pick: () => actions.decide(1) },
+        { key: "polish", title: "Engrave a card", text: "Make 1 of your cards better, for the rest of the run.", sign: flame((g) => { plane(g, 0x7d74a6, -9, -12, 9, -12, 9, 13, -9, 13); plane(g, 0xb9b0dc, -9, -12, 1, -12, -3, 13, -9, 13); g.star(2, 0, 4, 11, 3.6).fill(0xfff1cf); }), take: "Engrave a card", blocked: me().deck.some((card) => canEngrave(me(), card)) ? null : "Everything is engraved already", pick: () => actions.decide(1) },
       ], main: { text: "Pick one" } };
     }
     if (task.kind === "encounter") {

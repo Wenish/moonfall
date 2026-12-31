@@ -1,6 +1,7 @@
 import { CARDS, CHEAPEST_RESPONSE, PLANETS, baseOf, isDockGear, isEquipment, isMofu, recycled, type Ability, type Aim, type Card, type CardAction, type Cost, type PlanetId, type Trigger } from "./cards.js";
 import { CHARMS, type Moment } from "./charms.js";
 import { CHANNEL, LAST_ROUND, LOOK_CARDS, MOONS, MOON_SLOTS, OPENING_HAND, PLANET_PILE, WIN_SCORE } from "./constants.js";
+import { BORROWED, ENGRAVINGS, HUNGRY, MARK_LIGHT, hasMark, markOf } from "./engravings.js";
 
 export type Seat = 0 | 1;
 /** Where a monster stands: its owner's dock, or a moon's index (0 is the left one). */
@@ -42,6 +43,8 @@ export interface Monster {
   bounty: number;
   /** Quickdraw from Tricks, until the end of this turn: see `quickdrawOf`. */
   quick: number;
+  /** It was weakened since the last `cleanup`, which takes this off again. */
+  weakened?: boolean;
   /** The condition of its card, see `HandCard`. */
   look?: string;
 }
@@ -92,6 +95,8 @@ export interface Side {
   charms: string[];
   /** Cards that were polished on the way: all their copies have 1 Power more, or cost 1 energy and 1 Power less. */
   polished: string[];
+  /** What else is engraved on its cards, like "cafe-m3 keen": see `engravings.ts`. What only works once is taken off for the rest of the fight. */
+  marks: string[];
   /** The charms that worked already this turn, of those that only do so once. */
   fired: string[];
 }
@@ -227,6 +232,8 @@ export type GameEvent =
   | { type: "hold"; seat: number; moon: number }
   /** A charm did something, on its own or to this monster. */
   | { type: "charm"; seat: number; charm: string; monster?: number }
+  /** What's engraved on a card did something, on its own or to this monster. */
+  | { type: "mark"; seat: number; card: string; engraving: string; monster?: number }
   /** The dark took this much Light. */
   | { type: "dark"; amount: number };
 
@@ -308,7 +315,7 @@ export function createMatch(planets: PlanetId[][], decks: string[][], first: num
     round: 1, turn: first, first, sudden: false, winner: -1, winMoon: -1, nextId, monsters: [], gears: [], showdown: null, cast: 0, dark: 0, partner: null, lead: 0,
     sides: decks.map((deck, seat) => ({
       planets: planets[seat], deck: [...deck], hand: [] as HandCard[], looking: [] as HandCard[], lost: "", spent: "", tricks: 0, brewed: 0, echo: false, looks: looks[seat], energy: 0, score: 0, goal: WIN_SCORE,
-      charms: [] as string[], polished: [] as string[], fired: [] as string[],
+      charms: [] as string[], polished: [] as string[], marks: [] as string[], fired: [] as string[],
       energies: places[seat].map((i) => shuffled[seat][i]),
       pile: shuffled[seat].map((_, i) => places[seat].indexOf(i)).slice(seat === first ? 0 : 1), // going second is worth one more
     })),
@@ -341,13 +348,17 @@ export const hasCharm = (side: Side, charm: string) => side.charms.includes(char
 /** Holding a single moon can't take a side past this; holding both moons at turn start can reach `side.goal`. */
 export const holdCap = (side: Side) => side.goal - 1;
 
+/** From this Power on Old Oak helps. */
+const OAK = 7;
 export function powerOf(match: Match, m: Monster): number {
   const side = match.sides[m.owner];
   const worn = gearsOn(match, m);
   let power = CARDS[m.card].power + m.bonus + m.grown + m.surge;
   if (side.polished.includes(baseOf(m.card))) { power++; }
+  if (hasMark(side, m.card, "hungry")) { power += HUNGRY; }
   if (hasCharm(side, "crown") || hasCharm(side, "foe-far")) { power++; }
   if (hasCharm(side, "foe-strong")) { power++; }
+  if (worn.length > 0 && hasCharm(side, "belt")) { power++; }
   for (const g of worn) {
     power += CARDS[g.card].power;
     if (g.card === "mosshara-cozy" && side.energy >= 2) { power += 2; }
@@ -371,6 +382,7 @@ export function powerOf(match: Match, m: Monster): number {
     const shrines = dockGears(match, other(m.owner)).filter((g) => g.card === "nocthra-shrine").length;
     if (shrines > 0 && power > 1) { power = Math.max(1, power - shrines); }
   }
+  if (power >= OAK && hasCharm(side, "oak")) { power += 2; }
   return Math.max(0, power);
 }
 
@@ -411,6 +423,7 @@ export function costOf(match: Match, seat: number, card: Card): number {
   const side = match.sides[seat];
   let less = 0;
   if (card.type !== "monster" && side.polished.includes(baseOf(card.id))) { less++; }
+  if (hasMark(side, card.id, "borrowed")) { less += BORROWED; }
   if (card.type === "trick" && side.tricks === 0) {
     if (hasCharm(side, "ribbon")) { less++; }
     less += dockGears(match, seat).filter((g) => g.card === "vitrix-beacon").length;
@@ -849,7 +862,7 @@ const boost = (m: Monster, amount: number) => { m.bonus = Math.min(MOST_BOOSTS, 
 const pin = (m: Monster) => { m.pinned = true; };
 const ready = (m: Monster) => { m.tired = false; m.used = 0; };
 const surge = (m: Monster, amount: number) => { m.surge += amount; };
-const weaken = (m: Monster, amount: number) => { m.bonus -= amount; };
+const weaken = (m: Monster, amount: number) => { m.bonus -= amount; m.weakened = true; };
 const armor = (m: Monster, amount: number) => { m.armor = Math.min(MOST_BOOSTS, m.armor + amount); };
 const daze = (m: Monster) => { m.dazed = true; };
 const mark = (m: Monster, amount: number) => { m.bounty = Math.min(MOST_BOUNTY, m.bounty + amount); };
@@ -1673,6 +1686,24 @@ const CHARM_EFFECTS: Record<string, (match: Match, seat: number, events: GameEve
   key: (match, seat) => { match.sides[seat].score++; return true; },
   hourglass: (_match, _seat, _events, self) => onOne(self, ready),
   radio: (match, seat) => match.sides[seat].echo = true,
+  screws: (match, seat) => draw(match, seat),
+  mask: (_match, _seat, events, self) => onOne(self, (m) => hit(m, 2, events)),
+  poison: (match, seat) => {
+    const weak = allOf(match, other(seat)).filter((m) => m.bonus < 0);
+    for (const m of weak) { weaken(m, 1); }
+    return weak.length > 0;
+  },
+  photo: (match, seat) => onOne(byPower(match, allOf(match, seat)).at(-1), (m) => boost(m, 1)),
+  compost: (match, seat, events) => at(match, DOCK, seat).length === 0 && sprout(match, seat, events),
+  fan: (match, seat) => draw(match, seat),
+  storm: (match, seat, events) => {
+    const enemies = allOf(match, other(seat));
+    for (const m of enemies) { hit(m, 1, events); }
+    return enemies.length > 0;
+  },
+  gloves: (match, seat) => onOne(byPower(match, at(match, DOCK, seat))[0], (m) => boost(m, 1)),
+  skates: (match, seat) => draw(match, seat),
+  vane: (match, seat) => { for (const m of allOf(match, seat)) { ready(m); } return true; },
   greenhouse: (match, seat, events) => !allOf(match, seat).some(({ zone }) => zone === DOCK) && sprout(match, seat, events),
 
   "foe-furnace": (match, seat, events) => {
@@ -1708,10 +1739,30 @@ function fireCharms(match: Match, seat: number, when: Moment, events: GameEvent[
   const side = match.sides[seat];
   for (const id of side.charms) {
     const charm = CHARMS[id];
-    if (charm?.when !== when || (charm.once && side.fired.includes(id)) || !CHARM_EFFECTS[id](match, seat, events, self)) { continue; }
+    if (charm?.when !== when || (charm.once && side.fired.includes(id))) { continue; }
+    if (charm.nth) {
+      // each time counts, up to the one it's for
+      if (side.fired.filter((one) => one === id).length >= charm.nth) { continue; }
+      side.fired = [...side.fired, id];
+      if (side.fired.filter((one) => one === id).length < charm.nth) { continue; }
+    }
+    if (!CHARM_EFFECTS[id](match, seat, events, self)) { continue; }
     if (charm.once) { side.fired = [...side.fired, id]; } // the bot's trial copies share the old list
     events.push({ type: "charm", seat, charm: id, monster: self?.id });
   }
+}
+
+/** Something engraved works once each fight: from then on the card is as printed. The bot's trial copies share the old list. */
+function useUp(side: Side, card: string, engraving: string) { side.marks = side.marks.filter((mark) => mark !== `${baseOf(card)} ${engraving}`); }
+/** What's engraved on a card that's just played, or on a monster that attacks. */
+function fireMarks(match: Match, seat: number, when: "played" | "attacking", card: string, events: GameEvent[], self?: Monster) {
+  const side = match.sides[seat], foe = match.sides[other(seat)], engraving = side.marks.length ? markOf(side, card) : "";
+  const did = when === "attacking" ? engraving === "keen" && onOne(self, (m) => surge(m, 2))
+    : engraving === "sturdy" ? onOne(self, (m) => armor(m, 2))
+    : engraving === "bright" ? draw(match, seat)
+    // it never takes the last Light
+    : !!ENGRAVINGS[engraving]?.costly && foe.score < foe.goal - 1 && (foe.score = Math.min(foe.goal - 1, foe.score + MARK_LIGHT)) > 0;
+  if (did) { events.push({ type: "mark", seat, card, engraving, monster: self?.id }); }
 }
 
 /** The other player draws what was on this monster's head, whoever destroyed it. */
@@ -1725,6 +1776,13 @@ function collect(match: Match, m: Monster, events: GameEvent[]) {
 
 /** Removes what died, and frees moons nobody of the holder's stands on. */
 function cleanup(match: Match, events: GameEvent[]) {
+  // what's just been weakened, before it's gone
+  for (const m of match.monsters) {
+    if (!m.weakened) { continue; }
+    delete m.weakened;
+    fireCharms(match, other(m.owner), "weakened", events, m);
+    delete m.weakened;
+  }
   // what one does as it dies can destroy others
   for (let dead: Monster[]; (dead = match.monsters.filter((m) => m.damage >= powerOf(match, m))).length > 0;) {
     // whoever is caught only counts as dead if there's nothing left of its Power, and is caught once
@@ -1737,7 +1795,12 @@ function cleanup(match: Match, events: GameEvent[]) {
     }
     match.monsters = match.monsters.filter((m) => !dead.includes(m));
     for (const m of dead) {
-      const back = m.fate === FATES.hand && m.card !== "cindra-phoenix"; // that one comes back by itself
+      const loyal = m.fate !== FATES.hand && hasMark(match.sides[m.owner], m.card, "loyal");
+      if (loyal) {
+        useUp(match.sides[m.owner], m.card, "loyal");
+        events.push({ type: "mark", seat: m.owner, card: m.card, engraving: "loyal", monster: m.id });
+      }
+      const back = loyal || (m.fate === FATES.hand && m.card !== "cindra-phoenix"); // that one comes back by itself
       match.sides[m.owner].lost = back || m.card === "cindra-phoenix" ? "" : m.card; // what comes back isn't lost
       match.sides[m.owner].lostLook = m.look;
       if (back) { match.sides[m.owner].hand.push({ id: match.nextId++, card: m.card, look: m.look }); }
@@ -2362,6 +2425,7 @@ function travel(match: Match, m: Monster, to: number, events: GameEvent[]) {
   fire(match, "attacking", m, events);
   fireDockGears(match, m.owner, "attacking", events, m);
   fireCharms(match, m.owner, "attacking", events, m);
+  fireMarks(match, m.owner, "attacking", m.card, events, m);
 }
 
 /** Whether the active player could do more than pass in this showdown, as far as anyone at the table can tell. */
@@ -2485,6 +2549,7 @@ export function act(match: Match, seat: number, action: Action, crew?: number): 
         fireOwn(match, "played", monster, events);
         fireDockGears(match, seat, "played", events, monster);
         fireCharms(match, seat, "played", events, monster);
+        fireMarks(match, seat, "played", id, events, monster);
       } else if (card.type === "gear") {
         const on = isEquipment(card) && target ? target.id : DOCK;
         const item: Gear = { id: match.nextId++, owner: seat, card: id, on, acts: 0, look };
@@ -2493,6 +2558,8 @@ export function act(match: Match, seat: number, action: Action, crew?: number): 
         if (on !== DOCK) {
           fireAbilities(match, "played", target, events, id);
         }
+        fireCharms(match, seat, "geared", events);
+        fireMarks(match, seat, "played", id, events);
       } else {
         events.push({ type: "play", seat, card: id, look, monster: target?.id, moon: action.moon, ...(actor !== undefined ? { crew: actor } : {}) }, ...fires);
         if (card.showdown) {
@@ -2504,8 +2571,11 @@ export function act(match: Match, seat: number, action: Action, crew?: number): 
           side.spent = id;
           side.spentLook = look;
         }
-        const twice = side.echo;
+        // one that would happen twice anyway keeps its echo
+        const echoing = !side.echo && hasMark(side, id, "echoing"), twice = side.echo || echoing;
         side.echo = false;
+        if (echoing) { useUp(side, id, "echoing"); }
+        fireMarks(match, seat, "played", id, events);
         for (const m of allOf(match, seat)) { fire(match, "casting", m, events); }
         fireDockGears(match, seat, "casting", events);
         fireCharms(match, seat, "casting", events);
@@ -2639,7 +2709,7 @@ export function finishTurn(match: Match): GameEvent[] {
 }
 
 /** What two who play together share. Whose turn it is has it. */
-const SHARED = ["score", "goal", "charms", "polished", "lost", "lostLook", "fired"] as const;
+const SHARED = ["score", "goal", "charms", "polished", "marks", "lost", "lostLook", "fired"] as const;
 function changePlaces(match: Match) {
   const { partner, sides: [side] } = match;
   for (const key of SHARED) { (partner as any)[key] = side[key]; }

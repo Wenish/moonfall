@@ -5,13 +5,15 @@ import { CHARMS } from "../src/shared/charms.js";
 import { freshProfile, isCard, isEnergy } from "../src/shared/collection.js";
 import { DARES, FOR_DUST, FOR_MORE, RULES, dareText } from "../src/shared/dares.js";
 import { ENCOUNTERS, effectWords } from "../src/shared/encounters.js";
+import { canEngrave } from "../src/shared/engravings.js";
 import { FOES, foesOf } from "../src/shared/foes.js";
 import {
-  CAMPFIRE, CLEAN, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, SKIP_DUST, START_LIGHT, LENT, campfireLight, canBring, canPolish, createRun, dealFight, decide, endFight, firstCards,
+  CAMPFIRE, CLEAN, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, SKIP_DUST, START_LIGHT, LENT, campfireLight, canBring, createRun, dealFight, decide, endFight, firstCards,
   goalOf, isRun, leaveRun, payNight, placeOf, planetOfDay, rerollPrice, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
 } from "../src/shared/night.js";
 import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
 import { act, finishTurn, leavePartner, powerOf, priceOf, startTurn, type Match } from "../src/shared/rules.js";
+import { leaning, themesOf } from "../src/shared/themes.js";
 
 const OWN = { card: "cafe-m3", look: "" };
 const start = (seed: number, level = 0, planet = PLANET_IDS[seed % 4]) => createRun({ seed, level, crew: [{ planet, own: OWN }] });
@@ -304,7 +306,7 @@ describe("The Long Night", () => {
     assert.strictEqual(who.tasks.length, 0);
   });
 
-  it("rests or polishes at a campfire, and keeps a deck of at least 8 cards", () => {
+  it("rests or engraves at a campfire, and keeps a deck of at least 8 cards", () => {
     const run = facing({ kind: "campfire" }, { light: 5 });
     decide(run, 0, { pick: 0 });
     assert.strictEqual(run.light, 5 + CAMPFIRE);
@@ -317,10 +319,20 @@ describe("The Long Night", () => {
     decide(smith, 0, { pick: 1 });
     assert.deepStrictEqual(who.tasks, [{ kind: "deck", what: "polish" }]);
     decide(smith, 0, { pick: 0 });
-    assert.deepStrictEqual(who.polished, [baseOf(who.deck[0])]);
+    const [task] = who.tasks as Extract<Task, { kind: "engrave" }>[];
+    assert.deepStrictEqual([task.kind, task.card, task.options.length, new Set(task.options).size, task.options[0]], ["engrave", who.deck[0], 3, 3, "polished"]);
+    assert.ok(isRun(JSON.parse(JSON.stringify(smith))) && !isRun({ ...smith, crew: [{ ...who, tasks: [{ ...task, options: ["shiny"] }] }] }));
+    assert.ok(decide(smith, 0, { pick: 3 }), "there are only three");
+    decide(smith, 0, { pick: -1 });
+    assert.deepStrictEqual(who.tasks, [{ kind: "deck", what: "polish" }], "another card");
+    decide(smith, 0, { pick: 0 });
+    assert.deepStrictEqual(who.tasks, [task], "the same three when asked again");
+    assert.deepStrictEqual(smith.seen.filter((met) => met.startsWith("engraving:")), task.options.map((id) => `engraving:${id}`));
+    decide(smith, 0, { pick: 0 });
+    assert.deepStrictEqual([who.polished, who.tasks], [[baseOf(who.deck[0])], []]);
     who.tasks = [{ kind: "deck", what: "polish" }];
     assert.ok(decide(smith, 0, { pick: 0 }), "not twice");
-    assert.ok(!canPolish(who, who.deck[0]));
+    assert.ok(!canEngrave(who, who.deck[0]));
 
     who.deck.splice(LEAST_CARDS);
     who.tasks = [{ kind: "deck", what: "remove" }];
@@ -329,13 +341,55 @@ describe("The Long Night", () => {
     assert.strictEqual(who.deck.length, LEAST_CARDS);
   });
 
+  it("carries engravings into every fight as they were, for a run that was saved before there were any too", () => {
+    const run = facing({ kind: "engrave", card: OWN.card, options: ["polished", "loyal", "keen"] }), [who] = run.crew;
+    assert.strictEqual(who.marks, undefined);
+    assert.ok(isRun(JSON.parse(JSON.stringify(run))));
+    assert.strictEqual(decide(run, 0, { pick: 1 }), undefined);
+    assert.deepStrictEqual([who.marks, who.polished], [[`${OWN.card} loyal`], []]);
+    travel(run, roads(run)[0]);
+    const match = dealFight(run);
+    assert.deepStrictEqual([match.sides[0].marks, match.sides[1].marks], [[`${OWN.card} loyal`], []]);
+    match.sides[0].marks = [];
+    endFight(run, true, 0);
+    assert.deepStrictEqual(who.marks, [`${OWN.card} loyal`], "used up in one fight, there again in the next");
+    assert.ok(!isRun({ ...run, crew: [{ ...who, marks: [`${OWN.card} shiny`] }] }));
+  });
+
+  it("offers one card that fits the deck, from the second fight on", () => {
+    let first = 0, fits = 0, others = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      walk(start(seed), (step) => step, (run) => {
+        const copy = JSON.parse(JSON.stringify(run)) as Run, { fight, elite, boss } = run.won;
+        if (copy.crew[0].tasks[0]?.kind === "dare") { decide(copy, 0, { pick: -1 }); }
+        if (!copy.foe) { return; }
+        endFight(copy, true, 0);
+        const task = copy.crew[0].tasks.find(({ kind }) => kind === "cards") as Extract<Task, { kind: "cards" }>;
+        if (!task) { return; }
+        if (fight + elite + boss === 0) { first++; assert.strictEqual(task.fits, undefined); return; }
+        if (!task.fits) { others++; return; }
+        fits++;
+        assert.ok(themesOf(task.cards[0]).includes(task.fits));
+        assert.strictEqual(task.fits, leaning(copy.crew[0].deck, copy.charms));
+        copy.crew[0].dust = 99;
+        if (copy.crew[0].tasks[0] === task) {
+          assert.strictEqual(decide(copy, 0, { pick: 0, what: "reroll" }), undefined);
+          const [again] = copy.crew[0].tasks as typeof task[];
+          assert.ok(again.from === task.from && again.cards.length === task.cards.length && again.cards.every((card) => !task.cards.includes(card)));
+        }
+      });
+    }
+    assert.ok(first === 30 && fits > others, `${fits} fit, ${others} don't`);
+  });
+
   it("carries what's polished into the next fight, also for cards that only get cheaper in Power", () => {
     const run = facing({ kind: "deck", what: "polish" }), [who] = run.crew;
-    assert.ok(!canPolish(who, "cafe-t1"), "1 energy and no Power can't get cheaper");
     who.deck.push("vitrix-charts");
     assert.strictEqual(decide(run, 0, { pick: who.deck.length - 1 }), undefined);
+    assert.strictEqual(decide(run, 0, { pick: 0 }), undefined);
     who.tasks = [{ kind: "deck", what: "polish" }];
     assert.strictEqual(decide(run, 0, { pick: who.deck.indexOf(OWN.card) }), undefined);
+    assert.strictEqual(decide(run, 0, { pick: 0 }), undefined);
     travel(run, roads(run)[0]);
     const match = dealFight(run);
     startTurn(match);
@@ -560,7 +614,16 @@ describe("The Long Night for two", () => {
     run.crew[1].tasks = [{ kind: "deck", what: "polish" }];
     const [polished] = run.crew[1].deck;
     assert.strictEqual(decide(run, 1, { pick: 0 }), undefined);
+    run.crew[0].tasks = [{ kind: "engrave", card: polished, options: ["keen"] }];
+    assert.strictEqual(decide(run, 1, { pick: 0 }), undefined);
     assert.deepStrictEqual(run.crew.map(({ polished }) => polished), [[polished], [polished]]);
+    assert.deepStrictEqual(run.crew[0].tasks, [{ kind: "deck", what: "polish" }], "they pick another card now");
+    run.crew[0].tasks = [{ kind: "engrave", card: "cafe-m5", options: ["keen"] }];
+    decide(run, 0, { pick: 0 });
+    assert.deepStrictEqual(run.crew.map(({ marks }) => marks), [["cafe-m5 keen"], ["cafe-m5 keen"]]);
+    const shared = dealFight(Object.assign(run, { foe: "nest", way: [0, 0] }));
+    startTurn(shared); finishTurn(shared); startTurn(shared); finishTurn(shared); startTurn(shared);
+    assert.deepStrictEqual([shared.lead, shared.sides[0].marks], [1, ["cafe-m5 keen"]]);
   });
 
   it("goes on when either of them leaves, also in the middle of a fight", () => {

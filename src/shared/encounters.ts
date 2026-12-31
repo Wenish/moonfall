@@ -46,10 +46,10 @@ const LIST: Encounter[] = [
   { id: "printer", name: "The night printer", text: "A copy shop, open all night. Nobody's at the desk.", choices: [
     { label: "Copy a card", after: "Still warm from the machine.", does: { light: -4, deck: "copy" } },
     { label: "Take the change from the tray", after: "Somebody forgot it here.", does: { dust: 25 } } ] },
-  { id: "polisher", name: "The shoe shiner", text: "“I polish everything,” they say. “Shoes. Moons. You name it.”", choices: [
-    { label: "Have a card polished", after: "You can see your face in it.", does: { dust: -25, deck: "polish" } },
+  { id: "polisher", name: "The engraver", text: "“I engrave everything,” they say. “Spoons. Moons. You name it.”", choices: [
+    { label: "Have a card engraved", after: "The lines are finer than a hair.", does: { dust: -25, deck: "polish" } },
     { label: "Offer your own light", after: "They work by it for a while, and pay you well.", does: { light: -4, dust: 45 } },
-    { label: "Say no, thank you", after: "“Come back with dirtier shoes.”", does: {} } ] },
+    { label: "Say no, thank you", after: "“Everyone comes back,” they say, and go on working.", does: {} } ] },
   { id: "wreck", name: "A quiet wreck", text: "The ship has been here for years. Its door is open.", choices: [
     { label: "Search the hold", after: "Stardust, everywhere!", does: { dust: 60 }, chance: 0.6, else: { light: -5 }, afterElse: "The floor gives way." },
     { label: "Only take what's by the door", after: "Better than nothing.", does: { dust: 20 } } ] },
@@ -86,6 +86,6 @@ export function effectWords(does: Effect): string {
     ...(does.charm ? [does.of ? `1 of ${does.of} ${does.charm === "uncommon" ? "better " : ""}charms` : "a charm"] : []),
     ...(does.cards ? [`1 of 3 ${does.cards} cards`] : []),
     ...(does.card ? [`${does.times ?? 1}× ${CARDS[does.card].name}`] : []),
-    ...(does.deck ? [{ remove: "remove a card", polish: "polish a card", copy: "copy a card" }[does.deck]] : []),
+    ...(does.deck ? [{ remove: "remove a card", polish: "engrave a card", copy: "copy a card" }[does.deck]] : []),
   ].join(", ");
 }

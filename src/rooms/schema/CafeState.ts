@@ -116,6 +116,7 @@ export const SideState = schema({
   goal: t.uint8().default(WIN_SCORE),
   charms: t.array("string"),
   polished: t.array("string"),
+  marks: t.array("string"),
   fired: t.array("string"),
   lost: t.string().default(""),
   /** The last Trick played, how many there were this turn, and what waits for the next one: see `Side` in the rules. */

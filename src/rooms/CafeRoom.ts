@@ -77,7 +77,7 @@ function readAction(data: any): Action | null {
 
 /** Copies what everyone may know of a side. */
 function showSide(state: SideState, side: Side) {
-  const { energy, score, goal, lost, spent, tricks, brewed, echo } = side, lists = { planets: side.planets, energies: side.energies, pile: [...side.pile].sort((a, b) => a - b), charms: side.charms, polished: side.polished, fired: side.fired };
+  const { energy, score, goal, lost, spent, tricks, brewed, echo } = side, lists = { planets: side.planets, energies: side.energies, pile: [...side.pile].sort((a, b) => a - b), charms: side.charms, polished: side.polished, marks: side.marks, fired: side.fired };
   for (const [key, now] of Object.entries(lists)) {
     const list = state[key as "charms"];
     if (list.join() !== now.join()) { list.clear(); list.push(...now as string[]); }

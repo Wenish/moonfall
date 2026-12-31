@@ -3,13 +3,19 @@
  * What they do in a fight is in `CHARM_EFFECTS`, `powerOf` and `costOf` in `rules.ts`, what they do between fights in `night.ts`.
  */
 
+import type { Theme } from "./themes.js";
+
 /** When a charm acts in a fight. Without one it lasts, or it's for the way between fights. */
 export type Moment =
   | "begin" | "turnStart" | "turnEnd" | "played" | "casting" | "moving" | "attacking" | "capturing"
   /** One of its owner's monsters is destroyed. */
   | "destroyed"
   /** One of the other side's is. */
-  | "felled";
+  | "felled"
+  /** Its owner plays Gear. */
+  | "geared"
+  /** An enemy is weakened. */
+  | "weakened";
 
 export type CharmRarity = "common" | "uncommon" | "boss" | "foe";
 
@@ -21,44 +27,60 @@ export interface Charm {
   /** For the player, also when an enemy has it. Keywords are written like in cards: {boost:1}. */
   text: string;
   when?: Moment;
+  /** What it helps, for decks built around that: see `themes.ts`. */
+  themes?: Theme[];
   /** Works once each turn, on either player's turn. */
   once?: true;
+  /** Works the second or third time it happens in a turn, and only then. */
+  nth?: number;
 }
 
 const LIST: Charm[] = [
-  { id: "ember", name: "Pocket Ember", rarity: "common", when: "casting", text: "On Trick: Deal 1 damage to the weakest enemy." },
+  { id: "ember", name: "Pocket Ember", rarity: "common", themes: ["tricks"], when: "casting", text: "On Trick: Deal 1 damage to the weakest enemy." },
   { id: "cup", name: "Bottomless Cup", rarity: "common", when: "begin", text: "Start of Fight: Draw 2 cards." },
   { id: "battery", name: "Old Battery", rarity: "common", when: "begin", text: "Start of Fight: Flip 1 extra energy card." },
   { id: "needle", name: "Compass Needle", rarity: "common", when: "capturing", text: "On Capture: Draw 1 card." },
-  { id: "thorn", name: "Thorn Ring", rarity: "common", when: "destroyed", text: "When 1 of your monsters is destroyed: Deal 1 damage to the strongest enemy." },
+  { id: "thorn", name: "Thorn Ring", rarity: "common", themes: ["fall"], when: "destroyed", text: "When 1 of your monsters is destroyed: Deal 1 damage to the strongest enemy." },
   { id: "seed", name: "Lucky Seed", rarity: "common", when: "begin", text: "Start of Fight: Put 1 Thornling in your dock." },
   { id: "scarf", name: "Warm Scarf", rarity: "common", when: "turnEnd", text: "End of Turn: Give your weakest monster {armor:1}." },
-  { id: "drum", name: "Small Drum", rarity: "common", when: "attacking", text: "On Attack: Give the attacker {surge:1}." },
+  { id: "drum", name: "Small Drum", rarity: "common", themes: ["move"], when: "attacking", text: "On Attack: Give the attacker {surge:1}." },
   { id: "mitten", name: "Knitted Mitten", rarity: "common", when: "played", once: true, text: "Give the first monster you play each turn {armor:2}." },
-  { id: "moth", name: "Moth Lamp", rarity: "common", when: "destroyed", once: true, text: "The first time each turn 1 of your monsters is destroyed: Draw 1 card." },
-  { id: "ribbon", name: "Red Ribbon", rarity: "common", text: "Your first Trick each turn costs 1 energy less, but at least 1." },
-  { id: "feather", name: "Crane Feather", rarity: "common", when: "moving", text: "On Move: Give the monster that moved {armor:1}." },
+  { id: "moth", name: "Moth Lamp", rarity: "common", themes: ["fall"], when: "destroyed", once: true, text: "The first time each turn 1 of your monsters is destroyed: Draw 1 card." },
+  { id: "ribbon", name: "Red Ribbon", rarity: "common", themes: ["tricks"], text: "Your first Trick each turn costs 1 energy less, but at least 1." },
+  { id: "feather", name: "Crane Feather", rarity: "common", themes: ["move"], when: "moving", text: "On Move: Give the monster that moved {armor:1}." },
   { id: "jar", name: "Firefly Jar", rarity: "common", text: "Campfires give 5 more Light." },
   { id: "purse", name: "Stardust Purse", rarity: "common", text: "Enemies leave a quarter more stardust." },
   { id: "plaster", name: "Moon Plaster", rarity: "common", text: "You get 2 Light back after each fight." },
   { id: "loupe", name: "Loupe", rarity: "common", text: "After each fight you pick from 1 more card." },
+  { id: "screws", name: "Box of Screws", rarity: "common", themes: ["gear"], when: "geared", once: true, text: "The first time each turn you play Gear: Draw 1 card." },
+  { id: "mask", name: "Cracked Mask", rarity: "common", themes: ["weaken"], when: "weakened", once: true, text: "The first time each turn an enemy gets {weaken}: Deal 2 damage to it." },
+  { id: "photo", name: "Old Photo", rarity: "common", themes: ["fall"], when: "destroyed", text: "When 1 of your monsters is destroyed: Give your weakest monster {boost:1}." },
+  { id: "fan", name: "Card Fan", rarity: "common", themes: ["tricks"], when: "casting", nth: 2, text: "Your second Trick each turn: Draw 1 card." },
+  { id: "gloves", name: "Garden Gloves", rarity: "common", themes: ["grow"], when: "turnEnd", text: "End of Turn: Give the strongest monster in your dock {boost:1}." },
+  { id: "skates", name: "Roller Skates", rarity: "common", themes: ["move"], when: "moving", nth: 2, text: "Your second move each turn: Draw 1 card." },
 
   { id: "whistle", name: "Tin Whistle", rarity: "uncommon", when: "played", once: true, text: "{ready} the first monster you play each turn." },
   { id: "bell", name: "Counter Bell", rarity: "uncommon", when: "felled", once: true, text: "The first time each turn an enemy is destroyed: Gain 2 energy." },
-  { id: "fang", name: "Wolf Fang", rarity: "uncommon", when: "felled", once: true, text: "The first time each turn an enemy is destroyed: Give your strongest monster {boost:1}." },
+  { id: "fang", name: "Wolf Fang", rarity: "uncommon", themes: ["grow"], when: "felled", once: true, text: "The first time each turn an enemy is destroyed: Give your strongest monster {boost:1}." },
   { id: "umbrella", name: "Paper Umbrella", rarity: "uncommon", text: "Your monsters on moons have +1 Power during the enemy's turn." },
   { id: "anchor", name: "Moon Anchor", rarity: "uncommon", text: "Your monsters have +1 Power while they're alone on a moon." },
-  { id: "ink", name: "Ink Bottle", rarity: "uncommon", when: "attacking", once: true, text: "The first time each turn you attack: Give the strongest enemy there {weaken:1}." },
+  { id: "ink", name: "Ink Bottle", rarity: "uncommon", themes: ["weaken"], when: "attacking", once: true, text: "The first time each turn you attack: Give the strongest enemy there {weaken:1}." },
   { id: "kettle", name: "Singing Kettle", rarity: "uncommon", when: "turnStart", text: "Start of Turn: Deal 1 damage to the strongest enemy." },
-  { id: "spring", name: "Clock Spring", rarity: "uncommon", when: "casting", once: true, text: "The first time each turn you play a Trick: {ready} your weakest monster." },
+  { id: "spring", name: "Clock Spring", rarity: "uncommon", themes: ["tricks"], when: "casting", once: true, text: "The first time each turn you play a Trick: {ready} your weakest monster." },
   { id: "shell", name: "Snail Shell", rarity: "uncommon", when: "begin", text: "Start of Fight: Put 1 Moon Crab in your dock." },
+  { id: "belt", name: "Tool Belt", rarity: "uncommon", themes: ["gear"], text: "Your monsters wearing Gear have +1 Power." },
+  { id: "poison", name: "Slow Poison", rarity: "uncommon", themes: ["weaken"], when: "turnEnd", text: "End of Turn: Give {weaken:1} to every weakened enemy." },
+  { id: "compost", name: "Compost Heap", rarity: "uncommon", themes: ["fall"], when: "destroyed", once: true, text: "The first time each turn 1 of your monsters is destroyed: If your dock is empty, put 1 Thornling there." },
+  { id: "storm", name: "Storm Glass", rarity: "uncommon", themes: ["tricks"], when: "casting", nth: 2, text: "Your second Trick each turn: Deal 1 damage to all enemies." },
+  { id: "oak", name: "Old Oak", rarity: "uncommon", themes: ["grow"], text: "Your monsters with 7 Power or more have +2 Power." },
+  { id: "vane", name: "Weather Vane", rarity: "uncommon", themes: ["move"], when: "moving", nth: 3, text: "Your third move each turn: {ready} all your monsters." },
 
   { id: "crown", name: "Eclipse Crown", rarity: "boss", text: "Your monsters have +1 Power." },
   { id: "heart", name: "Heart of a Star", rarity: "boss", when: "turnStart", text: "Start of Turn: Gain 2 energy." },
   { id: "ledger", name: "Night Ledger", rarity: "boss", when: "turnStart", text: "Start of Turn: Draw 1 card." },
   { id: "key", name: "Crescent Key", rarity: "boss", when: "begin", text: "Start of Fight: You have 1 point already." },
   { id: "hourglass", name: "Broken Hourglass", rarity: "boss", when: "played", text: "{ready} every monster you play." },
-  { id: "radio", name: "Shell Radio", rarity: "boss", when: "turnStart", text: "The first Trick you play in each of your turns happens twice." },
+  { id: "radio", name: "Shell Radio", rarity: "boss", themes: ["tricks"], when: "turnStart", text: "The first Trick you play in each of your turns happens twice." },
   { id: "greenhouse", name: "Greenhouse", rarity: "boss", when: "turnEnd", text: "End of Turn: If your dock is empty, put 1 Thornling there." },
   { id: "lantern", name: "Big Lantern", rarity: "boss", text: "Your lantern holds 10 more Light, and gets them now." },
 

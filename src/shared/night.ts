@@ -1,10 +1,12 @@
-import { CARDS, PLANET_IDS, baseOf, recycled, totalCost, type Card, type PlanetId, type Rarity } from "./cards.js";
+import { CARDS, PLANET_IDS, baseOf, totalCost, type Card, type PlanetId, type Rarity } from "./cards.js";
 import { CHARMS, charmsOf, type CharmRarity } from "./charms.js";
 import { autoEnergy, isCard, isEnergy, planetsOf, type Profile } from "./collection.js";
 import { DARES, FOR_DUST, FOR_MORE, RULES, dareFor, keptDare, type Dare, type Dared } from "./dares.js";
 import { ENCOUNTERS, type Effect } from "./encounters.js";
+import { ENGRAVINGS, canEngrave, engravingsFor, isMark } from "./engravings.js";
 import { FOES, foesOf, type Foe } from "./foes.js";
 import { createMatch, type Match } from "./rules.js";
+import { THEMES, leaning, themesOf, type Theme } from "./themes.js";
 
 /**
  * The Long Night: a run over three stops, each with a map of places and a boss at its end. The points of a match are the damage: what
@@ -67,11 +69,13 @@ export const LANES = 3;
 export interface Ware { id: string; price: number; sold: boolean; }
 /** Something a traveller has to decide before the run goes on. */
 export type Task =
-  | { kind: "cards"; cards: string[]; /** They come from a fight against such an enemy, and can be swapped for others. */ from?: Foe["kind"] }
+  | { kind: "cards"; cards: string[]; /** They come from a fight against such an enemy, and can be swapped for others. */ from?: Foe["kind"]; /** What the first one was picked for. */ fits?: Theme }
   | { kind: "dare"; foe: string; dares: Dared[] }
   | { kind: "charm"; charms: string[] }
   | { kind: "planet"; planets: PlanetId[] }
+  /** Which card. "polish" is to engrave it: what with is the next task. */
   | { kind: "deck"; what: "remove" | "polish" | "copy" }
+  | { kind: "engrave"; card: string; options: string[] }
   | { kind: "campfire" }
   | { kind: "trader"; cards: Ware[]; charms: Ware[]; remove: number; removed: boolean }
   | { kind: "encounter"; id: string; /** What came of it, once they chose. */ after?: string };
@@ -81,7 +85,9 @@ export interface Traveller {
   deck: string[];
   /** The card they brought along, and how that copy looks. */
   own: { card: string; look: string } | null;
+  /** Cards with the plainest engraving. The others are in `marks`, like "cafe-m3 keen". */
   polished: string[];
+  marks?: string[];
   dust: number;
   /** How often they asked for other cards or goods at this stop. */
   rolls?: number;
@@ -141,7 +147,7 @@ export const slotOf = (run: Run) => (run.pair ? PAIR : run.day);
 // ---------------------------------------------------------------- chance
 
 /** Notes what they've met, once each. */
-function meet(run: Run, kind: "charm" | "foe" | "encounter", ...ids: string[]) {
+function meet(run: Run, kind: "charm" | "foe" | "encounter" | "engraving", ...ids: string[]) {
   run.seen = [...new Set([...run.seen ?? [], ...ids.map((id) => `${kind}:${id}`)])];
 }
 
@@ -291,12 +297,13 @@ const someCharm = (random: () => number): CharmRarity => (random() < 0.35 ? "unc
 /** What a traveller can find: cards of their planets and the café's, but not its plain monsters. */
 const pool = (planets: PlanetId[], rarity: Rarity) => Object.values(CARDS)
   .filter((card) => card.rarity === rarity && !isEnergy(card) && (card.planet ? planets.includes(card.planet) : card.rarity !== "common"));
-/** `not` are cards they were just shown. */
-function findCards(planets: PlanetId[], count: number, rarity: () => Rarity, random: () => number, not: string[] = []): string[] {
+/** `not` are cards they were just shown. With a `theme` the first one fits it, if there's any. */
+function findCards(planets: PlanetId[], count: number, rarity: () => Rarity, random: () => number, not: string[] = [], theme: Theme | null = null): string[] {
   const found: string[] = [];
   while (found.length < count) {
     const wanted = rarity();
-    const cards = pool(planets, wanted).filter(({ id }) => ![...found, ...not].some((other) => baseOf(other) === baseOf(id)));
+    const all = pool(planets, wanted).filter(({ id }) => ![...found, ...not].some((other) => baseOf(other) === baseOf(id)));
+    const fitting = theme && !found.length ? all.filter(({ id }) => themesOf(id).includes(theme)) : [], cards = fitting.length ? fitting : all;
     // a planet's own cards come twice as often as the café's
     const { id } = one(cards.flatMap((card) => (card.planet ? [card, card] : [card])), random);
     found.push(id);
@@ -306,6 +313,12 @@ function findCards(planets: PlanetId[], count: number, rarity: () => Rarity, ran
 function rollRarity(kind: Foe["kind"], random: () => number): Rarity {
   const [rare, uncommon] = ODDS[kind], roll = random();
   return roll < rare ? (random() < SUPER ? "super" : "rare") : roll < rare + uncommon ? "uncommon" : "common";
+}
+/** The cards a fight brings. From the second one on, the first card fits what they build. */
+function rewardCards(run: Run, who: Traveller, kind: Foe["kind"], count: number, random: () => number, not?: string[]): Extract<Task, { kind: "cards" }> {
+  const { fight, elite, boss } = run.won, theme = fight + elite + boss > 1 ? leaning(who.deck, run.charms) : null;
+  const cards = findCards(who.planets, count, () => rollRarity(kind, random), random, not, theme);
+  return { kind: "cards", from: kind, cards, ...(theme && themesOf(cards[0]).includes(theme) ? { fits: theme } : {}) };
 }
 const rewardSize = (run: Run) => 3 + (run.charms.includes("loupe") ? 1 : 0);
 
@@ -403,26 +416,33 @@ function tasksOf(run: Run, who: Traveller, does: Effect, random: () => number, p
   ];
 }
 
-/** Whether a card of the deck can be polished: once each, and only if it gets stronger or cheaper. Energy cards never are in there. */
-export const canPolish = (who: Pick<Traveller, "polished">, card: string) => !who.polished.includes(baseOf(card)) && (CARDS[card].type === "monster" || CARDS[card].cost > 1 || recycled(CARDS[card]).length > 0);
+/** What they can have engraved on a card here: the plainest one if it's of use, and two others. Asking again brings the same. */
+function engravings(run: Run, card: string): string[] {
+  const all = engravingsFor(card), plain = all.filter((id) => id === "polished");
+  return [...plain, ...shuffled(all.filter((id) => id !== "polished"), chance(run.seed, `engrave ${here(run)} ${baseOf(card)}`))].slice(0, 3);
+}
+/** What one of them has engraved is there for both: on the table their monsters are the same side. */
+function engrave(run: Run, card: string, engraving: string) {
+  const base = baseOf(card);
+  for (const who of run.crew) {
+    if (engraving === "polished") { who.polished = [...who.polished, base]; } else { who.marks = [...who.marks ?? [], `${base} ${engraving}`]; }
+    // the other one was still thinking about the same card
+    who.tasks = who.tasks.map((task) => (task.kind === "engrave" && baseOf(task.card) === base ? { kind: "deck", what: "polish" } : task));
+  }
+}
 
 /** Changes one card of the deck, by its place in it. */
-function changeDeck(who: Traveller, what: "remove" | "polish" | "copy", index: unknown): string | void {
+function changeDeck(who: Traveller, what: "remove" | "copy", index: unknown): string | void {
   const card = Number.isInteger(index) ? who.deck[index as number] : undefined;
   if (!card) { return "Pick a card"; }
   if (what === "remove") {
     if (who.deck.length <= LEAST_CARDS) { return `A deck keeps at least ${LEAST_CARDS} cards`; }
     who.deck.splice(index as number, 1);
     if (who.own?.card === card && !who.deck.includes(card)) { who.own = null; }
-  } else if (what === "copy") {
-    who.deck.push(card);
   } else {
-    if (!canPolish(who, card)) { return "It can't shine any more than that"; }
-    who.polished.push(baseOf(card));
+    who.deck.push(card);
   }
 }
-/** What one of them polishes shines for both: on the table their monsters are the same side. */
-function sharePolish(run: Run, who: Traveller) { for (const other of run.crew) { other.polished = [...who.polished]; } }
 
 /** What other cards or goods cost right now. */
 export const rerollPrice = ({ rolls = 0 }: Pick<Traveller, "rolls">) => REROLL.first + REROLL.more * rolls;
@@ -434,8 +454,7 @@ function reroll(run: Run, seat: number, task: Task): string | void {
   who.dust -= price;
   who.rolls = (who.rolls ?? 0) + 1;
   if (task.kind === "cards") {
-    const random = chance(run.seed, purpose);
-    task.cards = findCards(who.planets, task.cards.length, () => rollRarity(task.from, random), random, task.cards);
+    who.tasks[0] = rewardCards(run, who, task.from, task.cards.length, chance(run.seed, purpose), task.cards);
   } else if (task.kind === "trader") {
     const { cards, charms } = openTrader(run, who, purpose, task);
     Object.assign(task, { cards, charms });
@@ -475,16 +494,28 @@ export function decide(run: Run, seat: number, data: { pick?: unknown; what?: un
   }
   if (task.kind === "deck") {
     if (at === -1) { return done(); }
-    const reason = changeDeck(who, task.what, at);
-    if (reason) { return reason; }
-    sharePolish(run, who);
-    return done();
+    if (task.what === "polish") {
+      const card = who.deck[at];
+      if (!card) { return "Pick a card"; }
+      if (!canEngrave(who, card)) { return "There's something engraved on it already"; }
+      const options = engravings(run, card);
+      meet(run, "engraving", ...options);
+      who.tasks[0] = { kind: "engrave", card, options };
+      return;
+    }
+    return changeDeck(who, task.what, at) ?? done();
+  }
+  if (task.kind === "engrave") {
+    if (at === -1) { who.tasks[0] = { kind: "deck", what: "polish" }; return; }
+    if (!task.options[at]) { return "Pick an engraving"; }
+    done();
+    return engrave(run, task.card, task.options[at]);
   }
   if (task.kind === "campfire") {
     // two at the fire share its warmth
     if (at === 0) { heal(run, Math.ceil(campfireLight(run) / run.crew.length)); return done(); }
     if (at === 1) { who.tasks[0] = { kind: "deck", what: "polish" }; return; }
-    return "Rest, or polish a card";
+    return "Rest, or engrave a card";
   }
   if (task.kind === "encounter") {
     if (task.after !== undefined) { return done(); }
@@ -561,7 +592,7 @@ export function dealFight(run: Run, nextId = 1): Match {
   }
   theirs.pile = theirs.pile.slice(2 + run.stop + (run.level >= 7 ? 1 : 0) + (dare.energy ?? 0));
   for (let i = 0; i < (dare.cards ?? 0) && theirs.deck.length; i++) { theirs.hand.push({ id: match.nextId++, card: theirs.deck.pop(), look: "" }); }
-  Object.assign(mine, { goal: goalOf(run), charms: [...run.charms], polished: [...who.polished] });
+  Object.assign(mine, { goal: goalOf(run), charms: [...run.charms], polished: [...who.polished], marks: [...who.marks ?? []] });
   Object.assign(theirs, { goal: run.light, charms: [...rulesOf(run)] });
   match.dark = DARK - (run.level >= 9 ? 2 : 0) - (dare.dark ?? 0);
   return match;
@@ -603,7 +634,7 @@ export function endFight(run: Run, won: boolean, scored: number, rounds = 1): Wo
   const dust = DUST[kind] * (run.charms.includes("purse") ? 1.25 : 1);
   for (const who of run.crew) {
     who.dust += Math.round(dust + random() * 10 - 5) + (clean ? CLEAN.dust : 0) + (kept ? dare.reward.dust ?? 0 : 0);
-    who.tasks.push({ kind: "cards", from: kind, cards: findCards(who.planets, rewardSize(run), () => rollRarity(kind, random), random) });
+    who.tasks.push(rewardCards(run, who, kind, rewardSize(run), random));
   }
   if (kind === "elite") { decider(run).tasks.push({ kind: "charm", charms: findCharms(run, someCharm(random), 2, here(run)) }); }
   if (kept) {
@@ -698,8 +729,8 @@ export function isRun(data: unknown): data is Run {
   const run = data as Run;
   const fits = (dared: Dared) => dared.id in DARES && (!dared.rule || dared.rule in CHARMS);
   return run?.version === RUN_VERSION && (!run.foe || run.foe in FOES) && (!run.dare || fits(run.dare)) && run.charms.every((id) => id in CHARMS) && run.stops.every(({ boss }) => boss in FOES)
-    && run.crew.every((who) => who.deck.every(isCard) && who.tasks.every((task) => (task.kind !== "encounter" || task.id in ENCOUNTERS)
+    && run.crew.every((who) => who.deck.every(isCard) && (who.marks ?? []).every(isMark) && who.tasks.every((task) => (task.kind !== "encounter" || task.id in ENCOUNTERS)
       && (task.kind !== "dare" || (task.foe in FOES && task.dares.every(fits)))
-      && (task.kind !== "cards" || task.cards.every(isCard)) && (task.kind !== "charm" || task.charms.every((id) => id in CHARMS))
+      && (task.kind !== "cards" || (task.cards.every(isCard) && (!task.fits || task.fits in THEMES))) && (task.kind !== "engrave" || (isCard(task.card) && task.options.every((id) => id in ENGRAVINGS))) && (task.kind !== "charm" || task.charms.every((id) => id in CHARMS))
       && (task.kind !== "trader" || (task.cards.every(({ id }) => isCard(id)) && task.charms.every(({ id }) => id in CHARMS)))));
 }

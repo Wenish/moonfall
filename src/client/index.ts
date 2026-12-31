@@ -11,6 +11,7 @@ import {
   type Action, type GameEvent, type Gear, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
+import { ENGRAVINGS, MARK_LIGHT, markOf } from "../shared/engravings.js";
 import type { NightNews, NightOrder, NightReward, RunView } from "../shared/night.js";
 import { STAMPS, deckToPlay, isCard, playable as playableDecks, type BoosterKind, type OwnProfile, type Reward, type Step } from "../shared/collection.js";
 import { readLook, readWare } from "../shared/grading.js";
@@ -71,6 +72,7 @@ import { createCatalog } from "./store.js";
 import { createUnpacking } from "./unpacking.js";
 import { createShowdownPanel } from "./showdown.js";
 import { castOf, spellIn } from "./spellLooks.js";
+import { engravingMark, engravingWords, plainWords } from "./engravingSigns.js";
 import { ALARM_SECONDS, COLORS, frame, label, sideColor, explainGear, explainText, loadFont, termTags } from "./theme.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { createTrade, createTradeAsk } from "./trade.js";
@@ -125,13 +127,13 @@ function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: Ha
   return {
     round: state.round, turn: state.turn, first: state.first, sudden: state.sudden,
     winner: state.winner, winMoon: state.winMoon, cast: state.cast, dark: state.dark, nextId: 0, partner: null, lead: 0,
-    sides: [...state.sides].map((side, i) => (waits && i === seat ? { ...own(state.partner), fired: side.fired, score: side.score, goal: side.goal, lost: side.lost, charms: side.charms, polished: side.polished } : side)).map((side, i) => ({
+    sides: [...state.sides].map((side, i) => (waits && i === seat ? { ...own(state.partner), fired: side.fired, score: side.score, goal: side.goal, lost: side.lost, charms: side.charms, polished: side.polished, marks: side.marks } : side)).map((side, i) => ({
       planets: [...side.planets] as PlanetId[],
       deck: Array.from({ length: side.deck }, () => ""),
       hand: i === seat ? hand : [],
       looking: i === seat ? looking : [],
       energies: [...side.energies], pile: [...side.pile], energy: side.energy, score: side.score, lost: side.lost, spent: side.spent, tricks: side.tricks, brewed: side.brewed, echo: side.echo, looks: {},
-      goal: side.goal, charms: [...side.charms], polished: [...side.polished], fired: [...(side as SideState).fired ?? []],
+      goal: side.goal, charms: [...side.charms], polished: [...side.polished], marks: [...side.marks], fired: [...(side as SideState).fired ?? []],
     })),
     moons: [...state.moons].map(({ holder, heldAtStart, shadow }) => ({ holder, heldAtStart, shadow })),
     monsters: [...state.monsters.values()].map((m) => m.toJSON() as Monster),
@@ -154,7 +156,7 @@ function trueMatch(state: CafeState, seen: Match, seat: number, hand: HandCard[]
   return { ...seen, sides: first.sides, partner, lead: state.lead };
 }
 
-interface HandSprite { id: number; card: string; look?: string; sprite: CardView; x: number; y: number; scale: number; price: { key: string; node: Container } | null; }
+interface HandSprite { id: number; card: string; look?: string; sprite: CardView; x: number; y: number; scale: number; price: { key: string; node: Container } | null; /** What's engraved on it. */ mark: { id: string; node: Container } | null; }
 type PlayAction = Extract<Action, { type: "play" }>;
 /** `side` is how fast it flies sideways. Damage numbers do, and land with a pop. */
 interface Floater { text: Text; life: number; side: number; pop: number; }
@@ -2029,6 +2031,10 @@ async function main() {
     } else if (event.type === "charm") {
       hud.jolt(event.seat === seat, event.charm);
       if (event.monster !== undefined) { float(CHARMS[event.charm].name, scene.pieceOnScreen(event.monster, 1.6), sideColor(event.seat === seat), 22); }
+    } else if (event.type === "mark") {
+      if (event.monster !== undefined) { float(ENGRAVINGS[event.engraving].name, scene.pieceOnScreen(event.monster, 1.4), sideColor(event.seat === seat), 22); }
+      else { float(`${CARDS[event.card].name}: ${ENGRAVINGS[event.engraving].name}`, scene.moonOnScreen(match.showdown?.moon ?? 0), sideColor(event.seat === seat), 22); }
+      if (ENGRAVINGS[event.engraving].costly) { hud.say(`${ENGRAVINGS[event.engraving].name}: -${MARK_LIGHT} Light`, COLORS.danger); }
     } else if (event.type === "dark") {
       hud.say(`The dark takes ${event.amount} Light`, COLORS.danger);
     }
@@ -2089,10 +2095,17 @@ async function main() {
       const sprite = art.view(card, readLook(look));
       sprite.position.set(size.width + 120, size.height);
       handLayer.addChild(sprite);
-      handSprites.push({ id, card, look, sprite, x: 0, y: 0, scale: CARD_SCALE, price: null });
+      handSprites.push({ id, card, look, sprite, x: 0, y: 0, scale: CARD_SCALE, price: null, mark: null });
     }
     for (const h of handSprites) {
       h.sprite.tint = playable(h) ? 0xffffff : 0x8a8098;
+      const mark = markOf(match.sides[seat], h.card);
+      if ((h.mark?.id ?? "") !== mark) {
+        h.mark?.node.destroy({ children: true });
+        h.mark = mark ? { id: mark, node: engravingMark(mark, 1) } : null;
+        // on the left, where the next card doesn't cover it
+        if (h.mark) { h.mark.node.position.set(36 - CARD_WIDTH / 2, CARD_HEIGHT * -0.02); h.sprite.addChild(h.mark.node); }
+      }
       // a Trick that's cheaper right now shows that over its printed cost
       const card = CARDS[h.card], price: Cost = watching ? card : priceOf(match, seat, card), key = priceKey(card, price);
       if ((h.price?.key ?? "") === key) { continue; }
@@ -2267,7 +2280,8 @@ async function main() {
   }
 
   function describe(m: Monster): string {
-    const notes: string[] = m.owner === seat && stateNote(m.card) ? [stateNote(m.card)] : [];
+    const notes: string[] = m.owner === seat && stateNote(m.card) ? [stateNote(m.card)] : [], engraved = markOf(match.sides[m.owner], m.card);
+    if (engraved) { notes.push(plainWords(engraved, m.card)); }
     if (m.damage > 0) {
       const power = powerOf(match, m);
       notes.push(`Damaged: ${m.damage} of ${power}, heals at end of turn`);
@@ -2930,8 +2944,8 @@ async function main() {
 
   /** The same for a card in your hand, after why it can't be played. */
   function handNote(card: HandCard): string {
-    const problem = watching ? null : problemWith(card);
-    return [problem && `<no>${problem}</no>`, stateNote(card.card)].filter(Boolean).join("\n");
+    const problem = watching ? null : problemWith(card), engraved = markOf(match.sides[seat], card.card);
+    return [problem && `<no>${problem}</no>`, engraved && engravingWords(engraved, card.card), stateNote(card.card)].filter(Boolean).join("\n");
   }
 
   /** With the mouse, the card from a booster it's on. A tapped one stays, even once whoever pulled it is done, but not under other screens. */

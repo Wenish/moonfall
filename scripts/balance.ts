@@ -12,8 +12,10 @@ import { DECK_MAX, autoEnergy, buildDeck as randomDeck } from "../src/shared/col
 import { playTurn } from "../src/shared/bot.js";
 import { FOES } from "../src/shared/foes.js";
 import { DARES } from "../src/shared/dares.js";
-import { chance, shuffled, rerollPrice, canPolish, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
+import { chance, shuffled, rerollPrice, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
 import { ENCOUNTERS } from "../src/shared/encounters.js";
+import { ENGRAVINGS, canEngrave } from "../src/shared/engravings.js";
+import { leaning } from "../src/shared/themes.js";
 import { createMatch, startTurn, type Match } from "../src/shared/rules.js";
 
 const GAMES = Number(process.argv[2] ?? 20);
@@ -126,12 +128,13 @@ function liking(run: Run, id: string, { deck } = run.crew[0]): number {
   const card = CARDS[id], support = deck.filter((other) => CARDS[other].type !== "monster").length;
   return RARITY.indexOf(card.rarity) * 1.2 + (card.type === "monster" ? card.power * 0.35 : support * 4 > deck.length ? -3 : 0.5) - Math.max(0, totalCost(card) - 7) * 0.9;
 }
+const pickOne = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)];
 const bestOf = (ids: string[], value: (id: string) => number) => ids.reduce((best, id, i) => (value(id) > value(ids[best]) ? i : best), 0);
 /** Decides like someone who knows the game a little. */
 function decideWell(run: Run, seat = 0) {
   const who = run.crew[seat], [task] = who.tasks;
   const choose = (pick: number, what?: string) => { const reason = decide(run, seat, { pick, what }); if (reason) { throw new Error(`${task.kind}: ${reason}`); } };
-  const toPolish = () => bestOf(who.deck, (id) => (canPolish(who, id) ? who.deck.filter((other) => baseOf(other) === baseOf(id)).length * 2 + (CARDS[id].type === "monster" ? 1 : 0) - totalCost(CARDS[id]) * 0.1 : -99));
+  const toEngrave = () => bestOf(who.deck, (id) => (canEngrave(who, id) ? who.deck.filter((other) => baseOf(other) === baseOf(id)).length * 2 + (CARDS[id].type === "monster" ? 1 : Math.random() * 4) - totalCost(CARDS[id]) * 0.1 : -99));
   const toRemove = () => bestOf(who.deck, (id) => -liking(run, id, who));
   if (task.kind === "cards") {
     const pick = bestOf(task.cards, (id) => liking(run, id, who));
@@ -140,14 +143,20 @@ function decideWell(run: Run, seat = 0) {
   } else if (task.kind === "dare") {
     choose(process.env.NO_DARES || run.light < run.most * 0.5 ? -1 : Math.floor(Math.random() * task.dares.length));
   } else if (task.kind === "charm") {
-    choose(task.charms.length ? Math.floor(Math.random() * task.charms.length) : -1);
+    // one for a theme is only of use to who builds that
+    const theme = leaning(who.deck, run.charms), any = task.charms.map((_, i) => i), fine = any.filter((i) => { const { themes } = CHARMS[task.charms[i]]; return !themes || themes.includes(theme); });
+    choose(any.length ? pickOne(fine.length ? fine : any) : -1);
   } else if (task.kind === "planet") {
     choose(Math.floor(Math.random() * task.planets.length));
   } else if (task.kind === "campfire") {
-    choose(run.light < run.most * 0.7 || !who.deck.some((id) => canPolish(who, id)) ? 0 : 1);
+    choose(run.light < run.most * 0.7 || !who.deck.some((id) => canEngrave(who, id)) ? 0 : 1);
   } else if (task.kind === "deck") {
-    const pick = task.what === "polish" ? toPolish() : task.what === "remove" ? toRemove() : bestOf(who.deck, (id) => liking(run, id, who));
-    choose((task.what === "polish" && !canPolish(who, who.deck[pick])) || (task.what === "remove" && who.deck.length <= 10) ? -1 : pick);
+    const pick = task.what === "polish" ? toEngrave() : task.what === "remove" ? toRemove() : bestOf(who.deck, (id) => liking(run, id, who));
+    choose((task.what === "polish" && !canEngrave(who, who.deck[pick])) || (task.what === "remove" && who.deck.length <= 10) ? -1 : pick);
+  } else if (task.kind === "engrave") {
+    // what costs Light is for cards that aren't played all the time
+    const any = task.options.map((_, i) => i), often = who.deck.filter((id) => baseOf(id) === baseOf(task.card)).length > 1;
+    choose(pickOne(any.filter((i) => !often || !ENGRAVINGS[task.options[i]].costly)));
   } else if (task.kind === "encounter") {
     if (task.after !== undefined) { return choose(0); }
     const { choices } = ENCOUNTERS[task.id];
@@ -160,7 +169,7 @@ function decideWell(run: Run, seat = 0) {
     else if (!task.removed && who.dust >= task.remove && who.deck.length > 10) { choose(toRemove(), "remove"); } else { choose(-1); }
   }
 }
-interface Told { seed: number; planet: PlanetId; won: boolean; bosses: number; fights: number; rounds: number; coins: number; light: number; lostTo: string; lostAt: string; charms: string[]; hurt: [foe: string, points: number, stop: number][]; dared: [dare: string, kept: boolean, points: number][]; deck: number; }
+interface Told { seed: number; planet: PlanetId; won: boolean; bosses: number; fights: number; rounds: number; coins: number; light: number; lostTo: string; lostAt: string; charms: string[]; marks: string[]; hurt: [foe: string, points: number, stop: number][]; dared: [dare: string, kept: boolean, points: number][]; deck: number; }
 function playFight(match: Match): number {
   let turns = 0;
   while (match.winner === -1) { startTurn(match); if (match.winner === -1) { if (match.turn === 0) { turns++; } playTurn(match); } }
@@ -168,7 +177,7 @@ function playFight(match: Match): number {
 }
 function playNight(seed: number, level: number, two: boolean): Told {
   const planet = PLANET_IDS[seed % 4], run = createRun({ seed: Math.floor(Math.random() * 2 ** 31), level, crew: [planet, ...(two ? [PLANET_IDS[(seed >> 2) % 4]] : [])].map((planet) => ({ planet, own: { card: "cafe-m3", look: "" } })) });
-  const told: Told = { seed, planet, won: false, bosses: 0, fights: 0, rounds: 0, coins: 0, light: 0, lostTo: "", lostAt: "", charms: [], hurt: [], dared: [], deck: 0 };
+  const told: Told = { seed, planet, won: false, bosses: 0, fights: 0, rounds: 0, coins: 0, light: 0, lostTo: "", lostAt: "", charms: [], marks: [], hurt: [], dared: [], deck: 0 };
   while (!run.over) {
     const busy = run.crew.findIndex(({ tasks }) => tasks.length);
     if (busy !== -1) { decideWell(run, busy); continue; }
@@ -182,7 +191,7 @@ function playNight(seed: number, level: number, two: boolean): Told {
     told.dared.push([dared, run.last?.kept ?? false, match.sides[1].score]);
     if (run.over === "lost") { told.lostTo = foe; told.lostAt = `${stop + 1} ${kind}`; }
   }
-  return { ...told, won: run.over === "won", bosses: run.won.boss, coins: run.coins, light: run.light, charms: run.charms, deck: run.crew[0].deck.length };
+  return { ...told, won: run.over === "won", bosses: run.won.boss, coins: run.coins, light: run.light, charms: run.charms, marks: run.crew.flatMap(({ polished, marks = [] }) => [...polished.map(() => "polished"), ...marks.map((mark) => mark.split(" ")[1])]), deck: run.crew[0].deck.length };
 }
 async function rateNights(level: number, two: boolean) {
   const cores = Math.max(1, Math.min(12, availableParallelism() - 2)), told: Told[] = [];
@@ -206,6 +215,7 @@ async function rateNights(level: number, two: boolean) {
     console.log(`  ${kind.padEnd(5)} ${name.padEnd(26)} ${[0, 1, 2].map((stop) => { const of = fights.filter(([foe, , at]) => foe === id && at === stop); return of.length ? `${mean(of.map(([, points]) => points))} (${of.length})` : "-"; }).map((text) => text.padEnd(11)).join(" ")}`);
   }
   console.log(`Dares, how often they're kept and the Light their fights take: ${["none", ...Object.keys(DARES)].map((id) => { const of = told.flatMap(({ dared }) => dared.filter(([dare]) => dare === id)); return `${id} ${id === "none" ? "" : `${pct(of.filter(([, kept]) => kept).length, Math.max(1, of.length))} `}${mean(of.map(([, , points]) => points))} (${of.length})`; }).join(", ")}`);
+  console.log(`Engravings, by the bosses beaten by who had them: ${Object.keys(ENGRAVINGS).map((id) => { const of = told.filter(({ marks }) => marks.includes(id)); return `${id} ${mean(of.map(({ bosses }) => bosses))} (${of.length})`; }).join(", ")}`);
   console.log("Charms, by the bosses beaten by who had them:");
   console.log(Object.keys(CHARMS).filter((id) => told.some(({ charms }) => charms.includes(id))).map((id) => { const of = told.filter(({ charms }) => charms.includes(id)); return [Number(mean(of.map(({ bosses }) => bosses))), `${id} ${mean(of.map(({ bosses }) => bosses))} (${share(of, ({ won }) => won)} of ${of.length})`] as const; })
     .sort((a, b) => b[0] - a[0]).map(([, text]) => text).join(", "));

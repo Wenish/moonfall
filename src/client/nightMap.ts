@@ -14,7 +14,7 @@ export const PLACES: Record<PlaceKind, { name: string; text: string; color: numb
   elite: { name: "Strong enemy", text: "It has a rule of its own. Win for a charm, more stardust and more coins.", color: COLORS.pink },
   boss: { name: "Boss", text: "The end of this planet. Win for a strong charm.", color: COLORS.pink },
   trader: { name: "Trader", text: "Cards and charms for stardust. You can also have a card taken out of your deck.", color: COLORS.teal },
-  campfire: { name: "Campfire", text: "Rest for some Light, or polish a card for good.", color: COLORS.lamp },
+  campfire: { name: "Campfire", text: "Rest for some Light, or engrave a card for good.", color: COLORS.lamp },
   encounter: { name: "Encounter", text: "Something is there. You choose what to do.", color: COLORS.violet },
   treasure: { name: "Treasure", text: "A charm, just like that.", color: 0xffe2b0 },
 };

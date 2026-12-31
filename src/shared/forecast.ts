@@ -37,6 +37,7 @@ function copySide(side: Side, open: boolean): Side {
     pile: [...side.pile].sort((a, b) => a - b),
     charms: [...side.charms],
     polished: [...side.polished],
+    marks: [...side.marks],
     fired: [...side.fired],
   };
 }

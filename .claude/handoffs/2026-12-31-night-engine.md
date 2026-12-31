@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: WP-2, engravings first
+Next step: WP-3, lanterns: a charm rarity `lantern`, `src/shared/lanterns.ts`, then `profile.night.lanterns` and `.dawns`
 
 ## Goal
 
@@ -46,13 +46,15 @@ Result: 9 dares in `src/shared/dares.ts`, numbers of their own for two (`forTwo`
 `Task.cards.from` marks what can be rerolled, `Traveller.rolls` counts, `Run.last` tells the client about clean wins and dares, `Run.seen` fills for WP-5. Nine walks draw the map: one road on 5.9 of 18 steps.
 Bot: 24% alone, 41% for two (960 and 480 runs), 1% on level 10. All tests, smoke and the pictures in all three shapes are fine.
 
-### WP-2 Engravings and build-around charms [ ]
+### WP-2 Engravings and build-around charms [x]
 Agent: inline
 Do: polishing offers 1 of 3 engravings (`src/shared/engravings.ts`): Polished, Keen (On Attack: Surge 2), Sturdy (On Play: Armor 2), Loyal (first time destroyed in a fight: back to hand), Hungry (+3 Power,
 1 Light each time it's played), Bright (On Play: draw 1), Echoing (a Trick happens twice once a fight), Borrowed (Trick or Gear: 2 energy less, 1 Light each time). `marks` beside `polished` in run, `Side` and state.
 12 charms for themes (Gear, Weaken, falling, Tricks, growing, moving), `src/shared/themes.ts`, and 1 of 3 offered cards fits what the deck leans to.
 Check: `test/charms.test.ts` proves each one, gallery, balance
-Result:
+Result: `src/shared/engravings.ts`, `themes.ts`, `src/client/engravingSigns.ts`, `test/engravings.test.ts`. The deck task "polish" leads to a task `engrave` with 3 options, Polished always among them if it fits.
+Loyal and Echoing are used up by taking them out of `side.marks` (`useUp()`), the run keeps them. `Charm.nth` counts through repeated ids in `side.fired`, `Charm.themes` feeds `leaning()`. `Task.cards.fits` says what the first card was picked for.
+The balance bot takes theme charms only if they fit, and nothing that costs Light for cards it has twice. Bot: 24.7% alone (960 runs), 45.4% for two and 1.5% on level 10 (480 each). All tests, smoke, pictures in three shapes and of a real fight are fine.
 
 ### WP-3 Six lanterns [ ]
 Agent: inline

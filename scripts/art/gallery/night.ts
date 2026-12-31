@@ -5,12 +5,14 @@
 import { Container, Graphics } from "pixi.js";
 import { createCardArt } from "../../../src/client/cardArt.js";
 import { charmBadge } from "../../../src/client/charmIcons.js";
+import { engravingSign } from "../../../src/client/engravingSigns.js";
 import { createNight } from "../../../src/client/night.js";
 import { drawPlace } from "../../../src/client/nightMap.js";
 import { createScene } from "../../../src/client/scene.js";
 import { COLORS, label, loadFont } from "../../../src/client/theme.js";
 import { createTooltip } from "../../../src/client/widgets.js";
 import { CHARMS } from "../../../src/shared/charms.js";
+import { ENGRAVINGS, engravingsFor } from "../../../src/shared/engravings.js";
 import { ENCOUNTERS } from "../../../src/shared/encounters.js";
 import { createRun, decide, endFight, roads, travel, viewOf, type Run, type Task } from "../../../src/shared/night.js";
 
@@ -51,7 +53,10 @@ const SCENES: Record<string, () => Run | void> = {
   found: () => facing({ kind: "charm", charms: ["umbrella"] }),
   planet: () => facing({ kind: "planet", planets: ["cindra", "vitrix", "mosshara"] }),
   campfire: () => facing({ kind: "campfire" }),
-  polish: () => { const run = walk(start(), (run) => run.stop === 1 && run.way.length === 4 && free(run)); run.crew[0].polished = run.crew[0].deck.slice(3, 5); return facing({ kind: "deck", what: "polish" }, run); },
+  polish: () => { const run = walk(start(), (run) => run.stop === 1 && run.way.length === 4 && free(run)); const { crew: [who] } = run; who.polished = who.deck.slice(3, 4); who.marks = [...new Set(who.deck.slice(4))].flatMap((card, i) => { const id = Object.keys(ENGRAVINGS)[1 + (i % 7)]; return engravingsFor(card).includes(id) ? [`${card} ${id}`] : []; }); return facing({ kind: "deck", what: "polish" }, run); },
+  engrave: () => facing({ kind: "engrave", card: "nocthra-m2", options: ["polished", "loyal", "hungry"] }),
+  trick: () => facing({ kind: "engrave", card: "nocthra-roast", options: ["polished", "echoing", "borrowed"] }),
+  fits() { const run = walk(start(), (run) => run.way.length === 2 && !!run.foe); before = structuredClone(run); endFight(run, true, 2); Object.assign(run.crew[0].tasks[0], { fits: "fall" }); return run; },
   trader: () => { const run = walk(start(), (run) => run.crew[0].tasks[0]?.kind === "trader"); run.crew[0].dust = 120; return run; },
   encounter: () => facing({ kind: "encounter", id: "wreck" }),
   after: () => facing({ kind: "encounter", id: "fox", after: "“Good? Well. A night, anyway.”" }),
@@ -61,6 +66,10 @@ const SCENES: Record<string, () => Run | void> = {
   boss: () => { const run = walk(start(10), (run) => run.stop === 2 && run.way.length === 7 && !!run.foe); run.foe = "afterhours"; return run; },
   won: () => walk(start(), (run) => !!run.over),
   lost() { const run = walk(start(), (run) => run.won.fight >= 6 && !!run.foe); before = structuredClone(run); endFight(run, false, 30); return run; },
+  marks() {
+    sheet.addChild(new Graphics().rect(0, 0, size.width, size.height).fill(COLORS.panel));
+    Object.keys(ENGRAVINGS).forEach((id, i) => { const sign = engravingSign(id, 110), small = engravingSign(id, 26), x = 90 + (i % 4) * 150, y = 90 + Math.floor(i / 4) * 160; sign.position.set(x, y); small.position.set(x + 70, y + 40); sheet.addChild(sign, small); });
+  },
   signs() {
     const g = new Graphics().rect(0, 0, size.width, size.height).fill(COLORS.panel);
     sheet.addChild(g);

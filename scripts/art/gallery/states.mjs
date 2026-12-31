@@ -133,6 +133,7 @@ try {
   if (wants("night")) {
     // The Long Night: from the airlock into a fight, with someone who watches on a large screen and someone on a phone
     const { GATE } = await server.ssrLoadModule("/src/shared/lobby.ts"), { roads } = await server.ssrLoadModule("/src/shared/night.ts"), { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat } = await server.ssrLoadModule("/src/shared/rules.ts");
+    const { engravingsFor } = await server.ssrLoadModule("/src/shared/engravings.ts");
     const veteran = (profile) => { profile.night = { level: 4, beaten: [0, 1, 2], wins: 4, bonus: "" }; };
     const player = await open(13, ["cindra", "vitrix"], veteran), viewer = await open(14, ["vitrix", "nocthra"], veteran), phone = await open(15, ["mosshara", "cindra"], veteran, true);
     const all = async (name) => { await Promise.all([viewer, phone].map((page) => page.waitForTimeout(900))); await Promise.all([shot(player, `night-${name}`), shot(viewer, `night-${name}-watched`), shot(phone, `night-${name}-phone`)]); };
@@ -160,6 +161,9 @@ try {
     room.pace = 0.5;
     await all("charm");
     does("decide", { pick: 0 });
+    // something engraved on every card, to see it in the hand and on who's on the table
+    const [traveller] = room.run.crew;
+    traveller.marks = [...new Set(traveller.deck)].map((card, i) => `${card} ${["bright", ...engravingsFor(card).slice(1)][i % engravingsFor(card).length]}`);
     await all("map");
     does("travel", { lane: roads(room.run)[0] });
     await all("foe");
@@ -172,6 +176,10 @@ try {
     };
     await play(() => room.match.round > 2 && room.match.monsters.length > 2);
     await all("fight");
+    await player.mouse.move(640, 700);
+    await player.waitForTimeout(600);
+    await shot(player, "night-engraved");
+    await player.mouse.move(640, 200);
     room.match.sides[0].score = room.match.sides[0].goal - 1;
     await play(() => room.state.phase === "travelling");
     await all("reward");

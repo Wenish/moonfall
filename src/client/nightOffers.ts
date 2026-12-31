@@ -4,6 +4,7 @@ import { CHARMS } from "../shared/charms.js";
 import { readLook } from "../shared/grading.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
 import { charmBadge } from "./charmIcons.js";
+import { engravingMark, engravingWords } from "./engravingSigns.js";
 import { drawPlanet } from "./menu.js";
 import { audio } from "./sound.js";
 import { COLORS, explainText, frame, label, term, termTags } from "./theme.js";
@@ -22,7 +23,8 @@ export interface Item {
   text?: string;
   /** A price, or how many there are. */
   tag?: string;
-  polished?: boolean;
+  /** What's engraved on the card. */
+  mark?: string;
   /** Why it can't be had right now. */
   blocked?: string | null;
   /** What the button says once it's picked, and what that does. */
@@ -65,7 +67,7 @@ export function createNightOffers(art: CardArt) {
   const keyword = 0xd9b8ff;
   const wrapped = (text: string, size: number, width: number, options: object = {}) => label(text, size, { wordWrap: true, wordWrapWidth: width, lineHeight: size * 1.42, fontWeight: "600", tagStyles: termTags(keyword), ...options });
   const charmText = (id: string) => effectText(CHARMS[id].text, term);
-  const wordsOf = (item: Item) => item.card ? explainText(CARDS[item.card]) : item.charm ? charmText(item.charm) : item.text ?? "";
+  const wordsOf = (item: Item) => item.card ? [...(item.mark ? [engravingWords(item.mark, item.card)] : []), explainText(CARDS[item.card])].join("\n") : item.charm ? charmText(item.charm) : item.text ?? "";
   const titleOf = (item: Item) => item.title ?? (item.card ? CARDS[item.card].name : item.charm ? CHARMS[item.charm].name : item.planet ? PLANETS[item.planet].name : "");
   /** Its picture, around its middle, at most this large. */
   function pictureOf(item: Item, width: number, height: number): Container {
@@ -73,7 +75,7 @@ export function createNightOffers(art: CardArt) {
       const view = art.view(item.card, readLook(item.look)), node = new Container();
       view.scale.set(Math.min(width / CARD_WIDTH, height / CARD_HEIGHT) * (readLook(item.look)?.graded ? 0.86 : 1));
       node.addChild(view);
-      if (item.polished) { node.addChild(shine(CARD_WIDTH * view.scale.x, CARD_HEIGHT * view.scale.x)); }
+      if (item.mark) { node.addChild(engravingMark(item.mark, view.scale.x)); }
       return node;
     }
     if (item.charm) { return charmBadge(item.charm, Math.min(width, height)); }
@@ -81,11 +83,6 @@ export function createNightOffers(art: CardArt) {
     const node = item.sign?.() ?? new Container();
     node.scale.set(Math.min(width, height) / 90);
     return node;
-  }
-  /** Marks a polished card: a bright corner. */
-  function shine(width: number, height: number) {
-    const g = new Graphics(), x = width / 2 - width * 0.13, y = height / 2 - width * 0.13, r = width * 0.1;
-    return g.circle(x, y, r * 1.5).fill({ color: COLORS.panel, alpha: 0.9 }).star(x, y, 4, r * 1.2, r * 0.42).fill(COLORS.lampLight);
   }
   /** Picks something. A second press on the same thing takes it. */
   function choose(item: Item) {
