@@ -702,6 +702,93 @@ export const SCENE: Record<SceneId, Scene> = {
     ids.slice(0, 4).forEach((at, i) => { column(s, GREEN.light, 0.24, 0.85, 0.45 + i * 0.07, 1.15 + i * 0.03, at, 0.7); ring(s, GREEN.pale, 0.9, 0.45 + i * 0.07, 1.1 + i * 0.03, ground(at)); });
   },
 
+  // two suns go black over it, its banners come from both sides and bow, and the crown comes down as the light returns
+  "cindra-coronation"(s, { tall, quake }) {
+    const strike = 0.86, sky: Point = [0, tall + 0.5, -0.4];
+    s.dusk(0.95, 0, 1.95);
+    s.lamp(GOLD, 12, 0.08, 1.9, [0, 1.3, 0.3]);
+    seal(s, "seal-cindra", 0xffa02c, 0.8, 0, 1.9, undefined, 0.5);
+    for (const side of [-1, 1]) {
+      s.plate("eclipse", GOLD, 0xc83c24, 0, 1.6, ({ node, material }, k, t) => { const meet = 1 - smooth(t / strike); node.position.set(...facing(sky, side * (0.24 + 0.62 * meet), 0.12 - 0.2 * meet)); node.rotation.set(LEAN, 0, 0); node.scale = 0.92; material.data.plate = [(material.data.plate as number[])[0], swell(k, 0.25, 0.8), t, side > 0 ? 0.3 : 0.7]; material.alpha = swell(k, 0.18, 0.78); });
+      s.many("standard", 0xffffff, 3, 0.1, 1.85, (node, i, k, t) => { const up = spring((t - 0.1 - i * 0.1) / 0.3) * (1 - smooth((k - 0.84) / 0.16)), bows = smooth((t - strike) / 0.2) * 0.3; node.position.set(side * (0.5 + i * 0.22), 0.1 + (0.42 - i * 0.05) * up, -0.12 + i * 0.13); node.rotation.set(LEAN * 0.5, 0, side * bows); node.scale = Math.max(0.001, 0.52 * up); });
+      s.many("bar", GOLD, 3, 0.1, 1.85, (node, i, k, t) => { const up = spring((t - 0.1 - i * 0.1) / 0.3) * (1 - smooth((k - 0.84) / 0.16)); node.position.set(side * (0.5 + i * 0.22), 0.36 * up, -0.17 + i * 0.13); node.scale.set(0.12, Math.max(0.001, 0.76 * up), 0.12); }, 0.3);
+    }
+    s.put("crowngold", 0xffffff, 0.3, 1.9, ({ node, material }, k, t) => { const fall = smooth((t - 0.5) / (strike - 0.5)); node.position.set(0, tall + 0.72 - 0.52 * fall, 0.02); node.rotation.set(LEAN * 0.35, (1 - fall) * 2.4, 0); node.scale = 0.44 * spring(k / 0.2); material.data.reveal = [k > 0.82 ? smooth((k - 0.82) / 0.18) * 1.1 - 0.05 : -1, 2, 0.45 * swell(t, strike, 1.2), 0]; });
+    s.cue(strike, () => { quake(0.6); });
+    column(s, 0xffd070, 0.45, 1.7, strike, 1.75, undefined, 0.9);
+    rays(s, 0xfff0c0, 18, 1.2, strike, strike + 0.55, [0, tall + 0.2, 0.05], 3);
+    ring(s, GOLD, 2.4, strike, strike + 0.75);
+    shock(s, FIRE.light, 1.1, strike, strike + 0.6);
+    arrows(s, GOLD, 4, strike, 1.8, false, 0.38, tall + 0.4);
+    rain(s, "petal", 0xff5a5c, 14, 0.9, 1.9, { radius: 0.7, high: 1.2, sway: 0.12, glow: 0.2 });
+  },
+
+  // seven who wore it before step out of the dark, become the crystals on its rings, and it settles on the next one
+  "vitrix-ancestral"(s, { tall, quake }) {
+    const strike = 0.9, head = tall + 0.16;
+    s.dusk(0.9, 0, 1.9);
+    s.lamp(0xb0a0ff, 11, 0.05, 1.85, [0, 1.1, 0.4]);
+    seal(s, "mandala", 0x7de8ff, 0.8, 0, 1.85, undefined, 0.8);
+    s.many("votary", 0xa890ff, 7, 0, 1.0, (node, i, k, t) => { const a = (i / 7) * TAU + t * 0.8, drawn = smooth((t - 0.45) / 0.45), r = 0.86 * (1 - drawn) + 0.2 * drawn; node.position.set(Math.sin(a) * r, 0.24 + (head - 0.24) * drawn, Math.cos(a) * r); node.rotation.set(0, a + Math.PI, 0); node.scale = Math.max(0.001, 0.46 * swell(k, 0.25, 0.75) * (1 - 0.6 * drawn)); }, 0.7);
+    for (const i of [0, 1, 2]) {
+      s.put("hoop", i % 2 ? 0x7dfff0 : 0xdce6ff, 0.1 + i * 0.07, 1.25, ({ node }, k, t) => { const close = smooth((t - 0.2) / 0.7), size = 1.5 - (0.78 - i * 0.06) * close; node.position.set(0, head + (0.5 - i * 0.22) * (1 - close), 0); node.rotation.set((1 - close) * (1.1 - i * 0.7) + 0.1, t * (i % 2 ? -5 : 4), (1 - close) * (0.5 - i * 0.5)); node.scale = Math.max(0.001, size * 0.72 * swell(k, 0.2, 0.75)); }, 0.7);
+    }
+    s.put("echocrown", 0xffffff, strike - 0.12, 1.9, ({ node, material }, k, t) => { const land = spring((t - strike + 0.12) / 0.3); node.position.set(0, head + 0.3 * (1 - land), 0); node.rotation.set(-0.3, t * 1.1, 0); node.scale = 0.5 * (0.7 + 0.3 * land); material.data.reveal = [k > 0.75 ? smooth((k - 0.75) / 0.25) * 1.1 - 0.05 : -1, 2, 0.6 * Math.exp(-(t - strike + 0.12) * 3), 0]; });
+    s.cue(strike, () => { quake(0.35); });
+    column(s, 0xb0c8ff, 0.4, 1.4, strike, 1.7, undefined, 0.75);
+    rays(s, ICE.pale, 14, 0.9, strike, strike + 0.5, [0, head, 0.1], 5);
+    ring(s, 0xc0a0ff, 2, strike, strike + 0.7);
+    scatter(s, "shard", 0xc896ff, 12, strike, 1.8, [0, head, 0], { size: 0.12, speed: 1.3, up: 1, glow: 0.7 });
+    arrows(s, ICE.light, 3, strike + 0.05, 1.75, false, 0.32, tall + 0.3);
+  },
+
+  // the heart comes up through the ground of the dock and beats three times, and each beat runs through the rock to both moons
+  "mosshara-mountain"(s, { moons, near, quake }) {
+    const beats = [0.5, 0.86, 1.22], at: Point = [0, 0.5, 0];
+    const pulse = (t: number) => Math.max(...beats.map((b) => (t < b ? 0 : Math.exp(-(t - b) * 9))));
+    s.dusk(0.85, 0, 2);
+    s.lamp(0x6affb0, 12, 0.1, 1.95, [0, 1, near * 0.3]);
+    pool(s, 0x3adf90, 1.1, 0.1, 1.95);
+    s.many("boulder", 0x6a7a78, 9, 0, 1.9, (node, i, k, t) => { const a = (i / 9) * TAU, up = smooth((t - 0.05 - chance(i) * 0.12) / 0.25), out = 0.3 + 0.16 * chance(i, 2); node.position.set(Math.sin(a) * out, 0.1 * up - 0.12 * smooth((k - 0.8) / 0.2), Math.cos(a) * out); node.rotation.set(i, a, 0.3 * up); node.scale = Math.max(0.001, (0.2 + 0.13 * chance(i, 5)) * up * (1 - smooth((k - 0.85) / 0.15))); });
+    s.put("mountainheart", 0xffffff, 0.08, 2, ({ node, material }, k, t) => { const up = spring((t - 0.08) / 0.4), gone = smooth((k - 0.86) / 0.14), beat = pulse(t); node.position.set(0, at[1] * up - 0.45 * gone, 0); node.rotation.set(LEAN * 0.55, Math.sin(t * 2) * 0.16, 0); node.scale = Math.max(0.001, 0.66 * up * (1 + beat * 0.2) * (1 - gone)); material.data.reveal = [-1, 2, beat * 0.8, 0]; });
+    grow(s, "shard", 0x7dffb8, 11, 0.3, 1.95, { radius: 0.4, size: 0.42, lean: 0.55, glow: 0.4 });
+    beats.forEach((beat, n) => {
+      s.cue(beat, () => { quake(0.2 + n * 0.14); });
+      ring(s, n % 2 ? GOLD : 0x7dffb8, 1.3 + n * 0.35, beat, beat + 0.55);
+      if (n) {
+        moons.forEach((moon, i) => {
+          s.many("shard", 0x7dffb8, 7, beat - 0.3, beat + 0.42, (node, j, k) => { const way = (j + 1) / 7, x = moon[0] * way, z = moon[2] * way, up = swell(clamp(k * 1.9 - way * 0.9), 0.35, 0.5); node.position.set(x + (chance(j, i) - 0.5) * 0.14, 0.12 * up, z + (chance(j, i + 3) - 0.5) * 0.14); node.rotation.set(0.3 * (chance(j, 6) - 0.5), j, 0.6 * (chance(j, 7) - 0.5)); node.scale = Math.max(0.001, 0.26 * up); }, 0.6);
+          column(s, GREEN.light, 0.4, 0.6 + n * 0.35, beat + 0.18, beat + 0.7, ground(moon), 0.6);
+          ring(s, GREEN.pale, 1.5, beat + 0.18, beat + 0.7, ground(moon));
+        });
+      }
+    });
+    scatter(s, "shard", GOLD, 10, beats[0], 1.4, at, { size: 0.1, speed: 1.3, up: 1.3, glow: 0.7 });
+  },
+
+  // a seal of the Architects turns ring by ring until it's open, blocks of a city lift out of the table, and the weight of ages presses down
+  "nocthra-awakening"(s, { near, ids, quake }) {
+    const strike = 1.0, at: Point = [0, 0.06, near * 0.06];
+    s.dusk(0.98, 0, 2.3);
+    s.lamp(0xffd070, 11, 0.1, 2.25, [0, 1.2, at[2] + 0.3]);
+    seal(s, "mandala", 0xa070ff, 1.5, 0, 2.25, [0, 0.036, at[2]], 0.9);
+    [1, 0.72, 0.46].forEach((size, i) => {
+      s.put("hoop", i % 2 ? 0xe8dcff : GOLD, 0.05 + i * 0.12, 2.2, ({ node }, k, t) => { const step = Math.floor(clamp((t - 0.15) / 0.8) * 4) + smooth((clamp((t - 0.15) / 0.8) * 4) % 1 / 0.4), open = smooth((t - strike) / 0.35); node.position.set(0, at[1] + 0.05 + i * 0.1 + open * (0.16 + i * 0.2), at[2]); node.rotation.set(0, (i % 2 ? -1 : 1) * step * 0.52, 0); node.scale.set(1.15 * size * swell(k, 0.1, 0.85) + 0.001, 1.6, 1.15 * size * swell(k, 0.1, 0.85) + 0.001); }, 0.55);
+    });
+    s.put("vaultseal", 0xffffff, 0.02, 2.2, ({ node, material }, k, t) => { const open = smooth((t - strike) / 0.35); node.position.set(0, at[1] + 0.12 + open * 0.1, at[2]); node.rotation.set(0, Math.floor(clamp((t - 0.15) / 0.8) * 4) * 0.52 + open * 1.2, 0); node.scale = Math.max(0.001, 0.72 * swell(k, 0.1, 0.86)); material.data.reveal = [-1, 2, 0.5 * open * (1 - smooth((k - 0.7) / 0.3)), 0]; });
+    // city blocks around it: they rise with the seal, stand crooked in the air and sink again
+    s.many("block", 0x8a78c8, 14, 0.35, 2.25, (node, i, k, t) => { const a = (i / 14) * TAU + 0.2, r = 0.78 + 0.3 * chance(i, 2), up = smooth((t - 0.4 - chance(i) * 0.4) / 0.6) * (1 - smooth((k - 0.8) / 0.2)), high = 0.3 + 0.55 * chance(i, 4); node.position.set(Math.sin(a) * r * 1.25, -0.2 + up * (0.28 + high * 0.45 + 0.03 * Math.sin(t * 5 + i)), at[2] + Math.cos(a) * r * 0.8); node.rotation.set(0.16 * (chance(i, 6) - 0.5) * up, a, 0.24 * (chance(i, 7) - 0.5) * up); node.scale.set(0.18, Math.max(0.001, high * up), 0.18); }, 0.14);
+    s.many("bar", 0xffd88a, 14, 0.35, 2.25, (node, i, k, t) => { const a = (i / 14) * TAU + 0.2, r = 0.78 + 0.3 * chance(i, 2), up = smooth((t - 0.4 - chance(i) * 0.4) / 0.6) * (1 - smooth((k - 0.8) / 0.2)), high = 0.3 + 0.55 * chance(i, 4); node.position.set(Math.sin(a) * r * 1.25, -0.2 + up * (0.28 + high * 0.45 + 0.03 * Math.sin(t * 5 + i)) + 0.02, at[2] + Math.cos(a) * r * 0.8 + 0.085); node.scale.set(0.16, Math.max(0.001, high * up * 0.6), 0.12); }, 1);
+    s.cue(strike, () => { quake(0.85); });
+    column(s, GOLD, 0.3, 2.3, strike - 0.05, 2.15, at, 1);
+    column(s, 0xb080ff, 0.62, 1.2, strike, 1.95, at, 0.5);
+    rays(s, 0xffe8b0, 18, 1.5, strike, strike + 0.6, up(at, 0.35), 2);
+    shock(s, 0xc090ff, 2, strike, strike + 0.75, at, 0.34);
+    ring(s, GOLD, 3, strike, strike + 0.85, ground(at));
+    // what they did comes back to them
+    strikes(s, ids, strike + 0.12, 0.07, (foe, when) => { s.many("chevron", 0xb890ff, 2, when, when + 0.65, (node, i, k) => { node.position.set(foe[0], 1.15 - 0.8 * smooth(k * 1.3 - i * 0.18), foe[2] - 0.05); node.rotation.set(LEAN * 0.8, 0, Math.PI); node.scale = Math.max(0.001, 0.4 * swell(k, 0.25, 0.6)); }, 0.7); ring(s, 0xb890ff, 1, when + 0.2, when + 0.7, ground(foe)); column(s, NIGHT.light, 0.28, 0.8, when, when + 0.65, foe, 0.5); });
+  },
+
   // five cards are dealt in the air: aces and eights, and one with a skull. The last is turned, and violet fire takes the chips
   "nocthra-deadman"(s, { near, quake, hits }) {
     const at: Point = [0, 0.62, near * 0.1], faces: ShapeId[] = ["acespades", "acediamonds", "aceskull", "acediamonds", "acespades"], order = [0, 4, 1, 3, 2];

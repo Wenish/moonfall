@@ -77,6 +77,8 @@ About 800 triangles for the head, 500 to 900 hair, 1,500 clothes, 300 a pair of 
 
 ## Traps
 
+- **No neck.** Clothes from `people/dynasties.py` cover the trunk only. `tunic()` puts a neck in the color of the skin under the head by itself: `throat=COAL` gives it another color, under a helmet for example, and `throat=False` leaves it out if `bare()` made one. Look at every new person up close from the front and the side.
+- **`rod` has round ends** as thick as itself, so a short thick one is a ball. For a disc use `turned`.
 - **Thin cloth tears.** `sheet` and `jacket` set `thin` themselves. For your own thin shapes give `Part(..., thin=thickness * 0.68)`.
 - **Things float or sink in:** gear on the back needs z below -0.10 at the chest, on a coat even less. Look at the side view.
 - **A gun points the wrong way:** `floating(at, up, out)` with `out` as the way the barrel goes is easier than turning the hand.

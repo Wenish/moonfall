@@ -34,7 +34,7 @@ export function createEntrances(open: Open, quake: (force: number) => void, hear
         heard(calm ? "creatureSpawn" : entrance.sound);
         show.end = open(at, (s) => { if (calm) { pool(s, color, 1.2, 0, QUIET); ring(s, color, 1.1, 0, QUIET); } else { entrance.stage(s, show.place); } }, foot).end;
       } };
-      actor.hurry = () => { if (playing.delete(show)) { actor.stance = null; } };
+      actor.hurry = () => { if (playing.delete(show)) { show.end(); actor.stance = null; } };
       playing.add(show);
       return actor;
     },

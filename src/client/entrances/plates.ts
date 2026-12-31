@@ -5,7 +5,7 @@ import type { ShaderBit } from "@pixi/3d";
  * time and `plate.w` its seed or how hot it is. One material for all of them, so a new one costs no new program. Colors are mixed as picked
  * and only then decoded, like in `spellStage.ts`.
  */
-export const PLATES = ["sun", "eclipse", "rift", "wheel", "star", "vortex", "shatter", "galaxy", "beam", "sight", "horizon"] as const;
+export const PLATES = ["sun", "eclipse", "rift", "wheel", "star", "vortex", "shatter", "galaxy", "beam", "sight", "horizon", "world", "tide", "iris"] as const;
 export type PlateId = (typeof PLATES)[number];
 
 export const plateBit: ShaderBit = {
@@ -71,6 +71,38 @@ float eStar(vec2 p, float r) { float a = atan(p.x, p.y), n = 6.2831853 / 5.0; a 
       } else if (kind == 9) { // a sight: it closes on someone
         float R = 0.55 + 0.4 * (1.0 - o), w = a + t * 1.6, ring = eLine(r - R, 0.02) * step(0.22, abs(fract(w / 1.5707963) - 0.5) + 0.02 + 0.24 * (1.0 - o)), inner = eLine(r - R * 0.55, 0.014), cross = max(eLine(p.x, 0.014) * step(R * 0.75, abs(p.y)) * step(abs(p.y), R * 1.25), eLine(p.y, 0.014) * step(R * 0.75, abs(p.x)) * step(abs(p.x), R * 1.25)), dotted = smoothstep(0.07, 0.05, r);
         c = mix(tone, vec3(1.0), 0.35 + 0.5 * dotted); m = clamp(ring + inner * 0.8 + cross + dotted, 0.0, 1.0) * smoothstep(0.0, 0.3, o);
+      } else if (kind == 11) {
+        // A far shore arriving from below. Refraction pulls the star field in before the core opens.
+        vec2 q = p - vec2(0.0, -1.33 + 1.2 * o);
+        float d = length(q), R = mix(0.96, 0.49, hot), h = d - R;
+        vec2 sky = p + q * (0.32 * hot / (0.08 + d*d));
+        float stars = eStars(sky * 1.9), halo = exp(-abs(h)*18.0);
+        vec3 dark = vec3(0.018,0.012,0.07);
+        c = dark + deep * eCloud(sky * 3.0 + t * 0.08) * 0.55 + vec3(stars) + tone * halo;
+        vec2 globe = q / R;
+        float z = sqrt(max(0.0, 1.0-dot(globe,globe)));
+        float land = eCloud(globe * 3.3 + vec2(0.15*t,z));
+        float night = smoothstep(-0.55,0.94,globe.y - 0.32*globe.x);
+        vec3 crust = mix(deep*0.22,tone*0.58,smoothstep(0.41,0.53,land))*night;
+        crust += vec3(1.0,0.72,0.23)*eStars(globe*3.0)*step(0.49,land);
+        float fault = abs(land-0.48);
+        crust += tone * eLine(fault,0.012)*(hot+0.12) + tone*halo;
+        c = mix(c, crust, 1.0-smoothstep(-0.005,0.0,h)) + vec3(0.85,0.96,1.0)*eLine(h,0.005);
+        m = (1.0-smoothstep(0.68,1.0,r)) * min(1.0,0.72+stars+halo+step(h,0.0));
+      } else if (kind == 12) {
+        // A ball of seawater. Ripples travel away from the pole, catching light at the rim.
+        float d = r / max(0.01, o);
+        float z = sqrt(max(0.0,1.0-d*d));
+        float v = eCloud(p*4.0 + vec2(z+t*0.4,1.5*z-t));
+        float lace = eLine(v-0.5,0.026);
+        c = mix(deep,tone,0.25+0.7*v) + vec3(0.45,0.9,1.0) * (0.62*lace+eLine(d-0.94,0.035));
+        m = (1.0-smoothstep(0.93,0.99,d))*(0.53+0.35*d+0.15*lace);
+      } else if (kind == 13) {
+        float d = length(p * vec2(1.0,1.0/max(0.006,o))), pupil = length(p*vec2(4.2,1.6));
+        c = mix(deep,tone,0.42+0.28*cos(a*37.0+2.1*r)+0.22*sin(a*21.0-r));
+        c = mix(vec3(0.02,0.01,0.08),c,smoothstep(0.45,0.52,pupil));
+        c += vec3(0.95,1.0,0.81)*(eLine(d-0.84,0.045)+eLine(pupil-0.51,0.085)+eLine(length(p-vec2(-0.13,0.13)),0.08));
+        m = 1.0-smoothstep(0.84,0.97,d);
       } else { // the sun of an old game: stripes cut its lower half
         float R = 0.78 * o, disc = smoothstep(R, R - 0.012, r), low = clamp(-p.y / max(R, 0.01), 0.0, 1.0), bars = step(low * 0.62, fract(p.y * 7.0 / max(o, 0.05) - t * 0.35) + step(0.0, p.y)), rim = exp(-max(r - R, 0.0) * 9.0) * 0.55;
         c = mix(deep, tone, smoothstep(-0.8, 0.7, p.y / max(o, 0.05))); c = mix(c, vec3(1.0, 0.92, 0.7), smoothstep(0.35, 0.8, p.y / max(o, 0.05)) * 0.7); m = max(disc * bars * 0.95, rim * (1.0 - disc)) * smoothstep(1.0, 0.9, r);

@@ -144,6 +144,16 @@ export const SOUNDS = {
   thunder: { files: ["thunder"], channel: "sfx", volume: 0.65, duck: { to: 0.35, seconds: 2.4 } },
   /** Horizon's Edge strikes: a black hole opens, the cut goes through after 0.4 seconds and the hole falls in after 0.9. */
   sever: { files: ["sever"], channel: "sfx", volume: 0.65, duck: { to: 0.4, seconds: 1.7 } },
+  // Echoes of Eternity
+  enterAurelia: { files: ["enter-aurelia"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 2.8 } },
+  enterRhakar: { files: ["enter-rhakar"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 2.6 } },
+  enterVeyra: { files: ["enter-veyra"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 2.7 } },
+  enterCaelion: { files: ["enter-caelion"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 2.7 } },
+  enterNymara: { files: ["enter-nymara"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 2.8 } },
+  enterCathedral: { files: ["enter-cathedral"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 3 } },
+  enterHorizon: { files: ["enter-horizon"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 3 } },
+  enterArchitect: { files: ["enter-architect"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 2.8 } },
+  enterAeternum: { files: ["enter-aeternum"], channel: "sfx", volume: 0.5, gap: 0.55, duck: { to: 0.38, seconds: 3.3 } },
   /** The entrances of the super rares of Neon Outlaws: each starts with its scene in `entrances/scenes.ts`, and its beats are at the same seconds. */
   enterScarlett: { files: ["enter-scarlett"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.5 } },
   enterJax: { files: ["enter-jax"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.35, seconds: 2.5 } },
@@ -172,6 +182,7 @@ export const SOUNDS = {
   enterChronarch: { files: ["enter-chronarch"], channel: "sfx", volume: 0.5, gap: 0.5, duck: { to: 0.35, seconds: 2.1 } },
   enterTsurumi: { files: ["enter-tsurumi"], channel: "sfx", volume: 0.5, gap: 0.5, duck: { to: 0.35, seconds: 2.4 } },
   enterKoyuki: { files: ["enter-koyuki"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.3 } },
+  enterMoonworm: { files: ["enter-moonworm"], channel: "sfx", volume: 0.55, gap: 0.5, duck: { to: 0.35, seconds: 2.7 } },
   // Mosshara
   enterTitan: { files: ["enter-titan"], channel: "sfx", volume: 0.5, gap: 0.5, duck: { to: 0.35, seconds: 2 } },
   enterBear: { files: ["enter-bear"], channel: "sfx", volume: 0.5, gap: 0.5, duck: { to: 0.35, seconds: 1.9 } },

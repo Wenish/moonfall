@@ -37,7 +37,7 @@ mkdirSync(OUT, { recursive: true });
 const sculpted = (id) => existsSync(`scripts/creatures/roster/${id}.py`) || existsSync(`scripts/creatures/objects/${id}.py`);
 const missing = staged.filter((id) => !sculpted(id));
 if (missing.length) { console.error(`Nothing to paint for ${missing.join(", ")}: write scripts/creatures/roster/<id>.py for a monster, or objects/<id>.py for anything else.`); process.exit(1); }
-writeFileSync(`${WORK}/cards.txt`, Object.values(CARDS).map(({ id, rarity }) => `${id} ${rarity === "rare" || rarity === "super" ? "layers" : "framed"} ${STEPS[rarity] ?? 1}\n`).join(""));
+writeFileSync(`${WORK}/cards.txt`, Object.values(CARDS).map(({ id, rarity, century }) => `${id} ${rarity === "rare" || rarity === "super" ? "layers" : "framed"} ${STEPS[rarity] ?? 1} ${century}\n`).join(""));
 if (staged.length) {
   await run("node", ["scripts/creatures/make.mjs", "--only", "card", ...staged]);
   const sets = [...new Set(staged.map((id) => `set-${id.split("-")[0]}-${STEPS[CARDS[id].rarity] ?? 1}`))], stale = sets.filter((id) => !existsSync(`${CREATURES}/ply/${id}.ply`) || statSync(`${CREATURES}/ply/${id}.ply`).mtime < statSync("scripts/creatures/sets.py").mtime);

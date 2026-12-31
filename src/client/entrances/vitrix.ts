@@ -3,7 +3,7 @@ import type { FlatMaterial } from "@pixi/3d";
 import { chance, column, facing, grow, pool, rain, rays, ring, scatter, seal, shock, swirl, wind } from "../spellBlocks.js";
 import type { Point } from "../spellShapes.js";
 import { LEAN, fast, smooth, spring, swell, type Show } from "../spellStage.js";
-import { GOLD, TAU, between, leave, mix, part, plate, range, type Entrance } from "./craft.js";
+import { GOLD, TAU, between, leave, mix, part, plate, range, tracer, type Entrance } from "./craft.js";
 
 const ICE = 0x8fe0ff, SNOW = 0xf0faff, BLUE = 0x4da3ff;
 /** The turn from lying flat to looking along `n`, for hoops. */
@@ -243,6 +243,51 @@ export const VITRIX = {
       s.many("crane", 0xffffff, 4, open + 0.02, 2.38, (node, i, k, t) => { const side = i % 2 ? 1 : -1, beat = Math.sin(t * 22 + i); node.position.set(side * (0.2 + (1.2 + 0.35 * i) * k), tall * 0.8 + (1.0 + 0.25 * i) * k, -0.1 - 0.7 * k); node.rotation.set(-0.2, side * 2.2, 0); const size = 0.42 * smooth(k / 0.1) * (1 - smooth((k - 0.7) / 0.3)); node.scale.set(size + 0.001, size * (0.5 + 0.9 * beat), size + 0.001); }, 0.45);
       // and feathers come down around her, from as high as she is
       s.many("leaf", 0xe6f4ff, 20, open, 2.4, (node, i, k, t) => { const a = i * 2.4, r = 0.28 + 0.75 * Math.sqrt(chance(i, 1)), fall = (t - open) * (0.55 + 0.3 * chance(i, 3)), y = 0.05 + (0.25 + tall * 1.35 * chance(i, 2)) * low(near, 0.8) + 0.18 * fast(k * 3) - fall, sway = Math.sin(t * 4.5 + i * 2), down = y < 0.05; node.position.set(Math.cos(a) * r + (down ? 0 : 0.06 * sway), Math.max(0.05, y), Math.sin(a) * r * 0.7); node.rotation.set(down ? -1.5 : LEAN, down ? 0 : 0.5 * sway, i + 0.5 * sway); const size = (0.20 + 0.10 * chance(i, 5)) * spring(k / 0.12) * (1 - smooth((k - 0.82) / 0.18)) + 0.001; node.scale.set(size * 0.55, size, size * 0.6); }, 0.6);
+    },
+  },
+
+  // something digs its way here under the table. A moon rises out of the ground, shakes, cracks, and it wasn't empty
+  "vitrix-moonworm": {
+    seconds: 3, sound: "enterMoonworm",
+    stance(t, s, { near, tall }) {
+      const burst = 1.72, up = part(t, burst, 2.32), roar = swell(part(t, 2.2, 2.9), 0.3, 0.55);
+      s.seen = t > burst; s.y = -(tall * 0.55) * (1 - spring(up)) + 0.16 * low(near, 0.3) * Math.sin(Math.PI * part(t, burst + 0.1, 2.3)); s.turn = -TAU * (1 - fast(up)); s.size = 0.55 + 0.45 * spring(up);
+      s.lean = 0.20 * roar - 0.14 * Math.sin(Math.PI * part(t, 1.9, 2.3)); s.x = 0.022 * Math.sin(t * 46) * roar;
+    },
+    stage(s, { near, tall, quake }) {
+      const here = 0.80, burst = 1.72, from: Point = [-1.9, 0, 0.35 * near], size = 1.0;
+      const tunnel = (k: number): Point => [from[0] * (1 - k), 0, from[2] * (1 - k) + 0.26 * Math.sin(k * Math.PI * 2) * (1 - k)];
+      s.dusk(1.05, 0, 2.85);
+      s.lamp(0x7ce4ff, 12, 1.0, 2.9, [0, 1.1, 0.5]);
+      // its way here: the ground bulges and falls again behind it
+      s.many("boulder", 0x8a94bc, 26, 0.02, 1.5, (node, i, _, t) => {
+        const k = i / 25, at = 0.04 + k * (here - 0.08), high = spring((t - at) / 0.16) * (1 - smooth((t - at - 0.24) / 0.42)), [x, , z] = tunnel(k), side = i % 2 ? 1 : -1;
+        node.visible = t > at; node.position.set(x, 0.10 * high - 0.05, z + side * 0.09); node.rotation.set(i, i * 2, side * 0.4); node.scale = Math.max(0.001, (0.20 + 0.10 * chance(i, 2)) * high);
+      }, 0.05);
+      for (const at of [0.2, 0.42, 0.62]) { s.cue(at, () => quake(0.18)); }
+      pool(s, 0x4cb4f0, 1.5, here, 2.9);
+      // the moon, that trembles more and more
+      s.put("moon", 0xffffff, here, burst, ({ node, material }, _, t) => { const rise = spring((t - here) / 0.42), rage = part(t, 1.12, burst) ** 2; node.position.set(0.045 * rage * Math.sin(t * 71), size * (-0.5 + 0.98 * rise) * low(near, 0.8), 0.03 * rage * Math.cos(t * 63)); node.rotation.set(0.2, 0.7 * (t - here), 0.05 * rage * Math.sin(t * 58)); node.scale = size * (1 + 0.10 * rage); material.data.hue = [0.80, 0.86, 1.02, 1]; });
+      ring(s, 0xc8d4ff, 1.5, here, here + 0.5); s.cue(here, () => quake(0.4));
+      // light through its cracks, one after the other
+      [[1.14, -0.5, 0.35], [1.30, 0.55, 0.15], [1.42, -0.1, -0.5], [1.52, 0.25, 0.65], [1.60, -0.65, -0.2]].forEach(([at, x, y], i) => {
+        const middle: Point = facing([0, size * 0.48 * low(near, 0.8), 0.05], 0, 0), edge = facing(middle, x * size * 0.58, y * size * 0.58), knee = facing(middle, x * size * 0.28 + 0.06 * (i % 2 ? 1 : -1), y * size * 0.26);
+        for (const [a, b] of [[facing(middle, x * 0.06, y * 0.06), knee], [knee, edge]] as [Point, Point][]) { const lift = (p: Point): Point => facing([p[0] - 0.10, p[1] + 0.30, p[2] + 0.36], 0, near > 0 ? 0.06 : -0.10); tracer(s, 0x9cf0ff, lift(a), lift(b), at, burst + 0.05, 0.75, 0.9); }
+        s.cue(at, () => quake(0.14 + i * 0.05));
+      });
+      // it bursts
+      const heart: Point = [0, size * 0.5 * low(near, 0.8), 0];
+      s.cue(burst, () => quake(1));
+      rays(s, 0xd8f8ff, 12, 1.05, burst, burst + 0.36, heart, 9);
+      shock(s, 0x7ce4ff, 1.5, burst, burst + 0.6, undefined, 0.34); ring(s, SNOW, 2.5, burst, 2.5); ring(s, ICE, 1.6, burst + 0.12, 2.6);
+      scatter(s, "boulder", 0xb4bcdc, 20, burst, 2.95, heart, { size: 0.30, speed: 1.75, up: 2.3, seed: 4 });
+      scatter(s, "boulder", 0x6c78a8, 14, burst + 0.02, 2.9, heart, { size: 0.17, speed: 2.3, up: 2.8, seed: 8 });
+      flurry(s, 14, burst, 2.9, 0.3, { size: 0.10, speed: 1.3, up: 1.4, seed: 5 });
+      column(s, 0x5cc8ff, 0.42, tall * 1.7, burst, 2.35, undefined, 0.6);
+      swirl(s, 0xbdf2ff, burst + 0.04, 2.55, { radius: 0.62, high: tall * 1.1, spinning: -7 });
+      // and it roars: rings from its mouth
+      for (const at of [2.28, 2.42, 2.56]) { ring(s, 0x9ce8ff, 1.5, at, at + 0.4, [0, tall * 0.55, 0.25]); }
+      s.cue(2.28, () => quake(0.35));
     },
   },
 

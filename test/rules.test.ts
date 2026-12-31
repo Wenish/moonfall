@@ -101,7 +101,7 @@ describe("rules", () => {
   it("costs as much energy as a monster has Power, but for those that keep paying off or don't come alone", () => {
     const more: Record<string, number> = {
       "cindra-match": 1, "cindra-phoenix": 1, "cindra-skull": 1, "vitrix-shrimp": 1, "mosshara-cub": 1, "mosshara-newt": 1, "mosshara-ladybug": 1, "mosshara-tanuki": 1, "mosshara-oak": 1, "mosshara-sloth": 1, "mosshara-mofu": 1,
-      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 3,
+      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "vitrix-moonworm": 1, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 3,
       "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1, "nocthra-drifter": -1,
     };
     for (const { id, name, type, cost, power } of Object.values(CARDS)) {
@@ -965,7 +965,7 @@ describe("rules", () => {
       act(match, 0, uses[0]);
       if (showdown) { act(match, 1, { type: "pass" }); assert.strictEqual(match.showdown?.chain.length ?? 0, 0); }
       assert.notStrictEqual(JSON.stringify({ ...match, showdown: null }), before, card.name);
-      const gain = card.id === "nocthra-possum" ? 3 : card.id === "nocthra-censer" ? 3 : 0;
+      const gain = ["nocthra-possum", "nocthra-censer"].includes(card.id) ? 3 : card.id === "cafe-caravan" ? 2 : 0;
       assert.ok(match.sides[0].energy === 20 - cost + gain, card.name);
       assert.strictEqual(match.sides[0].pile.length, recycle?.[card.planet] ?? 0, card.name);
     }

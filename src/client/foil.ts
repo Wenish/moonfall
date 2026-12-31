@@ -1,5 +1,6 @@
 import { GlProgram, MeshGeometry, Shader, UniformGroup, type Texture } from "pixi.js";
 import { eighthWorlds } from "./foilEighth.js";
+import { ninthWorlds } from "./foilNinth.js";
 import { seventhWorlds } from "./foilSeventh.js";
 import { SIGN } from "./setSymbol.js";
 
@@ -300,6 +301,7 @@ const ENERGY_LOOKS: Record<string, [trim: string, deep: string, bright: string, 
  */
 const WORLDS: Record<string, string> = {
   ...eighthWorlds(),
+  ...ninthWorlds(),
   ...seventhWorlds(GOLD),
   ...Object.fromEntries(Object.entries(ENERGY_LOOKS).flatMap(([planet, look]) => [[`${planet}-e3`, energyWorld(...look, false)], [`${planet}-e4`, energyWorld(...look, true)]])),
   // Kiln Drake: the inside of a furnace, and dragon scales

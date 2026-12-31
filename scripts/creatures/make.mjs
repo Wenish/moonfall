@@ -24,6 +24,8 @@ const run = (command, args, env = {}) => new Promise((resolve, reject) => {
 if ((!only || only === "paint") && ids.some((id) => existsSync(`scripts/creatures/roster/${id}.py`))) { await import("./packages.mjs"); }  // missing packages show now, not after minutes in Blender
 mkdirSync(`${WORK}/ply`, { recursive: true });
 const fileOf = (id) => ["roster", "objects"].map((folder) => `scripts/creatures/${folder}/${id}.py`).find(existsSync), isPerson = (id) => fileOf(id) && readFileSync(fileOf(id), "utf8").includes("from people import *");
+/** A file of the roster can ask for a smaller picture than the others have, with a line `TABLE_ATLAS = 320`. People do that in people/build.py. */
+const sizeOf = (id) => /^TABLE_ATLAS = (\d+)/m.exec(readFileSync(fileOf(id), "utf8"))?.[1] ?? size;
 const PACKAGES = process.env.PACKAGES ?? "", queue = [...ids];
 await Promise.all(Array.from({ length: Math.min(jobs, ids.length) }, async () => {
   for (let id = queue.shift(); id; id = queue.shift()) {
@@ -36,7 +38,7 @@ await Promise.all(Array.from({ length: Math.min(jobs, ids.length) }, async () =>
     if (only !== "paint") { await run(BLENDER, ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "scripts/creatures/sculpt_all.py", "--", WORK, id]); }
     if (only === "sculpt") { continue; }
     if (only === "card" || !existsSync(`scripts/creatures/roster/${id}.py`)) { await run(PYTHON, ["scripts/creatures/texture.py", WORK, "--card", id]); }
-    else { await run(PYTHON, ["scripts/creatures/texture.py", WORK, "--size", size, id]); await run("node", ["scripts/creatures/pack.mjs", WORK, out, id]); }
+    else { await run(PYTHON, ["scripts/creatures/texture.py", WORK, "--size", sizeOf(id), id]); await run("node", ["scripts/creatures/pack.mjs", WORK, out, id]); }
     if (only !== "paint") { rmSync(`${WORK}/${id}.npz`); }  // 10 to 30 MB each
   }
 }));

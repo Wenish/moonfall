@@ -154,8 +154,8 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - **Views** at the top: your decks, all cards, the energy deck and **Keywords**, the glossary (see Cards). The cashier has Buy and Sell there, the grading counter No grade and Graded. Each view can be narrowed down by planet, by century, with one more switch like "Cards I own", and with the search field, which finds names, types, rarities, planets, keywords and words in the text (`matches` in `src/shared/browse.ts`).
 - Cards are sorted by cost, with how many you own. Ones you don't have are dark. Point at or tap one to read it large, with its rarity, century and what its keywords and trigger mean.
 - **Pages** have up to 21 cards (15 in the editor), and as many as fit at a readable size on phones. Go back and forth with ‹ and ›, straight to a page by its number, or by scrolling, swiping or the Left and Right keys. Cards are the same size on every page.
-- **Century** is the edition a card came out in. Every card has one, and the browser filters by it. The first set is the 1st century, the later sets are the 2nd to the 7th, and Neon Outlaws, the 8th.
-- **Set symbols**: each century has a small symbol, at the bottom left of its cards and on its filter: a mug under a crescent moon (1st), a ringed planet (2nd), a cut crystal (3rd), a counter bell (4th), a telescope (5th), a wizard's hat (6th) a throwing star (7th) and a sheriff's star with a revolver's chamber before a setting sun (Neon Outlaws). They're drawn in `src/client/setSymbol.ts`. A new century needs one.
+- **Century** is the edition a card came out in. Every card has one, and the browser filters by it. The first set is the 1st century, the later sets are the 2nd to the 7th, Neon Outlaws, the 8th, and Echoes of Eternity, the 9th.
+- **Set symbols**: each century has a small symbol, at the bottom left of its cards and on its filter: a mug under a crescent moon (1st), a ringed planet (2nd), a cut crystal (3rd), a counter bell (4th), a telescope (5th), a wizard's hat (6th) a throwing star (7th), a sheriff's star with a revolver's chamber before a setting sun (Neon Outlaws) and the two halves of a Vault drawn apart around its core (Echoes of Eternity). They're drawn in `src/client/setSymbol.ts`. A new century needs one.
 - On a card the symbol shines more the rarer it is, always in the same shape: one flat color on commons, silver on uncommons, polished metal in the color of the frame on rares, with light that moves as the card leans, and foil in all colors with a flashing star on super rares. On the filter it's one color.
 
 ![One card of each century with its symbol](Documentation/ArtDirection/images/set-symbols.webp)
@@ -313,6 +313,109 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - An Action isn't a Trick: On Trick doesn't fire and Null Signal can't stop it. Paying Power for one does fire On Recycle on your other monsters. Using one doesn't exhaust anybody unless its price says so.
 - In code: `action` on a card in `cards.ts`, its effect in `ACTIONS` and what else it needs in `ACTION_NEEDS` in `rules.ts`. `usesOf()` lists every way to use one, for the client, the bot and automatic passes.
 
+**The 9th century, Echoes of Eternity,** is 63 cards: six peoples from six worlds, and the Vaults under them that are waking up. 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares; 11 or 12 of them monsters) and 3 for everyone. Why each card is what it is: `Documentation/Expansions/EchoesOfEternity/CARDS.md`. Who the peoples are: `WORLD.md` there.
+
+*Cindra*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Dominion Legionnaire, common | Monster | 2 | 1 | 2 | Resonance 2. |
+| Solar Standard Bearer, common | Monster | 3 | 1 | 3 | On Attack: Give your other monsters there Surge 2 each. |
+| Obsidian Infantry, common | Monster | 3 | 1 | 3 | Quickdraw 1. On Death: Deal 1 damage to the strongest enemy on its moon. |
+| Molten Excavator, common | Monster | 4 | 1 | 4 | Action, 1 energy, Exhaust: Deal 2 damage to 1 enemy on a moon. |
+| Crystal Storm, common | Showdown Trick | 2 | 1 |  | Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon. |
+| Imperial Decree, common | Trick | 2 | 1 |  | Ready 1 of your monsters and give it Surge 2. |
+| Stormglass Huntress, uncommon | Monster | 3 | 1 | 3 | On Move: When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon. |
+| Furnaceborn Executioner, uncommon | Monster | 5 | 1 | 5 | On Attack: Deal 2 damage to the weakest enemy there. If it has no Power left, give this monster Surge 2. |
+| Solar Lance Interceptor, uncommon | Monster | 3 | 2 | 3 | Ambush, Resonance 2. |
+| Resonance Blade, uncommon | Gear | 2 | 1 | +1 | Equip 1. While Worn: Gives +1 Power and Resonance 3. |
+| Seraphon, rare | Monster | 4 | 1 | 4 | Quickdraw 2. On Kill: Give this monster Boost 1 and Armor 1. |
+| General Mordek, rare | Monster | 5 | 2 | 5 | Showdown Action, 2 energy: Deal 2 damage to 1 enemy, then 1 more if it has Gear. |
+| The Sunless Coronation, rare | Showdown Trick | 3 | 2 |  | Give 1 of your monsters Quickdraw 2 this turn. Give it Surge 1 for each of your other monsters. |
+| Aurelia, super rare | Monster | 5 | 2 | 5 | Resonance 2. On Play: On each moon, give your strongest monster Surge 2 and deal 2 damage to the strongest enemy. |
+| The Cathedral of Falling Stars, super rare | Monster | 7 | 2 | 7 | On Attack: Deal 1 damage to all enemies there, then 3 to the strongest survivor. |
+
+*Vitrix*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Palace Attendant, common | Monster | 2 | 1 | 2 | On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Silent Meditation, common | Trick | 1 | 1 |  | Draw 1 card. Draw 1 more if you have a monster on each moon. |
+| Thalassian Navigator, common | Monster | 3 | 1 | 3 | Warp, Resonance 1. |
+| Lantern Drifter, common | Monster | 2 | 1 | 2 | Drift. On Move: When it moves back to your dock, draw 1 card. |
+| Tactical Withdrawal, common | Showdown Trick | 1 | 1 |  | Send 1 of your monsters on a moon back to your dock. Heal it and draw 1 card. |
+| Resonance Compass, common | Gear | 1 | 1 | +1 | Equip 1. While Worn: Gives +1 Power and Warp. |
+| Gravity Weaver, uncommon | Monster | 4 | 1 | 4 | Action, 1 energy, Exhaust: Move 1 of your other monsters to the opposite moon. |
+| Ambassador of the Deep, uncommon | Monster | 3 | 1 | 3 | On Reaction: Give the strongest enemy in this showdown Daze if it has 4 Power or less. |
+| Glasswing Skimmer, uncommon | Monster | 4 | 1 | 4 | Drift, Resonance 2. |
+| Celestial Archive Vessel, uncommon | Monster | 5 | 1 | 5 | On Recycle: If this monster is on a moon, draw 1 card. |
+| Prince Vaelor, rare | Monster | 4 | 1 | 4 | Warp. On Trick: Ready this monster and give it Surge 1. |
+| Leviathan-Class Worldship, rare | Monster | 6 | 1 | 6 | On Move: When it moves onto a moon, bring your strongest unpinned monster from your dock if there's room. |
+| Crown of Ancestral Echoes, rare | Gear | 3 | 1 | +2 | Equip 2. On Reaction: Draw 1 card and give the wearer Surge 2. |
+| Caelion, super rare | Monster | 5 | 2 | 5 | Action, 2 energy, Exhaust: Your next Trick this turn happens twice. |
+| Nymara, super rare | Monster | 6 | 2 | 6 | Resonance 3. On Attack: Send the weakest enemy there to its dock if it has 4 Power or less. |
+
+*Mosshara*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Kharuun Pathfinder, common | Monster | 2 | 1 | 2 | On Capture: Flip 1 extra energy card if you have a monster on the other moon. |
+| Nomadic Beastkeeper, common | Monster | 3 | 1 | 3 | End of Turn: On a moon, give your weakest other monster there Armor 1. |
+| Glasshorn Grazer, common | Monster | 2 | 1 | 2 | Grow 2, Legacy 2. |
+| Reef Guardian, common | Monster | 4 | 1 | 4 | Formation 2, Legacy 2. |
+| Frontier Transport, common | Monster | 3 | 1 | 3 | Resonance 1. On Capture: Give your weakest monster on the other moon Boost 1. |
+| Mineral Carapace, common | Gear | 1 | 1 | +1 | Equip 1. While Worn: Gives +1 Power and Legacy 2. |
+| Imperial Sunwarden, uncommon | Monster | 4 | 1 | 4 | Shield, Legacy 2. |
+| Crystalback Shepherd, uncommon | Monster | 3 | 1 | 3 | Action, 1 energy, Exhaust: Give 1 of your other monsters Boost 1 and Armor 1. |
+| Planetary Harvest, uncommon | Trick | 2 | 1 |  | Draw 1 card. Flip 1 extra energy card per moon you occupy. Gain its energy now. |
+| Mantle of Shifting Gravity, uncommon | Gear | 2 | 1 | +1 | Resonance 2. Equip 1. On Capture: Give the wearer Armor 2. |
+| Maeryn, rare | Monster | 4 | 1 | 4 | Legacy 3. On Move: When it moves onto a moon, give your weakest other monster there Boost 1. |
+| Vorkath Siege Monastery, rare | Monster | 6 | 1 | 6 | Grow 3. On Play: Give this monster Armor 1 for each of your Gears. |
+| Heart of the First Mountain, rare | Gear | 3 | 1 |  | Start of Turn: On each moon, give your weakest monster Boost 1. |
+| Rhakar, super rare | Monster | 6 | 2 | 6 | Formation 2. On Play: Put a Glasshorn Grazer in your dock if there's room. |
+| Kharuun's Living Horizon, super rare | Monster | 7 | 2 | 7 | Legacy 4. Start of Turn: On a moon, give each of your monsters there Boost 1 and Armor 1. |
+
+*Nocthra*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Hive of Singing Stones, common | Monster | 2 | 1 | 2 | Stealth, Legacy 1. |
+| Foundry Initiate, common | Monster | 3 | 1 | 3 | On Loss: Give this monster Armor 2. |
+| Memory Acolyte, common | Monster | 2 | 1 | 2 | On Death: Give the strongest enemy on its moon Weaken 1. |
+| Architect Drone, common | Monster | 3 | 1 | 3 | Shell 1, Legacy 2. |
+| Orbital Courier, common | Monster | 4 | 1 | 4 | On Capture: Draw 1 card if you've lost a monster you can bring back. |
+| Echo of the Fallen, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 1 for each Power printed on your last lost monster, up to 5. |
+| Keeper of the Ninth Bloodline, uncommon | Monster | 3 | 1 | 3 | On Loss: Give your weakest monster on a moon Boost 1. |
+| Vault Sentinel, uncommon | Monster | 4 | 1 | 4 | Shell 2. On Death: Pin the strongest enemy on its moon. |
+| Forge-Class Troop Carrier, uncommon | Monster | 5 | 1 | 5 | On Play: Return your last lost monster to your hand if it costs 3 energy or less. |
+| The Broken Treaty, uncommon | Showdown Trick | 2 | 1 |  | Give 1 enemy on a moon Weaken 2. If it's alone there on its side, Pin it. |
+| Elyssara, rare | Monster | 4 | 1 | 4 | Legacy 3. Action, 2 energy, Exhaust: Return your last lost monster to your hand. |
+| The Hollow Pilgrim, rare | Monster | 5 | 1 | 5 | Stealth. On Attack: Give the strongest enemy there Weaken 2 if you have a monster to bring back. |
+| Awakening of the Vault, rare | Trick | 4 | 2 |  | Give all enemies on moons Weaken 1. Give them Weaken 2 instead if you have a monster to bring back. |
+| Veyra, super rare | Monster | 5 | 2 | 5 | Legacy 2. On Loss: Give the strongest enemy Weaken 1. Give this monster Boost 1. |
+| The Eighth Architect, super rare | Monster | 7 | 2 | 7 | On Play: On each moon, give the strongest enemy Weaken 2 and Pin it. |
+
+*Café*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| The Interstellar Caravan, rare | Monster | 4 |  | 4 | Action, Exhaust: Gain 2 energy if this monster is on a moon. |
+| The Last Cartographer, rare | Monster | 5 |  | 5 | On Play: Look at your top 4 cards. Keep 1, the others go to the bottom. |
+| Aeternum, super rare | Monster | 8 |  | 8 | On Attack: Each side sends all but its strongest monster here back to its dock. |
+
+- **Resonance X** (red and blue): +X Power on a moon while you have a monster on the other moon. It's gone the moment that one falls, also in the middle of a clash.
+- **Legacy X** (green and violet): when it's destroyed, it gives +X Power for good to your weakest survivor on the same moon or in the same dock. Who falls at the same moment gets nothing.
+- **What it's about:** standing on both moons, and what you leave there. Cindra shoots at the moon it isn't on, Vitrix moves between them, Mosshara leaves something to whoever remains, and Nocthra uses what it lost.
+- **Six peoples, not colors:** the ivory and gold of the Solaryn Dominion, the crystal and cloth of the Vaelari Clans, the black plates and embers of the Obsidian Covenant, the floating things of the Aetherion Order, the fins of the Thalassian Houses and the turning stone of the Silent Architects. Each has cards of several colors.
+- **Its nine super rares** come to the table like those of Neon Outlaws: two suns and a street of banners for Aurelia, an eclipse for the Cathedral, a circle of slabs that closes for the Eighth Architect.
+- **Balance** and what bots can't tell about it: `Documentation/Expansions/EchoesOfEternity/QA.md`.
+
+![The 9th century, Echoes of Eternity](Documentation/ArtDirection/images/century-9-cards.webp)
+
+![Its nine super rares as they stand on the table](Documentation/ArtDirection/images/century-9-super.webp)
+
+![Aurelia, the Cathedral of Falling Stars and Caelion come to the table](Documentation/ArtDirection/images/century-9-entrances.webp)
+
 **The 8th century, Neon Outlaws,** is 63 cards: rebels, mercenaries and bounty hunters on the frontier between the planets. Its 34 people are the first humans among the cards. 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares; 9 of them monsters) and 3 for everyone. Why each card is what it is: `Documentation/Expansions/NeonOutlaws/CARDS.md`.
 
 *Cindra*
@@ -419,7 +522,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 ![Atlas Kane and Lady Velvet come to the table](Documentation/ArtDirection/images/century-8-entrances.webp)
 
-**The 7th century** is 51 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
+**The 7th century** is 52 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, the Moon-Worm, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
 
 ![The 7th century without its Mofus and their herder](Documentation/ArtDirection/images/century-7-cards.webp)
 
@@ -494,6 +597,12 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Wakaba, the Meadow Mofu, super rare, Mosshara | Monster | 2 |  | 1 | On Capture: Put 1 new copy of this monster in your dock. |
 | Kage, the Dusk Mofu, super rare, Nocthra | Monster | 2 |  | 2 | On Death: Give all enemies on its moon Weaken 1. |
 
+*Moon-Worm*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Moon-Worm, super rare, Vitrix | Monster | 8 | 2 | 7 | On Showdown: Move this monster to that moon if there's room. |
+
 *Café*
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
@@ -512,6 +621,11 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Horizon's Edge** (super rare Equipment, 9 energy, Equip 4, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and when its wearer falls it detaches to your dock until you pay Equip 4 to hand it to someone else. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
 - **Thunder Bolt** (super rare Showdown Trick, 5 energy, no Power, any deck): destroy 1 enemy, whatever Shield or Armor it has. On a moon it finds anyone, in its dock Stealth protects. It says what it does and does it for a fair price: with two copies a bot won about as often as with two Kettle Hounds (54.7% and 54.0% of 432 games). For 6 or 7 energy it was a little behind them.
 - **Mofus** (one super rare for exactly 2 energy per planet) are small, round and fluffy, from Japanese "mofu mofu", and the cute side of the super rares. Each does in small what its planet does, costs no Power, and is playable on the first turn. Won with two copies in the deck, bot against bot, 108 games each: Hinoko 62%, Koyuki 55%, Wakaba 61%, Kage 58%, next to 56% for two Kettle Hounds. That's good for its cost but no must, about ±9 of it is chance. Bots never have them.
+- **Moon-Worm** (super rare monster, 8 energy and 2 Power, Vitrix) comes to every fight. As a showdown begins on a moon, on either player's turn, it moves there, from the dock or the other moon, also while it rests. It has to: a moon it held alone is given up. Pinned, or with 4 of yours there already, it stays where it is.
+  - It comes as the showdown begins: before On Attack and before anyone can answer. So it can be hit by what the attacker brings along. It doesn't count as moving: no On Move or On Attack of its own, and it keeps the move it has.
+  - Both players' worms come. Who joins the attack later doesn't call it again.
+  - With two copies a bot won 9.0 points less often than with two Kettle Hounds (9,720 games), next to 10.2 for Tempest Leviathan, which also costs 8. The other large super rares are between 1 and 13.
+  - It looks like the moons it eats: plates of gray rock with small craters, ice that glows between them, a round mouth full of teeth and a crescent on its brow. When it's played, something digs its way under the table, and a moon rises, cracks and bursts.
 - **Chubei, the Mofu Herder** (super rare monster, 5 energy, no Power, any deck) brings the Mofus together. A deck has room for two kinds at most, so he brings his own: one for each color of the energy deck, or two of the same if it has only one. In The Long Night it's 2 as well, however many planets there are.
   - **His whistle** readies all your Mofus and gives them Surge 1, once a turn and not in showdowns. For 7 energy he comes, whistles, and both go to a moon in the same turn. Later a Mofu that has moved already moves again. Pinned ones stay, and he isn't a Mofu himself.
   - **He's frail on purpose:** 2 Power for 5 energy, because he never comes alone. Who wants to stop the flock goes for him first.
@@ -854,6 +968,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Grow X | +1 Power at the start of each of your turns, up to +X | Flowerpot Snail, Canopy Titan, Vine Mantle |
 | Shell X | +X Power on a moon during the enemy's turn | Moon Crab, Eclipse Tortoise, Obsidian Shell |
 | Formation X | +X Power while another of yours is on the same moon | Clover Cub |
+| Resonance X | +X Power on a moon while you have a monster on the other moon | Dominion Legionnaire, Nymara, Resonance Blade |
+| Legacy X | When destroyed, gives +X Power for good to your weakest survivor on the same moon or in the same dock | Reef Guardian, Elyssara, Mineral Carapace |
 | Shield | Blocks the next damage, all of it, then it's used up; no help against Destroy or Weaken | Snow Globe Seal, Bubble Helmet, Bubble Wrap |
 | Bounty X | When it's destroyed, the other player draws X cards; adds up, gone if it changes owner | Desert Huntress, Hunter Knox, Wanted Dead or Alive |
 | Quickdraw X | Deals X damage to the strongest enemy there right before a clash, both sides at once; not while dazed | Frontier Gunner, The Peacemaker |
@@ -872,7 +988,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Exhaust | Part of a price: can't move any more this turn | Ember Archer |
 | Sacrifice | Part of a price: the monster is destroyed first | Count Vole |
 
-- Ambush, Drift, Warp, Grow, Shell, Formation, Shield and Stealth are abilities: a monster has them itself or from its Gear. The same one twice doesn't add up, the higher number counts.
+- Ambush, Drift, Warp, Grow, Shell, Formation, Resonance, Legacy, Shield and Stealth are abilities: a monster has them itself or from its Gear. The same one twice doesn't add up, the higher number counts.
 - A new keyword needs a mechanic that at least two cards share, or will. One card's own effect stays text.
 - Reserved for when a card needs them: Guard, Rally, Overrun, Cloak, Anchor, Salvage X. Use those names and meanings.
 
@@ -883,6 +999,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | On Play | once, as the card is played | every Trick, Cinder Chick, Espresso Cat, Kettle Hound; Ambush works then too |
 | Start of Turn | start of its owner's turn | Grow |
 | On Move | each time its owner moves it, to a moon or back to the dock; being sent away by a Trick doesn't count | Space Unicorn: draw 1 card |
+| On Showdown | as a showdown begins on a moon, on either player's turn, before On Attack | Moon-Worm |
 | On Attack | as it moves onto a moon with enemies, before anyone can respond | Oven Golem: 2 damage to the enemy that arrived first. Croissant Ram: Surge 2 |
 | On Capture | it's on a moon as its owner captures it | Storm Jelly: draw 1 card. Fern Stag: Boost 1 |
 | On Trick | each time its owner plays a Trick, before that does anything | Boba Wisp, Lightbulb Shrimp, Library Kraken |
@@ -970,6 +1087,8 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 
 **The people of Neon Outlaws** (8th century) are the other exception, because a hewn stone can't have a human face. They're adults of about 7 heads: smooth underneath, with hard painted planes, dark clothes and armor, and one strong accent in their planet's color that also lights them from behind. Rebels, mercenaries and soldiers first, the west only as a spice: three of them wear a hat. Faces have brows and lids, and super rares may have a small light close to the body, never like a Shield bubble or the ring of a Gear. `Documentation/CreatureArt/PEOPLE_PIPELINE.md` says how they're made, `Documentation/Expansions/NeonOutlaws/LOOKS.md` who they are.
 
+**The peoples of Echoes of Eternity** (9th century) are made the same way, but each comes from somewhere: cut, material and equipment say which of six worlds, before the color of the card does. `Documentation/Expansions/EchoesOfEternity/WORLD.md` has their colors, signs and what they never wear.
+
 **Café floor:** guests stand about 1 unit tall, and are recognized by their outline from across the room. 40° down, following your guest, with a teal ring under it. What you can use gets a lamp-colored ring.
 
 **Light and camera (match):** A cool lamp overhead, pink light from the left and cyan from the right on every edge. The table is an arena of hewn stones with straight, uneven edges, painted like the creatures, with a ring of wedges around each moon. It floats among faceted rocks and crystals, with your edge cyan and theirs pink, before a nebula and the orbited planet's bright rings. Fixed camera, 50° down, 40° field of view. The finisher swings low, freezes the winning monster in speed lines, then bursts the moon in its color.
@@ -1029,7 +1148,36 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 | Hinoko, the Ember Mofu (super rare) | a bed of coals that glow up and die down, with embers rising | small flames |
 | Koyuki, the Frost Mofu (super rare) | northern lights over snowy hills with firs, in falling snow | snow crystals and frost |
 | Wakaba, the Meadow Mofu (super rare) | a meadow at night with fireflies and dandelion seeds under a crescent moon | clover |
+| Moon-Worm (super rare) | the tunnel it ate through a moon, with the sky and a crescent at its end. Its frame is a row of teeth | bite marks in rows |
 | Kage, the Dusk Mofu (super rare) | an alley of paper lanterns as it gets dark | waves |
 | Chubei, the Mofu Herder (super rare) | his flock hops home over the hills at night, one color for each planet, under a crescent like the one on his crook | curls of wool |
 | Horizon's Edge (super rare) | a black hole bends the sky around the blade, and the blade has cut the sky open. Its frame is a thin orbit with small worlds on it, bent where the cut leaves the card | rings crowding towards the hole, and broken glass along the cut, each piece a prism |
 | Thunder Bolt (super rare) | the drums of a thunder god under their cloud, and the storm they called goes on behind them, lit from within by its lightning | the branches lightning burns into glass, with a charge running out along them |
+
+The 9th century's surface is the pattern of the people a card belongs to, the same on all of theirs: rays, facets, hexagons, constellations, waves or plans. Its super rares share a frame, a string of small worlds. They're in `src/client/foilNinth.ts`.
+
+| 9th century | Behind it |
+|---|---|
+| Seraphon | strokes of his blade hang in the air under two suns |
+| Maeryn | the storm she was born in, with splinters of glass and lightning |
+| General Mordek | the hammers of a forge, in step |
+| Elyssara | hours other people have lost, each with the sky it had |
+| Prince Vaelor | the tide standing up behind him, wave behind wave |
+| The Hollow Pilgrim | one door behind the other, and light in the last |
+| Leviathan-Class Worldship | light from far above, and its own kind passing below |
+| Vorkath Siege Monastery | its order walking behind it, candle after candle |
+| The Interstellar Caravan | the road, with the lanterns of those ahead |
+| The Last Cartographer | a map that draws itself and wipes out what is gone |
+| The Sunless Coronation | two suns gone black, and a crown of what's left of their light |
+| Awakening of the Vault | rings of stone that turn a step at a time |
+| Crown of Ancestral Echoes | rings that never touch, and all who wore them |
+| Heart of the First Mountain | crystal that lights up with every beat |
+| Aurelia (super rare) | two suns around each other |
+| Rhakar (super rare) | dunes behind dunes, and cities that walk |
+| Veyra (super rare) | a reactor with six arms and as many wheels |
+| Caelion (super rare) | a thousand voices, each a ring in the dark |
+| Nymara (super rare) | the abyss, with lights on long threads |
+| The Cathedral of Falling Stars (super rare) | a window as wide as the sky |
+| Kharuun's Living Horizon (super rare) | land in layers that move, and an eye |
+| The Eighth Architect (super rare) | seven around a hole in the sky, and an empty place |
+| Aeternum (super rare) | all worlds it ever passed, smaller and smaller |

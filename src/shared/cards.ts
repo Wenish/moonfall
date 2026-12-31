@@ -1,6 +1,6 @@
 export type PlanetId = "cindra" | "vitrix" | "mosshara" | "nocthra";
 /** Keywords a monster has, by itself or from its Gear. */
-export type Ability = "ambush" | "drift" | "grow" | "shell" | "formation" | "shield" | "warp" | "stealth" | "quickdraw";
+export type Ability = "ambush" | "drift" | "grow" | "shell" | "formation" | "shield" | "warp" | "stealth" | "quickdraw" | "resonance" | "legacy";
 /** With the ones that are done to monsters. */
 export type Keyword = Ability | "boost" | "surge" | "weaken" | "pin" | "ready" | "armor" | "daze" | "bounty" | "gamble" | "encore" | "action" | "exhaust" | "sacrifice" | "equip";
 /** Energy cards make up a deck of their own, see "collection.ts". They're never in a hand. */
@@ -16,7 +16,7 @@ export interface Planet {
 }
 
 /** When a card came to the café: the game's editions. A new set of cards gets the next one. */
-export const CENTURIES = [{ id: 1, name: "1st century" }, { id: 2, name: "2nd century" }, { id: 3, name: "3rd century" }, { id: 4, name: "4th century" }, { id: 5, name: "5th century" }, { id: 6, name: "6th century" }, { id: 7, name: "7th century" }, { id: 8, name: "Neon Outlaws" }] as const;
+export const CENTURIES = [{ id: 1, name: "1st century" }, { id: 2, name: "2nd century" }, { id: 3, name: "3rd century" }, { id: 4, name: "4th century" }, { id: 5, name: "5th century" }, { id: 6, name: "6th century" }, { id: 7, name: "7th century" }, { id: 8, name: "Neon Outlaws" }, { id: 9, name: "Echoes of Eternity" }] as const;
 export type Century = (typeof CENTURIES)[number]["id"];
 
 /** Energy, and Power by color: what a card costs to play, or an Action to use. */
@@ -90,6 +90,7 @@ export const TRIGGERS = {
   played: { name: "On Play", meaning: "Once, as soon as you play the card." },
   turnStart: { name: "Start of Turn", meaning: "At the start of each of your turns, on a moon or in the dock." },
   moving: { name: "On Move", meaning: "Each time you move it, onto a moon or back to your dock. Being sent away by a Trick doesn't count." },
+  opening: { name: "On Showdown", meaning: "As a showdown begins on a moon, on either player's turn, before On Attack and before anyone can respond." },
   attacking: { name: "On Attack", meaning: "As it moves onto a moon with enemies, before anyone can respond." },
   capturing: { name: "On Capture", meaning: "When it's on a moon as you capture it. Keeping a moon you already hold doesn't count." },
   casting: { name: "On Trick", meaning: "Each time you play a Trick, on either player's turn, before the Trick does anything." },
@@ -120,6 +121,8 @@ export const KEYWORDS: Record<Keyword, { name: string; numbered?: true; meaning:
   warp: { name: "Warp", meaning: "Can move from one moon straight to the other, without going back to the dock first." },
   stealth: { name: "Stealth", meaning: "The enemy can't target it in its dock, only on a moon. You always can." },
   quickdraw: { name: "Quickdraw", numbered: true, meaning: "Right before a clash it's in, it deals X damage to the strongest enemy there. Both sides draw at once. Quickdraws add up, and dazed monsters don't draw." },
+  resonance: { name: "Resonance", numbered: true, meaning: "Has +X Power on a moon while you have a monster on the other moon." },
+  legacy: { name: "Legacy", numbered: true, meaning: "When destroyed, gives +X Power for good to your weakest survivor on the same moon or in the same dock. The last to arrive wins ties." },
   boost: { name: "Boost", numbered: true, meaning: "+X Power for as long as the monster lives. Boosts add up." },
   surge: { name: "Surge", numbered: true, meaning: "+X Power until the end of this turn. Surges add up." },
   weaken: { name: "Weaken", numbered: true, meaning: "-X Power for as long as the monster lives. It adds up, and a monster with no Power left is destroyed." },
@@ -643,6 +646,9 @@ seventh("nocthra", "mofu", "monster", "super", 2, 0, "Kage, the Dusk Mofu", { po
 // and who looks after them. Which Mofus come is up to the energy deck: see "flock" in rules.ts
 seventh(undefined, "herder", "monster", "super", 5, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
 
+// It sleeps under both moons, and a fight on either one wakes it
+seventh("vitrix", "moonworm", "monster", "super", 8, 2, "Moon-Worm", { power: 7, trigger: "opening", effect: "Move this monster to that moon if there's room." });
+
 /**
  * The 8th century, Neon Outlaws: gunslingers, marshals and gamblers of the space frontier. 15 for each planet, 2 of them super rares, and
  * three of the café's. What each is for, and the rules of its keywords: Documentation/Expansions/NeonOutlaws/CARDS.md.
@@ -727,6 +733,87 @@ eighth(undefined, "whiskey", "monster", "rare", 4, 0, "Whiskey", { power: 4, act
 eighth(undefined, "express", "monster", "rare", 6, 0, "Black Market Express", { power: 6, trigger: "moving", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
 eighth(undefined, "stranger", "monster", "super", 9, 0, "The Stranger", { power: 9, trigger: "attacking", effect: "{daze} all others there but the strongest enemy.", flavor: "Beyond the Horizon." });
 
+/** The ninth century. All its monsters cost their printed Power in energy. */
+function ninth(planet: PlanetId | undefined, id: string, type: CardType, rarity: Rarity, cost: number, recycle: number, name: string, rest: Partial<Card>) {
+  list.push({
+    id: `${planet ?? "cafe"}-${id}`, name, century: 9, planet, type, cost, ...(recycle ? { recycle: { [planet]: recycle } } : {}), power: type === "monster" ? cost : 0, rarity,
+    aim: type === "gear" ? "ally" : "table", effect: "", ...(type === "trick" ? { trigger: "played" as const } : {}), ...rest,
+  });
+}
+
+// Cindra takes a second front while its guns still cover the first.
+ninth("cindra", "legionnaire", "monster", "common", 2, 1, "Dominion Legionnaire", { abilities: { resonance: 2 } });
+ninth("cindra", "standard", "monster", "common", 3, 1, "Solar Standard Bearer", { trigger: "attacking", effect: "Give your other monsters there {surge:2} each." });
+ninth("cindra", "infantry", "monster", "common", 3, 1, "Obsidian Infantry", { abilities: { quickdraw: 1 }, trigger: "destroyed", effect: "Deal 1 damage to the strongest enemy on its moon." });
+ninth("cindra", "excavator", "monster", "common", 4, 1, "Molten Excavator", { action: { cost: 1, exhaust: true, aim: "enemyOnMoon", effect: "Deal 2 damage to 1 enemy on a moon." } });
+ninth("cindra", "storm", "trick", "common", 2, 1, "Crystal Storm", { aim: "moon", showdown: true, effect: "Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon." });
+ninth("cindra", "decree", "trick", "common", 2, 1, "Imperial Decree", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:2}." });
+ninth("cindra", "stormglass", "monster", "uncommon", 3, 1, "Stormglass Huntress", { trigger: "moving", effect: "When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon." });
+ninth("cindra", "executioner", "monster", "uncommon", 5, 1, "Furnaceborn Executioner", { trigger: "attacking", effect: "Deal 2 damage to the weakest enemy there. If it has no Power left, give this monster {surge:2}." });
+ninth("cindra", "interceptor", "monster", "uncommon", 3, 2, "Solar Lance Interceptor", { abilities: { ambush: 1, resonance: 2 } });
+ninth("cindra", "resonance", "gear", "uncommon", 2, 1, "Resonance Blade", { equip: { cost: 1 }, power: 1, abilities: { resonance: 3 }, trigger: "worn", effect: "Gives +1 Power and {resonance:3}." });
+ninth("cindra", "seraphon", "monster", "rare", 4, 1, "Seraphon", { abilities: { quickdraw: 2 }, trigger: "killing", effect: "Give this monster {boost:1} and {armor:1}.", flavor: "Blade of the Dynasty." });
+ninth("cindra", "mordek", "monster", "rare", 5, 2, "General Mordek", { action: { cost: 2, aim: "enemy", showdown: true, effect: "Deal 2 damage to 1 enemy, then 1 more if it has Gear." }, flavor: "The Iron Heir." });
+ninth("cindra", "coronation", "trick", "rare", 3, 2, "The Sunless Coronation", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {quickdraw:2} this turn. Give it {surge:1} for each of your other monsters." });
+ninth("cindra", "aurelia", "monster", "super", 5, 2, "Aurelia", { abilities: { resonance: 2 }, trigger: "played", effect: "On each moon, give your strongest monster {surge:2} and deal 2 damage to the strongest enemy.", flavor: "Empress of Two Suns." });
+ninth("cindra", "cathedral", "monster", "super", 7, 2, "The Cathedral of Falling Stars", { trigger: "attacking", effect: "Deal 1 damage to all enemies there, then 3 to the strongest survivor." });
+
+// Vitrix links the moons and makes a retreat into an opening.
+ninth("vitrix", "attendant", "monster", "common", 2, 1, "Palace Attendant", { trigger: "played", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
+ninth("vitrix", "meditation", "trick", "common", 1, 1, "Silent Meditation", { effect: "Draw 1 card. Draw 1 more if you have a monster on each moon." });
+ninth("vitrix", "navigator", "monster", "common", 3, 1, "Thalassian Navigator", { abilities: { warp: 1, resonance: 1 } });
+ninth("vitrix", "lantern", "monster", "common", 2, 1, "Lantern Drifter", { abilities: { drift: 1 }, trigger: "moving", effect: "When it moves back to your dock, draw 1 card." });
+ninth("vitrix", "withdrawal", "trick", "common", 1, 1, "Tactical Withdrawal", { aim: "ally", showdown: true, effect: "Send 1 of your monsters on a moon back to your dock. Heal it and draw 1 card." });
+ninth("vitrix", "compass", "gear", "common", 1, 1, "Resonance Compass", { equip: { cost: 1 }, power: 1, abilities: { warp: 1 }, trigger: "worn", effect: "Gives +1 Power and {warp}." });
+ninth("vitrix", "weaver", "monster", "uncommon", 4, 1, "Gravity Weaver", { action: { cost: 1, exhaust: true, aim: "other", effect: "Move 1 of your other monsters to the opposite moon." } });
+ninth("vitrix", "ambassador", "monster", "uncommon", 3, 1, "Ambassador of the Deep", { trigger: "reacting", effect: "Give the strongest enemy in this showdown {daze} if it has 4 Power or less." });
+ninth("vitrix", "skimmer", "monster", "uncommon", 4, 1, "Glasswing Skimmer", { abilities: { drift: 1, resonance: 2 } });
+ninth("vitrix", "archive", "monster", "uncommon", 5, 1, "Celestial Archive Vessel", { trigger: "recycling", effect: "If this monster is on a moon, draw 1 card." });
+ninth("vitrix", "vaelor", "monster", "rare", 4, 1, "Prince Vaelor", { abilities: { warp: 1 }, trigger: "casting", effect: "{ready} this monster and give it {surge:1}.", flavor: "Master of Tides." });
+ninth("vitrix", "leviathan", "monster", "rare", 6, 1, "Leviathan-Class Worldship", { trigger: "moving", effect: "When it moves onto a moon, bring your strongest unpinned monster from your dock if there's room." });
+ninth("vitrix", "ancestral", "gear", "rare", 3, 1, "Crown of Ancestral Echoes", { equip: { cost: 2 }, power: 2, trigger: "reacting", effect: "Draw 1 card and give the wearer {surge:2}." });
+ninth("vitrix", "caelion", "monster", "super", 5, 2, "Caelion", { action: { cost: 2, exhaust: true, aim: "table", effect: "Your next Trick this turn happens twice." }, flavor: "The Thousand Voices." });
+ninth("vitrix", "nymara", "monster", "super", 6, 2, "Nymara", { abilities: { resonance: 3 }, trigger: "attacking", effect: "Send the weakest enemy there to its dock if it has 4 Power or less.", flavor: "Sovereign of the Abyss." });
+
+// Mosshara can travel in herds or grow a network across both moons.
+ninth("mosshara", "pathfinder", "monster", "common", 2, 1, "Kharuun Pathfinder", { trigger: "capturing", effect: "Flip 1 extra energy card if you have a monster on the other moon." });
+ninth("mosshara", "beastkeeper", "monster", "common", 3, 1, "Nomadic Beastkeeper", { trigger: "turnEnd", effect: "On a moon, give your weakest other monster there {armor:1}." });
+ninth("mosshara", "glasshorn", "monster", "common", 2, 1, "Glasshorn Grazer", { abilities: { grow: 2, legacy: 2 } });
+ninth("mosshara", "reef", "monster", "common", 4, 1, "Reef Guardian", { abilities: { formation: 2, legacy: 2 } });
+ninth("mosshara", "transport", "monster", "common", 3, 1, "Frontier Transport", { abilities: { resonance: 1 }, trigger: "capturing", effect: "Give your weakest monster on the other moon {boost:1}." });
+ninth("mosshara", "carapace", "gear", "common", 1, 1, "Mineral Carapace", { equip: { cost: 1 }, power: 1, abilities: { legacy: 2 }, trigger: "worn", effect: "Gives +1 Power and {legacy:2}." });
+ninth("mosshara", "sunwarden", "monster", "uncommon", 4, 1, "Imperial Sunwarden", { abilities: { shield: 1, legacy: 2 } });
+ninth("mosshara", "shepherd", "monster", "uncommon", 3, 1, "Crystalback Shepherd", { action: { cost: 1, exhaust: true, aim: "other", effect: "Give 1 of your other monsters {boost:1} and {armor:1}." } });
+ninth("mosshara", "harvest", "trick", "uncommon", 2, 1, "Planetary Harvest", { effect: "Draw 1 card. Flip 1 extra energy card per moon you occupy. Gain its energy now." });
+ninth("mosshara", "mantle", "gear", "uncommon", 2, 1, "Mantle of Shifting Gravity", { equip: { cost: 1 }, power: 1, abilities: { resonance: 2 }, trigger: "capturing", effect: "Give the wearer {armor:2}." });
+ninth("mosshara", "maeryn", "monster", "rare", 4, 1, "Maeryn", { abilities: { legacy: 3 }, trigger: "moving", effect: "When it moves onto a moon, give your weakest other monster there {boost:1}.", flavor: "Daughter of the Glass Storm." });
+ninth("mosshara", "monastery", "monster", "rare", 6, 1, "Vorkath Siege Monastery", { abilities: { grow: 3 }, trigger: "played", effect: "Give this monster {armor:1} for each of your Gears." });
+ninth("mosshara", "mountain", "gear", "rare", 3, 1, "Heart of the First Mountain", { aim: "table", trigger: "turnStart", effect: "On each moon, give your weakest monster {boost:1}." });
+ninth("mosshara", "rhakar", "monster", "super", 6, 2, "Rhakar", { abilities: { formation: 2 }, trigger: "played", effect: "Put a Glasshorn Grazer in your dock if there's room.", flavor: "Sovereign of the Walking Cities." });
+ninth("mosshara", "horizon", "monster", "super", 7, 2, "Kharuun's Living Horizon", { abilities: { legacy: 4 }, trigger: "turnStart", effect: "On a moon, give each of your monsters there {boost:1} and {armor:1}." });
+
+// Nocthra remembers losses and wears down an invading force.
+ninth("nocthra", "hive", "monster", "common", 2, 1, "Hive of Singing Stones", { abilities: { stealth: 1, legacy: 1 } });
+ninth("nocthra", "initiate", "monster", "common", 3, 1, "Foundry Initiate", { trigger: "mourning", effect: "Give this monster {armor:2}." });
+ninth("nocthra", "acolyte", "monster", "common", 2, 1, "Memory Acolyte", { trigger: "destroyed", effect: "Give the strongest enemy on its moon {weaken:1}." });
+ninth("nocthra", "drone", "monster", "common", 3, 1, "Architect Drone", { abilities: { shell: 1, legacy: 2 } });
+ninth("nocthra", "orbital", "monster", "common", 4, 1, "Orbital Courier", { trigger: "capturing", effect: "Draw 1 card if you've lost a monster you can bring back." });
+ninth("nocthra", "fallen", "trick", "common", 1, 1, "Echo of the Fallen", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:1} for each Power printed on your last lost monster, up to 5." });
+ninth("nocthra", "bloodline", "monster", "uncommon", 3, 1, "Keeper of the Ninth Bloodline", { trigger: "mourning", effect: "Give your weakest monster on a moon {boost:1}." });
+ninth("nocthra", "sentinel", "monster", "uncommon", 4, 1, "Vault Sentinel", { abilities: { shell: 2 }, trigger: "destroyed", effect: "{pin} the strongest enemy on its moon." });
+ninth("nocthra", "carrier", "monster", "uncommon", 5, 1, "Forge-Class Troop Carrier", { trigger: "played", effect: "Return your last lost monster to your hand if it costs 3 energy or less." });
+ninth("nocthra", "treaty", "trick", "uncommon", 2, 1, "The Broken Treaty", { aim: "enemyOnMoon", showdown: true, effect: "Give 1 enemy on a moon {weaken:2}. If it's alone there on its side, {pin} it." });
+ninth("nocthra", "elyssara", "monster", "rare", 4, 1, "Elyssara", { abilities: { legacy: 3 }, action: { cost: 2, exhaust: true, aim: "table", effect: "Return your last lost monster to your hand." }, flavor: "Keeper of Lost Memories." });
+ninth("nocthra", "pilgrim", "monster", "rare", 5, 1, "The Hollow Pilgrim", { abilities: { stealth: 1 }, trigger: "attacking", effect: "Give the strongest enemy there {weaken:2} if you have a monster to bring back." });
+ninth("nocthra", "awakening", "trick", "rare", 4, 2, "Awakening of the Vault", { effect: "Give all enemies on moons {weaken:1}. Give them {weaken:2} instead if you have a monster to bring back." });
+ninth("nocthra", "veyra", "monster", "super", 5, 2, "Veyra", { abilities: { legacy: 2 }, trigger: "mourning", effect: "Give the strongest enemy {weaken:1}. Give this monster {boost:1}.", flavor: "Mother of the Eternal Forge." });
+ninth("nocthra", "architect", "monster", "super", 7, 2, "The Eighth Architect", { trigger: "played", effect: "On each moon, give the strongest enemy {weaken:2} and {pin} it." });
+
+// Travelers pay only energy. None can clear an occupied moon on arrival.
+ninth(undefined, "caravan", "monster", "rare", 4, 0, "The Interstellar Caravan", { action: { cost: 0, exhaust: true, aim: "table", effect: "Gain 2 energy if this monster is on a moon." } });
+ninth(undefined, "cartographer", "monster", "rare", 5, 0, "The Last Cartographer", { trigger: "played", effect: "Look at your top 4 cards. Keep 1, the others go to the bottom." });
+ninth(undefined, "aeternum", "monster", "super", 8, 0, "Aeternum", { trigger: "attacking", effect: "Each side sends all but its strongest monster here back to its dock.", flavor: "The Wandering World." });
+
 /**
  * Energy cards, four per planet: a common, an uncommon, a rare and a super rare. As in Riftbound they all do the same,
  * and being rarer only makes them prettier. The café lends everyone as many of the commons as they need.
@@ -743,6 +830,7 @@ for (const [planet, names] of [
 }
 
 export const CARDS: Record<string, Card> = Object.fromEntries(list.map((card) => [card.id, card]));
+if (Object.keys(CARDS).length !== list.length) { throw new Error("Duplicate card id"); }
 
 /** The card whose rules this one follows: itself, or for an alternate picture the one it's of. */
 export const baseOf = (id: string) => CARDS[id].altOf ?? id;

@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [gears] [herder] [outlaws] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [gears] [herder] [outlaws] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -950,8 +950,9 @@ try {
     }
     await page.context().close();
   }
-  for (const part of ["outlaws", "entrances"].filter(wants)) {
+  for (const part of ["outlaws", "echoes", "entrances"].filter(wants)) {
     // Neon Outlaws between two players and someone who watches: Bounties, two entrances at once, a Gamble, Quickdraw in a clash and a phone.
+    // Echoes of Eternity: entrances, Resonance and Legacy on a table, and Moon-Worms of both players that come to a fight.
     // Or only entrances of the centuries before, two at once, over a table with numbers on it
     const pages = [await open(5, ["cindra", "nocthra"]), await open(6, ["vitrix", "mosshara"])], [one, two] = pages;
     for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
@@ -989,10 +990,10 @@ try {
       room.publish([]);
       await one.waitForTimeout(900);
       for (const [owner, card] of plays) {
-        const monsters = match.monsters.length;
         match.turn = owner;
         room.perform(owner, { type: "play", card });
-        if (match.monsters.length <= monsters) { problems.push(`outlaws: ${name}, seat ${owner} couldn't play`); }
+        // some destroy others as they come, so counting monsters says nothing
+        if (match.sides[owner].hand.some(({ id }) => id === card)) { problems.push(`outlaws: ${name}, seat ${owner} couldn't play`); }
       }
       match.turn = 0;
       if (!moments.length) {
@@ -1015,6 +1016,24 @@ try {
       await enter([[0, "cafe-herder"], [1, "vitrix-kunoichi"]], "chubei-tsurumi", [1500, 2300]); clear();
       await enter([[0, "mosshara-ryu"], [1, "cindra-phoenix"]], "two entrances, first time", []); clear();
       await enter([[0, "mosshara-ryu"], [1, "cindra-phoenix"]], "two entrances again", []);
+      for (const page of [...pages, viewer]) { await page.context().close(); }
+      continue;
+    }
+    if (part === "echoes") {
+      const clear = () => { match.monsters = match.monsters.filter((m) => m.zone >= 0); };
+      await enter([[0, "cindra-aurelia"], [1, "mosshara-horizon"]], "red-green", [900, 1700, 2500]); clear();
+      await enter([[0, "vitrix-nymara"], [1, "cafe-aeternum"]], "two entrances, first time", []); clear();
+      await enter([[0, "vitrix-nymara"], [1, "cafe-aeternum"]], "two entrances again", []);
+      // what stands on both moons resonates, and what falls leaves its Power behind
+      match.monsters = [];
+      put(0, "cindra-legionnaire", 0); put(0, "vitrix-navigator", 1); const heir = put(0, "mosshara-glasshorn", -1); put(1, "mosshara-reef", 0); put(1, "nocthra-hive", 1); put(1, "nocthra-drone", -1);
+      room.publish([]); await one.waitForTimeout(2500); await each("table");
+      room.perform(0, { type: "move", monster: heir, to: 0 }); await one.waitForTimeout(1800); await each("showdown");
+      match.showdown = null; match.monsters = [];
+      put(0, "vitrix-moonworm", -1, { tired: true }); put(1, "vitrix-moonworm", 0); put(1, "nocthra-sentinel", 1); const scout = put(0, "vitrix-lantern", -1);
+      match.turn = 0; room.publish([]); await one.waitForTimeout(2500); await each("worms-asleep");
+      room.perform(0, { type: "move", monster: scout, to: 1 }); await one.waitForTimeout(500); await each("worms-coming"); await one.waitForTimeout(1800); await each("worms-there");
+      if (match.monsters.some((m) => m.zone !== 1)) { problems.push("echoes: a Moon-Worm didn't come"); }
       for (const page of [...pages, viewer]) { await page.context().close(); }
       continue;
     }

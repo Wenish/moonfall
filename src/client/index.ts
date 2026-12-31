@@ -2905,7 +2905,9 @@ async function main() {
   /** What a card on the table or in your hand depends on right now: the last monster you lost, or the last Trick you played. */
   function stateNote(id: string): string {
     const { lost, spent, tricks } = match.sides[seat];
-    if (id === "nocthra-echo" || id === "nocthra-ferry") { return `The last one you lost: ${lost ? CARDS[lost].name : "none yet"}`; }
+    if (["nocthra-echo", "nocthra-ferry", "nocthra-orbital", "nocthra-fallen", "nocthra-carrier", "nocthra-elyssara", "nocthra-pilgrim", "nocthra-awakening"].includes(id)) {
+      return `The last one you lost: ${lost ? CARDS[lost].name : "none yet"}`;
+    }
     if (id === "mosshara-jade") { const theirs = match.sides[1 - seat].lost; return `The last one they lost: ${theirs ? CARDS[theirs].name : "none yet"}`; }
     if (id === "nocthra-leftovers" || id === "nocthra-worm") { return `Your last Trick: ${spent ? CARDS[spent].name : "none yet"}`; }
     if (CARDS[id].type === "trick" && CARDS[id].effect.includes("{encore}")) { return tricks > 0 ? "Encore is on" : ""; }

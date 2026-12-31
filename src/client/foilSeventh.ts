@@ -501,6 +501,72 @@ ${FLUFFY}vec3 front() {
 `,
 
   // Koyuki, the Frost Mofu: snow falls without a sound, and above it the sky dances
+  "vitrix-moonworm": `
+#define SUPER
+#define ALIVE 0.88
+const vec3 TRIM = vec3(0.56, 0.90, 1.0);
+${SHINE}
+/** The way it has eaten through a moon wanders a little. */
+vec2 way(float depth) { return vec2(0.0, -0.42) + vec2(0.34 * sin(depth * 0.55 + 0.6), 0.22 * sin(depth * 0.42)) * ramp(0.4, 4.0, depth); }
+vec3 scene() {
+  // at its end: the sky, and the other moon as a crescent
+  vec2 far = at(9.0) - way(9.0);
+  vec3 c = mix(vec3(0.03, 0.05, 0.20), vec3(0.10, 0.34, 0.66), exp(-dot(far, far) * 0.55));
+  c += vec3(0.9, 0.97, 1.0) * (motes(far + 3.0, 4.5, vec2(0), 0.10) + motes(far * 1.3 + 8.0, 8.0, vec2(0), 0.10) * 0.7);
+  float disc = length(far - vec2(0.42, -0.62)), bite = length(far - vec2(0.66, -0.76));
+  c += vec3(0.55, 0.85, 1.0) * exp(-max(disc - 0.42, 0.0) * 4.0) * 0.45;
+  c = mix(c, vec3(1.0, 0.96, 0.82), ramp(0.43, 0.40, disc) * ramp(0.38, 0.42, bite));
+  // rings of rock, from far to near. Ice glows where one ends and the next begins
+  for (int i = 0; i < 9; i++) {
+    float n = float(i), depth = 7.4 - n * 0.86; vec2 q = at(depth) - way(depth);
+    float a = atan(q.y, q.x), r = length(q), jag = 0.10 * noise(vec2(a * 4.0 + n * 5.0, n)) + 0.05 * abs(fract(a / TAU * 13.0 + n * 0.37) - 0.5);
+    float wall = r - 1.16 - jag, near = n / 8.0;
+    float grain = noise(q * 5.0 + n * 7.0) * 0.6 + noise(q * 13.0 + n) * 0.4;
+    vec3 rock = mix(vec3(0.10, 0.20, 0.44), vec3(0.30, 0.32, 0.54), near) * (0.45 + 0.75 * grain) * (1.0 - 0.45 * near);
+    // small craters
+    vec2 cell = floor(q * 2.1 + n * 3.3), spot = fract(q * 2.1 + n * 3.3) - 0.3 - 0.4 * hash2(cell); float hole = length(spot), wide = 0.10 + 0.13 * hash(cell + 4.0);
+    rock *= 1.0 - 0.45 * ramp(wide, wide * 0.6, hole); rock += vec3(0.30, 0.44, 0.66) * ramp(0.035, 0.0, abs(hole - wide)) * 0.45;
+    float pulse = 0.6 + 0.4 * sin(uTime * 0.9 - n * 0.8);
+    c *= 1.0 - 0.35 * ramp(-0.30, 0.0, wall);
+    c = mix(c, rock, ramp(-0.006, 0.012, wall));
+    c += mix(vec3(0.20, 0.62, 1.0), vec3(0.62, 0.98, 1.0), 1.0 - near) * exp(-abs(wall) * 22.0) * pulse * (0.75 - 0.35 * near);
+    c += vec3(0.75, 0.92, 1.0) * motes(q + n * 3.1, 3.6, vec2(0.05 * sin(n), -0.12), 0.08) * 0.45;
+  }
+  return c;
+}
+vec3 foil(vec2 p) {
+  // what it left on the way: bites, one row of scales over the other, each row lit at its own angle
+  vec2 q = p * vec2(4.4, 5.6); float row = floor(q.y); q.x += 0.5 * mod(row, 2.0);
+  vec2 cell = vec2(floor(q.x), row), g = vec2(fract(q.x) - 0.5, fract(q.y)); float bite = abs(length(g * vec2(1.0, 0.9)) - 0.52);
+  float lit = pow(0.5 + 0.5 * sin(hash(cell) * 2.2 + row * 0.55 + dot(uTilt, vec2(3.4, 5.0)) - uTime * 0.45), 6.0);
+  vec3 colors = prism(p.y * 0.35 + hash(cell) * 0.2);
+  vec3 c = mix(TRIM, colors, 0.5) * (ramp(0.07, 0.0, bite) + exp(-bite * 13.0) * 0.22) * (0.05 + lit * 0.60);
+  return c + mix(TRIM, colors, 0.4) * (sweep(p, vec2(0.65, -0.6), 5.0) * 0.26 + glitter(p, 26.0) * 0.8 + sparks(p, 3.6) * 1.1);
+}
+vec3 front() {
+  // dust from the ceiling, close to your eyes
+  vec3 c = vec3(0.80, 0.90, 1.0) * (motes(at(-0.40), 3.8, vec2(0.05, 0.26), 0.06) + motes(at(-0.75) + 6.0, 2.4, vec2(-0.06, 0.34), 0.07));
+  return c + vec3(0.40, 0.76, 1.0) * motes(at(-1.05) + 3.0, 1.2, vec2(0.04, 0.22), 0.11) * 0.35;
+}
+/** A border of teeth, as around its mouth. Light runs along them. */
+vec3 goldLines(vec3 c, float edge, float smoothing) {
+  vec2 q = abs(vP); bool upright = q.x > q.y - 0.38667;
+  float along = (upright ? vP.y : vP.x) * 5.8, tooth = abs(fract(along) - 0.5) * 2.0;
+  float fang = max(-(edge + 0.030), 0.0) - 0.098 * (1.0 - tooth), corner = ramp(0.30, 0.20, abs(q.x - q.y + 0.38667));
+  float line = abs(edge + 0.026) - 0.007, teeth = max(fang, edge + 0.030) + corner * 0.3;
+  float run = atan(vP.y, vP.x) / TAU + dot(uTilt, vec2(0.16, 0.12)), gleam = pow(0.5 + 0.5 * sin(run * TAU * 3.0 - uTime * 0.7), 5.0);
+  c *= 1.0 - 0.55 * ramp(-0.15, -0.05, edge);
+  c += TRIM * exp(-max(min(line, teeth), 0.0) * 40.0) * (0.12 + gleam * 0.4);
+  vec3 ivory = mix(vec3(0.34, 0.62, 0.86), vec3(0.94, 0.99, 1.0), ramp(-0.13, -0.04, edge) * (0.55 + 0.45 * gleam)) + (rainbow(run * 3.0 + tooth * 0.2) - 0.4) * 0.12;
+  c = mix(c, ivory, ramp(smoothing, -smoothing * 0.5, teeth));
+  return mix(c, mix(TRIM * 0.7, vec3(1.0), gleam), ramp(smoothing, -smoothing * 0.5, line));
+}
+vec3 polish(vec2 p, vec3 color) {
+  // moon dust: grains that each answer another angle, and light that crosses its plates
+  float light = dot(color, vec3(0.35, 0.45, 0.2));
+  return sweep(p, normalize(vec2(1.0, 0.55)), 3.2) * mix(TRIM, prism(p.y * 0.6), 0.35) * 0.20 * ramp(0.95, 0.4, light) + TRIM * glitter(p, 34.0) * 0.55 + vec3(1.0) * sparks(p, 3.0) * 0.18;
+}
+`,
   "vitrix-mofu": `
 #define SUPER
 #define ALIVE 0.88

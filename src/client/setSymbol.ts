@@ -15,6 +15,14 @@ type Pen = {
 };
 
 const SYMBOLS: Record<Century, (pen: Pen) => void> = {
+  // Two halves of the Vault, drawn apart around its core.
+  9: ({ poly, dot }) => {
+    for (const side of [-1, 1]) {
+      poly([side * 1.4, -10, side * 9.6, -4, side * 9.6, 4, side * 1.4, 10,
+        side * 1.4, 6.2, side * 6.3, 2.6, side * 6.3, -2.6, side * 1.4, -6.2]);
+    }
+    dot(0, 0, 3.6);
+  },
   // the café opens: a mug with a moon rising out of it
   1: ({ poly, dot, line, arc }) => {
     dot(-1.6, -4.4, 5.4);

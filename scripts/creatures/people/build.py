@@ -82,7 +82,7 @@ def ply(path, d):
     with open(path, "wb") as file: file.write(head.encode() + rows.tobytes() + faces.tobytes())
 
 
-def game(person, work, id, size, slim=1.0):
+def game(person, work, id, size, slim=1.0, budget=None):
     """The light mesh, laid out flat, and its two pictures. With too many points it starts again with fewer (`slim`)."""
     from PIL import Image
     from scipy import ndimage as nd
@@ -99,7 +99,7 @@ def game(person, work, id, size, slim=1.0):
     for j, k in enumerate(K):
         src, tris, uv = a[j]; V.append(P[j][src]); M.append(N[j][src]); UV.append(uv.astype(float)); TR.append(tris.astype(int) + base); S.append(np.full(len(src), k)); tri_part.append(np.full(len(tris), k)); base += len(src)
     V, M, UV, TR, S, tri_part = (np.concatenate(x) for x in (V, M, UV, TR, S, tri_part))
-    if len(V) > 5950 and slim > 0.6: print(f"NOTE {id}: {len(V)} points, again with fewer", flush=True); return game(person, work, id, size, slim * 5750 / len(V))
+    if len(V) > 5950 and slim > 0.6: print(f"NOTE {id}: {len(V)} points, again with fewer", flush=True); return game(person, work, id, size, slim * 5750 / len(V), budget)
     UV = UV / UV.max(); raster(UV, TR, size, who, bary); full = who >= 0; ys, xs = np.nonzero(full); w, b = who[full], bary[full]; tri = TR[w]; pos = (V[tri] * b[..., None]).sum(1); kind = tri_part[w]
     color, glow = np.zeros((size, size, 3), np.float32), np.zeros((size, size), np.float32)
     def one(k):
@@ -109,8 +109,15 @@ def game(person, work, id, size, slim=1.0):
     idx = nd.distance_transform_edt(~full, return_distances=False, return_indices=True); color, glow = color[tuple(idx)], glow[tuple(idx)]
     # as good as fits: a point takes about 12.7 bytes in the file, and test/art.test.ts limits the whole of it
     room = (192 if size > 768 else 133) * 1024 - len(V) * 12.7; picture = Image.fromarray((np.clip(color, 0, 1) * 255 + 0.5).astype(np.uint8))
-    for quality in (78, 74, 70, 66, 62, 58, 54, 50):
-        picture.save(f"{work}/{id}-color.webp", quality=quality, method=6)
+    # A roster may opt into a tighter table budget. Always paint at full resolution
+    # first. Keep the original glow map and shrink the diffuse map only as needed.
+    widths = (size,) * 8
+    if budget:
+        room = budget * 1024 - len(V) * 12.7 - 9000
+        widths = (512, 448, 384, 352, 320, 288, 256, 224)
+    for width, quality in zip(widths, (78, 74, 70, 66, 62, 58, 54, 50)):
+        layer = picture if width >= size else picture.resize((width, width), Image.Resampling.LANCZOS)
+        layer.save(f"{work}/{id}-color.webp", quality=quality, method=6)
         if os.path.getsize(f"{work}/{id}-color.webp") < room: break
     s = size // 256; small = nd.zoom(glow, 1) if s == 1 else glow.reshape(256, s, 256, s).mean((1, 3)); Image.fromarray((np.repeat(small[..., None], 3, 2) * 255 + 0.5).astype(np.uint8)).save(f"{work}/{id}-detail.webp", quality=70, method=6)
     fields = [q.field for q in person.parts if q.mat != "holo"]; ao = openness(V, M, fields); mo, fi = np.zeros((len(V), 3)), np.zeros((len(V), 4))
@@ -131,6 +138,7 @@ def raster(uv, tris, size, who, bary):
 
 def look(d, path, views, size=(420, 640)):
     """Pictures of the painted mesh as it is, without lamps, with the ink around it."""
+    path = os.path.abspath(path)  # Blender resolves relative output paths from the drive root on Windows.
     import math
     from mathutils import Matrix, Vector
     from PIL import Image
@@ -156,7 +164,13 @@ def main():
     folder = next(f for f in ("roster", "objects", "poses") if os.path.exists(os.path.join(HERE, "..", f, f"{id}.py"))); spec = importlib.util.spec_from_file_location("one", os.path.join(HERE, "..", folder, f"{id}.py")); one = importlib.util.module_from_spec(spec); began = time.time(); spec.loader.exec_module(one)
     person = one.PERSON; person.stature = getattr(one, "STATURE", STATURE); keep = option("--only", ""); keep and setattr(person, "parts", [q for q in person.parts if any(q.name.startswith(k) for k in keep.split(","))])
     clock = lambda what: print(f"NOTE {id} {what} {time.time() - began:.1f}s", flush=True); clock("shapes")
-    if "--no-game" not in args: game(person, work, id, int(option("--size", "1024"))); clock("game")
+    if "--no-game" not in args:
+        size = int(option("--size", "1024"))
+        size = min(size, getattr(one, "TABLE_ATLAS", size))
+        requested = sum(part.tris for part in person.parts)
+        slim = min(1, getattr(one, "TABLE_TRIS", requested) / requested)
+        game(person, work, id, size, slim, budget=getattr(one, "TABLE_KB", None))
+        clock("game")
     if "--card" in args or "--look" in args:
         d = fine_mesh(person, float(option("--fine", "1"))); clock(f"fine {len(d['v'])} points")
         if "--card" in args: os.makedirs(f"{work}/ply", exist_ok=True); ply(f"{work}/ply/{id}.ply", d)

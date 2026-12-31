@@ -25,6 +25,7 @@ export const SCENES = [
   "cindra-skillet", "mosshara-acorn", "nocthra-mask",
   "cindra-furnace", "vitrix-orrery", "mosshara-greenhouse", "nocthra-shrine",
   "cindra-peacemaker", "vitrix-spurs", "mosshara-noon", "nocthra-deadman", "mosshara-stampede",
+  "cindra-coronation", "vitrix-ancestral", "mosshara-mountain", "nocthra-awakening",
 ] as const;
 export type SceneId = (typeof SCENES)[number];
 /** Shown by modules of their own since before this one: `denial.ts` and `thunder.ts`. */
@@ -52,11 +53,15 @@ export const OBJECTS: Record<string, ShapeId> = {
   "vitrix-warning": "bullet", "vitrix-escape": "outlawhat", "vitrix-cartridges": "cartridges", "vitrix-duststorm": "tumbleweed", "vitrix-lasso": "lasso", "vitrix-spurs": "spurs",
   "mosshara-covering": "bullet", "mosshara-sunset": "outlawhat", "mosshara-holster": "holster", "mosshara-stampede": "horse", "mosshara-duster": "duster",
   "nocthra-collected": "coin", "nocthra-brawl": "chalice", "nocthra-bandana": "bandana", "nocthra-wanted": "poster", "nocthra-luckystar": "luckystar",
+
+  "cindra-storm": "hailshard", "cindra-decree": "standard", "cindra-resonance": "shardblade", "vitrix-meditation": "echoghost", "vitrix-withdrawal": "reaper", "vitrix-compass": "geocompass", "vitrix-ancestral": "echocrown",
+  "mosshara-carapace": "carapace", "mosshara-harvest": "reaper", "mosshara-mantle": "gravitymantle", "mosshara-mountain": "mountainheart", "nocthra-fallen": "echoghost", "nocthra-treaty": "treaty", "nocthra-awakening": "vaultseal",
 };
 /** Where the text alone would lead to something else. */
 export const ACTS: Record<string, Act> = {
   "cindra-meteor": "fall", "cindra-rain": "fall", "cindra-spit": "fall", "cindra-bite": "slash", "nocthra-oil": "fan", "nocthra-ticket": "close", "mosshara-path": "sprout", "nocthra-needle": "shot", "cindra-double": "rise", "nocthra-creep": "bind", "nocthra-bargain": "press",
   "mosshara-sunset": "gust", "nocthra-wanted": "bind",
+  "cindra-storm": "fall",
 };
 
 /** Read from top to bottom: the first that fits the text of a Trick is what it does. */
@@ -71,7 +76,7 @@ function scopeOf({ aim, friendly, effect }: Card, act: Act): Scope {
   if (aim !== "table") { return "target"; }
   if (/enemies in their dock/.test(effect)) { return "dockedFoes"; }
   if (/all (enemies|attackers)/.test(effect)) { return "foes"; }
-  if (/all your monsters|on each moon|monsters on moons/.test(effect)) { return "friends"; }
+  if (act !== "fan" && /all your monsters|on each moon|monsters on moons/.test(effect)) { return "friends"; }
   if (act === "cross") { return "fight"; }
   if (act === "sprout") { return "dock"; }
   return act === "charge" ? "energy" : act === "fan" || act === "recall" ? "deck" : "middle";
@@ -128,6 +133,6 @@ export function castOf(look: Look, event: { seat: number; monster?: number; moon
   const picked = all[look.scope];
   const hits = [...new Set(events.flatMap((e) => (e.type === "damage" || e.type === "block" ? [e.monster] : [])))];
   let ids = picked ? match.monsters.filter(picked).map((m) => m.id) : [];
-  if (look.card === "vitrix-cranes") { ids = ids.filter((id) => match.monsters.find((m) => m.id === id).zone !== DOCK); }
+  if (look.card === "vitrix-cranes" || look.card === "nocthra-awakening") { ids = ids.filter((id) => match.monsters.find((m) => m.id === id).zone !== DOCK); }
   return { seat, ids, hits, moon };
 }

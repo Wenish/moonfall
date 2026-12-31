@@ -53,7 +53,7 @@ describe("browsing cards", () => {
     const find = (typed: string) => Object.values(CARDS).filter((card) => matches(card, typed));
     assert.strictEqual(find("  ").length, Object.keys(CARDS).length);
     assert(find("cinder chick").some(({ id }) => id === "cindra-m1"));
-    assert(find("CINDRA gear").length > 0 && find("cindra gear").every(({ planet, type, effect }) => (planet === "cindra" && type === "gear") || /gear/i.test(effect)));
+    assert(find("CINDRA gear").length > 0 && find("cindra gear").every(({ planet, type, effect, action }) => (planet === "cindra" && type === "gear") || /gear/i.test(effect + (action?.effect ?? ""))));
     assert(find("super rare").every(({ rarity }) => rarity === "super"));
     assert(find("ambush").some(({ abilities }) => abilities?.ambush));
     assert.strictEqual(find("no such card").length, 0);

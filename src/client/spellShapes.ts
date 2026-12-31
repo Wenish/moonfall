@@ -164,6 +164,18 @@ const HELIX = (turns: number, steps: number, r: (t: number) => number, rise = 1)
 
 const make = {
   // ---- light and matter, in the color of whoever uses them ----
+  // Echoes silhouettes for crowds and shoals. Only the glow varies within a batch.
+  votary: () => [
+    ...lathe([[0, -0.48], [0.23, -0.46], [0.105, 0.1], [0.18, 0.22], [0.06, 0.28]], 7, [DIM, MID, LIGHT, DIM]),
+    ...put(ball(0.10, LIGHT, 1.22, 7), [0, 0.375, 0]),
+    ...put(box(0.14, 0.028, 0.032, PALE), [0, 0.37, 0.086]),
+    ...put(hoop(0.13, 0.022, PALE, 12), [0, 0.27, 0]),
+  ],
+  rayfish: () => [
+    ...both(cut([[0, 0.39], [0.63, 0.2], [0.23, -0.01], [0, -0.28]], 0.04, MID, [0.18, 0.08])),
+    ...put(ball(0.1, LIGHT, 3.2, 5), [0, 0.065, 0.03]),
+    ...rod([[0, -0.18, 0], [0.04, -0.41, 0.02], [-0.09, -0.6, 0.03]], 0.017, PALE),
+  ],
   flame: () => tongue(MID, PALE),
   shard: () => lathe([[0, -0.5], [0.13, -0.22], [0.17, 0.12], [0, 0.5]], 5, [DIM, MID, LIGHT]),
   leaf: () => fold(LEAF, 0.5, [LIGHT, MID], 0.12),
@@ -413,6 +425,74 @@ const make = {
     ...put(hoop(0.18, 0.025, 0xffcf6a, 12), [0, 0.04, 0], 1, [Math.PI / 2, 0, 0]),
     ...put(ball(0.12, 0x1e0e38), [0, 0.04, 0]),
     ...put(cut(rays(4, 0.12, 0.035), 0.05, 0xffe490), [0, 0.54, 0]),
+  ],
+
+  // ---- Echoes of Eternity, after the pictures on the cards ----
+  /** The blade is in pieces, and light holds them together. */
+  shardblade: () => [
+    ...rod([[0, -0.06, 0], [0, 0.66, 0]], 0.028, 0xffe27a, 4), ...range(4).flatMap((i) => put(cut([[0, -0.09], [0.125, -0.03], [0.1, 0.08], [-0.1, 0.05], [-0.125, -0.06]], 0.1, i % 2 ? 0xffa27c : 0xff5a44), [(i % 2 ? 1 : -1) * 0.015, 0.07 + i * 0.155, 0.01])),
+    ...put(cut([[-0.09, -0.04], [0.09, -0.04], [0, 0.2]], 0.09, 0xff7a5c), [0, 0.69, 0]),
+    ...both(put(cut([[0, -0.05], [0.26, 0.1], [0.12, -0.07]], 0.07, 0xf0a040, [0.12, 0]), [0.02, -0.08, 0])), ...put(ball(0.075, 0xffe27a), [0, -0.09, 0.03]), ...rod([[0, -0.14, 0], [0, -0.44, 0]], 0.042, 0x5a3050, 6),
+  ],
+  /** A map of the ground below in a golden ring, with three needles. */
+  geocompass: () => [
+    ...put(hoop(0.44, 0.045, 0xf0a840, 18), [0, 0, 0], 1, [Math.PI / 2, 0, 0]), ...slab(range(18).map((i) => spin(0.41, (i / 18) * TAU)), 0.04, 0x2f6fb8, 0x1d3f80),
+    ...[[-0.14, 0.13, 0.17, 0x57b8d8], [0.17, 0.08, 0.13, 0x4a94d0], [-0.03, -0.2, 0.15, 0x57b8d8]].flatMap(([x, y, r, color]) => put(cut(range(6).map((i) => spin(r * (i % 2 ? 0.8 : 1), (i / 6) * TAU)), 0.05, color, [0, 0], false), [x, y, 0.022])),
+    ...[[0.4, 0x7dfff0], [2.5, 0xffd35a], [4.4, 0xff6a88]].flatMap(([a, color]) => put(cut([[-0.035, 0], [0, -0.09], [0.035, 0], [0, 0.35]], 0.05, color, [0, 0], false), [0, 0, 0.07], 1, [0, 0, a])), ...put(ball(0.05, 0xfff4d8), [0, 0, 0.1]),
+  ],
+  /** A breastplate grown out of crystal. */
+  carapace: () => [
+    ...both(range(4).flatMap((i) => put(cut([[0.015, -0.1], [0.3 - i * 0.055, 0.03], [0.32 - i * 0.055, 0.15], [0.015, 0.03]], 0.1, [0x2fae84, 0x3fc79a, 0x2c8f8c, 0x46608c][i], [0.15, 0.03]), [0, 0.2 - i * 0.17, 0]))),
+    ...both(put(cut([[0, -0.1], [0.15, 0.04], [0.23, 0.32], [0.02, 0.12]], 0.1, 0x7dffb8, [0.1, 0.08]), [0.27, 0.26, 0])), ...put(cut([[0, -0.17], [0.075, 0], [0, 0.17], [-0.075, 0]], 0.13, 0xffdc6a), [0, 0.09, 0.07]),
+  ],
+  /** Scales that hang from a collar and don't fall, with the bands that hold them. */
+  gravitymantle: () => [
+    ...hoop(0.27, 0.05, 0xf0b04a, 12).map((face) => ({ ...face, at: face.at.map(([x, y, z]): Point => [x, y + 0.34, z]) as Face["at"] })),
+    ...range(4).flatMap((row) => around(9, (a, i) => put(cut([[0, -0.1], [0.07, 0], [0, 0.09], [-0.07, 0]], 0.04, [0x3fc79a, 0xffc85a, 0x4a6aa0, 0x2fae84][(i + row * 2) % 4]), [Math.sin(a + row * 0.35) * (0.3 + row * 0.045), 0.22 - row * 0.17, Math.cos(a + row * 0.35) * (0.3 + row * 0.045)], 1, [0, a + row * 0.35, 0]))),
+    ...[[0.1, 0.44, 0.16], [-0.16, 0.5, -0.14]].flatMap(([y, r, tilt]) => put(hoop(r, 0.014, 0x7dffb8, 18), [0, y, 0], 1, [0.12, 0, tilt])),
+  ],
+  /** Silver rings that never touch, and in the crystals on them those who wore it before. */
+  echocrown: () => [
+    ...range(3).flatMap((i) => put(hoop(0.38 + i * 0.025, 0.026, i % 2 ? 0x7dfff0 : 0xc4d0f0, 18), [0, -0.16 + i * 0.11, 0], 1, [0.1 - i * 0.07, 0, 0.09 - i * 0.09])),
+    ...around(7, (a, i) => put(cut([[0, -0.13], [0.06, -0.02], [0, 0.2], [-0.06, -0.02]], 0.1, i ? 0xc896ff : 0x7dfff0), [Math.sin(a) * 0.42, i ? 0.24 : 0.12, Math.cos(a) * 0.42], i ? 1 : 1.35, [0, a, 0])),
+  ],
+  /** Crystal that beats, between ribs of copper. */
+  mountainheart: () => [
+    ...put(cut([[0, -0.5], [0.13, -0.05], [0, 0.56], [-0.13, -0.05]], 0.3, 0x8affc4), [0, 0, 0]), ...both(put(cut([[0, -0.34], [0.12, 0], [0.02, 0.36], [-0.1, 0.02]], 0.22, 0x46d8a4), [0.18, 0.06, -0.02], 1, [0, 0, -0.35])),
+    ...range(3).flatMap((i) => both(rod([[0, -0.44 + i * 0.12, 0.17], [0.22, -0.26 + i * 0.13, 0.14], [0.36 - i * 0.015, 0.02 + i * 0.12, 0]], 0.04, i % 2 ? 0xf0a040 : 0xc0623a, 5))),
+    ...put(ball(0.12, 0xffe27a, 1, 9), [0, -0.02, 0.2]), ...put(hoop(0.145, 0.028, 0xf0a040, 12), [0, -0.02, 0.2], 1, [Math.PI / 2, 0, 0]),
+  ],
+  /** Of the Dominion: plain gold, five points and one red stone. */
+  crowngold: () => [...hoop(0.36, 0.05, 0xffb83c, 15), ...around(5, (a) => put(cut([[-0.2, 0], [0.2, 0], [0.08, 0.16], [0, 0.42], [-0.08, 0.16]], 0.07, 0xffd35a, [0, 0.1]), [Math.sin(a) * 0.35, 0, Math.cos(a) * 0.35], 1, [0.12, a, 0])), ...around(5, (a) => put(ball(0.045, 0xfff0c0), [Math.sin(a) * 0.4, 0.42, Math.cos(a) * 0.4])), ...put(cut([[0, -0.1], [0.06, 0], [0, 0.12], [-0.06, 0]], 0.1, 0xff3f5a), [0, 0.1, 0.42])],
+  /** A long red banner of the Dominion, with its sun. */
+  standard: () => [...slab([[-0.17, 0.5], [0.17, 0.5], [0.17, -0.44], [0, -0.28], [-0.17, -0.44]], 0.04, 0xd02c44, 0xffc24a), ...put(box(0.46, 0.05, 0.07, 0xffc24a, 0xe8963c), [0, 0.5, 0]), ...put(cut(rays(8, 0.12, 0.06), 0.06, 0xffe27a, [0, 0], false), [0, 0.24, 0.022])],
+  /** A splinter of a storm out on the glass plains. */
+  hailshard: () => [...cut([[0, -0.5], [0.14, -0.1], [0.1, 0.24], [0, 0.5], [-0.12, 0.2], [-0.15, -0.12]], 0.26, 0xff7a5c, [0.02, 0]), ...put(cut([[0, -0.24], [0.08, 0], [0, 0.26], [-0.08, 0]], 0.18, 0xffe27a), [-0.16, 0.08, 0.02], 1, [0, 0, 0.35])],
+  /** Who isn't there anymore: robe, hood and one line of light. */
+  echoghost: () => [...lathe([[0, -0.48], [0.24, -0.46], [0.12, 0.1], [0.19, 0.22], [0.06, 0.28]], 8, [0x5a3ab0, 0x8a62e0, 0xb48cff, 0x6a48c0]), ...put(ball(0.115, 0x2c1c5c, 1.2, 8), [0, 0.37, 0]), ...put(box(0.16, 0.035, 0.04, 0xf0dcff), [0, 0.38, 0.1]), ...put(hoop(0.15, 0.028, 0xd8b8ff, 12), [0, 0.26, 0])],
+  /** A ship of the Houses that takes its fill from the ground. */
+  reaper: () => [...both(cut([[0, 0.34], [0.58, 0.02], [0.5, -0.12], [0.16, -0.02], [0, -0.2]], 0.12, 0x8fb0b8, [0.16, 0.08])), ...put(ball(0.13, 0x7dffb8, 1, 8), [0, 0.08, 0.07]), ...both(put(cut([[-0.04, 0], [0.04, 0], [0, -0.26]], 0.05, 0x7dffb8), [0.26, -0.06, 0]))],
+  /** One of the Dominion's guards: ivory robe, red sash, golden helmet with a ray on it. */
+  courtier: () => [
+    ...lathe([[0, -0.5], [0.23, -0.49], [0.12, 0.02], [0.17, 0.17], [0.05, 0.24]], 8, [0xb8a890, 0xfff0d8, 0xe8d4b4, 0xffc24a]), ...put(slab([[-0.055, 0.16], [0.055, 0.16], [0.075, -0.46], [-0.075, -0.46]], 0.03, 0xc8283c, 0xffc24a), [0, 0, 0.16], 1, [-0.12, 0, 0]),
+    ...both(put(ball(0.07, 0xffc24a, 0.8, 6), [0.17, 0.15, 0])), ...put(ball(0.1, 0xffb83c, 1.25, 8), [0, 0.33, 0]), ...put(box(0.13, 0.03, 0.04, 0x5a1c30), [0, 0.33, 0.085]), ...put(cut([[-0.045, 0], [0.045, 0], [0, 0.22]], 0.05, 0xffe89a), [0, 0.42, 0]),
+  ],
+  /** A palace gate's pillar: fluted, with gold at both ends. */
+  pillar: () => [...lathe([[0, -0.5], [0.2, -0.5], [0.2, -0.44], [0.13, -0.41], [0.115, 0.38], [0.19, 0.42], [0.19, 0.48], [0, 0.5]], 8, [0xffc24a, 0xffc24a, 0xe89a3c, 0xf4e6d0, 0xe89a3c, 0xffd870, 0xffc24a]), ...put(hoop(0.15, 0.02, 0xc8283c, 8), [0, -0.12, 0])],
+  /** An arm of the forge: two dark joints with fire in them and three fingers. Its shoulder is down. */
+  forgearm: () => [
+    ...put(ball(0.11, 0x4a3a58, 1, 8), [0, -0.44, 0]), ...rod([[0, -0.42, 0], [0.05, -0.02, 0]], (t) => 0.085 - t * 0.025, 0x3c2f4c, 6), ...rod([[0.015, -0.34, 0.07], [0.045, -0.06, 0.055]], 0.018, 0xff7a2c, 4), ...put(ball(0.085, 0xff8a3c, 1, 8), [0.05, 0, 0]),
+    ...rod([[0.05, 0.02, 0], [-0.02, 0.28, 0]], (t) => 0.065 - t * 0.01, 0x5a4668, 6), ...put(hoop(0.075, 0.022, 0xff7a2c, 8), [-0.01, 0.24, 0]), ...[-0.09, 0, 0.09].flatMap((x) => rod([[-0.02 + x * 0.5, 0.28, 0], [-0.02 + x * 1.3, 0.39, 0.02], [-0.02 + x * 0.8, 0.5, 0.05]], (t) => 0.03 - t * 0.02, 0xffb05c, 4)),
+  ],
+  /** One golden tablet, broken in two. */
+  treaty: () => [
+    ...slab([[-0.4, 0.42], [-0.02, 0.47], [-0.11, 0.2], [-0.02, 0.03], [-0.13, -0.2], [-0.06, -0.44], [-0.36, -0.38]], 0.09, 0xf0a840, 0xffe27a), ...put(slab([[0.05, 0.45], [0.42, 0.38], [0.38, -0.4], [0.02, -0.45], [-0.04, -0.2], [0.06, 0.02], [-0.03, 0.2]], 0.09, 0xffc25a, 0xffe27a), [0.05, -0.03, 0], 1, [0, 0, -0.12]),
+    ...[0.24, 0.08, -0.08, -0.24].flatMap((y) => both(put(box(0.17, 0.028, 0.11, 0x7a4a9c), [0.23, y, 0]))),
+  ],
+  /** What the Architects lock with: rings in each other, and light in the middle. */
+  vaultseal: () => [
+    ...range(3).flatMap((i) => [...put(hoop(0.47 - i * 0.14, 0.045, 0xe8dcf4, 18), [0, -0.12 + i * 0.12, 0]), ...put(hoop(0.475 - i * 0.14, 0.016, 0xffd35a, 18), [0, -0.05 + i * 0.12, 0]), ...around(3, (a) => put(box(0.09, 0.07, 0.1, 0xb8a0e8, 0x7a5cc0), [Math.sin(a + i) * (0.47 - i * 0.14), -0.12 + i * 0.12, Math.cos(a + i) * (0.47 - i * 0.14)], 1, [0, a + i, 0]))]),
+    ...put(ball(0.09, 0xffe898), [0, 0.2, 0]),
   ],
 } satisfies Record<string, () => Face[]>;
 

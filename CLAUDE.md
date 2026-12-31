@@ -69,9 +69,9 @@ Where things are in `src/client/`:
 | Players' rooms, furniture store | `home.ts` (draws both), `homeParts.ts` and `furniture/` (furniture models), `storeHall.ts` (the store's hall), `furnish.ts` (setting it up, room settings), `rebuild.ts` (other floors and walls), `floors.ts` and `walls.ts` (what those look like), `liftPanel.ts` (where to, new room), `store.ts` (catalog), `unpacking.ts` (what you bought comes out of its parcel) and `parcels.ts` (the four kinds of parcel), `inventory.ts` (what you have, apart from the cards), `furnitureTiles.ts`, `sheet.ts` (the panel they share). Furniture and prices: `src/shared/furniture.ts`. Floor plans, grid and walking: `src/shared/home.ts` |
 | Match table | `scene.ts` (table and camera), `dockRow.ts` (where monsters and Gears stand in a dock), `parts.ts`, `hud.ts`, `showdown.ts`, `actions.ts`, `played.ts` (the enemy's cards), `enemyHand.ts`, `playLog.ts`, `choice.ts` (pick a card) |
 | Creatures and look | `creatures.ts` (loads them), `creatureList.ts`, `modelFile.ts`, `models.ts` (shows them), `style.ts` (palette), `artDirection.ts` (shaders), `lights.ts` |
-| Cards | `cardArt.ts`, `foil.ts`, `foilSeventh.ts` and `foilEighth.ts` (rares), `setSymbol.ts` (one per century), `wear.ts` (condition) |
+| Cards | `cardArt.ts`, `foil.ts`, `foilSeventh.ts`, `foilEighth.ts` and `foilNinth.ts` (rares), `setSymbol.ts` (one per century), `wear.ts` (condition) |
 | Effects of Tricks and Gear | `spells.ts`, `spellLooks.ts`, `spellBlocks.ts` (commons, uncommons), `spellScenes.ts` (rares), `spellShapes.ts`, `spellStage.ts` |
-| Effects of single cards | `swarm.ts` (Deathskull in Space Wood), `denial.ts` (Deny), `severing.ts` (Horizon's Edge), `thunder.ts` (Thunder Bolt), `gambles.ts` (the card a Gamble turns over), `entrances/` (super rares, and rares of centuries 1 to 7, as they're played: one file for each planet, `scenes.ts` for the 8th century, `craft.ts` for what they share) |
+| Effects of single cards | `swarm.ts` (Deathskull in Space Wood), `denial.ts` (Deny), `severing.ts` (Horizon's Edge), `thunder.ts` (Thunder Bolt), `gambles.ts` (the card a Gamble turns over), `entrances/` (super rares, and rares of centuries 1 to 7, as they're played: one file for each planet, `scenes.ts` for the 8th century, `echoes.ts` for the 9th, `craft.ts` for what they share) |
 | Cashier, decks and trading | `menu.ts`, `deckView.ts`, `deckTiles.ts`, `deckList.ts`, `trade.ts`, `dialog.ts`, `searchField.ts` |
 | Boosters | `booster.ts`, `packShow.ts` (what others see), `cut.ts` (the rip), `leaf.ts`, `sparks.ts`, `walkout.ts` (super rares) |
 | Grading | `grading.ts`, `gradingMachine.ts` |
@@ -87,7 +87,7 @@ The art direction is in `GAME.md` under "Art direction", and it wins over your o
 
 - `Documentation/ArtDirection/README.md` says how each kind of art is made and checked. Read it and the guide for your job first.
 - Every creature is a file in `scripts/creatures/roster/`, every object on a Trick, Gear or energy card one in `scripts/creatures/objects/`: read `Documentation/CreatureArt/README.md`, and for people
-  (Neon Outlaws) `PEOPLE_PIPELINE.md` there.
+  (Neon Outlaws, Echoes of Eternity) `PEOPLE_PIPELINE.md` there.
   Then `npm run creatures <id>` (Blender, and the Python and npm packages from `3D_ASSET_PIPELINE.md` there, which stay out of `package.json`) and `npm run creatures:check`. Models are in `public/assets/creatures/`, loaded by `src/client/creatures.ts`. Every new card needs a painting:
   `npm run art:cards <id>` (Blender, and Python with numpy, scipy and pillow). `npm test` fails while one is missing. `npm run art:look` takes
   pictures without a server, and `node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair]` pictures of the real game with several players. `npm run art:models` rebuilds what stands on the table and in the café.

@@ -16,7 +16,7 @@ LOOKS = {
 
 class Head:
     def __init__(self, fig, skin=0xE8B394, eyes=0x3FA0E8, brows=0x2A1A20, lip=0xB8404E, shadow=None, blush=None, glow_eyes=0, gaze=(0, 0), smile=0.0, stubble=0.0, freckles=0.0, marks=None, liner=0x1A1018, brow_shape=(0, 0), old=0.0, **look):
-        self.fig, self.sex = fig, fig.sex; self.look = {**LOOKS[fig.sex], **look}
+        self.fig, self.sex = fig, fig.sex; fig.skin = skin; self.look = {**LOOKS[fig.sex], **look}
         self.c = dict(skin=rgb(skin), eyes=rgb(eyes), brows=rgb(brows), lip=rgb(lip), shadow=None if shadow is None else rgb(shadow), blush=rgb(blush) if blush is not None else rgb(skin) * [1.0, 0.72, 0.70], liner=rgb(liner))
         self.glow_eyes, self.gaze, self.smile, self.stubble, self.freckles, self.marks, self.brow_shape, self.old = glow_eyes, gaze, smile, stubble, freckles, marks, brow_shape, old
         self.local = self._shape(); self.field = self.put(self.local)

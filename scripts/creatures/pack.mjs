@@ -1,7 +1,8 @@
 // Packs what texture.py made into one compressed .glb per creature: node scripts/creatures/pack.mjs <work> <out dir> <id…>
 // Points are stored in steps of 1/8000 of the creature's size and places on the texture in 1/2048: finer can't be seen, only paid for. The channels are explained in Documentation/CreatureArt/3D_ASSET_PIPELINE.md.
-import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { core, extensions, meshopt } from "./packages.mjs";
+import { slim } from "./slim.mjs";
 
 const { Document, NodeIO, Accessor } = core, { EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization } = extensions, { MeshoptDecoder, MeshoptEncoder } = meshopt;
 
@@ -33,6 +34,6 @@ for (const id of ids) {
   doc.createScene().addChild(doc.createNode(id).setExtras({ islands, covered, light, value, dark }).setMesh(doc.createMesh(id).addPrimitive(prim)).setTranslation(middle).setScale([half / STEPS, half / STEPS, half / STEPS]));
   doc.createExtension(KHRMeshQuantization).setRequired(true); doc.createExtension(EXTTextureWebP).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-  await io.write(`${out}/${id}.glb`, doc);
+  writeFileSync(`${out}/${id}.glb`, slim(Buffer.from(await io.writeBinary(doc))));
   console.log(`PACKED ${id}: ${unique} points, ${corners / 3} triangles, ${(statSync(`${out}/${id}.glb`).size / 1024).toFixed(0)} KB`);
 }

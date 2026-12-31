@@ -1,6 +1,7 @@
 // Bot against bot, every planet pair against every other: npx tsx scripts/balance.ts [games per pairing]
 // One card against a Kettle Hound in its place: npx tsx scripts/balance.ts <games> <card id> [cost to try]
 // Every card at once, by how much more often a random deck wins with it in: npx tsx scripts/balance.ts <games> cards
+// Echoes of Eternity, including super rares: npx tsx scripts/balance.ts <games per pairing> echoes [seed]
 // Whole runs of The Long Night, played by bots on all cores: npx tsx scripts/balance.ts <runs> night [level] [two]
 // The same again and again, making strong cards dearer and weak ones cheaper by 1 energy: npx tsx scripts/balance.ts <games> tune [rounds]
 import { availableParallelism } from "node:os";
@@ -10,7 +11,7 @@ import { CHARMS } from "../src/shared/charms.js";
 import { DECK_MAX, autoEnergy, buildDeck as randomDeck } from "../src/shared/collection.js";
 import { playTurn } from "../src/shared/bot.js";
 import { FOES } from "../src/shared/foes.js";
-import { canPolish, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
+import { chance, shuffled, canPolish, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
 import { ENCOUNTERS } from "../src/shared/encounters.js";
 import { createMatch, startTurn, type Match } from "../src/shared/rules.js";
 
@@ -202,12 +203,62 @@ async function rateNights(level: number, two: boolean) {
   console.log(Object.keys(CHARMS).filter((id) => told.some(({ charms }) => charms.includes(id))).map((id) => { const of = told.filter(({ charms }) => charms.includes(id)); return [Number(mean(of.map(({ bosses }) => bosses))), `${id} ${mean(of.map(({ bosses }) => bosses))} (${share(of, ({ won }) => won)} of ${of.length})`] as const; })
     .sort((a, b) => b[0] - a[0]).map(([, text]) => text).join(", "));
 }
+/** Every two-color pairing. Compare the new century to itself and to the earlier sets with the same rarity mix. */
+function echoes(seed: number) {
+  const random = chance(seed, "echoes"), unique = pairs.filter(([a, b]) => a < b);
+  const pool = (pair: PlanetId[], fresh: boolean) => Object.values(CARDS).filter((c) => (c.century === 9) === fresh
+    && !c.altOf && c.type !== "energy" && (!c.planet || pair.includes(c.planet)));
+  // Singletons. Two super rares, six rares, seven uncommons and ten commons.
+  function deck(pair: PlanetId[], fresh: boolean) {
+    const cards = pool(pair, fresh);
+    return shuffled(["super", "rare", "uncommon", "common"].flatMap((rarity, i) =>
+      shuffled(cards.filter((c) => c.rarity === rarity), random).slice(0, [2, 6, 7, 10][i]).map(({ id }) => id)), random);
+  }
+  for (const mirror of [true, false]) {
+    let won = 0, first = 0, rounds = 0, games = 0;
+    const colors = new Map(PLANET_IDS.map((planet) => [planet, { games: 0, won: 0 }]));
+    const featured = new Map(Object.values(CARDS).filter((c) => c.century === 9).map((c) => [c.id, { games: 0, won: 0, played: 0 }]));
+    for (const a of unique) for (const b of unique) for (let n = 0; n < GAMES; n++) {
+      const decks = [deck(a, true), deck(b, mirror)];
+      const match = createMatch([a, b], decks, n % 2, decks.map((d) => shuffled(autoEnergy(d, {}), random)));
+      while (match.winner === -1 && match.round < 60) {
+        startTurn(match);
+        if (match.winner === -1) { playTurn(match); }
+      }
+      if (match.winner === -1) { throw new Error("Unfinished match " + games); }
+      games++;
+      rounds += match.round;
+      if (match.winner === 0) { won++; }
+      if (match.winner === match.first) { first++; }
+      for (const seat of mirror ? [0, 1] : [0]) {
+        for (const planet of [a, b][seat]) {
+          const stats = colors.get(planet);
+          stats.games++;
+          if (match.winner === seat) { stats.won++; }
+        }
+        const side = match.sides[seat];
+        for (const id of decks[seat]) {
+          const stats = featured.get(id);
+          stats.games++;
+          if (match.winner === seat) { stats.won++; }
+          if (!side.hand.some((h) => h.card === id) && !side.deck.includes(id)) { stats.played++; }
+        }
+      }
+    }
+    console.log(`Echoes vs ${mirror ? "Echoes" : "centuries 1 to 8"}, ${games} games. Seat 0 ${pct(won, games)}, first ${pct(first, games)}, ${(rounds / games).toFixed(1)} rounds.`);
+    for (const [planet, data] of colors) { console.log(planet, pct(data.won, data.games)); }
+    for (const [id, data] of featured) {
+      console.log(id, data.games, pct(data.won, data.games), "played", pct(data.played, data.games));
+    }
+  }
+}
 if (!isMainThread) {
   const { level, two, seeds } = workerData as { level: number; two: boolean; seeds: number[] };
   parentPort.postMessage(seeds.map((seed) => playNight(seed, level, two)));
   process.exit();
 }
 if (process.argv[3] === "night") { await rateNights(Number(process.argv[4] ?? 0), process.argv[5] === "two"); process.exit(); }
+if (process.argv[3] === "echoes") { echoes(Number(process.argv[4] ?? 9)); process.exit(); }
 if (process.argv[3] === "cards") { testAll(); process.exit(); }
 if (process.argv[3] === "tune") { tune(Number(process.argv[4] ?? 5)); testAll(); process.exit(); }
 if (process.argv[3]) {

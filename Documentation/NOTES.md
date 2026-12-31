@@ -96,6 +96,10 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - Only colors in `palettes.ts`, or the color a thing comes with, get past the server.
 - An id in `wardrobe.ts` is saved with players. Never rename one or take one away.
 - A super rare monster needs an entrance in `src/client/entrances/` with a sound of its own, and so does a rare one of centuries 1 to 7, or `test/entrances.test.ts` fails. It has to end standing exactly as the monster does without one. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids,comma> <seconds,comma>`.
+- An effect that fires as a showdown begins (`opening` in `TRIGGERS`) runs in `travel()` in `rules.ts`, for the attacker's monsters first. `match.showdown` is set by then. Who is sent there with `sendTo()` doesn't attack or move in the sense of the rules.
+- Resonance is read in `powerOf()`, so moving or destroying one monster can change the Power of another on the other moon. `cleanup()` goes on until nothing else falls.
+- A picture in a rare's window can be smaller than the window: `subjectOf()` in `cardArt.ts` stretches each layer to its size. Drawn 1:1 it would only fill a corner.
+- Every rare needs a world: `scene()`, `foil()` and `front()`, and a super rare `goldLines()` and `polish()` too. One that's missing only shows as "no matching overloaded function" in the browser: look at the card with `shoot.mjs`.
 - On the far side of the table the picture ends right above a monster's head: what an entrance shows in the sky goes lower there (`place.near`). A figure looks about 1.5 times as tall as `place.tall`.
 - `scene.announce()` has to hear about a played card before the match shows its monster: the entrance starts as that appears. Whoever joins later sees no entrance.
 - `matchMedia` is read as `artDirection.ts` loads, so a test that imports drawing code has to define it first: see `test/entrances.test.ts`.
@@ -125,7 +129,7 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - Run one script of `scripts/art/gallery/` at a time: each starts Vite, and two at once get "504 Outdated Optimize Dep".
 - itch.io takes 1000 files and folders at most, and `npm run smoke` fails above that. So the build puts the short sounds and the three layers of each rare card together (`packs()` in `vite.config.ts`, read by `src/client/pack.ts`). `public/assets/` and `npm run dev` have them one by one. The next to put together would be what guests wear, or creatures by set.
-- `public/assets/` has a limit of 36 MB, which a test checks. A piece of furniture takes about 5 KB of `models.bin`.
+- `public/assets/` has a limit of 36 MB, which a test checks. On 2026-12-31 only about 20 KB of it were left. A piece of furniture takes about 5 KB of `models.bin`.
 - The store is much larger than a room: its light and shadows follow the camera (`followLight()` in `lights.ts`), far pieces are hidden, and its floor is drawn by `storeHall.ts`. `PieceState` keeps `x` and `z` as `int8`, so no layout can be wider than 127 tiles. Its planet hangs behind its back wall (`sky()` in `home.ts`), and `scene.ts` makes the sky's dome and the camera's `far` larger while you're there.
 - Barriers are drawn by `buildPiece()` from the same parts as the store's walls (`src/client/furniture/barriers.ts`), so both look alike. A barrier gate's moving top and panel (`flapParts()`) aren't baked: `buildPiece()` adds them.
 - On furniture, an `INK` ball that's taller than wide is taken for an eye and doesn't show. Use a box for eyes.

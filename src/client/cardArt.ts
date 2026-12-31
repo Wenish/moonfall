@@ -160,7 +160,8 @@ export function createCardArt(app: Application) {
       fill(depth, new Container(), [0, 0, 0, 1]);
       fill(back, new Container(), [r, g, b, 1]);
       paintings.set(id, loadLayers(id).then(({ layers, unload }) => {
-        [figure, depth, back].forEach((target, i) => { fill(target, new Sprite(layers[i]), [0, 0, 0, i ? 1 : 0]); });
+        // the newer sets have smaller files: whatever their size, they fill the window
+        [figure, depth, back].forEach((target, i) => { fill(target, new Sprite({ texture: layers[i], width: target.width, height: target.height }), [0, 0, 0, i ? 1 : 0]); });
         unload();
       }).catch(warn(id)));
       subjects.set(id, subject);

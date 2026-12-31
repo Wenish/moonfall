@@ -44,7 +44,11 @@ export interface BotStyle { moons: number; board: number; hand: number; energy: 
 /** What one more point of Quickdraw is worth, a card a Bounty may bring, and one the enemy drew for a Bounty. */
 const QUICK = 0.7, PRICE = 0.9, PAID = 1.8;
 /** What the keywords on a monster are worth to its owner, besides its Power. */
-const keywordsWorth = (match: Match, m: Monster) => quickdrawOf(match, m) * QUICK - Math.min(m.bounty, match.sides[other(m.owner)].deck.length) * PRICE;
+const keywordsWorth = (match: Match, m: Monster) => {
+  const legacy = abilityOf(match, m, "legacy");
+  const heir = legacy && match.monsters.some((o) => o !== m && o.owner === m.owner && o.zone === m.zone);
+  return quickdrawOf(match, m) * QUICK + (heir ? legacy * 0.5 : 0) - Math.min(m.bounty, match.sides[other(m.owner)].deck.length) * PRICE;
+};
 
 /** How good the table looks for `seat` once this turn ends, whoever's it is. */
 function judge(before: Match, seat: number, style?: BotStyle): number {
@@ -160,12 +164,29 @@ function plans(match: Match, seat: number): Action[][] {
       for (const friend of match.monsters.filter((o) => o.owner === seat)) {
         for (let to = 0; to < MOONS; to++) { result.push([use, { type: "move", monster: friend.id, to }]); }
       }
+    } else if (cardId === "vitrix-caelion") {
+      // Echo is spent on the next Trick. Compare it with playing that same Trick just once.
+      for (const [play] of result.slice()) {
+        if (play.type !== "play") { continue; }
+        const held = match.sides[seat].hand.find(({ id }) => id === play.card);
+        if (held && CARDS[held.card]?.type === "trick") { result.push([use, play]); }
+      }
     } else if (effect.startsWith("Gain")) {
       for (const { id, card } of match.sides[seat].hand) { if (CARDS[card]?.aim === "table") { result.push([use, { type: "play", card: id }]); } }
     }
   };
   for (const m of match.monsters) for (const use of usesOf(match, seat, m)) { addUse(use, m.card); }
   for (const g of match.gears) for (const use of gearUsesOf(match, seat, g)) { addUse(use, g.card); }
+  // Decree can turn a monster played this turn into an immediate attack.
+  const decree = match.sides[seat].hand.find(({ card }) => card === "cindra-decree");
+  if (decree && !match.showdown) {
+    for (const m of match.monsters) {
+      if (m.owner !== seat || m.pinned) { continue; }
+      for (let to = 0; to < MOONS; to++) {
+        result.push([{ type: "play", card: decree.id, monster: m.id }, { type: "move", monster: m.id, to }]);
+      }
+    }
+  }
   const star = match.sides[seat].hand.find(({ card }) => card === "vitrix-star");
   if (star && ready.length > 0) {
     // clear the moons, then take them with who's waiting in the dock

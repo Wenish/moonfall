@@ -355,6 +355,7 @@ export function powerOf(match: Match, m: Monster): number {
     if (match.turn !== m.owner) { power += abilityOf(match, m, "shell"); }
     if (match.moons[m.zone].shadow & (1 << m.owner)) { power += 2; }
     const others = match.monsters.filter((o) => o !== m && o.owner === m.owner);
+    if (others.some((o) => o.zone !== DOCK && o.zone !== m.zone)) { power += abilityOf(match, m, "resonance"); }
     const beside = others.filter((o) => o.zone === m.zone);
     if (beside.length > 0) {
       power += abilityOf(match, m, "formation");
@@ -725,6 +726,11 @@ const NEEDS: Record<string, (match: Match, seat: number, target: Monster, moon?:
   "mosshara-sunset": (_match, _seat, target) => target.zone === DOCK ? "Pick one on a moon" : null,
   "mosshara-noon": someFoe,
   "nocthra-brawl": (match, seat) => inShowdown(match) ?? (at(match, match.showdown.moon, other(seat)).length > 0 ? null : "There are no enemies in it"),
+  "vitrix-meditation": deckLeft,
+  "vitrix-withdrawal": (_match, _seat, target) => target.zone === DOCK ? "Pick one on a moon" : null,
+  "mosshara-harvest": (match, seat) => occupied(match, seat) ? unflipped(match, seat) : "You have no monsters on a moon",
+  "nocthra-fallen": (match, seat) => match.sides[seat].lost ? null : "You have no lost monster",
+  "nocthra-awakening": (match, seat) => occupied(match, other(seat)) ? null : "There are no enemies on the moons",
   "nocthra-deadman": (match, seat) => deckLeft(match, seat) ?? someFoe(match, seat),
 };
 /** Who takes someone's place in Duststorm Ambush. Pinned monsters can't. */
@@ -744,6 +750,10 @@ const ACTION_NEEDS: Record<string, Need> = {
   "cindra-goat": (match, _seat, self) => self.pinned ? "It's pinned" : movesLeft(match, self) > 0 ? "It can move already" : null,
   "cindra-grinder": enemiesThere,
   "cindra-skillet": (_match, _seat, self, target) => target.zone === self.zone ? null : "Pick an enemy on its moon",
+  "vitrix-weaver": (match, seat, _self, target) => crossing(match, seat, target),
+  "vitrix-caelion": (match, seat) => match.sides[seat].echo ? "Your next Trick already happens twice" : null,
+  "nocthra-elyssara": (match, seat) => match.sides[seat].lost ? null : "You have no lost monster",
+  "cafe-caravan": (_match, _seat, self) => self.zone === DOCK ? "It has to be on a moon" : null,
   "vitrix-penguin": (match, seat, _self, target) => crossing(match, seat, target),
   "vitrix-walrus": unshielded,
   "vitrix-umbrella": unshielded,
@@ -900,8 +910,20 @@ function take(match: Match, target: Monster, seat: number) {
   sendTo(match, target, DOCK);
 }
 
+/** How many moons a side occupies, including showdowns. Holding them isn't required. */
+const occupied = (match: Match, seat: number) => match.moons.filter((_, i) => match.monsters.some((m) => m.zone === i && m.owner === seat)).length;
+const weakestAt = (match: Match, zone: number, seat: number, except?: Monster) =>
+  byPower(match, at(match, zone, seat).filter((m) => m !== except && standing(match, m))).at(-1);
+
 /** What monsters do when their card's trigger fires. */
 const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
+  // Like whoever is sent into a fight, it comes without On Move and On Attack, and it can still move this turn if it could before
+  "vitrix-moonworm": (match, self) => {
+    const { moon } = match.showdown;
+    if (self.zone === moon || self.pinned || at(match, moon, self.owner).length >= MOON_SLOTS) { return false; }
+    sendTo(match, self, moon);
+    return true;
+  },
   "cindra-m1": (match, self, events) => {
     const [target] = byPower(match, foes(match, self.owner));
     if (!target) { return false; }
@@ -1368,6 +1390,114 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return true;
   },
   "cafe-express": (match, self) => look(match, self.owner, 2),
+  // Echoes of Eternity
+  "cindra-standard": (match, self) => {
+    const friends = at(match, self.zone, self.owner).filter((m) => m !== self);
+    for (const m of friends) { surge(m, 2); }
+    return friends.length > 0;
+  },
+  "cindra-infantry": (match, self, events) => onOne(facing(match, self), (m) => hit(m, 1, events)),
+  "cindra-stormglass": (match, self, events) => self.zone !== DOCK
+    && onOne(byPower(match, at(match, 1 - self.zone, other(self.owner)))[0], (m) => hit(m, 2, events)),
+  "cindra-executioner": (match, self, events) => onOne(weakestAt(match, self.zone, other(self.owner)), (m) => {
+    hit(m, 2, events);
+    if (!standing(match, m)) { surge(self, 2); }
+  }),
+  "cindra-seraphon": (_match, self) => {
+    boost(self, 1);
+    armor(self, 1);
+    return true;
+  },
+  "cindra-aurelia": (match, self, events) => {
+    let lit = false;
+    match.moons.forEach((_, moon) => {
+      if (onOne(byPower(match, at(match, moon, self.owner))[0], (m) => surge(m, 2))) { lit = true; }
+      if (onOne(byPower(match, at(match, moon, other(self.owner)))[0], (m) => hit(m, 2, events))) { lit = true; }
+    });
+    return lit;
+  },
+  "cindra-cathedral": (match, self, events) => {
+    const enemies = at(match, self.zone, other(self.owner));
+    for (const m of enemies) { hit(m, 1, events); }
+    onOne(byPower(match, enemies.filter((m) => standing(match, m)))[0], (m) => hit(m, 3, events));
+    return enemies.length > 0;
+  },
+
+  "vitrix-attendant": (match, self) => look(match, self.owner, 2),
+  "vitrix-lantern": (match, self) => self.zone === DOCK && draw(match, self.owner),
+  "vitrix-ambassador": (match, self) => {
+    const [enemy] = byPower(match, at(match, match.showdown.moon, other(self.owner)));
+    return !!enemy && powerOf(match, enemy) <= 4 && onOne(enemy, daze);
+  },
+  "vitrix-archive": (match, self) => self.zone !== DOCK && draw(match, self.owner),
+  "vitrix-vaelor": (_match, self) => {
+    ready(self);
+    surge(self, 1);
+    return true;
+  },
+  "vitrix-leviathan": (match, self) => self.zone !== DOCK && at(match, self.zone, self.owner).length < MOON_SLOTS
+    && onOne(backup(match, self.owner), (m) => sendTo(match, m, self.zone)),
+  "vitrix-ancestral": (match, self) => {
+    draw(match, self.owner);
+    surge(self, 2);
+    return true;
+  },
+  "vitrix-nymara": (match, self) => {
+    const enemy = weakestAt(match, self.zone, other(self.owner));
+    return !!enemy && powerOf(match, enemy) <= 4 && onOne(enemy, (m) => sendTo(match, m, DOCK));
+  },
+
+  "mosshara-pathfinder": (match, self) => occupied(match, self.owner) === 2 && flip(match.sides[self.owner], 1) > 0,
+  "mosshara-beastkeeper": (match, self) => self.zone !== DOCK && onOne(weakestAt(match, self.zone, self.owner, self), (m) => armor(m, 1)),
+  "mosshara-transport": (match, self) => onOne(weakestAt(match, 1 - self.zone, self.owner), (m) => boost(m, 1)),
+  "mosshara-mantle": (_match, self) => { armor(self, 2); return true; },
+  "mosshara-maeryn": (match, self) => self.zone !== DOCK && onOne(weakestAt(match, self.zone, self.owner, self), (m) => boost(m, 1)),
+  "mosshara-monastery": (match, self) => {
+    const count = match.gears.filter((g) => gearOwner(match, g) === self.owner).length;
+    armor(self, count);
+    return count > 0;
+  },
+  "mosshara-rhakar": (match, self, events) => sprout(match, self.owner, events, "mosshara-glasshorn"),
+  "mosshara-horizon": (match, self) => {
+    if (self.zone === DOCK) { return false; }
+    for (const m of at(match, self.zone, self.owner)) { boost(m, 1); armor(m, 1); }
+    return true;
+  },
+
+  "nocthra-initiate": (_match, self) => { armor(self, 2); return true; },
+  "nocthra-acolyte": (match, self) => onOne(facing(match, self), (m) => weaken(m, 1)),
+  "nocthra-orbital": (match, self) => !!match.sides[self.owner].lost && draw(match, self.owner),
+  "nocthra-bloodline": (match, self) => onOne(byPower(match, allOf(match, self.owner).filter((m) => m.zone !== DOCK)).at(-1), (m) => boost(m, 1)),
+  "nocthra-sentinel": (match, self) => onOne(facing(match, self), pin),
+  "nocthra-carrier": (match, self) => {
+    const side = match.sides[self.owner];
+    if (!side.lost || CARDS[side.lost].cost > 3) { return false; }
+    returnLost(match, side);
+    return true;
+  },
+  "nocthra-pilgrim": (match, self) => !!match.sides[self.owner].lost && onOne(facing(match, self), (m) => weaken(m, 2)),
+  "nocthra-veyra": (match, self) => {
+    boost(self, 1);
+    onOne(toughest(match, self.owner), (m) => weaken(m, 1));
+    return true;
+  },
+  "nocthra-architect": (match, self) => {
+    let fired = false;
+    match.moons.forEach((_, i) => {
+      const [enemy] = byPower(match, at(match, i, other(self.owner)));
+      if (enemy) { weaken(enemy, 2); pin(enemy); fired = true; }
+    });
+    return fired;
+  },
+
+  "cafe-cartographer": (match, self) => look(match, self.owner, 4),
+  "cafe-aeternum": (match, self) => {
+    // Select both survivors before anyone leaves. Leaving can change the Power of others.
+    const retreat = [0, 1].flatMap((seat) => byPower(match, at(match, self.zone, seat)).slice(1));
+    for (const m of retreat) { sendTo(match, m, DOCK); }
+    return retreat.length > 0;
+  },
+
   "cafe-stranger": (match, self) => {
     const best = facing(match, self), others = match.monsters.filter((m) => m.zone === self.zone && m !== self && m !== best);
     for (const m of others) { daze(m); }
@@ -1384,7 +1514,11 @@ function strike(match: Match, self: Monster, amount: number, events: GameEvent[]
 }
 
 /** Abilities that happen at a moment. Drift, Shell and Formation last, so `movesLeft` and `powerOf` handle them. */
-const ABILITY_EFFECTS: { ability: Ability; trigger: Trigger; run: (self: Monster, value: number) => boolean }[] = [
+const ABILITY_EFFECTS: { ability: Ability; trigger: Trigger; run: (self: Monster, value: number, match: Match) => boolean }[] = [
+  {
+    ability: "legacy", trigger: "destroyed",
+    run: (self, value, match) => onOne(weakestAt(match, self.zone, self.owner), (m) => boost(m, value)),
+  },
   {
     ability: "ambush", trigger: "played",
     run: (self) => {
@@ -1455,12 +1589,19 @@ function fireOwn(match: Match, trigger: Trigger, self: Monster, events: GameEven
 function fireAbilities(match: Match, trigger: Trigger, self: Monster, events: GameEvent[], from = "") {
   for (const { ability, trigger: when, run } of ABILITY_EFFECTS) {
     const value = from ? CARDS[from].abilities?.[ability] ?? 0 : abilityOf(match, self, ability);
-    if (when === trigger && value > 0 && run(self, value)) { events.push({ type: "trigger", monster: self.id, seat: self.owner, card: self.card, look: self.look, trigger, ability }); }
+    if (when === trigger && value > 0 && run(self, value, match)) { events.push({ type: "trigger", monster: self.id, seat: self.owner, card: self.card, look: self.look, trigger, ability }); }
   }
 }
 
 /** What standalone Dock Gears do when their trigger fires. Returns false when nothing happened. */
 const DOCK_GEAR_EFFECTS: Record<string, (match: Match, seat: number, events: GameEvent[], self?: Monster) => boolean> = {
+  "mosshara-mountain": (match, seat) => {
+    let grew = false;
+    match.moons.forEach((_, moon) => {
+      if (onOne(weakestAt(match, moon, seat), (m) => boost(m, 1))) { grew = true; }
+    });
+    return grew;
+  },
   "cindra-brazier": (_match, _seat, _events, self) => onOne(self, (m) => surge(m, 1)),
   "cindra-furnace": (match, seat, events) => {
     const [foe] = byPower(match, foes(match, seat));
@@ -1982,6 +2123,38 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     mark(target, 2);
     weaken(target, 1);
   },
+  "cindra-storm": (match, seat, _target, moon, events) => {
+    const damage = at(match, 1 - moon, seat).length ? 2 : 1;
+    for (const m of at(match, moon, other(seat))) { hit(m, damage, events); }
+  },
+  "cindra-decree": (_match, _seat, target) => { ready(target); surge(target, 2); },
+  "cindra-coronation": (match, seat, target) => {
+    target.quick += 2;
+    surge(target, allOf(match, seat).length - 1);
+  },
+  "vitrix-meditation": (match, seat) => {
+    draw(match, seat);
+    if (occupied(match, seat) === 2) { draw(match, seat); }
+  },
+  "vitrix-withdrawal": (match, seat, target) => {
+    sendTo(match, target, DOCK);
+    target.damage = 0;
+    draw(match, seat);
+  },
+  "mosshara-harvest": (match, seat) => {
+    const side = match.sides[seat];
+    draw(match, seat);
+    side.energy += flip(side, occupied(match, seat));
+  },
+  "nocthra-fallen": (match, seat, target) => surge(target, Math.min(5, CARDS[match.sides[seat].lost].power)),
+  "nocthra-treaty": (match, seat, target) => {
+    weaken(target, 2);
+    if (at(match, target.zone, other(seat)).length === 1) { pin(target); }
+  },
+  "nocthra-awakening": (match, seat) => {
+    const amount = match.sides[seat].lost ? 2 : 1;
+    for (const m of allOf(match, other(seat))) { if (m.zone !== DOCK) { weaken(m, amount); } }
+  },
   "nocthra-deadman": (match, seat, _target, _moon, events) => {
     for (let i = DEAD_MANS_HAND; i > 0; i--) { if (gamble(match, seat, 4, events)) { onOne(toughest(match, seat), (m) => weaken(m, 2)); } }
   },
@@ -2004,6 +2177,16 @@ function perform(match: Match, seat: number, id: string, target: Monster | undef
  * gone if it was sacrificed itself. `worth` is the Power that a sacrificed one had.
  */
 const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: Monster | undefined, events: GameEvent[], worth: number, seat: number) => void> = {
+  "cindra-excavator": (_match, _self, target, events) => hit(target, 2, events),
+  "cindra-mordek": (match, _self, target, events) => {
+    hit(target, 2, events);
+    if (gearsOn(match, target).length) { hit(target, 1, events); }
+  },
+  "vitrix-weaver": (match, _self, target, events) => travel(match, target, 1 - target.zone, events),
+  "vitrix-caelion": (match, self) => { match.sides[self.owner].echo = true; },
+  "mosshara-shepherd": (_match, _self, target) => { boost(target, 1); armor(target, 1); },
+  "nocthra-elyssara": (match, self) => returnLost(match, match.sides[self.owner]),
+  "cafe-caravan": (match, self) => { match.sides[self.owner].energy += 2; },
   "cindra-gecko": (_match, _self, target, events) => hit(target, 1, events),
   "cindra-wombat": (_match, self) => surge(self, 2),
   "cindra-crab": (_match, _self, target, events) => hit(target, 4, events),
@@ -2173,6 +2356,7 @@ function travel(match: Match, m: Monster, to: number, events: GameEvent[]) {
   if (!match.showdown) {
     match.showdown = { moon: to, focus: m.owner, priority: m.owner, passes: 0, opening: true, done: false, passed: 0, chain: [] };
     events.push({ type: "showdown", moon: to });
+    for (const seat of [m.owner, other(m.owner)]) { for (const one of allOf(match, seat)) { fire(match, "opening", one, events); } }
   }
   fire(match, "attacking", m, events);
   fireDockGears(match, m.owner, "attacking", events, m);
