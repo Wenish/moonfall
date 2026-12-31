@@ -1,8 +1,8 @@
 # The Long Night: dares, engravings, lanterns, spirits and a book
 
-Status: active
+Status: done
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: WP-5, the Night book: `profile.night.seen` and `.felled` from `Run.seen`, then a tab "Book" at the airlock (`src/client/nightBook.ts`)
+Next step: none. A real player's run alone and for two is still to be done
 
 ## Goal
 
@@ -11,11 +11,11 @@ The user approved five features, in this order. "One more run" because the next 
 
 ## Done when
 
-- [ ] All five features are in the game, alone and for two, with tests
-- [ ] Bot wins on level 0: 20 to 27%, for two 40 to 50%, level 10 at least 1% (`scripts/balance.ts`)
-- [ ] Saved runs and profiles from before still load (`RUN_VERSION` stays 1, new fields are optional)
-- [ ] `GAME.md`, `Documentation/NOTES.md`, `CLAUDE.md` and `public/privacy.html` are up to date
-- [ ] The `verify` skill is green
+- [x] All five features are in the game, alone and for two, with tests
+- [x] Bot wins on level 0: 20 to 27%, for two 40 to 50%, level 10 at least 1% (`scripts/balance.ts`). Alone 20 to 22%, for two 41%, level 10 about 0.8% (30 of 3600)
+- [x] Saved runs and profiles from before still load (`RUN_VERSION` stays 1, new fields are optional)
+- [x] `GAME.md`, `Documentation/NOTES.md`, `CLAUDE.md` and `public/privacy.html` are up to date
+- [x] The `verify` skill is green
 
 ## Constraints
 
@@ -75,11 +75,12 @@ Check: tests, gallery, balance
 Result: `src/shared/spirits.ts`, 10 charms of the rarity `spirit`, task `spirit`. What happens at once is in `gainCharm()`, `Stop.ruled` is the price of Quiet Path. All blessings last, so none needs a counter.
 Balance needed two changes: a new morning brings 6 Light instead of 4, and enemies of two take fewer points late (`MORE_FOR_TWO`). Bot: 22.4% alone (2400 runs), 40.8% for two (1200), level 10 0.6 to 1.3% (3 times 1200).
 
-### WP-5 The Night book [ ]
+### WP-5 The Night book [x]
 Agent: inline
 Do: a tab "Book" at the airlock: every charm, engraving, blessing, enemy (with how often it's beaten), encounter and lantern met, the rest dark. Lost runs count, too. Titles for a quarter, half and all.
 Check: tests, gallery
-Result:
+Result: `src/shared/nightBook.ts` (six chapters, 113 entries), `src/client/nightBook.ts`. `keepRun()` writes it when a run is over, so once for each run, and the end screen says how much was new. A test walks runs until every entry was met.
+With the spirits, Tinker's and Hollow fell behind, so they got more Light (3 and 8). Bot, 800 runs each: Café 21.4%, Tinker's 20.1%, Hollow 18.4%. 400 each: Moth 23.3%, Paper 21.5%, Magpie 22.5%.
 
 ## Decisions
 

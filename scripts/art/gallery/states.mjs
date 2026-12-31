@@ -134,7 +134,8 @@ try {
     // The Long Night: from the airlock into a fight, with someone who watches on a large screen and someone on a phone
     const { GATE } = await server.ssrLoadModule("/src/shared/lobby.ts"), { roads } = await server.ssrLoadModule("/src/shared/night.ts"), { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat } = await server.ssrLoadModule("/src/shared/rules.ts");
     const { engravingsFor } = await server.ssrLoadModule("/src/shared/engravings.ts");
-    const veteran = (profile) => { profile.night = { level: 4, beaten: [0, 1, 2], wins: 4, bonus: "", lanterns: ["lamp-moth", "lamp-paper", "lamp-hollow"], dawns: { "lamp-cafe": 2, "lamp-moth": 0 } }; };
+    const { BOOK } = await server.ssrLoadModule("/src/shared/nightBook.ts");
+    const veteran = (profile) => { profile.night = { level: 4, beaten: [0, 1, 2], wins: 4, bonus: "", lanterns: ["lamp-moth", "lamp-paper", "lamp-hollow"], dawns: { "lamp-cafe": 2, "lamp-moth": 0 }, seen: BOOK.flatMap(({ entries }) => entries.filter((_, i) => i % 3 !== 1)), felled: { nest: 4, enkai: 1 } }; };
     const player = await open(13, ["cindra", "vitrix"], veteran), viewer = await open(14, ["vitrix", "nocthra"], veteran), phone = await open(15, ["mosshara", "cindra"], veteran, true);
     const all = async (name) => { await Promise.all([viewer, phone].map((page) => page.waitForTimeout(900))); await Promise.all([shot(player, `night-${name}`), shot(viewer, `night-${name}-watched`), shot(phone, `night-${name}-phone`)]); };
     const press = async (page, x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(400); };
@@ -148,6 +149,12 @@ try {
     // the longest texts of a lantern: one they have, and how to open one they don't
     for (const [name, x] of [["paper", 466], ["locked", 532]]) { await player.mouse.click(x, 487); await player.mouse.move(850, 400); await player.waitForTimeout(400); await shot(player, `night-gate-${name}`); }
     await player.mouse.click(267, 487);
+    for (const [name, x] of [["book", 727], ["book-foes", 712], ["book-spirits", 566], ["book-encounters", 858]]) { await player.mouse.click(x, name === "book" ? 40 : 235); await player.waitForTimeout(500); await shot(player, `night-gate-${name}`); }
+    await phone.touchscreen.tap(272, 64);
+    await phone.waitForTimeout(500);
+    await shot(phone, "night-gate-book-phone");
+    await player.mouse.click(456, 117);
+    await player.waitForTimeout(400);
     await player.keyboard.press("Space");
     const run = () => matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "night")?.roomId);
     for (let i = 0; i < 80 && !run()?.run; i++) { await player.waitForTimeout(100); }
@@ -188,6 +195,7 @@ try {
     await all("reward");
     Object.assign(room.run, { over: "lost", light: 0 });
     room.afterMatch();
+    room.store();
     await all("end");
     await me.leave();
     await viewer.waitForTimeout(1500);

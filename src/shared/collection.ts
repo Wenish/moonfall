@@ -3,6 +3,7 @@ import { PLANET_PILE } from "./constants.js";
 import type { Inventory } from "./furniture.js";
 import { GRADE_WORTH, lookOf, newCopy, type Copy } from "./grading.js";
 import type { Lamps } from "./lanterns.js";
+import type { NightBook } from "./nightBook.js";
 import { STARTERS, type Look } from "./look.js";
 
 /** A deck someone built and saved. One with fewer than `DECK_MIN` cards can be saved, but not played. */
@@ -80,7 +81,7 @@ export interface Profile {
   /** Clothes they bought. What's free isn't in here: ask `owns` in `wardrobe.ts`. */
   wardrobe: string[];
   /** The Long Night: the highest level they can play, those they've won, how many runs in all, and the day (UTC) of the last boss that paid the daily bonus. The lanterns they opened, and the highest level won with each. */
-  night: { level: number; beaten: number[]; wins: number; bonus: string } & Lamps;
+  night: { level: number; beaten: number[]; wins: number; bonus: string } & Lamps & NightBook;
   /** Fun community stats shown on their player card. */
   stats: Stats;
   orders: Orders;
@@ -144,7 +145,7 @@ export const ENERGY_UPGRADES: { common: [Rarity, number][]; uncommon: [Rarity, n
 export const NAME_LENGTH = { min: 3, max: 20 }, PASSWORD_LENGTH = { min: 8, max: 100 };
 
 export const freshStats = (): Stats => ({ matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0 });
-export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "", lanterns: [], dawns: {} }, stats: freshStats(), orders: freshOrders(), milestones: freshMilestones(), regulars: [], nickname: "", knownAs: "" });
+export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "", lanterns: [], dawns: {}, seen: [], felled: {} }, stats: freshStats(), orders: freshOrders(), milestones: freshMilestones(), regulars: [], nickname: "", knownAs: "" });
 
 const all = Object.values(CARDS);
 export const isCard = (id: unknown): id is string => typeof id === "string" && Object.hasOwn(CARDS, id);

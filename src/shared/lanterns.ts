@@ -24,11 +24,11 @@ export const CAFE = "lamp-cafe";
 
 const LIST: Lantern[] = [
   { id: CAFE, name: "Café Lantern", opens: "" },
-  { id: "lamp-tinker", name: "Tinker's Lantern", opens: "", cards: ({ type }) => type === "gear" },
+  { id: "lamp-tinker", name: "Tinker's Lantern", opens: "", most: 3, cards: ({ type }) => type === "gear" },
   { id: "lamp-moth", name: "Moth Lantern", opens: "Beat the first boss of a run.", most: -4, cards: ({ trigger }) => trigger === "destroyed" },
   { id: "lamp-paper", name: "Paper Lantern", opens: "Keep 3 dares in one run.", most: -7, cards: ({ id }) => themesOf(id).includes("move") },
   { id: "lamp-magpie", name: "Magpie Lantern", opens: "Have 200 stardust at once.", dust: 60 },
-  { id: "lamp-hollow", name: "Hollow Lantern", opens: "Win a run.", bare: true, most: 5 },
+  { id: "lamp-hollow", name: "Hollow Lantern", opens: "Win a run.", bare: true, most: 8 },
 ];
 export const LANTERNS: Record<string, Lantern> = Object.fromEntries(LIST.map((lantern) => [lantern.id, lantern]));
 export const LANTERN_IDS = LIST.map(({ id }) => id);

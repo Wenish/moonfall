@@ -243,7 +243,7 @@ export class NightRoom extends CafeRoom {
         const orders: OrdersNews[] = [];
         const rewards = await saveNight(travellers, travellers[0].name, run, won, orders);
         for (const [i, { player, id }] of travellers.entries()) {
-          if (won.length || (run.over && run.opened)) { this.clients.getById(id)?.send("paid", { rewards: rewards[i] ?? [], orders: orders[i], profile: await loadProfile(player) }); }
+          if (won.length || run.over) { this.clients.getById(id)?.send("paid", { rewards: rewards[i] ?? [], orders: orders[i], profile: await loadProfile(player) }); }
         }
       } catch (e) {
         this.won.unshift(...won);

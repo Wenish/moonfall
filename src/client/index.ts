@@ -1265,6 +1265,8 @@ async function main() {
     joined.onMessage("run", (view: RunView) => { if (current()) { night.set(view); preload(view.crew.flatMap(({ deck }) => deck)); dirty = true; } });
     joined.onMessage("paid", ({ rewards, orders, profile: next }: { rewards: NightReward[]; orders?: OrdersNews; profile: OwnProfile }) => {
       const before = profile?.night.lanterns ?? next.night.lanterns, opened = next.night.lanterns.filter((id) => !before.includes(id) && LANTERNS[id]).map((id) => `The ${LANTERNS[id].name} is yours now`);
+      const pages = next.night.seen.length - (profile?.night.seen ?? next.night.seen).length;
+      if (pages > 0) { opened.push(`${pages} new ${pages === 1 ? "thing" : "things"} in your Night book`); }
       setProfile(next);
       if (current()) { night.paid(rewards, [ordersLine(orders), ...opened].filter(Boolean).join(". ")); }
     });

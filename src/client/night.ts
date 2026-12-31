@@ -210,7 +210,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     return {
       title: over === "won" ? "It's morning" : `${audience ? "The" : "Your"} light went out`, picture: { make: () => { const g = new Graphics(); drawLight(g, over === "won" ? 1 : 0, 1, 0); g.scale.set(3); const node = new Container(); node.addChild(g); return node; }, height: 110 },
       note: over === "won" ? `The moons are back, and so ${audience ? `is ${theirName()}` : "are you"}.` : beaten && FOES[beaten] ? `${FOES[beaten].name} was the last one ${audience ? "they" : "you"} met.` : undefined,
-      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\n${audience ? "The" : "Your"} score: ${score}` : ""}${news?.bonus && over === "won" ? `\n${news.bonus.trim()}` : ""}`,
+      story: `${beat}${coins ? `, for ${coins} coins` : ""}.${day ? `\n${audience ? "The" : "Your"} score: ${score}` : ""}${(news?.bonus || bonus) && !audience ? `\n${(news?.bonus || bonus).trim()}` : ""}`,
       main: { text: "Back to the café", press: actions.leave }, none: { text: audience ? "The deck" : "Your deck", press: () => { looking = true; arrange(); } },
     };
   }
@@ -293,7 +293,8 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       const more = `${first ? ` +${first} coins for your first boss today.` : ""}${pack}${order ? ` ${order}.` : ""}`;
       // it's saved while the end of the fight is still shown
       if (!more) { return; }
-      if (news) { news.bonus = more; if (shown) { arrange(); } } else { bonus = more; }
+      if (news) { news.bonus = more; } else { bonus = more; }
+      if (shown && (news || view?.over)) { arrange(); }
     },
     clear() { view = null; news = null; met = ""; shown = fighting = looking = removing = false; bonus = ""; charmsShown = "?"; root.visible = false; offers.hide(); },
     /** The main thing to do, for Space. */

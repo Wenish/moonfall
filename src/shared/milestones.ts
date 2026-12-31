@@ -1,5 +1,6 @@
 import { CARDS, CENTURIES, type Century } from "./cards.js";
 import { isLent, type Profile } from "./collection.js";
+import { BOOK_SIZE, metOf } from "./nightBook.js";
 import { isRegular } from "./regulars.js";
 
 type Counted = Pick<Profile, "starter" | "cards" | "copies" | "coins" | "packs" | "stats" | "night" | "orders" | "milestones"> & Partial<Pick<Profile, "regulars">>;
@@ -60,6 +61,7 @@ export const TRACKS: Track[] = [
   track("night", "Into the night", "Long Night runs won", ({ night }) => night.wins, [[1, 30, 0, "Night Lantern"], [5, 0, 1, "Lantern Bearer"], [20, 0, 1, "Dawn Chaser"]]),
   track("pairs", "Side by side", "runs won for two", ({ stats }) => stats.nightPairs, [[1, 30, 0, "Night Partner"], [5, 0, 1, "Twin Lanterns"], [15, 0, 1, "Two Against the Dark"]]),
   // other ways to play the same night are worth it by themselves
+  track("book", "The Night book", "things met in The Long Night", ({ night }) => metOf(night), [[Math.ceil(BOOK_SIZE / 4), 0, 0, "Night Reader"], [Math.ceil(BOOK_SIZE / 2), 0, 0, "Star Scribe"], [BOOK_SIZE, 0, 0, "Author of the Night"]]),
   track("lanterns", "Six lanterns", "lanterns that saw the morning", ({ night }) => Object.keys(night.dawns).length, [[2, 0, 0, "Lamplighter"], [4, 0, 0, "Flame Keeper"], [6, 0, 0, "Six Dawns"]]),
   // these are easy to repeat, so they only bring titles
   track("trades", "Trades", "trades completed", ({ stats }) => stats.trades, [[1, 0, 0, "Good Neighbor"], [10, 0, 0, "Friendly Trader"], [30, 0, 0, "Market Maker"]]),

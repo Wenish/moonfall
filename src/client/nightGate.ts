@@ -3,11 +3,11 @@ import { CARDS, PLANETS, PLANET_IDS, effectText, type PlanetId } from "../shared
 import type { OwnProfile } from "../shared/collection.js";
 import { lookOf, readLook, type Copy } from "../shared/grading.js";
 import { BOARD, LENT, LEVELS, LEVEL_RULES, canBring, type Going, type NightNews, type NightOrder, type Scored } from "../shared/night.js";
-import { CHARMS } from "../shared/charms.js";
 import { CAFE, LANTERNS, LANTERN_IDS, hasLantern } from "../shared/lanterns.js";
 import { charmBadge } from "./charmIcons.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
 import { drawLight } from "./night.js";
+import { createNightBook, lanternText } from "./nightBook.js";
 import { FOES } from "../shared/foes.js";
 import { drawPlanet } from "./menu.js";
 import { createSheet } from "./sheet.js";
@@ -41,9 +41,6 @@ type NightStart = Extract<NightOrder, { planet: PlanetId }>;
 /** Which of their runs: alone, today's or the one that began for two. */
 type Waiting = "run" | "daily" | "two";
 
-/** What a lantern does. The first one has no rule. */
-export const lanternText = (id: string, mark?: (name: string) => string) => (CHARMS[id] ? effectText(CHARMS[id].text, mark) : "The night as it is, without a rule of its own.");
-
 const COLUMN = 420, GAP = 28, EDGE = 24;
 /** How many runs to watch are on a page. */
 const ROWS = 6;
@@ -52,8 +49,9 @@ const STOPS = ["First stop", "Second stop", "The Far Moon"];
 
 /** What opens at the airlock: how to set out into The Long Night, the run that waits there, and the daily run with its board. */
 export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoice | undefined, actions: GateActions) {
-  const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container(), two: new Container() }, { start, cards, watch, two } = pages, tabs = new Container();
-  sheet.box.addChild(start, cards, watch, two, tabs);
+  const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container(), two: new Container(), book: new Container() }, { start, cards, watch, two, book } = pages, tabs = new Container();
+  sheet.box.addChild(start, cards, watch, two, book, tabs);
+  const pagesOfBook = createNightBook(art, () => draw());
   let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], seekers: Seeker[] = [], cameFrom: "start" | "two" = "start", news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0, pickedTab = false;
   const choice: NightChoice = saved && saved.planet in PLANETS ? { ...saved } : { planet: PLANET_IDS[Math.floor(Math.random() * PLANET_IDS.length)], level: 0 };
   /** Which run is about to be given up, and for how long that button asks again. */
@@ -128,7 +126,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     if (page === "cards") { return; }
     let x = stacked ? EDGE : 236;
     const others = seekers.filter(({ own }) => !own).length, twoLabel = news?.two?.waiting === "partner" ? "For two (!)" : others ? `For two (${others})` : "For two";
-    for (const [id, name] of [["start", "Alone"], ["two", twoLabel], ["watch", underway.length ? `Watch (${underway.length})` : "Watch"]] as const) {
+    for (const [id, name] of [["start", "Alone"], ["two", twoLabel], ["watch", underway.length ? `Watch (${underway.length})` : "Watch"], ["book", "Book"]] as const) {
       const words = label(name, 17, { fontWeight: "800" }), w = Math.ceil(words.width) + 32, node = press(tabs, x, stacked ? 64 : 13, w, 42, page === id ? COLORS.lamp : null, () => { pickedTab = true; page = id; turned = 0; draw(); });
       words.anchor.set(0.5);
       words.position.set(w / 2, 21);
@@ -157,6 +155,13 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     let y = from + rows * 94;
     if (count > 1) { turns(watch, EDGE + width, y + 4, count); y += 62; }
     sheet.resize(EDGE * 2 + width, y + 14);
+    sheet.title("The Long Night");
+  }
+  function drawBook() {
+    const width = sheet.shape() === "tall" ? COLUMN : COLUMN * 2 + GAP, page = new Container({ x: EDGE, y: TOP });
+    book.addChild(page);
+    const height = profile ? pagesOfBook.draw(page, profile.night, width) : 400;
+    sheet.resize(EDGE * 2 + width, TOP + height + 20);
     sheet.title("The Long Night");
   }
   /** Buttons to turn pages, up to `x`. */
@@ -409,12 +414,12 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     main = null;
     for (const [id, each] of Object.entries(pages)) { each.visible = id === page; empty(each); }
     drawTabs();
-    ({ start: drawStart, cards: drawCards, watch: drawWatch, two: drawTwo })[page]();
+    ({ start: drawStart, cards: drawCards, watch: drawWatch, two: drawTwo, book: drawBook })[page]();
   }
 
   return {
     root: sheet.root, isOpen: sheet.isOpen, close: sheet.close,
-    open() { page = "start"; asked = ""; pickedTab = false; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
+    open() { page = "start"; pagesOfBook.reset(); asked = ""; pickedTab = false; armed = ""; news = null; actions.ask(); sheet.open(); draw(); },
     set(next: NightNews) {
       const first = news === null;
       news = next;

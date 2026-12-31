@@ -4,7 +4,7 @@ import { finishStep, isPlanet, type Profile } from "./shared/collection.js";
 import { lookOf } from "./shared/grading.js";
 import { CAFE, hasLantern } from "./shared/lanterns.js";
 import { fillOrders, type OrdersNews } from "./shared/orders.js";
-import { BOARD, LENT, LEVELS, PAIR, canBring, createRun, isRun, keepLanterns, lanternOfDay, leaveRun, payNight, planetOfDay, scoreOf, slotOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
+import { BOARD, LENT, LEVELS, PAIR, canBring, createRun, isRun, keepRun, lanternOfDay, leaveRun, payNight, planetOfDay, scoreOf, slotOf, type Board, type NightReward, type Run, type Won } from "./shared/night.js";
 import { atomically, db, type Db, type Saving } from "./storage.js";
 import type { PlanetId } from "./shared/cards.js";
 import type { Prisma } from "./generated/prisma/client.js";
@@ -209,13 +209,13 @@ export async function saveNight(savers: Saver[], name: string, run: Run, won: Wo
     if (run.over && run.day) { await postScore(saving, players[0], name, run); }
   };
   const pair = !!run.pair && savers.length === 2;
-  // what a run opened counts as well when it ends without another fight won
+  // what a run has shown and opened counts as well when it ends without another fight won
   const rewards = won.length || run.over ? await updateProfiles(players, async (profiles, saving) => {
     await save(saving);
     const day = today();
     return profiles.map((profile, i) => {
       const paid = won.map((fight) => payNight(profile, run, fight, day, pair, i));
-      keepLanterns(profile, run);
+      if (run.over) { keepRun(profile, run); }
       const news = fillOrders(profile, day, { night: won.length });
       if (orders) { orders[i] = news; }
       return paid;
@@ -225,13 +225,13 @@ export async function saveNight(savers: Saver[], name: string, run: Run, won: Wo
   return rewards;
 }
 
-/** Ends a run where it is. Its coins were paid already, and what it opened stays theirs. */
+/** Ends a run where it is. Its coins were paid already, and what it opened and has shown stays theirs. */
 export function giveUp(player: string, day: string, name: string): Promise<boolean> {
   return updateProfile(player, async (profile, saving) => {
     const run = await loadNight(player, day, saving.db);
     if (!run) { return false; }
     run.over = "lost";
-    keepLanterns(profile, run);
+    keepRun(profile, run);
     await saving.db.night.update({ where: { player_day: { player, day } }, data: { run: json(run), step: { increment: 1 } } });
     if (run.day) { await postScore(saving, player, name, run); }
     return true;

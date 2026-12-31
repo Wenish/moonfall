@@ -5,6 +5,7 @@ import { DARES, FOR_DUST, FOR_MORE, RULES, dareFor, keptDare, type Dare, type Da
 import { ENCOUNTERS, type Effect } from "./encounters.js";
 import { ENGRAVINGS, canEngrave, engravingsFor, isMark } from "./engravings.js";
 import { FOES, foesOf, type Foe } from "./foes.js";
+import { writeDown } from "./nightBook.js";
 import { BLESSINGS, SPIRITS } from "./spirits.js";
 import { CAFE, LANTERNS, LANTERN_IDS, MAGPIE_DUST, PAPER_DARES, fitsLantern, isLantern, type Lantern } from "./lanterns.js";
 import { createMatch, type Match } from "./rules.js";
@@ -137,7 +138,7 @@ export interface Run {
   dare?: Dared;
   /** What was special about the last fight they won: with hardly a scratch, and what they dared, kept or not. */
   last?: { clean: boolean; dare?: string; kept?: boolean };
-  /** All they've met on the way, like "charm:ember", for their book. */
+  /** All they've met on the way, like "charm:ember", for the Night book: see `nightBook.ts`. */
   seen?: string[];
   /** Enemies met so far: nobody comes twice if it can be helped. */
   met: string[];
@@ -157,7 +158,7 @@ export const slotOf = (run: Run) => (run.pair ? PAIR : run.day);
 // ---------------------------------------------------------------- chance
 
 /** Notes what they've met, once each. */
-function meet(run: Run, kind: "charm" | "foe" | "encounter" | "engraving" | "spirit", ...ids: string[]) {
+function meet(run: Run, kind: "charm" | "foe" | "encounter" | "engraving" | "spirit" | "lantern", ...ids: string[]) {
   run.seen = [...new Set([...run.seen ?? [], ...ids.map((id) => `${kind}:${id}`)])];
 }
 
@@ -254,6 +255,7 @@ export function createRun(options: { seed: number; level?: number; day?: string;
     stops: planets.map((planet) => ({ planet, boss: one(foesOf("boss", planet), random).id, steps: drawMap(random) })),
     stop: 0, way: [], foe: "", met: [], won: { fight: 0, elite: 0, boss: 0 }, restarts: 0, coins: 0, over: "", ...(crew.length > 1 ? { pair: true } : {}),
   };
+  meet(run, "lantern", ...lanterns);
   run.crew[0].tasks.push({ kind: "charm", charms: findCharms(run, "common", 3, "start") });
   return run;
 }
@@ -728,6 +730,11 @@ export function endFight(run: Run, won: boolean, scored: number, rounds = 1): Wo
 
 /** Puts the lanterns a run has opened into a profile. */
 export function keepLanterns({ night }: Pick<Profile, "night">, { opened = [] }: Pick<Run, "opened">) { night.lanterns = [...new Set([...night.lanterns, ...opened])]; }
+/** Puts what stays of a run into a profile, once it's over: the lanterns it opened, and all it has shown for the Night book. */
+export function keepRun({ night }: Pick<Profile, "night">, run: Run) {
+  keepLanterns({ night }, run);
+  writeDown(night, run);
+}
 /** Puts what a fight brought into the profile of who's at this place of the crew. `today` is the date in UTC. */
 export function payNight(profile: Pick<Profile, "coins" | "packs" | "night"> & Partial<Pick<Profile, "stats">>, run: Pick<Run, "day" | "level" | "lanterns" | "opened">, { coins, boss, last }: Won, today: string, pair = false, who = 0): NightReward {
   const { night } = profile;

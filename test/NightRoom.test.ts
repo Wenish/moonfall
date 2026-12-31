@@ -55,15 +55,18 @@ describe("runs of The Long Night, saved", () => {
     Object.assign(run, { over: "lost", opened: ["lamp-magpie"] });
     await saveNight([{ player: veteran, step }], "Mochi", run, []);
     assert.deepStrictEqual(await lamps(veteran), ["lamp-moth", "lamp-hollow", "lamp-magpie"], "no fight was won, and it still counts");
+    const book = (await loadProfile(veteran)).night;
+    assert.ok(book.seen.includes("lantern:lamp-moth") && book.seen.some((entry) => entry.startsWith("charm:")));
 
     const quitter = await traveller();
     await startNight(quitter, { ...BEGIN, lantern: "lamp-tinker" });
     const open = await openNight(quitter, "");
     open.run.opened = ["lamp-paper"];
+    open.run.met = ["nest"];
     await saveNight([{ player: quitter, step: open.step }], "Mochi", open.run, []);
     assert.deepStrictEqual(await lamps(quitter), [], "not before it's over");
     assert.ok(await giveUp(quitter, "", "Mochi"));
-    assert.deepStrictEqual(await lamps(quitter), ["lamp-paper"]);
+    assert.deepStrictEqual([await lamps(quitter), (await loadProfile(quitter)).night.felled], [["lamp-paper"], { nest: 1 }]);
 
     const { savers, run: both } = await startPair([veteran, quitter], [{ ...BEGIN, lantern: "lamp-hollow" }, { ...BEGIN, lantern: "lamp-paper" }]);
     assert.deepStrictEqual([both.lanterns, both.charms], [["lamp-hollow", "lamp-paper"], ["lamp-hollow", "lamp-paper"]]);
@@ -345,7 +348,8 @@ describe("NightRoom", () => {
     await finish(room, joined, false);
     await until("it's over", () => joined.state.phase === "over" && got.run.over === "lost");
     assert.strictEqual(got.run.light, 0);
-    assert.strictEqual(got.paid.length, 0);
+    await until("what they met is written down", () => got.paid.length === 1);
+    assert.ok(!got.paid[0].rewards.length && got.paid[0].profile.night.seen.includes("lantern:lamp-cafe"), "nothing was won, and the book fills anyway");
     for (const [type, data] of [["rematch", {}], ["decide", { pick: 0 }], ["travel", { lane: 0 }]] as const) { joined.send(type, data); }
     lobby.send("night");
     await until("the airlock knows", () => told.night);

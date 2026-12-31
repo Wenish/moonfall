@@ -97,11 +97,11 @@ const LIST: Charm[] = [
   { id: "spirit-palm", name: "Open Palm", rarity: "spirit", text: "Your cards cost 1 energy less, but at least 1. You begin each fight with 1 card less." },
 
   // --- what they carry from the start ---
-  { id: "lamp-tinker", name: "Tinker's Lantern", rarity: "lantern", themes: ["gear"], when: "geared", once: true, text: "The first Gear you play each turn costs 1 energy less, but at least 1. 2 Gears more to begin with." },
+  { id: "lamp-tinker", name: "Tinker's Lantern", rarity: "lantern", themes: ["gear"], when: "geared", once: true, text: "The first Gear you play each turn costs 1 energy less, but at least 1. 2 Gears and 3 Light more to begin with." },
   { id: "lamp-moth", name: "Moth Lantern", rarity: "lantern", themes: ["fall"], text: "What your monsters do On Death happens twice. 2 of them more to begin with, but 4 Light less." },
   { id: "lamp-paper", name: "Paper Lantern", rarity: "lantern", themes: ["move"], when: "moving", nth: 2, text: "The second time you move each turn, that monster gets {surge:2}. 2 good movers more to begin with, but 7 Light less." },
   { id: "lamp-magpie", name: "Magpie Lantern", rarity: "lantern", text: "60 stardust more to begin with, and one free swap of cards or goods at each stop. Campfires give 2 Light less." },
-  { id: "lamp-hollow", name: "Hollow Lantern", rarity: "lantern", when: "begin", text: "Start of Fight: Draw 1 card. 5 Light more to begin with, but without the café's 2 large monsters." },
+  { id: "lamp-hollow", name: "Hollow Lantern", rarity: "lantern", when: "begin", text: "Start of Fight: Draw 1 card. 8 Light more to begin with, but without the café's 2 large monsters." },
 
   // --- what enemies have ---
   { id: "foe-furnace", name: "Furnace", rarity: "foe", when: "turnStart", text: "At the start of its turn, it deals 1 damage to all your monsters on moons." },
