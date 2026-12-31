@@ -5,16 +5,16 @@ from kit.field import F, _curve
 from .part import Part, noise, step
 
 
-def bundle(curves, k=0.006, near=10):
+def bundle(curves, k=0.006, near=10, wider=1.0, flatter=1.0):
     """Many flat strands as one shape, much faster than fusing them: only the closest places of the closest locks count. Each is (points, half widths, half thicknesses, ways out)."""
     from scipy.spatial import cKDTree
     P, W, T, O, D = [], [], [], [], []
     for pts, wide, thick, outs in curves:
         long = np.linalg.norm(np.diff(pts, axis=0), axis=1).sum(); steps = int(np.clip(long / 0.0048, 12, 160)); line = _curve(np.hstack([pts, np.array(wide)[:, None], np.array(thick)[:, None], outs]), steps); c = line[:, :3]; d = np.gradient(c, axis=0); d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
-        o = line[:, 5:]; o = o - d * (o * d).sum(1, keepdims=True); o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-9); P.append(c); W.append(np.maximum(line[:, 3], 1e-3)); T.append(np.maximum(line[:, 4], 1e-3)); O.append(o); D.append(d)
+        o = line[:, 5:]; o = o - d * (o * d).sum(1, keepdims=True); o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-9); P.append(c); W.append(np.maximum(line[:, 3], 1e-3) * wider); T.append(np.maximum(line[:, 4], 1e-3) * flatter); O.append(o); D.append(d)
     lock = np.concatenate([np.full(len(c), i) for i, c in enumerate(P)]); P, W, T, O, D = (np.concatenate(x).astype(F) for x in (P, W, T, O, D)); S = np.cross(D, O); tree = cKDTree(P); near = min(near, len(P))
     def f(p):
-        dist, i = tree.query(p, k=near); q = p[:, None] - P[i]; w, t = W[i], T[i]; x, y, z = (q * S[i]).sum(-1), (q * O[i]).sum(-1), (q * D[i]).sum(-1); e = np.maximum(np.minimum(w, t), 0.0048); r = np.sqrt((x / w) ** 2 + (y / t) ** 2 + (z / e) ** 2 * 0.25); g = np.sqrt((x / w ** 2) ** 2 + (y / t ** 2) ** 2 + (z / e ** 2) ** 2 * 0.0625); d = np.where(g < 1e-5, -np.minimum(w, t), r * (r - 1) / np.maximum(g, 1e-5)) + F(0.0011) * np.cos(x / w * 6.5 + lock[i] * 2.1).astype(F) * np.minimum(1, t / F(0.008)); d = np.sort(d, 1)[:, :4]; out = d[:, 0]
+        dist, i = tree.query(p, k=near); q = p[:, None] - P[i]; w, t = W[i], T[i]; x, y, z = (q * S[i]).sum(-1), (q * O[i]).sum(-1), (q * D[i]).sum(-1); e = np.maximum(np.minimum(w, t), 0.0048); r = np.sqrt((x / w) ** 2 + (y / t) ** 2 + (z / e) ** 2 * 0.25); g = np.sqrt((x / w ** 2) ** 2 + (y / t ** 2) ** 2 + (z / e ** 2) ** 2 * 0.0625); d = np.where(g < 1e-5, -np.minimum(w, t), r * (r - 1) / np.maximum(g, 1e-5)) + F(0.0016) * (np.abs(x / w) - 0.5).astype(F) * np.minimum(1, t / F(0.008)); d = np.sort(d, 1)[:, :4]; out = d[:, 0]
         for c in range(1, d.shape[1]): h = np.maximum(k - np.abs(out - d[:, c]), 0) / k; out = np.minimum(out, d[:, c]) - h ** 3 * k / 12
         return np.where(dist[:, 0] > 0.10, dist[:, 0] - 0.06, out).astype(F)
     m = float(max(W.max(), T.max())); return Field(f, P.min(0) - m, P.max(0) + m)
@@ -36,7 +36,7 @@ def flow(rng, start, end, out=0.10, wave=0.05, turns=1.5, n=7, wide=(0.10, 0.17,
     return pts, list(wide), list(thick)
 
 
-def hair(head, locks, color, cap=True, tris=900, k=0.010, name="hair", tips=None, sway=None, phase=0.0, cap_cut=None, voxel=0.0036, glow_tips=0.0, line=0.0, paint=None):
+def hair(head, locks, color, cap=True, tris=900, k=0.010, name="hair", tips=None, sway=None, phase=0.0, cap_cut=None, voxel=0.0036, glow_tips=0.0, line=0.0, paint=None, braided=False):
     """
     `locks` are (points, half width, half thickness[, curl]) in heads, see face.py. `cap` covers the skull under them, down to the hairline. `tips` is
     the color at the ends. `line` is a height of the hairline: more is a higher forehead.
@@ -54,7 +54,7 @@ def hair(head, locks, color, cap=True, tris=900, k=0.010, name="hair", tips=None
         if cap_cut is not None: local = cut(local, cap_cut, k=0.02)
         shapes.append(head.put(local)); curves += [_curve(np.array([put((0.06 * i, 1.03, 0.10)), put((0.20 * i, 0.97, -0.10)), put((0.36 * i, 0.70, -0.25)), put((0.34 * i, 0.38, -0.34))]), 24) for i in (-1.05, -0.6, -0.2, 0.2, 0.6, 1.05)]
     guide = Locks(curves); guide.tips, guide.glow_tips = tips, glow_tips
-    return Part(fuse(bundle(strands, k), *shapes, k=k), "hair", color, tris, name, voxel, guide=guide, sway=sway, phase=phase, paint=paint)
+    return Part(fuse(bundle(strands, k, wider=1.0 if braided else 1.35, flatter=1.0 if braided else 0.55), *shapes, k=k), "hair", color, tris, name, voxel, guide=guide, sway=sway, phase=phase, paint=paint)
 
 
 def short(head, color, top=0.10, front=0.10, side=0.045, back=0.07, flow="back", line=0.0, nape=0.22, wild=0.4, groove=0.020, many=7, tris=520, tips=None, name="hair", locks=(), paint=None, temples=0.5, seed=1, **more):
@@ -86,7 +86,10 @@ def short(head, color, top=0.10, front=0.10, side=0.045, back=0.07, flow="back",
     curves = [np.array([head.at(*p) for p in c]) for c in curves]; shape = head.put(local); strands = []; s = head.fig.size; middle = head.at(0, 0.45, -0.05)
     for pts, wide, thick in locks:
         world = np.array([head.at(*p) for p in pts]); n = len(pts); at = np.linspace(0, 1, n); strands.append((world, np.interp(at, np.linspace(0, 1, len(wide)), wide) * s, np.interp(at, np.linspace(0, 1, len(thick)), thick) * s, world - middle)); curves.append(_curve(world, 30))
-    if strands: shape = fuse(shape, bundle(strands, 0.006), k=0.008)
+    if strands: 
+        # braids stay round, all else falls in broad flat pieces that lie on the head: thick round ones look like tentacles
+        plaits = [l for l, (pts, *_) in zip(strands, locks) if len(pts) > 8]; flat = [l for l, (pts, *_) in zip(strands, locks) if len(pts) <= 8]
+        shape = fuse(shape, bundle(flat, 0.005, wider=1.45, flatter=0.52) if flat else None, bundle(plaits, 0.006) if plaits else None, k=0.008)
     g = Locks(curves); g.tips, g.glow_tips = tips, 0; return Part(shape, "hair", color, tris, name, 0.0034, guide=g, paint=paint, **more)
 
 

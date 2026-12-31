@@ -14,4 +14,7 @@ from .face import *  # noqa
 from .hair import *  # noqa
 from .clothes import *  # noqa
 from .arms import *  # noqa
+from .gear import *  # noqa
+from .guns import *  # noqa
+from .things import *  # noqa
 from .arms import _inverse as undo  # noqa

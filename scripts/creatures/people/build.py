@@ -12,8 +12,8 @@ sys.path.append(os.environ.get("PACKAGES", ""))
 import numpy as np
 import bpy, openvdb  # noqa
 
-"""People are slimmer than the other creatures, so they stand a little taller on the table."""
-SCALE = 1.10
+"""How large people are for card pictures, and on the table: there they're as tall as the other creatures of their cost, about 1.26. `STATURE = 1.1` in a character's file changes it."""
+SCALE = 1.10; STATURE = 0.97
 
 
 def meshes(part, voxel, tris=None):
@@ -82,15 +82,15 @@ def ply(path, d):
     with open(path, "wb") as file: file.write(head.encode() + rows.tobytes() + faces.tobytes())
 
 
-def game(person, work, id, size):
-    """The light mesh, laid out flat, and its two pictures."""
+def game(person, work, id, size, slim=1.0):
+    """The light mesh, laid out flat, and its two pictures. With too many points it starts again with fewer (`slim`)."""
     from PIL import Image
     from scipy import ndimage as nd
     import xatlas
     from people.painter import paint, openness
     P, N, T, K, U = [], [], [], [], []; base = 0
     for k, part in enumerate(person.parts):
-        p, n, t = meshes(part, part.voxel, part.tris); p, n, t = compact(p, n, visible(part, person, p, t))
+        p, n, t = meshes(part, part.voxel, max(16, int(part.tris * slim))); p, n, t = compact(p, n, visible(part, person, p, t))
         if len(t): P.append(p); N.append(n); T.append(t); K.append(k)
     a = xatlas.Atlas()
     for p, n, t, k in zip(P, N, T, K): a.add_mesh((p * person.parts[k].fine ** 0.5 * 10).astype(np.float32), t.astype(np.uint32), n.astype(np.float32))
@@ -98,17 +98,24 @@ def game(person, work, id, size):
     V, M, UV, TR, S = [], [], [], [], []; base = 0; who = np.full((size, size), -1, np.int32); bary = np.zeros((size, size, 3), np.float32); W, H = a.width, a.height; tri_part = []
     for j, k in enumerate(K):
         src, tris, uv = a[j]; V.append(P[j][src]); M.append(N[j][src]); UV.append(uv.astype(float)); TR.append(tris.astype(int) + base); S.append(np.full(len(src), k)); tri_part.append(np.full(len(tris), k)); base += len(src)
-    V, M, UV, TR, S, tri_part = (np.concatenate(x) for x in (V, M, UV, TR, S, tri_part)); UV = UV / UV.max(); raster(UV, TR, size, who, bary); full = who >= 0; ys, xs = np.nonzero(full); w, b = who[full], bary[full]; tri = TR[w]; pos = (V[tri] * b[..., None]).sum(1); kind = tri_part[w]
+    V, M, UV, TR, S, tri_part = (np.concatenate(x) for x in (V, M, UV, TR, S, tri_part))
+    if len(V) > 5950 and slim > 0.6: print(f"NOTE {id}: {len(V)} points, again with fewer", flush=True); return game(person, work, id, size, slim * 5750 / len(V))
+    UV = UV / UV.max(); raster(UV, TR, size, who, bary); full = who >= 0; ys, xs = np.nonzero(full); w, b = who[full], bary[full]; tri = TR[w]; pos = (V[tri] * b[..., None]).sum(1); kind = tri_part[w]
     color, glow = np.zeros((size, size, 3), np.float32), np.zeros((size, size), np.float32)
     def one(k):
         i = np.flatnonzero(kind == k); return (i, *paint(person.parts[k], person, pos[i], k)[:2]) if len(i) else None
     for r in side_by_side(one, K):
         if r: i, c_, g = r; color[ys[i], xs[i]], glow[ys[i], xs[i]] = c_, g
     idx = nd.distance_transform_edt(~full, return_distances=False, return_indices=True); color, glow = color[tuple(idx)], glow[tuple(idx)]
-    Image.fromarray((np.clip(color, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f"{work}/{id}-color.webp", quality=74, method=6); s = size // 256; small = nd.zoom(glow, 1) if s == 1 else glow.reshape(256, s, 256, s).mean((1, 3)); Image.fromarray((np.repeat(small[..., None], 3, 2) * 255 + 0.5).astype(np.uint8)).save(f"{work}/{id}-detail.webp", quality=70, method=6)
+    # as good as fits: a point takes about 12.7 bytes in the file, and test/art.test.ts limits the whole of it
+    room = (192 if size > 768 else 133) * 1024 - len(V) * 12.7; picture = Image.fromarray((np.clip(color, 0, 1) * 255 + 0.5).astype(np.uint8))
+    for quality in (78, 74, 70, 66, 62, 58, 54, 50):
+        picture.save(f"{work}/{id}-color.webp", quality=quality, method=6)
+        if os.path.getsize(f"{work}/{id}-color.webp") < room: break
+    s = size // 256; small = nd.zoom(glow, 1) if s == 1 else glow.reshape(256, s, 256, s).mean((1, 3)); Image.fromarray((np.repeat(small[..., None], 3, 2) * 255 + 0.5).astype(np.uint8)).save(f"{work}/{id}-detail.webp", quality=70, method=6)
     fields = [q.field for q in person.parts if q.mat != "holo"]; ao = openness(V, M, fields); mo, fi = np.zeros((len(V), 3)), np.zeros((len(V), 4))
     for k in K: i = S == k; mo[i], fi[i] = finish(person, person.parts[k], V[i], M[i], k)
-    parts = [("position", V * SCALE, "<f4"), ("normal", M, "<f4"), ("uv", UV, "<f4"), ("motion", np.column_stack([mo, ao]), "<f4"), ("finish", fi, "<f4"), ("index", TR, "<u4")]; dim = color[full][glow[full] < 0.15].max(1)
+    parts = [("position", V * np.float32(person.stature), "<f4"), ("normal", M, "<f4"), ("uv", UV, "<f4"), ("motion", np.column_stack([mo, ao]), "<f4"), ("finish", fi, "<f4"), ("index", TR, "<u4")]; dim = color[full][glow[full] < 0.15].max(1)
     info = dict(id=id, points=len(V), corners=int(TR.size), order=[x for x, _, _ in parts], covered=round(float(full.mean()), 3), islands=int(a.chart_count), light=round(float((glow[full] > 0.15).mean()), 3), value=round(float(dim.mean()), 3), dark=round(float((dim < 0.30).mean()), 3))
     with open(f"{work}/{id}.bin", "wb") as file: file.write(b"".join(np.ascontiguousarray(x, y).tobytes() for _, x, y in parts))
     with open(f"{work}/{id}.json", "w") as file: json.dump(info, file)
@@ -147,7 +154,7 @@ def main():
     from people.part import Person
     args = sys.argv[sys.argv.index("--") + 1:]; work, id = args[0], args[1]; option = lambda n, o: args[args.index(n) + 1] if n in args else o
     folder = next(f for f in ("roster", "objects", "poses") if os.path.exists(os.path.join(HERE, "..", f, f"{id}.py"))); spec = importlib.util.spec_from_file_location("one", os.path.join(HERE, "..", folder, f"{id}.py")); one = importlib.util.module_from_spec(spec); began = time.time(); spec.loader.exec_module(one)
-    person = one.PERSON; keep = option("--only", ""); keep and setattr(person, "parts", [q for q in person.parts if any(q.name.startswith(k) for k in keep.split(","))])
+    person = one.PERSON; person.stature = getattr(one, "STATURE", STATURE); keep = option("--only", ""); keep and setattr(person, "parts", [q for q in person.parts if any(q.name.startswith(k) for k in keep.split(","))])
     clock = lambda what: print(f"NOTE {id} {what} {time.time() - began:.1f}s", flush=True); clock("shapes")
     if "--no-game" not in args: game(person, work, id, int(option("--size", "1024"))); clock("game")
     if "--card" in args or "--look" in args:

@@ -6,7 +6,7 @@ const DIR = "public/assets/creatures", ids = process.argv.length > 2 ? process.a
 /** [what, lowest, highest, is it an error?] */
 const LIMITS = [["KB", 0, 120, true], ["points", 800, 6000, true], ["tall", 0.55, 1.46, true], ["foot", -0.05, 0.45, true], ["wide", 0.3, 1.5, false], ["light", 0, 0.22, false], ["dark", 0.08, 0.75, false], ["value", 0.28, 0.75, false], ["covered", 0.45, 1, false], ["islands", 1, 330, false]];
 /** People have faces and clothes, so more of some (PEOPLE_PIPELINE.md). Commons and uncommons have to stay under 140 KB, which test/art.test.ts checks. */
-const PEOPLE = { KB: 200, islands: 480, tall: 1.62 };
+const PEOPLE = { KB: 200, islands: 480, tall: 1.64 };
 let wrong = 0, total = 0;
 console.log(["creature".padEnd(18), ...LIMITS.map(([name]) => name.padStart(8))].join(""));
 for (const id of ids) {

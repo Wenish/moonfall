@@ -11,42 +11,44 @@ TRUNK = {
     "f": [(0.585, 0.088, 0.066, 0.0), (0.635, 0.114, 0.083, -0.006), (0.690, 0.102, 0.078, -0.003), (0.765, 0.073, 0.058, 0.004), (0.840, 0.082, 0.063, 0.002), (0.915, 0.092, 0.064, -0.002), (0.975, 0.082, 0.048, -0.006), (1.005, 0.048, 0.036, -0.008)],
     "m": [(0.585, 0.082, 0.068, 0.0), (0.640, 0.099, 0.078, -0.002), (0.700, 0.094, 0.071, 0.0), (0.775, 0.087, 0.065, 0.002), (0.855, 0.106, 0.073, 0.0), (0.930, 0.124, 0.078, -0.002), (0.985, 0.112, 0.056, -0.008), (1.018, 0.062, 0.044, -0.010)],
 }
+"""How much longer legs are than the trunk's heights above say: everything over the hips moves up by it, and hands and what they hold with it."""
+LONG = {"f": 0.066, "m": 0.064}
 ARM = {"f": (0.0355, 0.0300, 0.0225, 0.0275, 0.0170), "m": (0.0490, 0.0435, 0.0325, 0.0405, 0.0250)}
 LEG = {"f": (0.063, 0.0580, 0.0385, 0.0445, 0.0230), "m": (0.069, 0.0660, 0.0440, 0.0500, 0.0290)}
 
 
 class Figure:
     """
-    `sex` is "f" or "m". `muscle` makes arms, shoulders and chest bigger, `heavy` the trunk. `tall` scales everything: 1 is 1.25 to the crown.
+    Grown people: about seven heads tall. `sex` is "f" or "m". `muscle` makes arms, shoulders and chest bigger, `heavy` the trunk. `tall` scales everything: 1 is 1.31 to the crown.
 
     The pose: `hips` moves the pelvis, `lean`, `sway` and `turn` bend and turn the chest in degrees (forward, to its left, to its left),
     `hip` = (tilt, turn) of the pelvis, `look` = (down, left, tilt) of the head. `hands` and `feet` are (left, right): where wrists and ankles are, in
     the figure's own space before `tall`. `elbows` and `knees` say which way they point. `toes` is the turn of each foot. `heel` lifts the heels.
     """
-    def __init__(self, sex="f", muscle=1.0, heavy=1.0, tall=1.0, head=0.228, hips=(0, 0, 0), hip=(0, 0), lean=0, sway=0, turn=0, look=(0, 0, 0),
+    def __init__(self, sex="f", muscle=1.0, heavy=1.0, tall=1.0, head=None, hips=(0, 0, 0), hip=(0, 0), lean=0, sway=0, turn=0, look=(0, 0, 0),
                  hands=((0.26, 0.60, 0.05), (-0.26, 0.60, 0.05)), elbows=((0.6, -0.2, -1), (-0.6, -0.2, -1)), feet=((0.10, 0.02), (-0.10, 0.02)), lift=(0, 0),
                  toes=(18, -18), knees=((0.25, 0, 1), (-0.25, 0, 1)), heel=0.0, bust=1.0, neck=1.0, shoulders=1.0):
-        s = self; s.sex, s.muscle, s.heavy, s.tall, s.size, s.heel, s.bust = sex, muscle, heavy, tall, head, heel, bust
-        up = heel * 0.75; s.hips = v(*hips) + v(0, up, 0)
+        s = self; s.sex, s.muscle, s.heavy, s.tall, s.size, s.heel, s.bust = sex, muscle, heavy, tall, head or {"f": 0.194, "m": 0.198}[sex], heel, bust; s.long = LONG[sex]
+        up = heel * 0.75; s.hips = v(*hips) + v(0, up + s.long, 0)
         bend = globals()["turn"]
         s.pelvis = bend(0, hip[1], hip[0]); s.chest = bend(lean, turn, 0) @ bend(0, 0, sway)
         waist = v(0, 0.735, 0)
         s.at_hip = lambda p: (np.asarray(p, F) - v(0, 0.64, 0)) @ s.pelvis.T + v(0, 0.64, 0) + s.hips
         middle = s.at_hip(waist)
         s.at_chest = lambda p: (np.asarray(p, F) - waist) @ s.chest.T + middle
-        wide = {"f": 0.108, "m": 0.146}[sex] * shoulders * (0.75 + 0.25 * muscle); high = {"f": 0.965, "m": 0.964}[sex]
+        wide = {"f": 0.110, "m": 0.152}[sex] * shoulders * (0.75 + 0.25 * muscle); high = {"f": 0.965, "m": 0.964}[sex]
         s.shoulder = [s.at_chest(v(k * wide, high, -0.006)) for k in (1, -1)]
         s.hipjoint = [s.at_hip(v(k * {"f": 0.056, "m": 0.055}[sex], 0.605, 0)) for k in (1, -1)]
         s.neck = s.at_chest(v(0, {"f": 1.000, "m": 1.012}[sex], -0.010))
         s.head = bend(look[0], look[1], look[2])
         # the chin is over the front of the neck
-        s.chin = s.neck + v(*(s.chest @ v(0, 0.050 * neck, 0.012))); s.reach = 0.198 if sex == "f" else 0.212; s.fore = 0.180 if sex == "f" else 0.192
+        s.chin = s.neck + v(*(s.chest @ v(0, 0.053 * neck, 0.010))); s.reach = 0.206 if sex == "f" else 0.220; s.fore = 0.188 if sex == "f" else 0.202
         s.wrist, s.elbow = [], []
         for i in (0, 1):
-            a, b = s.shoulder[i], v(*hands[i]); s.elbow.append(None); s.wrist.append(None); s.elbow[i], s.wrist[i] = bent_at(a, b, s.reach, s.fore, elbows[i])
+            a, b = s.shoulder[i], v(*hands[i]) + v(0, s.long, 0); s.elbow.append(None); s.wrist.append(None); s.elbow[i], s.wrist[i] = bent_at(a, b, s.reach, s.fore, elbows[i])
         s.ankle, s.knee, s.foot = [], [], []
         for i in (0, 1):
-            f = feet[i]; at = v(f[0], 0.066 + up + lift[i], f[1]); k, w = bent_at(s.hipjoint[i], at, 0.288, 0.272, knees[i]); s.knee.append(k); s.ankle.append(w); s.foot.append(bend(0, toes[i], 0))
+            f = feet[i]; at = v(f[0], 0.066 + up + lift[i], f[1]); k, w = bent_at(s.hipjoint[i], at, 0.288 + s.long * 0.54, 0.272 + s.long * 0.52, knees[i]); s.knee.append(k); s.ankle.append(w); s.foot.append(bend(0, toes[i], 0))
         s.trunk = s._trunk(); s.arm = [s._arm(i) for i in (0, 1)]; s.leg = [s._leg(i) for i in (0, 1)]; s.throat = s._throat()
         s.body = fuse(s.trunk, s.throat, *s.arm, *s.leg, k=0.018)
 
@@ -101,7 +103,7 @@ class Figure:
         if self.sex == "m":
             on_ = 0.55 * g(x, 0.0045) * on(0.745, 0.955); on_ = np.maximum(on_, 0.60 * g(y - 0.880 - 0.10 * np.maximum(ax - 0.02, 0) ** 1.2 * 2.2, 0.0065) * (ax < 0.105)); on_ = np.maximum(on_, 0.42 * sum(g(y - h + ax * 0.05, 0.0045) for h in (0.780, 0.812, 0.845)) * (ax < 0.043) * (ax > 0.006)); on_ = np.maximum(on_, 0.42 * g(ax - 0.047 - (y - 0.80) * 0.12, 0.0055) * on(0.745, 0.872))
         else: on_ = 0.40 * g(x, 0.0040) * on(0.785, 0.850); on_ = np.maximum(on_, 0.34 * g(ax - 0.030 - (y - 0.80) * 0.10, 0.0060) * on(0.755, 0.850)); on_ = np.maximum(on_, 0.55 * g(np.hypot(x, (y - 0.768) * 0.8), 0.0045))
-        on_ = np.maximum(on_, 0.45 * g(y - 0.985 + ax * 0.10 - 0.004, 0.0050) * (ax > 0.012) * (ax < 0.09)); k = np.clip(on_ * f * much, 0, 1)[:, None]; t.color[:] = t.color * (1 - k) + t.color * np.array([0.60, 0.40, 0.46]) * k
+        on_ = np.maximum(on_, 0.24 * g(y - 0.974 - ax * 0.20, 0.0070) * np.clip((ax - 0.010) / 0.020, 0, 1) * np.clip((0.100 - ax) / 0.040, 0, 1)); k = np.clip(on_ * f * much, 0, 1)[:, None]; t.color[:] = t.color * (1 - k) + t.color * np.array([0.60, 0.40, 0.46]) * k
         k = np.clip(0.30 * f * much * (np.exp(-(((ax - 0.022) / 0.012) ** 2)) * on(0.760, 0.870) if self.sex == "m" else 0 * ax), 0, 1)[:, None]; t.color[:] = t.color * (1 - k) + np.minimum(t.color * 1.15 + 0.02, 1) * k
     def limb_of(self, limb, i, p):
         """How far along a limb places are (0 to 1), and the angle around it in degrees: 0 is its outer side, 90 its front."""

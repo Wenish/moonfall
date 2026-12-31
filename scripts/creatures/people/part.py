@@ -51,18 +51,19 @@ def noise(p, seed=0):
 What light does on each material. `shadow` tints the dark side and `deep` is how dark it gets, `soft` how gradual the change is. `shine` is how
 strong a highlight is, `tight` how small, `tint` how much of the material's own color is in it. `edge` is how much of the pink and cyan light
 from behind it catches. `grain` is how much the brush shows. `rough` and `metal` are for the lamps of the game and the card painter.
+`plane` is how large the flat strokes are the painter breaks it into, and `cut` how flat: 0 leaves it smooth, 1 makes every stroke one tone.
 """
 MATERIALS = {
-    "skin": dict(shadow=(0.78, 0.44, 0.52), deep=0.62, soft=0.16, shine=0.16, tight=18, tint=0.35, edge=0.50, grain=0.03, rough=0.7, metal=0, warm=0.30),
-    "hair": dict(shadow=(0.46, 0.34, 0.66), deep=0.42, soft=0.10, shine=0.55, tight=14, tint=0.75, edge=0.75, grain=0.05, rough=0.6, metal=0),
-    "leather": dict(shadow=(0.44, 0.36, 0.72), deep=0.42, soft=0.12, shine=0.42, tight=22, tint=0.45, edge=0.80, grain=0.10, rough=0.45, metal=0),
-    "cloth": dict(shadow=(0.50, 0.42, 0.78), deep=0.46, soft=0.14, shine=0.05, tight=6, tint=0.8, edge=0.55, grain=0.09, rough=0.9, metal=0),
-    "denim": dict(shadow=(0.46, 0.40, 0.74), deep=0.44, soft=0.14, shine=0.04, tight=6, tint=0.8, edge=0.5, grain=0.16, rough=0.95, metal=0),
-    "silk": dict(shadow=(0.50, 0.36, 0.74), deep=0.40, soft=0.22, shine=0.50, tight=9, tint=0.7, edge=0.85, grain=0.03, rough=0.35, metal=0),
-    "suit": dict(shadow=(0.44, 0.36, 0.76), deep=0.38, soft=0.09, shine=0.50, tight=30, tint=0.4, edge=0.95, grain=0.03, rough=0.35, metal=0),
-    "metal": dict(shadow=(0.36, 0.34, 0.66), deep=0.30, soft=0.06, shine=0.95, tight=26, tint=0.35, edge=1.0, grain=0.05, rough=0.3, metal=0.9),
-    "gold": dict(shadow=(0.62, 0.30, 0.36), deep=0.36, soft=0.06, shine=1.0, tight=22, tint=0.5, edge=0.7, grain=0.04, rough=0.3, metal=0.9),
-    "bone": dict(shadow=(0.58, 0.44, 0.70), deep=0.44, soft=0.12, shine=0.12, tight=12, tint=0.4, edge=0.6, grain=0.10, rough=0.8, metal=0),
+    "skin": dict(shadow=(0.78, 0.44, 0.52), deep=0.62, soft=0.07, shine=0.22, tight=18, tint=0.35, edge=0.50, grain=0.03, rough=0.7, metal=0, warm=0.22, plane=0.030, cut=0.35),
+    "hair": dict(shadow=(0.46, 0.34, 0.66), deep=0.34, soft=0.05, shine=0.55, tight=14, tint=0.75, edge=0.75, grain=0.05, rough=0.6, metal=0, plane=0.024, cut=0.7),
+    "leather": dict(shadow=(0.44, 0.36, 0.72), deep=0.34, soft=0.035, shine=0.34, tight=22, tint=0.45, edge=0.80, grain=0.10, rough=0.45, metal=0, plane=0.050, cut=0.88),
+    "cloth": dict(shadow=(0.50, 0.42, 0.78), deep=0.4, soft=0.035, shine=0.05, tight=6, tint=0.8, edge=0.55, grain=0.09, rough=0.9, metal=0, plane=0.056, cut=0.92),
+    "denim": dict(shadow=(0.46, 0.40, 0.74), deep=0.38, soft=0.04, shine=0.04, tight=6, tint=0.8, edge=0.5, grain=0.16, rough=0.95, metal=0, plane=0.052, cut=0.92),
+    "silk": dict(shadow=(0.50, 0.36, 0.74), deep=0.36, soft=0.05, shine=0.50, tight=9, tint=0.7, edge=0.85, grain=0.03, rough=0.35, metal=0, plane=0.060, cut=0.8),
+    "suit": dict(shadow=(0.44, 0.36, 0.76), deep=0.3, soft=0.035, shine=0.55, tight=30, tint=0.4, edge=0.95, grain=0.03, rough=0.35, metal=0, plane=0.056, cut=0.85),
+    "metal": dict(shadow=(0.36, 0.34, 0.66), deep=0.26, soft=0.03, shine=0.60, tight=26, tint=0.35, edge=1.0, grain=0.05, rough=0.3, metal=0.9, plane=0.034, cut=0.7),
+    "gold": dict(shadow=(0.62, 0.30, 0.36), deep=0.34, soft=0.04, shine=1.0, tight=22, tint=0.5, edge=0.7, grain=0.04, rough=0.3, metal=0.9, plane=0.030, cut=0.65),
+    "bone": dict(shadow=(0.58, 0.44, 0.70), deep=0.42, soft=0.05, shine=0.12, tight=12, tint=0.4, edge=0.6, grain=0.10, rough=0.8, metal=0, plane=0.040, cut=0.85),
     "neon": dict(shadow=(1, 1, 1), deep=1, soft=1, shine=0, tight=6, tint=1, edge=0, grain=0, rough=0.9, metal=0),
     "holo": dict(shadow=(0.7, 0.7, 1), deep=0.8, soft=0.3, shine=0, tight=6, tint=1, edge=0.5, grain=0, rough=0.9, metal=0),
 }
@@ -104,14 +105,19 @@ class Part:
     clear: float = 0
     """How thick the ink around it is. Faces have a thin one, or nose and lips would look drawn on."""
     line: float = 1
+    """How large the painter's flat strokes are here, times those of its material."""
+    stroke: float = 1
     """The most a voxel may be, for cloth: larger than its thickness tears holes."""
     thin: float = 9
 
 
 class Person:
-    """Everything a character is. `add` parts, then build.py does the rest."""
-    def __init__(self, figure=None, ground=True):
-        self.figure, self.parts, self.ground = figure, [], ground
+    """
+    Everything a character is. `add` parts, then build.py does the rest. `rim` is the one hard light from behind it, a planet's color (see RIMS in
+    painter.py) or your own, on its right, or on its left with `side=1`. The other side only gets a little of the cool `fill`.
+    """
+    def __init__(self, figure=None, ground=True, rim="cindra", side=-1, fill=0x5A78C8):
+        self.figure, self.parts, self.ground, self.rim, self.side, self.fill = figure, [], ground, rim, side, fill
 
     def add(self, *parts):
         for part in parts:

@@ -32,7 +32,7 @@ TURNS = {"cafe-herder": -0.45, "vitrix-heron": -0.85, "nocthra-m6": 0.34, "nocth
 FRAMES = {"cafe-herder": (0.87, 0.055, 0.045)}
 
 def own(card, name, otherwise):
-    """What a card's own file says about its picture, for people: a line `TURN = 0.2`, or `SHOT = 0.5`, the height its picture begins at if it's a small one (0 shows the feet)."""
+    """What a card's own file says about its picture, for people: a line `TURN = 0.2`, or `SHOT = 0.5`, the height its picture begins at if it's a small one (0 shows the feet). `WIDE = 1.1` lets what reaches further out than that, wings or a long gun, leave the picture."""
     file = next((f for f in (os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "creatures", d, f"{card}.py") for d in ("roster", "objects")) if os.path.exists(f)), None); text = open(file, encoding="utf-8").read() if file else ""
     if "from people import *" not in text: return None
     line = re.search(rf"^{name} = (-?[0-9.]+)", text, re.M); return float(line.group(1)) if line else otherwise
@@ -133,11 +133,12 @@ for card in todo:
     for kind in (["framed"] if CARDS[card] == "framed" else ["figure", "back"]):
         bpy.ops.wm.read_factory_settings(use_empty=True) if False else [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.data.orphans_purge(do_recursive=True)
         ob, points = load(source); ob.data.materials.append(painted_skin())
+        wide = own(card, "WIDE", 9) or 9; near = points[(np.abs(points[:, 0]) < wide / 2) & (points[:, 2] < max(1.48, wide * 1.02))]
         if card.endswith(tuple(f"-e{i}" for i in range(1, 5))): pitch = 0.05
         if kind == "framed":
-            camera(points[points[:, 2] > low], turn, pitch, 0.86 if low else 0.83, 640 / 527, (0, 0.02) if low else (0, -0.035)); lights(world, turn); stage(planet, STEP[card], turn, mirror); size = (640, 527)
+            camera(near[near[:, 2] > low], turn, pitch, 0.86 if low else 0.83, 640 / 527, (0, 0.02) if low else (0, -0.035)); lights(world, turn); stage(planet, STEP[card], turn, mirror); size = (640, 527)
         elif kind == "figure":
-            fill, right, down = FRAMES.get(card, (0.88, 0, 0)); camera(points[points[:, 2] > low * 0.66], turn * 0.7, 0.12, 0.93 if low else fill, 1.0); lens = bpy.context.scene.camera.data; lens.dof.use_dof = False; lens.shift_x, lens.shift_y = -right, down; lights(world, turn * 0.7); size = (560, 560)
+            fill, right, down = FRAMES.get(card, (0.88, 0, 0)); camera(near[near[:, 2] > low * 0.66], turn * 0.7, 0.12, 0.93 if low else fill, 1.0); lens = bpy.context.scene.camera.data; lens.dof.use_dof = False; lens.shift_x, lens.shift_y = -right, down; lights(world, turn * 0.7); size = (560, 560)
         else:
             camera(points, turn, 0.10, 0.5, 450 / 624, (0, -0.16)); bpy.data.objects.remove(ob); lights(world, turn); stage(planet, STEP[card], turn, mirror); size = (450, 624)
         image, depth = shoot(tag, *size, SAMPLES if kind != "back" else max(8, SAMPLES // 2)); result[kind] = image; result[f"{kind}_z"] = depth

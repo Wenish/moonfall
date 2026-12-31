@@ -1,12 +1,12 @@
-"""Paints people: soft planes of light like a painted poster, not the hewn planes of the creatures, but with the same plum shadows, cream light and ink."""
+"""Paints people as with a flat brush: every surface breaks into strokes of one tone with hard borders, dark cloth, one hard light from behind. Shadows are plum, light is cream, as everywhere in the game."""
 import numpy as np
 from kit.field import F
 from .part import MATERIALS, rgb, step, mix, noise, settle
 
 unit = lambda a: a / np.maximum(np.linalg.norm(a, axis=-1, keepdims=True), 1e-9)
-KEY = unit(np.array([0.34, 0.72, 0.62])); VIEW = unit(np.array([0.0, 0.18, 1.0])); HALF = unit(KEY + VIEW)
-"""Neon from behind: pink on its right, cyan on its left, as in every picture of the game."""
-PINK, CYAN = (unit(np.array([-0.90, 0.18, -0.36])), rgb(0xFF3F9E)), (unit(np.array([0.90, 0.24, -0.34])), rgb(0x35D8E8))
+KEY = unit(np.array([0.52, 0.66, 0.55])); VIEW = unit(np.array([0.0, 0.18, 1.0])); HALF = unit(KEY + VIEW)
+"""The light from behind, one color for each planet, so a dark figure still says where it's from."""
+RIMS = {"cindra": 0xFF4638, "vitrix": 0x2FC4FF, "mosshara": 0x7EF25A, "nocthra": 0xC44CFF, "cafe": 0xFFB23E}
 CREAM, PLUM = np.array([1.0, 0.94, 0.84]), np.array([0.13, 0.07, 0.24])
 
 
@@ -26,6 +26,20 @@ def near(part, fields, p, n, reach=0.012):
         if not len(i): continue
         above = f(p[i] + n[i] * F(0.006)) < d - 0.0008; out[i] = np.where(above, np.minimum(out[i], np.maximum(d, 0)), out[i])
     return out
+
+
+def strokes(p, n, size, tall=1.5, seed=0):
+    """
+    Groups places into flat brush strokes, by where they are and which way they face. Returns the way each stroke faces, a random number for it, and how close
+    each place is to the next stroke: 0 on the border.
+    """
+    from scipy.spatial import cKDTree
+    q = np.column_stack([p / (size * np.array([1, tall, 1])), n * 1.35]); drift = noise(p * 21, seed + 40)[:, None] * 0.9 + np.arange(6) * 0.37
+    _, own = np.unique(np.floor(q * [1, 1, 1, 0.8, 0.8, 0.8] + drift).astype(np.int64), axis=0, return_inverse=True); own = own.ravel(); many = np.bincount(own); mean = lambda a: np.stack([np.bincount(own, a[:, c], len(many)) for c in range(a.shape[1])], 1) / many[:, None]
+    seeds = mean(q)[many >= max(3, np.median(many) * 0.12)]
+    if len(seeds) < 3: return n, np.full(len(p), 0.5), np.ones(len(p))
+    d, i = cKDTree(seeds).query(q, k=2, workers=2); own = i[:, 0]; many = np.maximum(np.bincount(own, minlength=len(seeds)), 1); flat = unit(np.stack([np.bincount(own, n[:, c], len(seeds)) for c in range(3)], 1) / many[:, None]); luck = noise(seeds[:, :3] * 7.3 + seeds[:, 3:] * 3.1, seed + 41)
+    return flat[own], luck[own], d[:, 1] - d[:, 0]
 
 
 def openness(p, n, fields):
@@ -52,27 +66,35 @@ def paint(part, person, p, seed=0, n=None):
     if part.guide is not None:
         from scipy.spatial import cKDTree
         g = part.guide; d, i = cKDTree(g.at).query(p); way, along, which = g.way[i], g.along[i], g.which[i]; o = q - g.at[i]; side = np.cross(n, way); across = (o * unit(side)).sum(1)
-        strands = noise(np.stack([across * 760 + which * 17.3, along * 2.2 + which * 3.1, which * 1.0], 1), seed + 2) * 0.6 + noise(np.stack([across * 1700 + which * 7.7, along * 4, which * 2.0], 1), seed + 3) * 0.4; bent = unit(n + unit(side) * ((strands - 0.5) * 0.9)[:, None])
+        strands = noise(np.stack([across * 330 + which * 17.3, along * 1.2 + which * 3.1, which * 1.0], 1), seed + 2) * 0.6 + noise(np.stack([across * 900 + which * 7.7, along * 4, which * 2.0], 1), seed + 3) * 0.4; bent = unit(n + unit(side) * ((strands - 0.5) * 0.7)[:, None])
         if g.tips is not None: base = mix(base, np.tile(rgb(g.tips), (len(p), 1)), step(0.45, 0.95, along + (strands - 0.5) * 0.3) * step(0.18, 0.26, g.long[i]))
         n_ = bent
     else: n_ = n
-    L = 0.5 + 0.5 * (n_ @ KEY); L = L * (0.62 + 0.38 * ao) + rough * m["grain"]; t.light = np.clip(L, 0, 1); s = m["soft"]
+    # broken into flat strokes, each of one tone. A face is only cut a little: what it's made of says where its planes are
+    cut = m.get("cut", 0) * (0.45 if part.name == "head" else 1); luck, border = np.full(len(p), 0.5), np.ones(len(p)); flat = n_
+    if cut and len(p) > 20: flat, luck, border = strokes(q, n_, m["plane"] * part.stroke, 2.6 if strands is not None else 1.5, seed); flat = unit(n_ * (1 - cut) + flat * cut)
+    L = 0.5 + 0.5 * (flat @ KEY); L = L * (0.55 + 0.45 * ao) + rough * m["grain"] + (luck - 0.5) * 0.15 * cut; t.light = np.clip(L, 0, 1); s = m["soft"]
     # three planes: shade, color, light. Skin has a warm border between shade and color, where light shines through
-    dark = base * np.array(m["shadow"]) * m["deep"] * 1.15 + PLUM * 0.10; lit = np.clip(base * 1.14 + 0.02, 0, 1) * 0.86 + CREAM * 0.14 * base.max(1, keepdims=True) ** 0.5; a = step(0.52 - s, 0.52 + s, L); b = step(0.80 - s * 0.8, 0.80 + s * 0.8, L)
-    out = mix(mix(dark, base, a), lit, b * 0.85)
+    dark = base * np.array(m["shadow"]) * m["deep"] * 1.15 + PLUM * 0.10; lit = np.clip(base * 1.14 + 0.02, 0, 1) * 0.86 + CREAM * 0.14 * base.max(1, keepdims=True) ** 0.5; a = step(0.56 - s, 0.56 + s, L); b = step(0.75 - s * 0.8, 0.75 + s * 0.8, L); c = step(0.86 - s * 0.6, 0.86 + s * 0.6, L); half = step(0.40 - s, 0.40 + s, L)
+    out = mix(mix(mix(dark * 0.62, dark, half), base * 0.94, a), lit, b * 0.85); out = mix(out, np.clip(base * 1.45 + CREAM * 0.07, 0, 1), c * (0.0 if part.mat == "skin" else 0.30 if part.mat in ("metal", "gold") else 0.65)); out = out * (1 + (luck - 0.5) * 0.26 * cut)[:, None]
+    # a brush leaves a lighter edge where one stroke meets the next
+    out = mix(out, np.clip(out * 1.35 + 0.025, 0, 1), step(0.07, 0.01, border) * step(0.50, 0.70, L) * cut * 0.22)
     if m.get("warm"): out = mix(out, np.clip(base * [1.04, 0.66, 0.58], 0, 1), np.exp(-((L - 0.50) / 0.10) ** 2) * m["warm"])
     deep = step(0.62, 0.18, ao); out = mix(out, base * np.array(m["shadow"]) * m["deep"] * 0.45 + PLUM * 0.10, deep * (0.62 if part.mat == "skin" else 0.80))
     if person.ground and solid: low = step(0.55, 0.0, q[:, 1]); out = mix(out, out * [0.62, 0.52, 0.78], low * 0.55)
     # highlights: where the light would shine back to someone in front of it
     if strands is not None:
-        sh = np.sqrt(np.clip(1 - (way @ HALF) ** 2, 0, 1)); band = sh ** (m["tight"] * 2.4) * step(-0.05, 0.35, n @ KEY) * step(0.30, 0.75, ao); streak = band * (0.35 + 0.9 * step(0.42, 0.72, strands)); out = mix(out, np.clip(base * 1.55 + CREAM * 0.22, 0, 1), np.clip(streak * m["shine"] * 1.25, 0, 0.85)); out = out * (0.80 + 0.40 * strands)[:, None]
+        sh = np.sqrt(np.clip(1 - (way @ HALF) ** 2, 0, 1)); band = sh ** (m["tight"] * 2.4) * step(-0.05, 0.35, n @ KEY) * step(0.30, 0.75, ao); streak = band * (0.35 + 0.9 * step(0.42, 0.72, strands)); out = mix(out, np.clip(base * 1.55 + CREAM * 0.22, 0, 1), np.clip(streak * m["shine"] * 1.25, 0, 0.85)); out = out * (0.82 + 0.34 * step(0.30, 0.70, strands))[:, None]
     elif m["shine"]:
-        r = np.clip(n @ HALF, 0, 1) ** m["tight"]; tone = CREAM * (1 - m["tint"]) + np.clip(base * 1.7 + 0.08, 0, 1) * m["tint"]; hard = step(0.30, 0.62, r + rough * 0.18) if part.mat in ("metal", "gold", "suit", "leather") else r; out = mix(out, np.clip(tone, 0, 1), hard * m["shine"] * step(0.25, 0.7, ao))
+        r = np.clip(unit(n * 0.45 + flat * 0.55) @ HALF, 0, 1) ** m["tight"]; tone = CREAM * (1 - m["tint"]) + np.clip(base * 1.7 + 0.08, 0, 1) * m["tint"]; hard = step(0.30, 0.62, r + rough * 0.18) if part.mat in ("metal", "gold", "suit", "leather") else r; out = mix(out, np.clip(tone, 0, 1), hard * m["shine"] * step(0.25, 0.7, ao))
         if part.mat in ("metal", "gold"):
             # metal mirrors a horizon: dark ground, bright line, sky
             up = n[:, 1] + n[:, 0] * 0.25 + rough * 0.06; out = mix(out, out * [0.45, 0.42, 0.62], step(-0.02, -0.16, up) * step(-0.75, -0.35, up) * 0.55); out = mix(out, np.clip(base * 1.35 + 0.16, 0, 1), np.exp(-((up - 0.10) / 0.07) ** 2) * 0.60 * ao)
-    for (way_, tone), k in ((PINK, 1.0), (CYAN, 0.95)):
-        e = n @ way_ + rough * 0.10; e = (step(0.80, 0.97, e) * 0.75 + step(0.45, 0.95, e) * 0.10) * m["edge"] * k * (0.25 + 0.75 * ao); out = mix(out, np.clip(tone * (0.62 + 0.40 * base.mean(1, keepdims=True)) + base * 0.30, 0, 1), e * 0.80)
+    # one hard light from behind, and a little cool light on the other side
+    side = person.side; hard = rgb(RIMS.get(person.rim, person.rim)); e = unit(n * 0.55 + flat * 0.45) @ unit(np.array([0.95 * side, 0.24, -0.26])) + rough * 0.08; e = step(0.74, 0.81, e) * step(-0.80, -0.50, n[:, 2]) * step(0.62, 0.40, n[:, 2]) * m["edge"] * (0.30 + 0.70 * ao)
+    # from above behind, for the game's camera looks down: shoulders, hair and arms catch it
+    over = unit(n * 0.5 + flat * 0.5) @ unit(np.array([0.42 * side, 0.80, -0.42])); e = np.maximum(e, step(0.80, 0.86, over) * m["edge"] * step(0.35, 0.75, ao) * (0.45 if part.mat == "skin" else 0.80)); out = mix(out, np.clip(hard * (0.62 + 0.55 * luck[:, None] + 0.25 * base.mean(1, keepdims=True)), 0, 1), np.clip(e * 1.05, 0, 0.90))
+    e = flat @ unit(np.array([-0.85 * side, 0.10, 0.10])); e = step(0.74, 0.80, e) * m["edge"] * ao * (1 - a * 0.7); out = mix(out, out * 0.6 + rgb(person.fill) * 0.34, e * 0.60)
     glow = np.full(len(p), float(part.glow)); 
     if part.glow: hot = np.clip(base * (0.92 + 0.16 * fine[:, None] + 0.10), 0, 1); out = mix(out, hot, np.full(len(p), min(1, part.glow * 1.2)))
     if strands is not None and part.guide.glow_tips: k = step(0.55, 0.95, along) * part.guide.glow_tips; glow = np.maximum(glow, k); out = mix(out, np.clip(rgb(part.guide.tips) * 1.1, 0, 1), k * 0.7)

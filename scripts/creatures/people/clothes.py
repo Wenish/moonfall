@@ -8,9 +8,9 @@ from .figure import unit, near_line
 
 
 def folds(depth=0.0025, size=26, seed=1, along=(1, 0.35, 1)):
-    """Soft creases for `rough`: ridges where noise crosses its middle."""
+    """Creases for `rough`: straight ridges with sharp edges that run together, as in cloth that is pulled. The painter's flat strokes follow them."""
     def f(x, y, z):
-        p = np.stack([x, y, z], 1) * np.array(along) * size; n = noise(p, seed) + 0.5 * noise(p * 2.1, seed + 1); return (np.abs(n - 0.75) * -2 + 0.5) * depth
+        p = np.stack([x, y, z], 1) * np.array(along) * size; n = noise(p * 0.55, seed) * 2.6 + noise(p * 0.30, seed + 1) * 3.0; k = np.abs((n + p[:, 1] * 0.45) % 1 - 0.38); k = np.where(k < 0.38, k / 0.38, (1 - k) / 0.62); return (k * 1.5 - 1.0) * depth * (0.35 + 0.65 * step(0.30, 0.62, noise(p * 0.45, seed + 2)))
     return f
 
 
@@ -161,7 +161,7 @@ def hat(head, color, mat="leather", brim=0.50, crown=0.34, tilt=(-7, 0, 0), curl
     body = cut(body, ball((0, H + 0.115, -0.02), (0.085, 0.115 + dent, 0.36)), pair(ball((0.235, H + 0.02, 0.27), (0.085, 0.15, 0.16))), k=0.05); f = fuse(brim_, body, k=0.035)
     m = turn(*tilt); place = lambda g: head.put(move(g, (0, at, -0.02), m)); inv = lambda p: (head.inside(p) - np.array([0, at, -0.02])) @ m; bandc, rimc = rgb(band), None if rim is None else rgb(rim)
     def painted(t):
-        q = inv(t.p); r = np.hypot(q[:, 0] / B, q[:, 2] / (B * 1.06)); on = step(0.030, 0.040, q[:, 1]) * step(0.112, 0.102, q[:, 1]) * (r < 0.80) * step(0.30, 0.34, np.hypot(q[:, 0], q[:, 2])); t.color[:] = mix(t.color, bandc * (0.45 + 0.75 * t.light[:, None]), on)
+        q = inv(t.p); r = np.hypot(q[:, 0] / B, q[:, 2] / (B * 1.06)); on = step(0.030, 0.040, q[:, 1]) * step(0.112, 0.102, q[:, 1]) * (np.hypot(q[:, 0] / 0.385, q[:, 2] / 0.440) < 1.10 * wide); t.color[:] = mix(t.color, bandc * (0.45 + 0.75 * t.light[:, None]), on)
         if rimc is not None: e = step(0.955, 0.985, r); t.color[:] = mix(t.color, rimc, e); t.glow[:] = np.maximum(t.glow, e)
         if paint: paint(t, q, r)
     part = Part(place(f), mat, color, tris, name, 0.0040, paint=painted, **more); part.place, part.inv = place, inv; return part

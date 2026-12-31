@@ -81,6 +81,14 @@ def join(raw, z, planet, back, rng):
     alpha = np.clip(raw[..., 3:4], 0, 1); rgb = np.maximum(raw[..., :3], 0); z = np.where(z > 1e3, 60, z); near = np.percentile(z[raw[..., 3] > 0.5], 12) if (raw[..., 3] > 0.5).any() else 4; k = (1 - np.exp(-np.maximum(z - near - 2.0, 0) * 0.2))[..., None]; h, w = z.shape; clouds = noise((h, w), w * 0.35, rng)[..., None]
     haze = linear(color(SKIES[planet][3])) * (0.55 + 0.35 * clouds); rgb = rgb * (1 - k) + haze * alpha * k; return rgb + back * (1 - alpha)
 
+def fading(alpha):
+    """People are cut off at the knees, and long things at the side: there the figure fades out, instead of ending in a straight line."""
+    h, w = alpha.shape; out = np.ones((h, w), np.float32); y, x = np.linspace(0, 1, h, dtype=np.float32)[:, None], np.linspace(0, 1, w, dtype=np.float32)[None]
+    if alpha[-2:].mean() > 0.06: out = out * ramp(0, 0.24, 1 - y)
+    for side, way in ((alpha[:, :2], x), (alpha[:, -2:], 1 - x)):
+        if side.mean() > 0.06: out = out * ramp(0, 0.09, way)
+    return out
+
 def small(img, w, h): return Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).resize((w, h), Image.LANCZOS)
 
 def paint(job):
@@ -92,7 +100,7 @@ def paint(job):
     raw = data["figure"].astype(np.float32); z = data["figure_z"].astype(np.float32); h, w = z.shape; alpha = np.clip(raw[..., 3:4], 0, 1); body = np.maximum(raw[..., :3], 0) / np.maximum(alpha, 1e-3) * (alpha > 0.01)
     # colors run out past the edge, so the brush doesn't pull in black
     grown = body * alpha; weight = alpha.copy(); soft = sum(nd.gaussian_filter(grown, (s, s, 0)) for s in (2, 6, 14)) / np.maximum(sum(nd.gaussian_filter(weight, (s, s, 0)) for s in (2, 6, 14)), 1e-4); full = body * alpha + soft * (1 - alpha); full += bloom(full * alpha, w); pic = grade(brush(srgb(film(full)), rng, size, 0.014), planet, 0.0)
-    halo = np.clip(bloom(body * alpha, w).max(-1, keepdims=True) * 1.1, 0, 0.75) * (1 - alpha); a = np.clip(nd.gaussian_filter(alpha, (0.6, 0.6, 0)) + halo, 0, 1); small(np.dstack([pic, a[..., 0]]), 512, 512).save(f"{out}/{card}.webp", quality=84, alpha_quality=76, method=6, exact=False)
+    halo = np.clip(bloom(body * alpha, w).max(-1, keepdims=True) * 1.1, 0, 0.75) * (1 - alpha); a = np.clip(nd.gaussian_filter(alpha, (0.6, 0.6, 0)) + halo, 0, 1)[..., 0] * fading(alpha[..., 0]); small(np.dstack([pic, a]), 512, 512).save(f"{out}/{card}.webp", quality=84, alpha_quality=76, method=6, exact=False)
     solid = alpha[..., 0] > 0.6; zz = np.where(solid & (z < 1e3), z, np.nan); lo, hi = np.nanpercentile(zz, 1), np.nanpercentile(zz, 99); near = np.where(np.isnan(zz), 0, np.clip((hi - zz) / max(hi - lo, 1e-3), 0, 1)); spread = nd.gaussian_filter(solid.astype(np.float32), 7); near = nd.gaussian_filter(near.astype(np.float32), 7) / np.maximum(spread, 0.05) * np.clip(spread * 3, 0, 1) + 0.35 * (1 - np.clip(spread * 3, 0, 1)); Image.fromarray((np.clip(near, 0, 1) * 255).astype(np.uint8)).resize((128, 128), Image.LANCZOS).save(f"{out}/{card}-z.webp", quality=70, method=6)
     return card, sum(os.path.getsize(f"{out}/{card}{e}.webp") for e in ("", "-z", "-back"))
 

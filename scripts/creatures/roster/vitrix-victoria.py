@@ -1,21 +1,31 @@
-"""Victoria Steele, sheriff: a high blonde ponytail, a fitted uniform under a long white coat, the double-barrelled shotgun resting on her shoulder."""
+"""Victoria Steele, commander of the station's guard: a long white coat with navy inside over dark armor, thigh plates, high boots, blonde hair in a hard tail that whips to one side, and a shotgun with two heavy barrels carried across her body."""
+import people.guns as guns_
 from people import *
 
-ICE, GOLD, NAVY, WHITE = 0x46D8FF, 0xF0C060, 0x2A3E78, 0xE4E6F0
-fig = Figure("f", tall=1.0, hips=(-0.014, 0, 0), hip=(5, 8), sway=-6, turn=-8, look=(-8, 8, 3), heel=0.03, hands=((0.215, 0.905, 0.170), (-0.215, 0.700, 0.000)), elbows=((1, -0.9, -0.1), (-1, 0.05, -1)), feet=((0.120, 0.060), (-0.100, -0.020)), toes=(20, -26), knees=((0.35, 0, 1), (-0.25, 0, 1)))
-PERSON = p = Person(fig); head = Head(fig, skin=0xF0C0A0, eyes=0x4A90F0, brows=0x9A7040, lip=0xC04858, shadow=0x5A78B0, jaw=0.96, chin=1.02, cheek=1.10, nose=0.95, brow_shape=(0.2, 0.9), smile=0.1); p.add(head.part(tris=820))
-p.add(pulled(head, 0xE8BC62, locks=tail(at=(0, 0.92, -0.42), end=(-0.20, -0.55, -0.70), wide=0.17, up=0.20, count=7) + fringe("right", 0.62, 0.9), tips=0xFFE8B0, tris=900, sway=lambda x, y, z: 0.35 * smooth(-0.02, -0.12, z)))
-p.add(Part(head.put(move(ring((0, 0, 0), 0.075, 0.030), (0, 0.95, -0.43), turn(60, 0, 0))), "neon", ICE, 60, "tie", glow=1))
-def uniform(t):
-    q = fig.chest_of(t.p); x, y, z = q.T; draw(t, step(0.052, 0.046, np.abs(x)) * (z > 0) * (y > 0.76), 0x3E5AA8); draw(t, line(np.abs(x) - 0.050, 0.004) * (z > 0) * (y > 0.75), GOLD); draw(t, step(0.0060, 0.0040, np.hypot(np.abs(x) - 0.030, ((y - 0.78) % 0.040) - 0.020)) * (z > 0) * (y > 0.78) * (y < 0.97), GOLD); stripe(fig, ICE)(t)
-p.add(suit(fig, NAVY, "suit", low=0.66, arms=(0, 0), tris=720, paint=uniform))
-star_ = buckle(fig, badge(0.022, 6, 0.007), 0.935, x=0.056, chest=True, on=grow(fig.trunk, 0.020)); p.add(Part(star_, "gold", GOLD, 90, "badge", 0.0026, fine=1.6))
-trim = paints(piping(fig, GOLD, 0.074, wide=0.006, glow=0), bands(fig, ICE, "arm", (0.86,), 0.014), bands(fig, GOLD, "arm", (0.80,), 0.008, 0))
-p.add(jacket(fig, WHITE, "cloth", low=0.750, high=0.990, open=0.074, spread=0.95, sleeves=(0.92, 0.92), loose=0.014, thick=0.010, collar=0.034, tris=520, paint=trim, crease=0.0018))
-tails = skirts(fig, WHITE, "cloth", top_=0.760, length=0.52, spread=0.13, back=0.20, gap=66, wind=(-0.08, 0.03, -0.05), tris=440, start=0.020, paint=edges(lambda: tails.field, ICE, 0.028, 0.035)); p.add(tails)
-p.add(belt(fig, 0x24305A, y=0.728, wide=0.014, tris=120, over=0.008), Part(buckle(fig, box((0, 0, 0), (0.044, 0.034, 0.008), 0.004), 0.728, out=0.012), "gold", GOLD, 50, "buckle"))
-for i in (0, 1): p.add(boot(fig, i, 0xD8DCEA, t=0.56, tris=290, paint=bands(fig, ICE, "leg", (0.585,), 0.008)))
-hold, g = fig.hand(0, (0.15, 0.5, 0.9), (-0.9, 0.35, 0.1), "trigger", 1.12); rest, _ = fig.hand(1, (0.3, -0.75, 0.5), (0.9, 0.2, -0.3), "relaxed", 1.1)
-p.add(Part(hold, "leather", 0x24305A, 180, "hand0", 0.0028, fine=1.2), Part(rest, "leather", 0x24305A, 150, "hand1", 0.0030))
-gun = rifle(size=1.35, long=1.10, metal=0xC4CEE4, body=0x34488A, core=ICE, scope=False, double=True, gold=GOLD, fat=1.35, tris=(190, 130, 0))
-p.add(gun(floating(g.at, (0.30, 0.45, 0.85), (0.22, 0.85, -0.50))))
+ICE, WHITE, NAVY, STEEL, DARK, SUIT = 0x4AE4FF, 0xA4ABC0, 0x2A3E70, 0x54607E, 0x1A1F30, 0x28324C
+SHOT, TURN = 0.40, 0.18
+# a shotgun of her own: two barrels one over the other, a drum of lit shells between grip and pump
+guns_.GUNS["twin"] = dict(layers=[([(-0.050, 0.040), (-0.060, 0.080), (-0.030, 0.104), (0.110, 0.108), (0.150, 0.090), (0.150, 0.040), (0.060, 0.026), (-0.020, 0.030)], 0.040, "body", 80), ([(-0.050, 0.086), (-0.150, 0.078), (-0.200, 0.060), (-0.196, -0.030), (-0.166, -0.030), (-0.112, 0.024), (-0.050, 0.042)], 0.028, "body", 56), ([(0.110, 0.112), (0.360, 0.108), (0.392, 0.092), (0.392, 0.066), (0.110, 0.070)], 0.044, "metal", 60), ([(0.170, 0.062), (0.312, 0.060), (0.330, 0.036), (0.300, 0.016), (0.186, 0.018)], 0.048, "dark", 56), (guns_.GRIP, 0.024, "dark", 34)], barrel=[(0.36, 0.424, 0.088, 0.0165), (0.14, 0.408, 0.049, 0.0145)], drum=(0.074, 0.030, 0.034, 0.056), lights=[[(0.130, 0.084), (0.346, 0.082), (0.338, 0.092), (0.130, 0.095)]], seams=[[(0.02, 0.03), (0.02, 0.105)], [(-0.05, 0.062), (0.02, 0.062)]], front=(0.245, 0.022), muzzle=0.424)
+TWIN = gun("twin", metal=0x6C758C, body=0x33415F, core=ICE, size=1.12)
+fig, arms_ = two_hands(dict(sex="f", muscle=1.10, hips=(-0.020, -0.004, 0), hip=(6, 10), sway=-6, turn=-12, lean=-4, look=(-1, 20, -4), bust=0.92, shoulders=1.08, hands=((0.2, 0.8, 0.2), (-0.160, 0.690, 0.150)), elbows=((1, -0.7, -0.1), (-1, -0.1, -0.6)), feet=((0.140, 0.070), (-0.100, -0.040)), toes=(22, -28), knees=((0.25, 0, 1), (-0.25, 0, 1))), 1, TWIN, (0.66, 0.52, 0.42), (-0.4, 0.8, 0.3), glove=DARK)
+PERSON = p = Person(fig, rim="vitrix", side=1); p.add(arms_)
+head = Head(fig, skin=0xD9B69E, blush=0xC89680, eyes=0x4C9CD0, brows=0x7A5A3A, lip=0x9A4C54, shadow=0x6A5A70, wide=0.96, jaw=1.10, chin=1.04, cheek=1.36, nose=1.08, bridge=1.02, lips=0.78, eye=0.92, tilt=0.020, open=0.54, old=0.22, brow_shape=(0.5, 1.0), marks=lambda t, q: draw(t, line(q[:, 0] + 0.205 - (q[:, 1] - 0.3) * 0.5, 0.0065) * (q[:, 1] > 0.20) * (q[:, 1] < 0.37) * (q[:, 2] > 0), 0xB88474)); p.add(head.part(tris=820))
+GOLD = 0xC4A468
+whip = [([(0.0, 0.86, -0.44), (o * 0.5 - 0.05, 0.98 + o * 0.3, -0.64), (-0.26 + o, 0.62, -0.74), (-0.50 + o * 1.6, 0.06, -0.62), (-0.60 + o * 2.0, -0.56, -0.50), (-0.78 + o * 2.2, -1.02 - abs(o) * 0.8, -0.44)], [0.06, 0.105, 0.125, 0.115, 0.085, 0.008], [0.05, 0.075, 0.075, 0.065, 0.045, 0.008]) for o in (-0.13, 0.0, 0.12)]
+front_ = [([(-0.22, 0.94, 0.22), (-0.06, 1.03, 0.38), (0.15, 0.95, 0.43), (0.315, 0.72, 0.375), (0.370, 0.34, 0.33)], [0.04, 0.080, 0.085, 0.066, 0.006], [0.03, 0.04, 0.03, 0.025, 0.006]), ([(-0.22, 0.94, 0.08), (0.02, 1.07, 0.22), (0.26, 0.93, 0.29), (0.40, 0.66, 0.16), (0.36, 0.55, -0.12)], [0.05, 0.095, 0.095, 0.075, 0.008], [0.03, 0.045, 0.035, 0.03, 0.008]), ([(-0.18, 0.96, 0.24), (-0.29, 0.84, 0.31), (-0.385, 0.66, 0.14), (-0.36, 0.60, -0.14)], [0.04, 0.070, 0.070, 0.008], [0.03, 0.035, 0.03, 0.008])]
+p.add(pulled(head, GOLD, locks=whip + front_, top=0.075, front=0.075, many=9, groove=0.018, tris=760, tips=0xD8C490))
+p.add(Part(head.put(move(ring((0, 0, 0), 0.085, 0.034), (0.0, 0.905, -0.545), turn(52, 0, 0))), "metal", NAVY, 80, "clasp", 0.0030, line=0.6))
+# dark armor under the coat
+p.add(suit(fig, SUIT, "suit", low=0.74, arms=(0, 0), high=1.0, crease=0.0035, tris=560))
+def core(t): q = fig.chest_of(t.p); x, y = np.abs(q[:, 0]), q[:, 1] - 0.915; draw(t, step(0.0008, -0.0006, np.maximum(x * 0.86 + y * 0.5 - 0.014, -y - 0.016)) * (np.abs(x * 0.9 + np.abs(y) * 0.4 - 0.006) > 0.0022), ICE, 1); draw(t, line(q[:, 1] - 0.862 + x * 0.35, 0.0022), 0x0E1424)
+p.add(plating(fig, [(0, 0.972), (0.044, 0.980), (0.074, 0.950), (0.080, 0.880), (0.058, 0.815), (0, 0.790)], NAVY, loose=0.006, thick=0.012, ridge=0.012, tris=170, name="chest", paint=core), plating(fig, [(0, 0.782), (0.050, 0.800), (0.044, 0.752), (0, 0.738)], STEEL, loose=0.005, thick=0.009, tris=60, name="belly"))
+p.add(belt(fig, DARK, y=0.716, wide=0.017, tris=130, over=0.010), Part(buckle(fig, plate(outline([(0, 0.022), (0.022, 0.010), (0.016, -0.018), (-0.016, -0.018), (-0.022, 0.010)]), 0.010, 0.002), 0.716, on=grow(fig.trunk, 0.014)), "metal", WHITE, 40, "buckle", 0.0028))
+# the coat: white outside, navy inside, one shoulder armored
+p.add(jacket(fig, WHITE, "leather", low=0.722, high=0.988, open=0.070, spread=0.86, sleeves=(0.90, 0.90), loose=0.019, thick=0.012, collar=0, cuff=0.010, tris=520, crease=0.006, paint=paints(bands(fig, NAVY, "arm", (0.845,), 0.040, 0), piping(fig, NAVY, 0.076, wide=0.006, glow=0))), collar(fig, WHITE, high=0.088, flare=0.036, gap=42, y=0.976, trim=NAVY, glow=0))
+def edge(t):
+    a, b = tails.field.uv(t.p).T; inner = np.sum((t.p - fig.hips - v(0, 0.7, 0)) * t.n * [1, 0, 1], 1) < 0; draw(t, inner * 1.0, 0x2E4C98); draw(t, step(0.90, 0.905, a) * ~inner, NAVY); draw(t, line(a - 0.875, 0.007) * ~inner, ICE, 1)
+tails = skirts(fig, WHITE, top_=0.742, length=0.60, spread=0.13, back=0.20, gap=62, wind=(-0.10, 0.03, -0.06), tris=480, paint=edge, on=grow(fig.body, 0.014), start=0.016, ragged=0.0, wave=0.024); p.add(tails)
+p.add(pauldron(fig, 1, NAVY, 1.10, layers=3, trim=ICE, up=1.35), guard(fig, "arm", 0, 0.03, 0.20, NAVY, face=5, span=80, taper=(0.9, 0.6), point=(0, 0.05), loose=0.028, thick=0.008), guard(fig, "arm", 1, 0.62, 0.84, STEEL, face=10, span=80, loose=0.028, thick=0.008))
+p.add(strap(fig, [fig.at_chest(v(0.075, 0.965, 0.05)), fig.at_chest(v(0.030, 0.90, 0.12)), fig.at_chest(v(-0.040, 0.815, 0.12)), fig.at_chest(v(-0.085, 0.760, 0.07))], 0.012, 0.004, DARK, on=grow(fig.trunk, 0.024), over=0.004, tris=70, name="sash"))
+for i in (0, 1): p.add(guard(fig, "leg", i, 0.12, 0.38, WHITE if i == 0 else STEEL, face=48, span=66, taper=(0.85, 0.5), point=(0, 0.05), loose=0.010, thick=0.009, ridge=0.012, trim=ICE if i == 0 else None), combat(fig, i, DARK, t=0.56, plate=WHITE if i == 0 else STEEL), guard(fig, "leg", i, 0.43, 0.57, NAVY, span=62, loose=0.014, ridge=0.016))
+p.add(pouch(fig, -62, 0.698, 0x2A324A, (0.044, 0.050, 0.028)), pouch(fig, 58, 0.698, 0x2A324A, (0.036, 0.046, 0.026)))
