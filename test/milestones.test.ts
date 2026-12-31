@@ -46,8 +46,9 @@ describe("milestones", () => {
     profile.night.wins = 1;
     profile.stats.nightPairs = 1;
     profile.stats.matches = 10;
+    profile.stats.boosters = 10;
     addCopy(profile, "cindra-m1", { id: 1, grade: 8, graded: true });
-    for (const id of ["orders-1", "night-1", "pairs-1", "matches-1", "grades-1"]) { assert.ok(isReady(profile, id), id); }
+    for (const id of ["orders-1", "night-1", "pairs-1", "matches-1", "boosters-1", "grades-1"]) { assert.ok(isReady(profile, id), id); }
     for (const id of ["trades", "coffees"]) { assert.ok(TRACKS.find((track) => track.id === id)!.steps.every(({ coins, packs, title }) => !coins && !packs && title)); }
   });
 

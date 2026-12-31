@@ -24,6 +24,7 @@ describe("player card and community stats", () => {
     profile.stats.matches = 12;
     profile.stats.trades = 3;
     profile.stats.coffees = 5;
+    profile.stats.boosters = 9;
     profile.night = { level: 4, beaten: [0, 1, 2, 3], wins: 6, bonus: "", lanterns: [], dawns: {} };
     profile.stats.nightPairs = 2;
 
@@ -42,6 +43,7 @@ describe("player card and community stats", () => {
     assert.strictEqual(card.matches, 12);
     assert.strictEqual(card.trades, 3);
     assert.strictEqual(card.coffees, 5);
+    assert.strictEqual(card.boosters, 9);
     assert.strictEqual(card.title, "Night Partner");
   });
 
@@ -122,7 +124,7 @@ describe("player card and community stats", () => {
     await savePlayer(b, { coins: 300, starter: true, cards: { "vitrix-m1": 1 }, copies: { "vitrix-m1": [{ id: 1, grade: 8, graded: false }] } });
 
     const before = await loadProfile(a);
-    assert.deepStrictEqual(before.stats, { matches: 0, trades: 0, coffees: 0, nightPairs: 0 });
+    assert.deepStrictEqual(before.stats, { matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0 });
 
     const swapped = await swapGoods([
       { player: a, gives: [{ card: "cindra-m1", id: 1 }] },

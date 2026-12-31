@@ -19,7 +19,7 @@ const MINI_SCALE = 0.24, BIG_SCALE = 0.76;
 const SHOWCASE_X = 224, SHOWCASE_Y = 72, SHOWCASE_W = 82, SHOWCASE_H = 114;
 const BAR_X = 14, BAR_Y = 92, BAR_W = 200, BAR_H = 10;
 const NIGHT_X = 14, NIGHT_Y = 110, NIGHT_W = 200, NIGHT_H = 34;
-const PILLS_Y = 150, PILL_W = 63, PILL_H = 36, PILL_GAP = 5.5;
+const PILLS_Y = 150, PILL_W = 47, PILL_H = 36, PILL_GAP = 4;
 
 const GROUP_COLOR: Record<PlanetGroup, number> = {
   cindra: PLANETS.cindra.color,
@@ -85,6 +85,13 @@ function drawCoffeeIcon(g: Graphics, x: number, y: number, color: number) {
     .stroke({ width: 1.3, color: COLORS.lampLight, cap: "round" });
 }
 
+/** A small booster with its two crimped ends and a moon on it. */
+function drawBoosterIcon(g: Graphics, x: number, y: number, color: number) {
+  g.roundRect(x - 4.5, y - 6.5, 9, 13, 1.5).fill(color);
+  g.rect(x - 4.5, y - 4.4, 9, 1).rect(x - 4.5, y + 3.4, 9, 1).fill(COLORS.inset);
+  g.circle(x, y, 2.1).fill(COLORS.inset);
+}
+
 export interface PlayerCardActions {
   close(): void;
   visit(homeId: string): void;
@@ -145,14 +152,14 @@ export function createPlayerCard(portraits: Portraits, art: CardArt, tooltip: To
   nightWinsText.position.set(NIGHT_X + NIGHT_W - 8, NIGHT_Y + 5);
   nightZone.addChild(nightBg, nightLevelText, nightWinsText);
 
-  // Left column: 3 compact stat pills (Matches, Trades, Coffees)
+  // Left column: 4 compact stat pills (Matches, Trades, Coffees, Boosters)
   const makePill = (index: number, caption: string) => {
     const x = BAR_X + index * (PILL_W + PILL_GAP);
     const zone = new Container({ eventMode: "static", hitArea: new Rectangle(x, PILLS_Y, PILL_W, PILL_H) });
     const bg = new Graphics();
     const value = label("0", 14, { fontWeight: "900", fill: COLORS.text });
     value.anchor.set(0, 0.5);
-    value.position.set(x + 25, PILLS_Y + 12);
+    value.position.set(x + 20, PILLS_Y + 12);
     const sub = label(caption, 10, { fontWeight: "700", fill: COLORS.muted });
     sub.anchor.set(0.5, 0.5);
     sub.position.set(x + PILL_W / 2, PILLS_Y + 27);
@@ -162,6 +169,7 @@ export function createPlayerCard(portraits: Portraits, art: CardArt, tooltip: To
   const matchPill = makePill(0, "Matches");
   const tradePill = makePill(1, "Trades");
   const coffeePill = makePill(2, "Coffees");
+  const boosterPill = makePill(3, "Boosters");
 
   // Right column: Auto-featured signature card
   const showcaseZone = new Container({ eventMode: "static", cursor: "pointer", hitArea: new Rectangle(SHOWCASE_X, SHOWCASE_Y, SHOWCASE_W, SHOWCASE_H) });
@@ -230,7 +238,7 @@ export function createPlayerCard(portraits: Portraits, art: CardArt, tooltip: To
 
   cardBox.addChild(
     back, accent, portrait, nameText, titleText, close,
-    collectionZone, nightZone, matchPill.zone, tradePill.zone, coffeePill.zone, showcaseZone, visitButton, playButton, milestonesButton, inviteButton, social, earned,
+    collectionZone, nightZone, matchPill.zone, tradePill.zone, coffeePill.zone, boosterPill.zone, showcaseZone, visitButton, playButton, milestonesButton, inviteButton, social, earned,
   );
   root.addChild(cardBox, bigPreview);
 
@@ -265,6 +273,7 @@ export function createPlayerCard(portraits: Portraits, art: CardArt, tooltip: To
   tooltip.attach(matchPill.zone, () => ({ title: "Matches played", text: "Finished matches against players and bots" }));
   tooltip.attach(tradePill.zone, () => ({ title: "Trades completed", text: "Card and furniture swaps with other guests" }));
   tooltip.attach(coffeePill.zone, () => ({ title: "Coffees brewed", text: "Espressos and cappuccinos made at the café machine" }));
+  tooltip.attach(boosterPill.zone, () => ({ title: "Boosters opened", text: "Planet and energy boosters with all their cards turned over" }));
 
   // Showcase hover (mouse) and tap toggle (touch)
   function setExpanded(on: boolean) {
@@ -393,15 +402,19 @@ export function createPlayerCard(portraits: Portraits, art: CardArt, tooltip: To
         .fill(reached ? (maxed ? COLORS.teal : COLORS.lamp) : COLORS.off);
     }
 
-    // 3 Stat pills
+    // 4 stat pills
     const paintPill = (pill: ReturnType<typeof makePill>, count: number, icon: (g: Graphics, x: number, y: number) => void) => {
       pill.bg.clear().roundRect(pill.x, PILLS_Y, PILL_W, PILL_H, 9).fill(COLORS.inset).stroke({ width: 1, color: COLORS.line, alpha: 0.45 });
-      icon(pill.bg, pill.x + 13, PILLS_Y + 12);
+      icon(pill.bg, pill.x + 11, PILLS_Y + 12);
+      pill.value.scale.set(1);
       pill.value.text = String(count);
+      pill.value.scale.set(Math.min(1, (PILL_W - 22) / pill.value.width));
     };
     paintPill(matchPill, current.matches, (g, x, y) => drawMoon(g, x, y, 6.2, COLORS.teal));
     paintPill(tradePill, current.trades, (g, x, y) => drawTradeIcon(g, x, y, COLORS.violet));
     paintPill(coffeePill, current.coffees, (g, x, y) => drawCoffeeIcon(g, x, y, COLORS.lamp));
+    // a server from before this was counted doesn't send it
+    paintPill(boosterPill, current.boosters ?? 0, (g, x, y) => drawBoosterIcon(g, x, y, COLORS.teal));
 
     // Right column: Auto-featured signature card
     const show = current.showcase && CARDS[current.showcase.card] ? current.showcase : null;

@@ -54,6 +54,7 @@ export const TRACKS: Track[] = [
   ...CENTURIES.map(page),
   track("matches", "At the table", "matches played", ({ stats }) => stats.matches, [[10, 30, 0, "Table Regular"], [50, 0, 1, "Moon Chaser"], [200, 0, 2, "Keeper of Moons"]]),
   track("regulars", "Café regulars", "regulars beaten", ({ regulars = [] }) => regulars.filter(isRegular).length, [[2, 40, 0, "Familiar Face"], [5, 0, 1, "Table Challenger"], [8, 0, 2, "House Champion"]]),
+  track("boosters", "Fresh foil", "boosters opened", ({ stats }) => stats.boosters, [[10, 30, 0, "Foil Fan"], [50, 0, 1, "Pack Whisperer"], [150, 0, 2, "Rip Artist"]]),
   track("grades", "Under the loupe", "cards graded 8 or more", graded, [[1, 30, 0, "Sharp Eye"], [10, 0, 1, "Owl's Apprentice"], [30, 0, 1, "Mint Connoisseur"]]),
   track("orders", "Order tickets", "orders finished", ({ orders }) => orders.total, [[10, 30, 0, "Barista's Helper"], [50, 0, 1, "Morning Shift"], [150, 0, 1, "Head Barista"]]),
   track("night", "Into the night", "Long Night runs won", ({ night }) => night.wins, [[1, 30, 0, "Night Lantern"], [5, 0, 1, "Lantern Bearer"], [20, 0, 1, "Dawn Chaser"]]),

@@ -28,6 +28,8 @@ export interface PlayerCard {
   matches: number;
   trades: number;
   coffees: number;
+  /** Boosters opened. */
+  boosters: number;
   night: {
     /** Highest level beaten (0..10), or -1 if no Long Night run won yet. */
     highest: number;
@@ -110,7 +112,7 @@ export function summarizePlayerCard(
     }
   }
   const beaten = profile.night?.beaten ?? [];
-  const stats = profile.stats ?? { matches: 0, trades: 0, coffees: 0, nightPairs: 0 };
+  const stats = profile.stats ?? { matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0 };
   const night = {
     highest: beaten.length ? Math.max(...beaten) : -1,
     beaten: beaten.length,
@@ -130,6 +132,7 @@ export function summarizePlayerCard(
     matches: stats.matches,
     trades: stats.trades,
     coffees: stats.coffees,
+    boosters: stats.boosters,
     night,
     showcase: pickShowcase(profile),
     openHome: meta.openHome ?? null,

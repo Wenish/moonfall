@@ -25,6 +25,8 @@ export interface Stats {
   coffees: number;
   /** Runs of The Long Night won together with a partner ("For two"). */
   nightPairs: number;
+  /** Boosters opened, energy ones too: counted once all their cards are turned over. */
+  boosters: number;
 }
 
 /** Today's orders and how they're going. The rules are in `orders.ts`. */
@@ -141,7 +143,7 @@ export const ENERGY_UPGRADES: { common: [Rarity, number][]; uncommon: [Rarity, n
 
 export const NAME_LENGTH = { min: 3, max: 20 }, PASSWORD_LENGTH = { min: 8, max: 100 };
 
-export const freshStats = (): Stats => ({ matches: 0, trades: 0, coffees: 0, nightPairs: 0 });
+export const freshStats = (): Stats => ({ matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0 });
 export const freshProfile = (): Profile => ({ coins: START_COINS, starter: false, cards: {}, copies: {}, decks: [], current: 0, stamps: 0, packs: 0, unopened: null, lastWin: "", guide: { done: [], hidden: false }, tactics: 0, furniture: {}, look: STARTERS[0], wardrobe: [], night: { level: 0, beaten: [], wins: 0, bonus: "", lanterns: [], dawns: {} }, stats: freshStats(), orders: freshOrders(), milestones: freshMilestones(), regulars: [], nickname: "", knownAs: "" });
 
 const all = Object.values(CARDS);

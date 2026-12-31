@@ -288,6 +288,7 @@ describe("collecting in the café", () => {
     lobby.send("booster", { planet: "vitrix", known });
     await until("two boosters are all it can pay", () => got.denied.length === 3);
     assert.ok(got.profile.coins < BOOSTER_PRICE);
+    assert.strictEqual(got.profile.stats.boosters, 2);
     await lobby.leave();
     const again = await enter(key);
     assert.deepStrictEqual(again.got.profile, got.profile);
@@ -315,8 +316,14 @@ describe("collecting in the café", () => {
     assert.deepStrictEqual((await loadProfile(await playerOf(key))).unopened, unopened);
     assert.deepStrictEqual((await loadProfile(await playerOf(key))).cards, cards);
     assert.strictEqual((await loadProfile(await playerOf(key))).coins, coins);
+    assert.strictEqual((await loadProfile(await playerOf(key))).stats.boosters, 0, "paid for isn't opened");
     again.lobby.send("opened", { id: unopened.id });
-    await until("it's opened", async () => !(await loadProfile(await playerOf(key))).unopened);
+    again.lobby.send("opened", { id: unopened.id });
+    again.lobby.send("opened", {});
+    again.lobby.send("starter", { planets: ["cindra", "nocthra"] });
+    await until("all of it is handled again", () => again.got.denied.length === 2);
+    const after = await loadProfile(await playerOf(key));
+    assert.deepStrictEqual([after.unopened, after.stats.boosters], [null, 1], "it counts once, however often the page says so");
   });
 
   it("buys spare cards from players, and sells only those", async () => {

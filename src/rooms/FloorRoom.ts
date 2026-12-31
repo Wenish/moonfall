@@ -336,7 +336,10 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
     /** All cards of a booster are turned over. */
     opened: (client: Client, data: any) => {
       this.change(client, (profile) => {
-        if (profile.unopened?.id === data?.id) { profile.unopened = null; }
+        // a page can say it twice: only the first one counts
+        if (!profile.unopened || profile.unopened.id !== data?.id) { return; }
+        profile.unopened = null;
+        profile.stats.boosters++;
       });
     },
     /** Asks the guest of that session to trade. They answer with "tradeAnswer", or by asking back. */

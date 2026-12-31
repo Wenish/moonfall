@@ -53,7 +53,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `/health/live` is for the host and must never ask the database, `/health` is for people and does: see `src/health.ts`.
 - `railway config apply` restarts the server when a setting changed, and does nothing when none did. In Git Bash on Windows it says that the CLI is too old: it asks the program in `$_` for its version, so use PowerShell.
 - `pingMaxRetries` in `app.config.ts` is high on purpose: slow computers freeze for seconds while the table is built.
-- A paid booster stays in `profile.unopened` until all its cards are turned, so a lost connection loses nothing.
+- A paid booster stays in `profile.unopened` until all its cards are turned, so a lost connection loses nothing. Only then does it count in `stats.boosters`, once. Those opened before 2026-12-31 weren't counted.
 - Trades aren't limited against second accounts yet, so their milestones only bring titles.
 - Today's orders come from the date: nothing is saved for them until they move on or are swapped. Progress is in the same save as a match's or a night fight's coins. In tests, give players with a starter deck their own `orders.list`, or results change with the day.
 - Milestone ids are saved in `profile.milestones`: never rename one.
