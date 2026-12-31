@@ -1,6 +1,6 @@
 // Contact sheets of a set, to compare all of it at a glance: node scripts/art/gallery/sheets.mjs <folder> [names of sheets, or parts of them]
 // Neon Outlaws (8th century): cards by color, rarity and kind, then the figures alone: women, men, super rares, without paint and as they stand on the table.
-// With "echoes" as the first name it's Echoes of Eternity (9th): by civilization too, people, creatures, machines and ships, and the nine entrances.
+// With "echoes" as the first name it's Echoes of Eternity (9th): by civilization too, people, creatures, machines and ships, and the ten entrances.
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -22,9 +22,9 @@ const CIVILIZATIONS = {
   aetherion: "nocthra-acolyte vitrix-meditation nocthra-fallen vitrix-weaver vitrix-archive mosshara-mantle nocthra-elyssara vitrix-ancestral vitrix-caelion",
   thalassian: "vitrix-navigator mosshara-reef vitrix-lantern vitrix-withdrawal vitrix-ambassador mosshara-harvest vitrix-vaelor vitrix-leviathan vitrix-nymara",
   architects: "nocthra-hive nocthra-drone vitrix-compass nocthra-sentinel nocthra-awakening nocthra-architect",
-  free: "nocthra-orbital nocthra-treaty cindra-resonance nocthra-pilgrim cafe-caravan cafe-cartographer cafe-aeternum",
+  free: "nocthra-orbital nocthra-treaty cindra-resonance nocthra-pilgrim cafe-caravan cafe-cartographer cafe-aeternum vitrix-moonworm",
 };
-const CREATURES = "mosshara-glasshorn nocthra-hive mosshara-reef vitrix-lantern nocthra-drone nocthra-sentinel mosshara-horizon nocthra-architect cafe-aeternum".split(" ");
+const CREATURES = "mosshara-glasshorn nocthra-hive mosshara-reef vitrix-lantern nocthra-drone nocthra-sentinel mosshara-horizon nocthra-architect cafe-aeternum vitrix-moonworm".split(" ");
 const MACHINES = "cindra-excavator nocthra-orbital mosshara-transport cindra-interceptor vitrix-skimmer nocthra-carrier vitrix-archive vitrix-leviathan mosshara-monastery cafe-caravan cindra-cathedral".split(" ");
 const set = Object.values(CARDS).filter(({ century }) => century === (echoes ? 9 : 8)), ids = (is) => set.filter(is).map(({ id }) => id);
 const monsters = ids(({ type }) => type === "monster"), things = ["cindra-mustang", "mosshara-raptor", "cafe-whiskey", "cafe-express"];

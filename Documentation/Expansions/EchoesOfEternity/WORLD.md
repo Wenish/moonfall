@@ -143,6 +143,8 @@ Peoples aren't colors of the game. A Solaryn card can be red, blue, green or vio
 
 Orbital Courier delivers to all sides and has been shot at by each of them. The Broken Treaty is the one that would have ended it. The Resonance Blade was forged by four smiths of four peoples, who never met. The Hollow Pilgrim wears a piece from all six and doesn't say whose moon it carries. The Interstellar Caravan is a road that moves. The Last Cartographer has four hands and is the last of a people that isn't on the map any more. **Aeternum** is what the Vaults may be for: a world that left its sun, and has been coming back ever since.
 
+The **Moon-Worm** was here before any of them. It sleeps under both moons, eats its way through one after the other, and comes wherever there's a fight. What it left of the first moons is where some of the Vaults were found.
+
 ## People to know
 
 | Who | What drives them | Look |

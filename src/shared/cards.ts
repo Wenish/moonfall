@@ -646,9 +646,6 @@ seventh("nocthra", "mofu", "monster", "super", 2, 0, "Kage, the Dusk Mofu", { po
 // and who looks after them. Which Mofus come is up to the energy deck: see "flock" in rules.ts
 seventh(undefined, "herder", "monster", "super", 5, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
 
-// It sleeps under both moons, and a fight on either one wakes it
-seventh("vitrix", "moonworm", "monster", "super", 8, 2, "Moon-Worm", { power: 7, trigger: "opening", effect: "Move this monster to that moon if there's room." });
-
 /**
  * The 8th century, Neon Outlaws: gunslingers, marshals and gamblers of the space frontier. 15 for each planet, 2 of them super rares, and
  * three of the café's. What each is for, and the rules of its keywords: Documentation/Expansions/NeonOutlaws/CARDS.md.
@@ -733,7 +730,7 @@ eighth(undefined, "whiskey", "monster", "rare", 4, 0, "Whiskey", { power: 4, act
 eighth(undefined, "express", "monster", "rare", 6, 0, "Black Market Express", { power: 6, trigger: "moving", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
 eighth(undefined, "stranger", "monster", "super", 9, 0, "The Stranger", { power: 9, trigger: "attacking", effect: "{daze} all others there but the strongest enemy.", flavor: "Beyond the Horizon." });
 
-/** The ninth century. All its monsters cost their printed Power in energy. */
+/** The ninth century. All its monsters but the Moon-Worm cost their printed Power in energy. */
 function ninth(planet: PlanetId | undefined, id: string, type: CardType, rarity: Rarity, cost: number, recycle: number, name: string, rest: Partial<Card>) {
   list.push({
     id: `${planet ?? "cafe"}-${id}`, name, century: 9, planet, type, cost, ...(recycle ? { recycle: { [planet]: recycle } } : {}), power: type === "monster" ? cost : 0, rarity,
@@ -774,6 +771,8 @@ ninth("vitrix", "leviathan", "monster", "rare", 6, 1, "Leviathan-Class Worldship
 ninth("vitrix", "ancestral", "gear", "rare", 3, 1, "Crown of Ancestral Echoes", { equip: { cost: 2 }, power: 2, trigger: "reacting", effect: "Draw 1 card and give the wearer {surge:2}." });
 ninth("vitrix", "caelion", "monster", "super", 5, 2, "Caelion", { action: { cost: 2, exhaust: true, aim: "table", effect: "Your next Trick this turn happens twice." }, flavor: "The Thousand Voices." });
 ninth("vitrix", "nymara", "monster", "super", 6, 2, "Nymara", { abilities: { resonance: 3 }, trigger: "attacking", effect: "Send the weakest enemy there to its dock if it has 4 Power or less.", flavor: "Sovereign of the Abyss." });
+// It sleeps under both moons, and a fight on either one wakes it. It came on top of the 15, and is the only one with less Power than it costs
+ninth("vitrix", "moonworm", "monster", "super", 8, 2, "Moon-Worm", { power: 7, trigger: "opening", effect: "Move this monster to that moon if there's room." });
 
 // Mosshara can travel in herds or grow a network across both moons.
 ninth("mosshara", "pathfinder", "monster", "common", 2, 1, "Kharuun Pathfinder", { trigger: "capturing", effect: "Flip 1 extra energy card if you have a monster on the other moon." });

@@ -1,6 +1,6 @@
 import assert from "assert";
 import { nextAction } from "../src/shared/bot.js";
-import { CARDS, PLANET_IDS, TRIGGERS, baseOf, explain, isMofu, totalCost, type PlanetId } from "../src/shared/cards.js";
+import { CARDS, PLANET_IDS, baseOf, explain, isMofu, totalCost, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MIN, autoDeck, boosterPool, buildDeck, copiesIn, copiesOf, whyNotAdd, whyNotDeck } from "../src/shared/collection.js";
 import {
   DOCK, act, activeSeat, clash, createMatch, finishTurn, gearsOn, hidden, movesLeft, passThrough, powerOf, startTurn, whyNot, type Match,
@@ -71,8 +71,8 @@ describe("7th century", () => {
     rich();
   };
 
-  it("is 52 cards: 40 with a planet, a second picture of each planet's flagship, a Mofu for each and their herder, the Moon-Worm, and a sword and a bolt for everyone", () => {
-    assert.strictEqual(SET.length, 52);
+  it("is 51 cards: 40 with a planet, a second picture of each planet's flagship, a Mofu for each and their herder, and a sword and a bolt for everyone", () => {
+    assert.strictEqual(SET.length, 51);
     assert.deepStrictEqual(SET.filter(({ planet }) => !planet).map(({ id, type, rarity }) => [id, type, rarity]), [["cafe-sword", "gear", "super"], ["cafe-thunder", "trick", "super"], ["cafe-herder", "monster", "super"]]);
     for (const planet of PLANET_IDS) {
       const cards = SET.filter((card) => card.planet === planet && !card.altOf && card.rarity !== "super");
@@ -170,51 +170,6 @@ describe("7th century", () => {
     assert.ok(["Hinoko", "Koyuki", "Wakaba", "Kage"].every((name) => told("cafe-herder")[0].includes(name)));
     assert.deepStrictEqual(told("cindra-mofu"), []);
     for (const planet of PLANET_IDS) { assert.ok(boosterPool(planet, "super").includes(CARDS["cafe-herder"])); }
-  });
-
-  it("has a Moon-Worm that comes to every fight, on either player's turn", () => {
-    const worm = "vitrix-moonworm", { planet, rarity, cost, recycle, power: printed } = CARDS[worm];
-    assert.deepStrictEqual([planet, rarity, cost, recycle, printed], ["vitrix", "super", 8, { vitrix: 2 }, 7]);
-    assert.ok(boosterPool("vitrix", "super").includes(CARDS[worm]) && !boosterPool("cindra", "super").includes(CARDS[worm]));
-    const woken = (events: { type: string; trigger?: string }[]) => events.filter((e) => e.type === "trigger" && e.trigger === "opening").length;
-    // you attack: it comes from the dock, even while it rests, and fights along
-    table("vitrix");
-    const mine = put(0, worm, DOCK, { tired: true }), scout = put(0, "vitrix-m1", DOCK), foe = put(1, "nocthra-m6", 1);
-    assert.strictEqual(woken(attack(scout, 1)), 1);
-    assert.deepStrictEqual([find(mine).zone, match.showdown.moon, movesLeft(match, find(mine))], [1, 1, 0]);
-    passThrough(match);
-    clash(match, 1);
-    assert.strictEqual(find(foe).damage, 7 + CARDS["vitrix-m1"].power);
-    // a move onto an empty moon is no fight
-    table("vitrix");
-    const asleep = put(0, worm, DOCK), walker = put(0, "vitrix-m1", DOCK);
-    assert.strictEqual(woken(attack(walker, 0)), 0);
-    assert.strictEqual(find(asleep).zone, DOCK);
-    // they attack: it leaves the other moon to defend, and yours alone is given up. Both players' worms come
-    table("vitrix", "vitrix");
-    const guard = put(1, worm, 0), theirs = put(1, "vitrix-m1", 1), attacker = put(0, "vitrix-m6", DOCK), rival = put(0, worm, DOCK);
-    match.moons[0].holder = 1;
-    assert.strictEqual(woken(attack(attacker, 1)), 2);
-    assert.deepStrictEqual([guard, theirs, attacker, rival].map((id) => find(id).zone), [1, 1, 1, 1]);
-    assert.strictEqual(match.moons[0].holder, -1);
-    // whoever joins later doesn't start it again, and it has not used up its own move
-    assert.strictEqual(movesLeft(match, find(rival)), 1);
-    // it stays when it's there already, pinned, or when there's no room
-    for (const [zone, pinned, crowd] of [[0, false, 0], [DOCK, true, 0], [1, false, 3]] as const) {
-      table("vitrix");
-      const still = put(0, worm, zone, { pinned }), first = put(0, "vitrix-m1", DOCK);
-      put(1, "nocthra-m1", 0);
-      for (let i = 0; i < crowd; i++) { put(0, "vitrix-m1", 0); }
-      assert.strictEqual(whyNot(match, 0, { type: "move", monster: first, to: 0 }), null);
-      assert.deepStrictEqual([woken(attack(first, 0)), find(still).zone], [0, zone]);
-    }
-    // as it leads the attack itself it's simply there
-    table("vitrix");
-    const leader = put(0, worm, DOCK);
-    put(1, "nocthra-m1", 0);
-    assert.strictEqual(woken(attack(leader, 0)), 0);
-    assert.strictEqual(find(leader).zone, 0);
-    assert.strictEqual(TRIGGERS.opening.name, "On Showdown");
   });
 
   it("keeps an alternate picture the same card in everything but its looks", () => {

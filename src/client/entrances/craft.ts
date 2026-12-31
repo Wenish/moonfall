@@ -1,5 +1,7 @@
 /** What the entrances in this folder are put together from, besides the blocks in `spellBlocks.ts`: plates of light, tracers and the figure's own stance. */
+import type { FlatMaterial } from "@pixi/3d";
 import type { SoundId } from "../soundConfig.js";
+import { chance } from "../spellBlocks.js";
 import type { Point } from "../spellShapes.js";
 import { LEAN, clamp, smooth, type Prop, type Show } from "../spellStage.js";
 import type { PlateId } from "./plates.js";
@@ -21,6 +23,18 @@ export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 export const between = (a: Point, b: Point, k: number): Point => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 /** 0 before `from`, 1 after `to`. */
 export const part = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
+/** Above the far side of the table there's little room in the picture: what flies there stays lower, and more in front. */
+export const low = (near: number, by: number) => (near > 0 ? 1 : by);
+/** Makes the gray of a small moon white, for snow. */
+export const WHITE: [number, number, number, number] = [1.12, 1.24, 1.08, 1];
+/** Lumps of snow that fly off and lie where they fall for a moment. */
+export const flurry = (s: Show, count: number, from: number, to: number, high: number, { speed = 1.6, up = 1.9, size = 0.24, seed = 0 } = {}) => s.many("moon", 0xffffff, count, from, to, (node, i, k) => {
+  const a = ((i + chance(i, seed)) / count) * TAU, t = k * (to - from), power = speed * (0.5 + 0.5 * chance(i, seed + 1)), rise = up * (0.5 + 0.7 * chance(i, seed + 2)), y = high + rise * t - 3.4 * t * t, gone = 1 - smooth((k - 0.7) / 0.3), broad = size * (0.6 + 0.7 * chance(i, seed + 4)) * gone + 0.001;
+  // where it touches the table it stays, and is flat
+  const land = (rise + Math.sqrt(rise * rise + 13.6 * high)) / 6.8, out = power * Math.min(t, land);
+  (node.material as FlatMaterial).data.hue = WHITE;
+  node.position.set(Math.sin(a) * out, Math.max(0.05, y), Math.cos(a) * out * 0.85); node.rotation.set(i, 0, i * 2); node.scale.set(broad, broad * (t > land ? 0.7 : 1), broad);
+}, 0.3);
 
 /** A picture of light that faces the camera. `move` says how large and how open it is at `t`. */
 export function plate(s: Show, kind: PlateId, tone: number, deep: number, from: number, to: number, at: Point, look: (t: number, k: number) => { size: number; open: number; hot?: number; alpha?: number; at?: Point; roll?: number; tall?: number }, flat = false): Prop {

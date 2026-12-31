@@ -1,11 +1,11 @@
 # Echoes of Eternity: cards, colors and keywords
 
-The 9th century, 63 cards. This file is the design: what each card does and why. `src/shared/cards.ts` has the numbers that count. When a balance run changes a number, change it here too and say why under "Changes after testing". Who these people are is in [WORLD.md](WORLD.md).
+The 9th century, 64 cards. This file is the design: what each card does and why. `src/shared/cards.ts` has the numbers that count. When a balance run changes a number, change it here too and say why under "Changes after testing". Who these people are is in [WORLD.md](WORLD.md).
 
 ## Rules every card keeps
 
-- 15 cards per color: 6 commons, 4 uncommons, 3 rares, 2 super rares. 3 for the café: 2 rares, 1 super rare. That's 24 commons, 16 uncommons, 14 rares and 9 super rares. `test/echoes.test.ts` counts them.
-- A monster costs as much energy as its Power, without exception.
+- 15 cards per color: 6 commons, 4 uncommons, 3 rares, 2 super rares. 3 for the café: 2 rares, 1 super rare. The Moon-Worm came on top of these 63, as a third super rare for Vitrix. That's 24 commons, 16 uncommons, 14 rares and 10 super rares. `test/echoes.test.ts` counts them.
+- A monster costs as much energy as its Power. Only the Moon-Worm has 1 less, for coming to every fight.
 - Colored cards cost Power of their color, 1 or 2. Café cards cost only energy.
 - Every monster does something. None is only numbers.
 - No card needs another one of this set to be worth playing.
@@ -90,6 +90,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | `vitrix-ancestral` | Crown of Ancestral Echoes, rare | 3 + 1 | Gear. Equip 2. On Reaction: Draw 1 card and give the wearer Surge 2. | Pays for every answer in a showdown |
 | `vitrix-caelion` | Caelion, super rare | 5 + 2 | Power 5. Action, 2 energy, Exhaust: Your next Trick this turn happens twice. | One Trick twice, for 2 energy and his own move |
 | `vitrix-nymara` | Nymara, super rare | 6 + 2 | Power 6. Resonance 3. On Attack: Send the weakest enemy there to its dock if it has 4 Power or less. | Sends the weakest home and is 9 Power with a second front |
+| `vitrix-moonworm` | Moon-Worm, super rare | 8 + 2 | Power 7. On Showdown: Move this monster to that moon if there's room. | Fights on both moons without using up its move, and leaves one empty for the other |
 
 ### Mosshara
 
@@ -147,7 +148,3 @@ Where the brief gives a person a title, the card has the short name and the titl
 
 - **None of the values were changed** by the balance runs: super rares lose as much to two Kettle Hounds as the older ones do, and all others are spread like older cards. See [QA.md](QA.md).
 - **Tactical Withdrawal** measured lowest (-8.8). It was left as it is: it saves a monster from a clash that is already lost, draws a card for 1 energy, and bots play it at random moments. Watch it once people play.
-
-## Not part of the set
-
-**Moon-Worm** (`vitrix-moonworm`) came at the same time but belongs to the 7th century, so this one stays at 63. It's described in `GAME.md`.

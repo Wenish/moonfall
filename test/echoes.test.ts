@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import type { CafeRoom } from "../src/rooms/CafeRoom.js";
 import { nextAction, playTurn } from "../src/shared/bot.js";
-import { CARDS, CENTURIES, PLANET_IDS, explain, type PlanetId, type Rarity } from "../src/shared/cards.js";
+import { CARDS, CENTURIES, PLANET_IDS, TRIGGERS, explain, type PlanetId, type Rarity } from "../src/shared/cards.js";
 import { autoEnergy, boosterPool, whyNotDeck } from "../src/shared/collection.js";
 import { MOON_SLOTS, PLANET_PILE } from "../src/shared/constants.js";
 import { forecastAction } from "../src/shared/forecast.js";
 import { chance, shuffled } from "../src/shared/night.js";
 import {
-  DOCK, act, activeSeat, at, createMatch, finishTurn, movesLeft, other, passThrough, powerOf, startTurn, whyNot,
+  DOCK, act, activeSeat, at, clash, createMatch, finishTurn, movesLeft, other, passThrough, powerOf, startTurn, whyNot,
   type Action, type GameEvent, type Match, type Monster,
 } from "../src/shared/rules.js";
 import { colyseus, until } from "./server.js";
 
 describe("Echoes of Eternity", () => {
   const cards = Object.values(CARDS).filter((c) => c.century === 9);
-  const cat = "cafe-m2", hound = "cafe-m3", ram = "cafe-m5";
+  const cat = "cafe-m2", hound = "cafe-m3", ram = "cafe-m5", worm = "vitrix-moonworm";
   let match: Match;
   beforeEach(() => {
     match = createMatch([["cindra"], ["nocthra"]], [Array(20).fill(cat), Array(20).fill(hound)], 0);
@@ -60,22 +60,24 @@ describe("Echoes of Eternity", () => {
     while (match.showdown?.chain.length) { events.push(...doIt({ type: "pass" })); }
     return events;
   };
+  /** How many Moon-Worms came as a showdown began. */
+  const woken = (events: GameEvent[]) => events.filter((e) => e.type === "trigger" && e.trigger === "opening").length;
   const kill = (m: Monster) => {
     m.damage = power(m);
     return doIt({ type: "move", monster: put(ram).id, to: 1 });
   };
 
-  it("has 63 distinct cards of the required colors and rarities, all in the right boosters", () => {
+  it("has 64 distinct cards of the required colors and rarities, all in the right boosters: 15 per planet, 3 for everyone and the Moon-Worm", () => {
     assert.equal(CENTURIES.find((c) => c.id === 9).name, "Echoes of Eternity");
-    assert.equal(cards.length, 63);
-    assert.equal(new Set(cards.map((c) => c.name)).size, 63);
+    assert.equal(cards.length, 64);
+    assert.equal(new Set(cards.map((c) => c.name)).size, 64);
     const counts = (planet?: PlanetId) => (["common", "uncommon", "rare", "super"] as Rarity[]).map((r) =>
       cards.filter((c) => c.planet === planet && c.rarity === r).length);
-    for (const id of PLANET_IDS) { assert.deepEqual(counts(id), [6, 4, 3, 2]); }
+    for (const id of PLANET_IDS) { assert.deepEqual(counts(id), [6, 4, 3, id === "vitrix" ? 3 : 2]); }
     assert.deepEqual(counts(), [0, 0, 2, 1]);
     for (const c of cards) {
       assert.ok(c.effect || c.action || Object.keys(c.abilities ?? {}).length, c.id);
-      if (c.type === "monster") { assert.equal(c.cost, c.power); }
+      if (c.type === "monster") { assert.equal(c.cost, c.id === worm ? c.power + 1 : c.power, c.id); }
       assert.deepEqual(Object.keys(c.recycle ?? {}), c.planet ? [c.planet] : []);
       for (const planet of PLANET_IDS) { assert.equal(boosterPool(planet, c.rarity).includes(c), !c.planet || c.planet === planet); }
     }
@@ -331,6 +333,18 @@ describe("Echoes of Eternity", () => {
       move(put("vitrix-nymara"));
       assert.deepEqual([small.zone, strong.zone], [DOCK, 0]);
     },
+    // it comes from the dock, even while it rests, and fights along
+    "vitrix-moonworm": () => {
+      const { planet, rarity, cost, recycle, power: printed } = CARDS[worm];
+      assert.deepEqual([planet, rarity, cost, recycle, printed], ["vitrix", "super", 8, { vitrix: 2 }, 7]);
+      assert.equal(TRIGGERS.opening.name, "On Showdown");
+      const mine = put(worm, DOCK, 0, { tired: true }), scout = put(cat), enemy = foe("nocthra-m6", 1);
+      assert.equal(woken(move(scout, 1)), 1);
+      assert.deepEqual([mine.zone, match.showdown.moon, movesLeft(match, mine)], [1, 1, 0]);
+      passThrough(match);
+      clash(match, 1);
+      assert.equal(enemy.damage, 7 + CARDS[cat].power);
+    },
 
     "mosshara-pathfinder": () => {
       match.sides[0].pile = [1, 2];
@@ -560,6 +574,35 @@ describe("Echoes of Eternity", () => {
   };
   it("has an effect check for each card", () => assert.deepEqual(Object.keys(effects).sort(), cards.map((c) => c.id).sort()));
   for (const [id, test] of Object.entries(effects)) { it(CARDS[id].name, test); }
+
+  describe("Moon-Worm", () => {
+    it("sleeps on when a monster moves to an empty moon", () => {
+      const asleep = put(worm);
+      assert.equal(woken(move(put(cat))), 0);
+      assert.equal(asleep.zone, DOCK);
+    });
+    it("comes on the enemy's turn too, both players' at once, and gives up the moon it held alone", () => {
+      const guard = foe(worm, 0), theirs = foe(cat, 1), attacker = put(ram), rival = put(worm);
+      match.moons[0].holder = 1;
+      assert.equal(woken(move(attacker, 1)), 2);
+      assert.deepEqual([guard, theirs, attacker, rival].map((m) => m.zone), [1, 1, 1, 1]);
+      assert.equal(match.moons[0].holder, -1);
+      assert.equal(movesLeft(match, rival), 1, "it hasn't used up its own move");
+    });
+    for (const [why, zone, pinned, crowd] of [["it's there already", 0, false, 0], ["it's pinned", DOCK, true, 0], ["there's no room", 1, false, 3]] as const) {
+      it(`stays where it is when ${why}`, () => {
+        const still = put(worm, zone, 0, { pinned }), first = put(cat);
+        foe(cat);
+        for (let i = 0; i < crowd; i++) { put(cat, 0); }
+        assert.deepEqual([woken(move(first)), still.zone], [0, zone]);
+      });
+    }
+    it("is simply there when it leads the attack itself", () => {
+      const leader = put(worm);
+      foe(cat);
+      assert.deepEqual([woken(move(leader)), leader.zone], [0, 0]);
+    });
+  });
 
   it("plans a Decree that wins the last point with a resting monster", () => {
     match.sides[0].score = 7;

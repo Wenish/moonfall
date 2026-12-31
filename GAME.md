@@ -313,7 +313,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - An Action isn't a Trick: On Trick doesn't fire and Null Signal can't stop it. Paying Power for one does fire On Recycle on your other monsters. Using one doesn't exhaust anybody unless its price says so.
 - In code: `action` on a card in `cards.ts`, its effect in `ACTIONS` and what else it needs in `ACTION_NEEDS` in `rules.ts`. `usesOf()` lists every way to use one, for the client, the bot and automatic passes.
 
-**The 9th century, Echoes of Eternity,** is 63 cards: six peoples from six worlds, and the Vaults under them that are waking up. 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares; 11 or 12 of them monsters) and 3 for everyone. Why each card is what it is: `Documentation/Expansions/EchoesOfEternity/CARDS.md`. Who the peoples are: `WORLD.md` there.
+**The 9th century, Echoes of Eternity,** is 64 cards: six peoples from six worlds, and the Vaults under them that are waking up. 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares; 11 or 12 of them monsters), 3 for everyone, and the Moon-Worm as a third super rare for Vitrix. Why each card is what it is: `Documentation/Expansions/EchoesOfEternity/CARDS.md`. Who the peoples are: `WORLD.md` there.
 
 *Cindra*
 
@@ -354,6 +354,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Crown of Ancestral Echoes, rare | Gear | 3 | 1 | +2 | Equip 2. On Reaction: Draw 1 card and give the wearer Surge 2. |
 | Caelion, super rare | Monster | 5 | 2 | 5 | Action, 2 energy, Exhaust: Your next Trick this turn happens twice. |
 | Nymara, super rare | Monster | 6 | 2 | 6 | Resonance 3. On Attack: Send the weakest enemy there to its dock if it has 4 Power or less. |
+| Moon-Worm, super rare | Monster | 8 | 2 | 7 | On Showdown: Move this monster to that moon if there's room. |
 
 *Mosshara*
 
@@ -407,12 +408,17 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Legacy X** (green and violet): when it's destroyed, it gives +X Power for good to your weakest survivor on the same moon or in the same dock. Who falls at the same moment gets nothing.
 - **What it's about:** standing on both moons, and what you leave there. Cindra shoots at the moon it isn't on, Vitrix moves between them, Mosshara leaves something to whoever remains, and Nocthra uses what it lost.
 - **Six peoples, not colors:** the ivory and gold of the Solaryn Dominion, the crystal and cloth of the Vaelari Clans, the black plates and embers of the Obsidian Covenant, the floating things of the Aetherion Order, the fins of the Thalassian Houses and the turning stone of the Silent Architects. Each has cards of several colors.
-- **Its nine super rares** come to the table like those of Neon Outlaws: two suns and a street of banners for Aurelia, an eclipse for the Cathedral, a circle of slabs that closes for the Eighth Architect.
+- **Moon-Worm** (super rare monster, 8 energy and 2 Power, Vitrix) comes to every fight. As a showdown begins on a moon, on either player's turn, it moves there, from the dock or the other moon, also while it rests. It has to: a moon it held alone is given up. Pinned, or with 4 of yours there already, it stays where it is.
+  - It comes as the showdown begins: before On Attack and before anyone can answer. So it can be hit by what the attacker brings along. It doesn't count as moving: no On Move or On Attack of its own, and it keeps the move it has.
+  - Both players' worms come. Who joins the attack later doesn't call it again.
+  - With two copies a bot won 9.0 points less often than with two Kettle Hounds (9,720 games), next to 10.2 for Tempest Leviathan, which also costs 8. The other large super rares are between 1 and 13.
+  - It looks like the moons it eats: plates of gray rock with small craters, ice that glows between them, a round mouth full of teeth and a crescent on its brow. When it's played, something digs its way under the table, and a moon rises, cracks and bursts.
+- **Its ten super rares** come to the table like those of Neon Outlaws: two suns and a street of banners for Aurelia, an eclipse for the Cathedral, a circle of slabs that closes for the Eighth Architect.
 - **Balance** and what bots can't tell about it: `Documentation/Expansions/EchoesOfEternity/QA.md`.
 
 ![The 9th century, Echoes of Eternity](Documentation/ArtDirection/images/century-9-cards.webp)
 
-![Its nine super rares as they stand on the table](Documentation/ArtDirection/images/century-9-super.webp)
+![Its ten super rares as they stand on the table](Documentation/ArtDirection/images/century-9-super.webp)
 
 ![Aurelia, the Cathedral of Falling Stars and Caelion come to the table](Documentation/ArtDirection/images/century-9-entrances.webp)
 
@@ -522,7 +528,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 ![Atlas Kane and Lady Velvet come to the table](Documentation/ArtDirection/images/century-8-entrances.webp)
 
-**The 7th century** is 52 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, the Moon-Worm, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
+**The 7th century** is 51 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
 
 ![The 7th century without its Mofus and their herder](Documentation/ArtDirection/images/century-7-cards.webp)
 
@@ -597,12 +603,6 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Wakaba, the Meadow Mofu, super rare, Mosshara | Monster | 2 |  | 1 | On Capture: Put 1 new copy of this monster in your dock. |
 | Kage, the Dusk Mofu, super rare, Nocthra | Monster | 2 |  | 2 | On Death: Give all enemies on its moon Weaken 1. |
 
-*Moon-Worm*
-
-| Card | Type | Energy | Power cost | Power | Text or Action |
-|---|---|---|---|---|---|
-| Moon-Worm, super rare, Vitrix | Monster | 8 | 2 | 7 | On Showdown: Move this monster to that moon if there's room. |
-
 *Café*
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
@@ -621,11 +621,6 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Horizon's Edge** (super rare Equipment, 9 energy, Equip 4, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and when its wearer falls it detaches to your dock until you pay Equip 4 to hand it to someone else. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
 - **Thunder Bolt** (super rare Showdown Trick, 5 energy, no Power, any deck): destroy 1 enemy, whatever Shield or Armor it has. On a moon it finds anyone, in its dock Stealth protects. It says what it does and does it for a fair price: with two copies a bot won about as often as with two Kettle Hounds (54.7% and 54.0% of 432 games). For 6 or 7 energy it was a little behind them.
 - **Mofus** (one super rare for exactly 2 energy per planet) are small, round and fluffy, from Japanese "mofu mofu", and the cute side of the super rares. Each does in small what its planet does, costs no Power, and is playable on the first turn. Won with two copies in the deck, bot against bot, 108 games each: Hinoko 62%, Koyuki 55%, Wakaba 61%, Kage 58%, next to 56% for two Kettle Hounds. That's good for its cost but no must, about ±9 of it is chance. Bots never have them.
-- **Moon-Worm** (super rare monster, 8 energy and 2 Power, Vitrix) comes to every fight. As a showdown begins on a moon, on either player's turn, it moves there, from the dock or the other moon, also while it rests. It has to: a moon it held alone is given up. Pinned, or with 4 of yours there already, it stays where it is.
-  - It comes as the showdown begins: before On Attack and before anyone can answer. So it can be hit by what the attacker brings along. It doesn't count as moving: no On Move or On Attack of its own, and it keeps the move it has.
-  - Both players' worms come. Who joins the attack later doesn't call it again.
-  - With two copies a bot won 9.0 points less often than with two Kettle Hounds (9,720 games), next to 10.2 for Tempest Leviathan, which also costs 8. The other large super rares are between 1 and 13.
-  - It looks like the moons it eats: plates of gray rock with small craters, ice that glows between them, a round mouth full of teeth and a crescent on its brow. When it's played, something digs its way under the table, and a moon rises, cracks and bursts.
 - **Chubei, the Mofu Herder** (super rare monster, 5 energy, no Power, any deck) brings the Mofus together. A deck has room for two kinds at most, so he brings his own: one for each color of the energy deck, or two of the same if it has only one. In The Long Night it's 2 as well, however many planets there are.
   - **His whistle** readies all your Mofus and gives them Surge 1, once a turn and not in showdowns. For 7 energy he comes, whistles, and both go to a moon in the same turn. Later a Mofu that has moved already moves again. Pinned ones stay, and he isn't a Mofu himself.
   - **He's frail on purpose:** 2 Power for 5 energy, because he never comes alone. Who wants to stop the flock goes for him first.
@@ -1148,13 +1143,12 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 | Hinoko, the Ember Mofu (super rare) | a bed of coals that glow up and die down, with embers rising | small flames |
 | Koyuki, the Frost Mofu (super rare) | northern lights over snowy hills with firs, in falling snow | snow crystals and frost |
 | Wakaba, the Meadow Mofu (super rare) | a meadow at night with fireflies and dandelion seeds under a crescent moon | clover |
-| Moon-Worm (super rare) | the tunnel it ate through a moon, with the sky and a crescent at its end. Its frame is a row of teeth | bite marks in rows |
 | Kage, the Dusk Mofu (super rare) | an alley of paper lanterns as it gets dark | waves |
 | Chubei, the Mofu Herder (super rare) | his flock hops home over the hills at night, one color for each planet, under a crescent like the one on his crook | curls of wool |
 | Horizon's Edge (super rare) | a black hole bends the sky around the blade, and the blade has cut the sky open. Its frame is a thin orbit with small worlds on it, bent where the cut leaves the card | rings crowding towards the hole, and broken glass along the cut, each piece a prism |
 | Thunder Bolt (super rare) | the drums of a thunder god under their cloud, and the storm they called goes on behind them, lit from within by its lightning | the branches lightning burns into glass, with a charge running out along them |
 
-The 9th century's surface is the pattern of the people a card belongs to, the same on all of theirs: rays, facets, hexagons, constellations, waves or plans. Its super rares share a frame, a string of small worlds. They're in `src/client/foilNinth.ts`.
+The 9th century's surface is the pattern of the people a card belongs to, the same on all of theirs: rays, facets, hexagons, constellations, waves or plans. The Moon-Worm belongs to none, and has bite marks in rows. Its super rares share a frame, a string of small worlds. They're in `src/client/foilNinth.ts`.
 
 | 9th century | Behind it |
 |---|---|
@@ -1177,6 +1171,7 @@ The 9th century's surface is the pattern of the people a card belongs to, the sa
 | Veyra (super rare) | a reactor with six arms and as many wheels |
 | Caelion (super rare) | a thousand voices, each a ring in the dark |
 | Nymara (super rare) | the abyss, with lights on long threads |
+| Moon-Worm (super rare) | the tunnel it ate through a moon, with the sky and a crescent at its end |
 | The Cathedral of Falling Stars (super rare) | a window as wide as the sky |
 | Kharuun's Living Horizon (super rare) | land in layers that move, and an eye |
 | The Eighth Architect (super rare) | seven around a hole in the sky, and an empty place |

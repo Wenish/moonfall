@@ -4,9 +4,9 @@ As of 2026-12-31. All numbers are from runs on one machine (Windows 11, Chrome).
 
 ## The set
 
-63 cards, checked by `test/echoes.test.ts`: 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares) and 3 for the café (2 rares, 1 super rare), so 24 commons, 16 uncommons, 14 rares and 9 super rares. Every id and name is there once, no monster is without an ability, and every card has a test of what it does. Two clients in a real room see the same Legacy.
+64 cards, checked by `test/echoes.test.ts`: 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares), 3 for the café (2 rares, 1 super rare) and the Moon-Worm, so 24 commons, 16 uncommons, 14 rares and 10 super rares. Every id and name is there once, no monster is without an ability, and every card has a test of what it does. Two clients in a real room see the same Legacy.
 
-**The last run of all checks:** typecheck clean, 642 tests passing (73 of them in `echoes.test.ts`), smoke test passing and its screenshot looked at, signing in with Discord passing. The built client has 822 files and folders of the 1000 itch.io takes. `test/art.test.ts` and `test/entrances.test.ts` fail if a model, painting, card world, entrance or sound is missing: none is. `npm run creatures:check` marks `vitrix-skimmer` with 719 points, because it expects at least 800. It was left like that: a glider of few large planes. The other `!` is `vitrix-crane`, an older model.
+**The last run of all checks:** typecheck clean, 649 tests passing (80 of them in `echoes.test.ts`), smoke test passing and its screenshot looked at, signing in with Discord passing. The built client has 822 files and folders of the 1000 itch.io takes. `test/art.test.ts` and `test/entrances.test.ts` fail if a model, painting, card world, entrance or sound is missing: none is. `npm run creatures:check` marks `vitrix-skimmer` with 719 points, because it expects at least 800. It was left like that: a glider of few large planes. The other `!` is `vitrix-crane`, an older model.
 
 ## Balance
 
@@ -28,7 +28,7 @@ As of 2026-12-31. All numbers are from runs on one machine (Windows 11, Chrome).
 
 The next at the top are The Last Cartographer (4.6), Echo of the Fallen (4.5), Obsidian Infantry (3.9) and Imperial Sunwarden (3.5). At the bottom: Palace Attendant (-6.3), Silent Meditation (-5.7), Lantern Drifter (-5.0) and Kharuun Pathfinder (-4.5). The two café cards go in every deck, so watch them first.
 
-**Super rares**, two copies against two Kettle Hounds in their place, 1,620 games (Aeternum 3,240). The error of a difference is about 2 points.
+**Super rares**, two copies against two Kettle Hounds in their place, 1,620 games (Aeternum 3,240, Moon-Worm 9,720). The error of a difference is about 2 points.
 
 | Card | Wins with it | Without | Difference |
 |---|---|---|---|
@@ -37,6 +37,7 @@ The next at the top are The Last Cartographer (4.6), Echo of the Fallen (4.5), O
 | Aeternum | 49.5% | 56.6% | -7.1 |
 | The Eighth Architect | 47.5% | 54.9% | -7.4 |
 | Veyra | 50.9% | 59.4% | -8.5 |
+| Moon-Worm | | | -9.0 |
 | Aurelia | 44.4% | 53.7% | -9.3 |
 | Nymara | 43.7% | 53.5% | -9.8 |
 | The Cathedral of Falling Stars | 44.3% | 54.9% | -10.6 |
@@ -46,7 +47,7 @@ Older super rares measured the same way are between -0.9 and -13.4, so nothing w
 
 **The colors** with all nine centuries: Cindra 48%, Vitrix 47%, Mosshara 53%, Nocthra 52%.
 
-**The Long Night**, 1,600 runs with the game before this set and after: won 21.3 and 20.5%, past the first boss 82.3 and 81.3%, past the second 55.6 and 55.9%. The error is about 1.5 points, so no difference can be seen. The new version has the Moon-Worm of the 7th century in it too.
+**The Long Night**, 1,600 runs with the game before this set and after: won 21.3 and 20.5%, past the first boss 82.3 and 81.3%, past the second 55.6 and 55.9%. The error is about 1.5 points, so no difference can be seen. The new version has the Moon-Worm in it too.
 
 ## Looked at
 
@@ -54,13 +55,13 @@ Older super rares measured the same way are between -0.9 and -13.4, so nothing w
 
 | Sheet | Shows |
 |---|---|
-| `cards-all` | all 63 |
+| `cards-all` | all 64 |
 | `cards-civilization-<people>` | each of the six peoples, and who belongs to none |
 | `cards-cindra` … `cards-cafe`, `cards-common` … `cards-super` | by color, by rarity |
-| `figures-people`, `figures-creatures`, `figures-machines` | 28 people, 9 creatures, 11 vehicles and ships |
-| `figures-super`, `cards-portraits` | the nine super rares |
+| `figures-people`, `figures-creatures`, `figures-machines` | 28 people, 10 creatures, 11 vehicles and ships |
+| `figures-super`, `cards-portraits` | the ten super rares |
 | `figures-shapes`, `figures-backs`, `table-<planet>` | without paint, from behind, on the table |
-| `summon-1` to `summon-3` | the nine entrances at five moments |
+| `summon-1` to `summon-3` | the ten entrances at five moments |
 
 - **The entrances** from both sides of the table and with reduced motion, where the monster only fades in.
 - **All 15 Tricks and Gears** as they're played, the four rare ones from both sides.

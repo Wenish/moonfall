@@ -400,6 +400,49 @@ vec3 foil(vec2 p) { return rich(houses(p), p, vec3(0.30, 0.96, 0.88), vec2(1.4, 
 vec3 front() { vec2 q = at(-0.55) * 2.1 + vec2(0.07 * sin(at(-0.55).y * 6.0 + uTime), uTime * 0.30), cell = floor(q), h = hash2(cell); float r = length(fract(q) - 0.3 - 0.4 * h) - 0.03 - 0.05 * h.x; return vec3(0.60, 1.0, 0.94) * ramp(0.014, 0.0, abs(r)) * step(0.62, hash(cell + 6.0)) * 0.8 + vec3(0.5, 0.95, 1.0) * motes(at(-0.9), 2.4, vec2(0.04, -0.2), 0.06); }
 `,
 
+  // Moon-Worm: the way it ate through a moon, with the sky and the other moon at its end. It belongs to no people, so its surface is bites
+  "vitrix-moonworm": `${hero("vec3(0.56, 0.90, 1.0)")}
+/** The way it has eaten through a moon wanders a little. */
+vec2 way(float depth) { return vec2(0.0, -0.42) + vec2(0.34 * sin(depth * 0.55 + 0.6), 0.22 * sin(depth * 0.42)) * ramp(0.4, 4.0, depth); }
+vec3 scene() {
+  // at its end: the sky, and the other moon as a crescent
+  vec2 far = at(9.0) - way(9.0);
+  vec3 c = mix(vec3(0.03, 0.05, 0.20), vec3(0.10, 0.34, 0.66), exp(-dot(far, far) * 0.55));
+  c += vec3(0.9, 0.97, 1.0) * (motes(far + 3.0, 4.5, vec2(0), 0.10) + motes(far * 1.3 + 8.0, 8.0, vec2(0), 0.10) * 0.7);
+  float disc = length(far - vec2(0.42, -0.62)), bite = length(far - vec2(0.66, -0.76));
+  c += vec3(0.55, 0.85, 1.0) * exp(-max(disc - 0.42, 0.0) * 4.0) * 0.45;
+  c = mix(c, vec3(1.0, 0.96, 0.82), ramp(0.43, 0.40, disc) * ramp(0.38, 0.42, bite));
+  // rings of rock, from far to near. Ice glows where one ends and the next begins
+  for (int i = 0; i < 9; i++) {
+    float n = float(i), depth = 7.4 - n * 0.86; vec2 q = at(depth) - way(depth);
+    float a = atan(q.y, q.x), r = length(q), jag = 0.10 * noise(vec2(a * 4.0 + n * 5.0, n)) + 0.05 * abs(fract(a / TAU * 13.0 + n * 0.37) - 0.5);
+    float wall = r - 1.16 - jag, near = n / 8.0;
+    float grain = noise(q * 5.0 + n * 7.0) * 0.6 + noise(q * 13.0 + n) * 0.4;
+    vec3 rock = mix(vec3(0.10, 0.20, 0.44), vec3(0.30, 0.32, 0.54), near) * (0.45 + 0.75 * grain) * (1.0 - 0.45 * near);
+    // small craters
+    vec2 cell = floor(q * 2.1 + n * 3.3), spot = fract(q * 2.1 + n * 3.3) - 0.3 - 0.4 * hash2(cell); float hole = length(spot), wide = 0.10 + 0.13 * hash(cell + 4.0);
+    rock *= 1.0 - 0.45 * ramp(wide, wide * 0.6, hole); rock += vec3(0.30, 0.44, 0.66) * ramp(0.035, 0.0, abs(hole - wide)) * 0.45;
+    float pulse = 0.6 + 0.4 * sin(uTime * 0.9 - n * 0.8);
+    c *= 1.0 - 0.35 * ramp(-0.30, 0.0, wall);
+    c = mix(c, rock, ramp(-0.006, 0.012, wall));
+    c += mix(vec3(0.20, 0.62, 1.0), vec3(0.62, 0.98, 1.0), 1.0 - near) * exp(-abs(wall) * 22.0) * pulse * (0.75 - 0.35 * near);
+    c += vec3(0.75, 0.92, 1.0) * motes(q + n * 3.1, 3.6, vec2(0.05 * sin(n), -0.12), 0.08) * 0.45;
+  }
+  return c;
+}
+vec3 foil(vec2 p) {
+  // what it left on the way: bites, one row of scales over the other, each row lit at its own angle
+  vec2 q = p * vec2(4.4, 5.6); float row = floor(q.y); q.x += 0.5 * mod(row, 2.0);
+  vec2 cell = vec2(floor(q.x), row), g = vec2(fract(q.x) - 0.5, fract(q.y)); float bite = abs(length(g * vec2(1.0, 0.9)) - 0.52);
+  return rich(vec2(max(ramp(0.07, 0.0, bite), exp(-bite * 13.0) * 0.25), hash(cell)), p, vec3(0.56, 0.90, 1.0), vec2(1.2, -2.0));
+}
+vec3 front() {
+  // dust from the ceiling, close to your eyes
+  vec3 c = vec3(0.80, 0.90, 1.0) * (motes(at(-0.40), 3.8, vec2(0.05, 0.26), 0.06) + motes(at(-0.75) + 6.0, 2.4, vec2(-0.06, 0.34), 0.07));
+  return c + vec3(0.40, 0.76, 1.0) * motes(at(-1.05) + 3.0, 1.2, vec2(0.04, 0.22), 0.11) * 0.35;
+}
+`,
+
   // The Cathedral of Falling Stars: a window as wide as the sky, and stars falling through it
   "cindra-cathedral": `${hero("vec3(1.0, 0.70, 0.36)")}
 vec3 scene() {

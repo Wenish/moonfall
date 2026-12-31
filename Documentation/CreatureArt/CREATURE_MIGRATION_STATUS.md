@@ -69,7 +69,7 @@ The ideas are written at the top of each creature's own file. Card ids never cha
 | `vitrix-minnow` | Snapshot Minnow | Blink Barracuda |
 | `vitrix-mofu` | Koyuki, the Frost Mofu | new in the 7th century |
 | `vitrix-narwhal` | Echo Narwhal | Echo Lancer |
-| `vitrix-moonworm` | Moon-Worm | new in the 7th century |
+| `vitrix-moonworm` | Moon-Worm | new in Echoes of Eternity, the 9th century |
 | `vitrix-ninja` | Ripple Ninja | new in the 7th century |
 | `vitrix-octopus` | Chronarch |  |
 | `vitrix-penguin` | Star Gondolier |  |
