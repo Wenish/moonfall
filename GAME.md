@@ -283,7 +283,7 @@ In the 1st century each planet has 7 cards: monsters of four sizes, called 1, 2,
 
 Mosshara has an eighth card, **Space Unicorn**: a monster for 3 energy with 3 Power that draws a card whenever it moves.
 
-Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that destroys all monsters on both moons, your own too. The docks are safe, "On Death" still fires, and it can't be played in a showdown. Keep a ready monster in the dock and you can take an empty moon in the same turn.
+Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that destroys all monsters on both moons, your own too. A star falls in on itself over the table and bursts, and the wave strikes both moons. The docks are safe, "On Death" still fires, and it can't be played in a showdown. Keep a ready monster in the dock and you can take an empty moon in the same turn.
 
 | Planet | Inspired by | Keyword | Common Trick | Rare Trick |
 |---|---|---|---|---|
@@ -407,7 +407,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Gamble X** (violet and blue) turns over your top card for both to see, then puts it at the bottom. You win if it costs X energy or more, printed on it. The rules have no randomness here either: the deck was shuffled before the match. Bots judge it by the odds and never look.
 - **In the match** a Bounty is a golden star beside the monster's Power, and Quickdraw a red sight, both with their number. A Gamble shows its card over the table, lit when it won.
 - **Colors:** Cindra shoots first and burns what energy is left. Vitrix brings reinforcements into showdowns and moves others out of them. Mosshara hunts, and grows with every catch. Nocthra puts prices on heads and gambles.
-- **Super rares have an entrance:** when one is played, a scene of 2 to 3 seconds shows who it is: Scarlett Vayne shoots eight rounds out of the air, Lady Velvet deals herself a royal flush, The Stranger steps out of an eclipse. The monster is on the table from the start, so nobody waits for it and nothing is hidden: rules and clock run on. Several can play at once, and with reduced motion it only fades in. They're in `src/client/entrances/`.
+- **Super rares have an entrance**, and so have the rare monsters of the first seven centuries: when one is played, a scene of 1.5 to 3 seconds shows who it is: the Astro Golem puts itself together from stones in the air and drops, Chubei rings his bell and four Mofus of light come hopping, Scarlett Vayne shoots eight rounds out of the air, Lady Velvet deals herself a royal flush, The Stranger steps out of an eclipse. The monster is on the table from the start, so nobody waits for it and nothing is hidden: rules and clock run on. Several can play at once, and with reduced motion it only fades in. Deathskull in Space Wood has its swarm instead. They're in `src/client/entrances/`.
 - **Decks:** cards of the set go with all others. Whoever rewards a Bounty or draws first does something without that, too. Four café regulars play some of them: Bruno, Vesper, Juniper and Sable.
 - **Where they come from:** planet boosters and the cashier's single cards, at the same odds as before. Starter decks stay as they were.
 - **Balance** and what bots can't tell about it: `Documentation/Expansions/NeonOutlaws/QA.md`.

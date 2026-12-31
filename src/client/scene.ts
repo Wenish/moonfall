@@ -735,17 +735,6 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       burst(new Vector3(MOON_X[moon], 0.3, 0), color, 16, 1.5);
     },
 
-    /** Dying Starlight: cold light washes over both moons. */
-    starlight() {
-      for (const x of MOON_X) {
-        const moon = new Vector3(x, 0.3, 0);
-        burst(moon, 0xbfe4ff, 26, 2.2);
-        ripple(moon, 0xbfe4ff, 2.4);
-        ripple(moon, PLANETS.vitrix.color, 1.5);
-      }
-      shake = 1;
-    },
-
     /** Deathskull in Space Wood: its swarm flies at these monsters, and `land` is called as each is struck. The rest goes home to the skull itself. */
     swarm(home: number, prey: { id: number; land: () => void }[]) {
       swarm.start(prey.map(({ id, land }) => ({ id, land, position: () => chestOf(id) })), () => chestOf(home));
@@ -762,6 +751,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       if (look.elsewhere) { return; }
       const chime = ([null, "revealUncommon", "revealRare", "revealSuper"] as const)[look.tier - 1];
       if (chime) { audio.play(chime, { volume: 0.6, delay: later }); }
+      if (look.card === "vitrix-star") { audio.play("dyingStar", { delay: later }); }
       if (look.kind === "gear") { audio.play("gradeCase", { volume: 0.5, delay: later + 0.25 }); }
       spells.play(look, cast, near(cast.seat), later);
     },

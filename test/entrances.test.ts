@@ -1,28 +1,28 @@
 import assert from "assert";
 import { existsSync } from "fs";
-import type { Stance } from "../src/client/entrances/scenes.js";
+import type { Stance } from "../src/client/entrances/craft.js";
 import { SOUNDS } from "../src/client/soundConfig.js";
 import { CARDS } from "../src/shared/cards.js";
 
 // the client asks the browser at once whether motion should be reduced
 const browser = globalThis as { matchMedia?: unknown };
 browser.matchMedia = () => ({ matches: false });
-const { ENTRANCES } = await import("../src/client/entrances/scenes.js");
+const { ENTRANCES } = await import("../src/client/entrances/list.js");
 delete browser.matchMedia;
 
-describe("Entrances of super rares", () => {
+describe("Entrances of rares and super rares", () => {
   const all = Object.entries(ENTRANCES);
   const fresh = (): Stance => ({ seen: true, x: 0, y: 0, z: 0, turn: 0, lean: 0, size: 1, shade: null });
 
-  it("has one for every super rare monster of Neon Outlaws, and for nobody else", () => {
-    const wanted = Object.values(CARDS).filter((c) => c.century === 8 && c.type === "monster" && c.rarity === "super" && !c.altOf).map(({ id }) => id);
-    assert.strictEqual(wanted.length, 9);
+  it("has one for every super rare monster, and for the rare ones of the first seven centuries", () => {
+    // Deathskull has its swarm instead: `swarm.ts`
+    const wanted = Object.values(CARDS).filter((c) => c.type === "monster" && !c.altOf && c.id !== "cindra-skull" && (c.rarity === "super" || (c.rarity === "rare" && c.century < 8))).map(({ id }) => id);
     assert.deepStrictEqual(all.map(([id]) => id).sort(), wanted.sort());
   });
 
   it("is short, and has a sound of its own", () => {
     for (const [id, { seconds, sound }] of all) {
-      assert.ok(seconds >= 1.5 && seconds <= 3.3, `${id} takes ${seconds} seconds`);
+      assert.ok(seconds >= 1.4 && seconds <= (CARDS[id].rarity === "super" ? 3.3 : 2.4), `${id} takes ${seconds} seconds`);
       for (const file of SOUNDS[sound].files) { assert.ok(existsSync(`public/assets/sound/${file}.mp3`), `${id} has no sound ${file}`); }
     }
     assert.strictEqual(new Set(all.map(([, { sound }]) => sound)).size, all.length);

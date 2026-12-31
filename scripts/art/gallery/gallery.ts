@@ -3,7 +3,7 @@
  * players see. Run it with `node scripts/art/gallery/shoot.mjs`; Documentation/ArtDirection/QUALITY_VALIDATION.md
  * says what to look for.
  *   ?view=table     a match in progress, from the gameplay camera. `ids` are the monsters, first half yours
- *                   `fx` plays an effect (hit, block, capture, defeat, starlight, swarm, deny, sever, thunder, finisher), seen `after` seconds later
+ *                   `fx` plays an effect (hit, block, capture, defeat, swarm, deny, sever, thunder, finisher), seen `after` seconds later
  *   ?view=spell     the effect of a Trick or Gear, `id`, `at` seconds after it's played, in the match from the gameplay camera. `ids` and `zones` as above,
  *                   `target` is the monster it's aimed at (1 to 6), `moon` its moon, `by` who plays it (0 is the near side). With several times in `at`,
  *                   `later(n)` in the page goes on to the n-th: `node scripts/art/gallery/spells.mjs` makes sheets of many
@@ -136,7 +136,6 @@ if (view === "cards") {
     block: () => scene.block(2),
     capture: () => scene.celebrate(0, sideColor(true)),
     defeat: () => scene.sync({ ...match, monsters: monsters.filter(({ id }) => id !== 4 && id !== 1) }, 0, () => false),
-    starlight: () => scene.starlight(),
     swarm: () => scene.swarm(1, [4, 5].map((id) => ({ id, land: () => scene.hit(id, 3, false) }))),
     // the strike comes a moment after the monster is gone from the match, as in the game
     deny: () => { scene.deny(4, 0, () => scene.hit(4, 5, true)); scene.sync({ ...match, monsters: monsters.filter(({ id }) => id !== 4) }, 0, () => false); },

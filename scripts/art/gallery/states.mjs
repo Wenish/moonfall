@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [herder] [outlaws] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [herder] [outlaws] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -912,8 +912,9 @@ try {
     await shot(page, "damaged-tall");
     await page.context().close();
   }
-  if (wants("outlaws")) {
-    // Neon Outlaws between two players and someone who watches: Bounties, two entrances at once, a Gamble, Quickdraw in a clash and a phone
+  for (const part of ["outlaws", "entrances"].filter(wants)) {
+    // Neon Outlaws between two players and someone who watches: Bounties, two entrances at once, a Gamble, Quickdraw in a clash and a phone.
+    // Or only entrances of the centuries before, two at once, over a table with numbers on it
     const pages = [await open(5, ["cindra", "nocthra"]), await open(6, ["vitrix", "mosshara"])], [one, two] = pages;
     for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
     const viewer = await open(7, ["cindra", "vitrix"]);
@@ -928,7 +929,7 @@ try {
     for (let y = HEIGHT / 2 + 40; y > 120 && room.clients.length < 3; y -= 22) { await viewer.mouse.click(WIDTH / 2, y); await viewer.waitForTimeout(350); }
     if (room.clients.length < 3) { problems.push("outlaws: the viewer didn't get to watch"); await shot(viewer, "outlaws-eye"); }
     await viewer.waitForTimeout(2500);
-    const all = [[one, "one"], [two, "two"], [viewer, "viewer"]], each = async (name) => { await Promise.all(all.map(([page, end]) => shot(page, `outlaws-${name}-${end}`))); };
+    const all = [[one, "one"], [two, "two"], [viewer, "viewer"]], each = async (name) => { await Promise.all(all.map(([page, end]) => shot(page, `${part}-${name}-${end}`))); };
     room.nextStep?.clear();
     room.schedule = () => {}; // nobody runs out of time
     const { match } = room;
@@ -970,6 +971,15 @@ try {
     put(1, "mosshara-huntress", 0, { bounty: 2 });
     put(0, "cindra-gunner", 0, { tired: true });
     put(1, "vitrix-deputy", 1, { bounty: 1 });
+    if (part === "entrances") {
+      const clear = () => { match.monsters = match.monsters.filter((m) => m.zone >= 0); };
+      await enter([[0, "nocthra-mofu"], [1, "mosshara-ryu"]], "kage-midori", [900, 1700]); clear();
+      await enter([[0, "cafe-herder"], [1, "vitrix-kunoichi"]], "chubei-tsurumi", [1500, 2300]); clear();
+      await enter([[0, "mosshara-ryu"], [1, "cindra-phoenix"]], "two entrances, first time", []); clear();
+      await enter([[0, "mosshara-ryu"], [1, "cindra-phoenix"]], "two entrances again", []);
+      for (const page of [...pages, viewer]) { await page.context().close(); }
+      continue;
+    }
     await enter([[0, "cindra-scarlett"], [1, "mosshara-atlas"]], "red-green", [700, 1500, 2300]);
     match.monsters = match.monsters.filter((m) => m.zone >= 0);
     await enter([[0, "nocthra-velvet"], [1, "vitrix-nyxara"]], "violet-blue", [700, 1500, 2300]);

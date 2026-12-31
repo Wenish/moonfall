@@ -406,6 +406,38 @@ export const SCENE: Record<SceneId, Scene> = {
   },
 
   // a black sun comes up over the table and everything loses its light but the edge of it
+  // a star swells over the table, falls in on itself and bursts: shells of gas run out over both moons, and a small cold star is left of it
+  "vitrix-star"(s, { moons, quake }) {
+    const at: Point = [0, 0.95, -0.2], burst = 0.38;
+    s.dusk(1.1, 0, 2.3);
+    s.dusk(0.7, 0.05, 1.7);
+    s.lamp(0x8fd0ff, 13, 0.05, 2.2, [0, 1.3, 0.5]);
+    // it swells, and falls in
+    s.plate("sun", 0xeaf6ff, 0x3a6aff, 0, burst + 0.06, ({ node, material }, _, t) => { const size = 1.5 * spring(t / 0.2) * (1 - 0.86 * smooth((t - 0.22) / 0.16)); node.position.set(...at); node.rotation.set(LEAN, 0, t * 2); node.scale.set(size, size, 1); material.data.plate = [(material.data.plate as number[])[0], 0.95, t, 1]; });
+    s.many("ray", ICE.light, 16, 0.12, burst, (node, i, k) => { const a = (i / 16) * TAU, r = 1.1 * (1 - k * k) + 0.05; node.position.set(...facing(at, Math.cos(a) * r, Math.sin(a) * r)); node.rotation.set(LEAN, 0, a - Math.PI / 2); node.scale.set(1.4, Math.max(0.001, 0.4 * Math.sin(k * Math.PI)), 1); }, 1);
+    s.cue(burst, () => { quake(1); });
+    // the sky around it breaks, and two shells of gas run out
+    s.plate("shatter", 0x9fdcff, 0x1c2c9c, burst, 1.7, ({ node, material }, k, t) => { node.position.set(at[0], at[1], at[2] - 0.12); node.rotation.set(LEAN, 0, 0.3 * k); node.scale.set(3.6, 3.6, 1); material.data.plate = [(material.data.plate as number[])[0], 0.8 * fast(k / 0.3), t - burst, 1.5]; material.alpha = 0.85 * (1 - smooth((k - 0.25) / 0.75)); });
+    for (const [i, [tone, deep, wide]] of ([[0xbfeaff, 0x2c4fc8, 3.4], [0xc8a0ff, 0x4a22a0, 2.5]] as const).entries()) {
+      s.plate("galaxy", tone, deep, burst + i * 0.08, 2.25, ({ node, material }, k, t) => { const size = wide * fast(k / 0.5); node.position.set(at[0], at[1] - 0.02 * i, at[2] - 0.05); node.rotation.set(LEAN, 0, (i ? -1.1 : 0.5) + k * (i ? -0.7 : 0.9)); node.scale.set(Math.max(0.001, size), Math.max(0.001, size * 0.9), 1); material.data.plate = [(material.data.plate as number[])[0], 0.9, t - burst, 0.4]; material.alpha = 0.9 * (1 - smooth((k - 0.3) / 0.7)); });
+    }
+    rays(s, ICE.light, 18, 1.35, burst, 0.95, at);
+    for (const [i, size] of [2.6, 3.9, 5.2].entries()) { ring(s, [0xeafaff, ICE.main, 0xa06bff][i], size, burst + i * 0.09, 1.25 + i * 0.16); }
+    ring(s, ICE.light, 2.4, burst, 1.1, at);
+    // the wave strikes both moons
+    moons.forEach(([x, , z], i) => {
+      const moon: Point = [x, 0.05, z];
+      shock(s, ICE.light, 1.05, burst + 0.05, 1.15, moon, 0.42); shock(s, ICE.pale, 0.7, burst + 0.05, 0.85, moon, 0.22);
+      column(s, ICE.main, 0.5, 1.2, burst + 0.05, 1.7, moon, 0.6);
+      scatter(s, "shard", ICE.light, 12, burst + 0.04, 1.75, [x, 0.25, z], { size: 0.17, speed: 1.5, up: 1.7, seed: i * 5, glow: 0.7 });
+      pool(s, ICE.main, 2.1, burst, 2.1, moon);
+    });
+    // dust of the star sinks over the whole table
+    s.many("star", 0xffffff, 26, burst + 0.1, 2.4, (node, i, k) => { const a = (i / 26) * TAU * 3, r = (0.4 + 1.7 * chance(i)) * fast(k / 0.45); node.position.set(Math.cos(a) * r, Math.max(0.05, at[1] * (1 - k * 0.85) + 0.25 * chance(i, 2)), at[2] + Math.sin(a) * r * 0.6); node.rotation.set(LEAN, 0, k * 4 + i); node.scale = Math.max(0.001, (0.07 + 0.09 * chance(i, 3)) * swell(k, 0.08, 0.5) * (0.75 + 0.25 * Math.sin(k * 30 + i))); }, 1);
+    // what's left: small, cold and turning
+    s.put("star", ICE.pale, 0.62, 2.35, ({ node }, k) => { node.position.set(...at); node.rotation.set(LEAN, 0, k * 5); node.scale = Math.max(0.001, 0.34 * spring(k / 0.2) * (1 + 0.12 * Math.sin(k * 34)) * (1 - smooth((k - 0.72) / 0.28))); }, 1);
+    s.many("ray", ICE.light, 2, 0.7, 2.25, (node, i, k) => { const a = 0.5 + k * 3.2 + i * Math.PI, long = 0.95 * swell(k, 0.2, 0.55); node.position.set(...facing(at, -Math.sin(a) * long / 2, Math.cos(a) * long / 2)); node.rotation.set(LEAN, 0, a); node.scale.set(0.9, Math.max(0.001, long), 1); }, 1);
+  },
   "nocthra-eclipse"(s, { quake }) {
     const at: Point = [0, 0.92, -0.25];
     s.dusk(1, 0, 1.75);

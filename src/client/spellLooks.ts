@@ -20,15 +20,15 @@ export type Scope = "target" | "foes" | "friends" | "everyone" | "dockedFoes" | 
 /** Those with a scene of their own, all rares and super rares, in `spellScenes.ts`. */
 export const SCENES = [
   "cafe-lotus", "cafe-dose", "cafe-sword",
-  "cindra-t3", "vitrix-t3", "mosshara-t3", "nocthra-t3", "cafe-t1", "vitrix-swap", "nocthra-invite", "cindra-chain", "mosshara-bloom", "vitrix-null", "nocthra-eclipse", "cindra-finale",
+  "cindra-t3", "vitrix-t3", "mosshara-t3", "nocthra-t3", "vitrix-star", "cafe-t1", "vitrix-swap", "nocthra-invite", "cindra-chain", "mosshara-bloom", "vitrix-null", "nocthra-eclipse", "cindra-finale",
   "vitrix-sender", "vitrix-echo", "mosshara-net", "nocthra-shells", "cafe-door", "cindra-duel", "vitrix-cranes", "mosshara-doubles", "nocthra-bow",
   "cindra-skillet", "mosshara-acorn", "nocthra-mask",
   "cindra-furnace", "vitrix-orrery", "mosshara-greenhouse", "nocthra-shrine",
   "cindra-peacemaker", "vitrix-spurs", "mosshara-noon", "nocthra-deadman", "mosshara-stampede",
 ] as const;
 export type SceneId = (typeof SCENES)[number];
-/** Shown by modules of their own since before this one: `denial.ts`, `thunder.ts` and `starlight()` in `scene.ts`. */
-export const ELSEWHERE: ReadonlySet<string> = new Set(["mosshara-deny", "cafe-thunder", "vitrix-star"]);
+/** Shown by modules of their own since before this one: `denial.ts` and `thunder.ts`. */
+export const ELSEWHERE: ReadonlySet<string> = new Set(["mosshara-deny", "cafe-thunder"]);
 
 /** What flies, falls or stands there, where it isn't what the planet is made of. For uncommons it's the thing on the card, and all Gear has one. */
 export const OBJECTS: Record<string, ShapeId> = {

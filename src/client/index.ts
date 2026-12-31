@@ -1975,7 +1975,6 @@ async function main() {
   function showEvent(event: GameEvent) {
     if (!match) { return; }
     if (event.type === "play" || event.type === "equip") { audio.play("cardPlay"); }
-    if (event.type === "play" && event.card === "vitrix-star") { scene.starlight(); }
     const whereOf = (monster?: number, gear?: number, moon?: number) => {
       if (monster !== undefined) { return scene.pieceOnScreen(monster, 1.6); }
       if (gear !== undefined) { return scene.gearOnScreen(gear, 0.5); }

@@ -3,10 +3,11 @@ import { CARDS, baseOf } from "../../shared/cards.js";
 import { pool, ring } from "../spellBlocks.js";
 import type { SoundId } from "../soundConfig.js";
 import type { Show } from "../spellStage.js";
-import { ENTRANCES, type Entrance, type Place, type Stance } from "./scenes.js";
+import type { Entrance, Place, Stance } from "./craft.js";
+import { ENTRANCES } from "./list.js";
 
 /** Its entrance, or null if this card just appears. */
-export const entranceOf = (card: string): Entrance | null => (ENTRANCES as Record<string, Entrance>)[CARDS[card] ? baseOf(card) : card] ?? null;
+export const entranceOf = (card: string): Entrance | null => ENTRANCES[CARDS[card] ? baseOf(card) : card] ?? null;
 /** With less motion, it fades in over this time in a pool of its color. */
 const QUIET = 0.7;
 

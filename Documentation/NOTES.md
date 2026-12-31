@@ -94,7 +94,8 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `avatarRig.ts` is written by `npm run avatars`. A change to bones or paints in `scripts/avatars/kit/rig.py` changes every model: make them all again and commit both.
 - Only colors in `palettes.ts`, or the color a thing comes with, get past the server.
 - An id in `wardrobe.ts` is saved with players. Never rename one or take one away.
-- A super rare of the 8th century needs an entrance in `src/client/entrances/scenes.ts` with a sound of its own, or `test/entrances.test.ts` fails. It has to end standing exactly as the monster does without one. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids,comma> <seconds,comma>`.
+- A super rare monster needs an entrance in `src/client/entrances/` with a sound of its own, and so does a rare one of centuries 1 to 7, or `test/entrances.test.ts` fails. It has to end standing exactly as the monster does without one. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids,comma> <seconds,comma>`.
+- On the far side of the table the picture ends right above a monster's head: what an entrance shows in the sky goes lower there (`place.near`). A figure looks about 1.5 times as tall as `place.tall`.
 - `scene.announce()` has to hear about a played card before the match shows its monster: the entrance starts as that appears. Whoever joins later sees no entrance.
 - `matchMedia` is read as `artDirection.ts` loads, so a test that imports drawing code has to define it first: see `test/entrances.test.ts`.
 

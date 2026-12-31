@@ -350,6 +350,113 @@ SOUNDS = {
     "click-2": lambda: rec("sfx2", "sfx100v2_wood_02", 2400, seconds=0.12),
     "hover": lambda: rec("sfx1", "paper_01", 3500, 200, seconds=0.09),
     "error": lambda: mix((level(rec("sfx2", "sfx100v2_wood_hit_02", 800, seconds=0.12)), 0, 1), (level(rec("sfx2", "sfx100v2_wood_hit_01", 700, seconds=0.16)), 0.13, 1)),
+    # The entrances of rares and super rares of the centuries before, by planet. The seconds are those of src/client/entrances/<planet>.ts
+    # --- Cindra
+    # bricks click into place, higher and higher, it bursts at 0.98, and one breath of fire from 1.2 on
+    "enter-kiln": lambda: mix(*[(level(mallet(45 + i * 1.4, 0.16)), 0.12 + i * 0.049, 0.32) for i in range(13)], (level(noise(0.7, 60, 420) * np.linspace(0, 1, int(0.7 * RATE)) ** 2), 0.28, 0.5), (level(mallet(27, 1.1)), 0.98, 1), (level(rumble(0.9, 45, 800)), 0.98, 0.65),
+                              (level(air(0.7, 180, 1500, 0.35)), 1.18, 0.75), (level(pad([40, 47, 52, 56], 0.95, 900)), 1.05, 0.3)),
+    # a comet falls until 0.36, the ash breathes, and at 1.0 the wings open with a chord that rises
+    "enter-phoenix": lambda: mix((level(air(0.38, 300, 2400, 0.92)), 0, 0.5), (level(mallet(33, 0.6)), 0.36, 0.7), (level(air(0.5, 150, 600, 0.5)), 0.46, 0.3), (level(air(0.6, 260, 1900, 0.3)), 0.98, 0.6), (level(mallet(36, 1.1)), 1.0, 0.7),
+                                 (level(chimes([64, 69, 73, 76, 81, 85], 0.055, 0.9)), 1.0, 0.55), (level(pad([45, 57, 61, 64, 69], 1.25, 1600)), 0.95, 0.65)),
+    # hooves from the left, faster than a heart, and at 1.0 he digs in and the dust goes on
+    "enter-rhino": lambda: mix((level(pad([33, 45, 49, 52], 1.7, 700)), 0, 0.4), *[(level(mallet(31 + i % 2 * 4, 0.24)), 0.40 + i * 0.1155, 0.5 + i * 0.07) for i in range(5)], (level(air(0.34, 250, 1500, 0.75)), 0.72, 0.4),
+                               (level(mallet(24, 1.0)), 1.0, 1), (level(rumble(0.8, 50, 900, 4)), 1.0, 0.6), (level(air(0.65, 300, 1500, 0.12)), 1.0, 0.45)),
+    # wings beat faster and faster, she dives, and the nova opens at 0.96
+    "enter-wyvern": lambda: mix(*[(level(air(0.2, 130, 800, 0.4)), 0.80 * (i / 7) ** 0.62, 0.3 + i * 0.05) for i in range(7)], (level(air(0.26, 400, 2800, 0.95)), 0.72, 0.5), (level(mallet(26, 1.3)), 0.96, 1), (level(rumble(1.0, 45, 700)), 0.97, 0.6),
+                                (level(chimes([88, 83, 79, 76, 71], 0.045, 0.9)), 0.98, 0.35), (level(pad([40, 52, 55, 59, 64], 1.05, 1300)), 0.94, 0.5)),
+    # three jets, each deeper than the last, and three balls of fire that land from 1.56 on
+    "enter-hydra": lambda: mix(*[part for i, at in enumerate((0.08, 0.34, 0.62)) for part in ((level(mallet(36 - i * 5, 0.5 + i * 0.3)), at, 0.55 + i * 0.22), (level(rumble(0.6 + i * 0.25, 60, 700 + i * 100, 4)), at, 0.35 + i * 0.15))],
+                               *[part for i in range(3) for part in ((level(air(0.3, 250, 1700, 0.2)), 1.26 + i * 0.12, 0.4), (level(mallet(43 + i * 3, 0.35)), 1.56 + i * 0.12, 0.45))], (level(pad([28, 40, 44, 47], 1.4, 600)), 0.55, 0.45)),
+    # he lands at 0.2, six kernels pop one by one, all of them at 0.86, and he comes down at 1.2
+    "enter-popcorn": lambda: mix((level(mallet(43, 0.3)), 0.19, 0.5), *[(level(mallet(72 + i * 2, 0.1)), at, 0.45) for i, at in enumerate((0.34, 0.5, 0.61, 0.69, 0.75, 0.8))], *[(level(mallet(67 + (i * 5) % 17, 0.09)), 0.86 + 0.32 * (i / 20) ** 1.3, 0.42) for i in range(21)],
+                                 (level(air(0.35, 300, 1800, 0.2)), 0.85, 0.35), (level(mallet(38, 0.5)), 1.2, 0.8), (level(chimes([72, 76, 79], 0.03, 0.4)), 1.21, 0.4)),
+    # a comet passes, a low note, the blade at 1.06. Then nothing, and at 1.46 it burns
+    "enter-enkai": lambda: mix((level(air(0.6, 250, 1700, 0.55)), 0, 0.4), (level(pad([33, 40, 45], 1.05, 500)), 0.05, 0.5), (level(air(0.13, 900, 3800, 0.3)), 1.0, 0.45), (level(chimes([93, 100], 0.01, 0.42, [0.8, 0.5])), 1.05, 0.28),
+                               (level(mallet(24, 1.2)), 1.46, 1), (level(mallet(36, 0.8)), 1.46, 0.5), (level(rumble(0.95, 45, 900, 3)), 1.46, 0.7), (level(pad([45, 52, 57, 60, 64], 1.0, 1300)), 1.44, 0.55)),
+    # three hops at 0.24, 0.56 and 0.98, each higher, he shakes himself, and from 1.44 on fourteen little fires light up, until they flare at 1.88
+    "enter-hinoko": lambda: mix((level(mallet(76, 0.3)), 0.24, 0.45), (level(mallet(81, 0.35)), 0.56, 0.55), *[(level(air(0.3, 300, 1900, 0.8)), at, 0.22) for at in (0.28, 0.66)], (level(mallet(31, 0.9)), 0.98, 0.9), (level(chimes([76, 81, 85, 88], 0.03, 0.6)), 0.98, 0.5), (level(rumble(0.5, 80, 1100, 5)), 0.98, 0.45),
+                                (level(whirl(0.4, 13, 13)), 1.42, 0.4), *[(level(mallet(n, 0.2)), 1.46 + i * 0.052, 0.3) for i, n in enumerate((69, 73, 76, 81, 85, 88, 93))], (level(air(0.4, 250, 1700, 0.3)), 1.85, 0.4), (level(chimes([81, 85, 88, 93], 0.012, 0.55)), 1.88, 0.45), (level(mallet(45, 0.5)), 1.9, 0.5)),
+    # --- Vitrix
+    # the water turns, two bolts at 0.34 and 0.6, the third at 0.86, and the sea closes again
+    "enter-leviathan": lambda: mix((level(whirl(1.0, 3, 9)), 0, 0.5), (level(noise(1.9, 60, 420) * np.sin(np.pi * times(1.9) / 1.9)), 0, 0.5), (level(zap(0.3)), 0.34, 0.3), (level(zap(0.3)), 0.6, 0.38), (level(zap(0.5)), 0.86, 0.6), (level(mallet(26, 1.3)), 0.86, 1),
+                                   (level(air(0.9, 300, 2200, 0.35)), 0.9, 0.5), (level(chimes([62, 69, 74, 81], 0.07, 0.9)), 1.02, 0.3), (level(rumble(1.1, 45, 500)), 0.9, 0.6)),
+    # ink bubbles, pages flutter up, and go home with a tick each until the covers shut at 1.54
+    "enter-library": lambda: mix(*[(level(mallet(40 + i * 4 % 11, 0.2)), 0.02 + i * 0.09, 0.4) for i in range(5)], (level(whirl(1.0, 14, 18)), 0.3, 0.5), (level(pad([45, 52, 57, 60], 1.3, 900)), 0.3, 0.4),
+                                 *[(level(rec("sfx1", "paper_01", 3500, 200, seconds=0.09)), 1.12 + i * 0.05, 0.4) for i in range(8)], (level(rec("rpg", "bookPlace3", 1300)), 1.54, 0.9), (level(mallet(38, 0.5)), 1.54, 0.6), (level(chimes([76, 81], 0.07, 0.4)), 1.58, 0.25)),
+    # everything gets lighter, she glides once around, and at 1.52 all of it falls
+    "enter-manta": lambda: mix((level(rise(1.34, 45, 52)), 0, 0.45), (level(pad([50, 57, 62, 66], 1.5, 1100)), 0, 0.5), (level(air(1.05, 200, 1500, 0.6)), 0.28, 0.5), *[(level(mallet(28 + i * 5, 0.9)), 1.52 + i * 0.012, 0.9 - i * 0.2) for i in range(3)],
+                               *[(level(mallet(43 + i * 7 % 10, 0.18)), 1.55 + i * 0.035, 0.35) for i in range(7)], (level(rumble(0.6, 45, 500, 5)), 1.52, 0.5)),
+    # out of the water, three hoops at 0.60, 0.76 and 0.92, each a note higher, and back in at 1.1
+    "enter-narwhal": lambda: mix(*[(level(mallet(57 + i * 5, 0.3)), 0.08 + i * 0.09, 0.2) for i in range(3)], (level(air(0.35, 300, 2200, 0.3)), 0.38, 0.4), *[(level(mallet(n, 1.0)), at, 0.75) for n, at in ((69, 0.604), (76, 0.76), (81, 0.916))], *[(level(mallet(n, 0.7)), at + 0.14, 0.25) for n, at in ((69, 0.604), (76, 0.76), (81, 0.916))],
+                                 (level(mallet(33, 0.7)), 1.1, 0.8), (level(air(0.6, 300, 1800, 0.12)), 1.1, 0.5), (level(pad([57, 64, 69, 73], 0.8, 1500)), 1.1, 0.3)),
+    # the clock runs back, tick by tick, with him at 0.42, 0.74 and 1.06, and strikes at 1.38
+    "enter-chronarch": lambda: mix(*[(level(wood("wooden_01", 1500)), 0.02 + i * 0.08, 0.22) for i in range(16)], *[(level(mallet(n, 0.45)), at, 0.6) for n, at in ((74, 0.42), (71, 0.74), (67, 1.06))], (level(air(1.3, 250, 1600, 0.95)), 0.06, 0.35),
+                                   (level(chimes([60, 67, 72, 76], 0.004, 1.0)), 1.38, 0.9), (level(mallet(36, 1.0)), 1.38, 0.8), *[(level(mallet(88 + i % 2 * 4, 0.12)), 1.42 + i * 0.045, 0.2) for i in range(9)]),
+    # wings of paper come closer, two cuts at 1.18 and 1.29, a breath, and the paper falls at 1.46
+    "enter-tsurumi": lambda: mix((level(whirl(1.1, 9, 20)), 0, 0.5), (level(pad([45, 52, 57, 59, 64], 1.2, 1000)), 0, 0.45), *[(level(rec("sfx1", "paper_01", 3500, 200, seconds=0.09)), 0.72 + i * 0.05, 0.25) for i in range(6)],
+                                 (level(air(0.16, 900, 3600, 0.25)), 1.16, 0.5), (level(chimes([88, 95], 0.01, 0.6)), 1.19, 0.3), (level(air(0.16, 700, 3200, 0.25)), 1.27, 0.55), (level(chimes([83, 90], 0.01, 0.6)), 1.3, 0.3),
+                                 (level(mallet(31, 1.0)), 1.46, 0.9), (level(pad([57, 64, 69, 71, 76], 0.94, 1700)), 1.46, 0.6), (level(chimes([88, 83, 81, 76], 0.11, 0.6)), 1.56, 0.3)),
+    # it rolls in, heavier with every turn, bursts at 1.04, he shakes, and snowflakes ring
+    "enter-koyuki": lambda: mix((level(noise(1.0, 80, 700) * (0.35 + 0.65 * np.sin(np.cumsum(np.linspace(22, 13, RATE)) / RATE) ** 2) * np.linspace(0.15, 1, RATE)), 0.03, 0.8), (level(rise(1.0, 48, 57)), 0.03, 0.25), (level(mallet(34, 0.7)), 1.04, 1), (level(air(0.55, 250, 1900, 0.08)), 1.04, 0.7),
+                                (level(whirl(0.5, 11, 11)), 1.2, 0.5), (level(chimes([84, 91, 88, 95, 93, 100], 0.08, 0.7)), 1.44, 0.4), (level(mallet(60, 0.3)), 1.92, 0.35)),
+    # --- Mosshara
+    # the ground heaves at 0.26 and at 0.84, wood creaks, and leaves and birds go up at 1.1
+    "enter-titan": lambda: mix((level(rumble(0.7, 40, 380)), 0.05, 0.6), (level(mallet(30, 0.9)), 0.26, 0.7), (level(rumble(1.1, 40, 420)), 0.7, 0.8), (level(mallet(24, 1.4)), 0.84, 1), *[(level(mallet(45 + i * 4 % 7, 0.2)), 0.42 + i * 0.09, 0.25) for i in range(4)],
+                               (level(whirl(0.9, 13, 8)), 1.06, 0.4), (level(pad([43, 50, 55, 59, 62], 1.1, 1100)), 0.9, 0.45), (level(chimes([86, 91, 88, 95], 0.09, 0.4, [0.8, 0.7, 0.6, 0.4])), 1.16, 0.22)),
+    # three steps, at 0.38, 0.7 and 1.02, each heavier, and trees that shoot up with them. Then he rears up
+    "enter-bear": lambda: mix(*[(level(mallet(34 - i * 4, 0.7 + i * 0.3)), 0.38 + i * 0.32, 0.6 + i * 0.2) for i in range(3)], *[(level(air(0.32, 260, 1500 - i * 200, 0.25)), 0.38 + i * 0.32, 0.3 + i * 0.1) for i in range(3)],
+                              *[(level(chimes([n, n + 5, n + 9], 0.035, 0.35)), 0.42 + i * 0.32, 0.25) for i, n in enumerate((67, 62, 57))], (level(rumble(0.8, 50, 460)), 1.08, 0.6), (level(pad([38, 45, 50, 54, 57], 0.95, 900)), 1.0, 0.55)),
+    # eleven mushrooms pop up a scale, she turns up at 0.55, and her crown rings at 1.42
+    "enter-queen": lambda: mix(*[(level(mallet(n, 0.22)), 0.04 + i * 0.048, 0.4) for i, n in enumerate((64, 67, 69, 71, 74, 76, 79, 81, 83, 86, 88))], (level(whirl(0.85, 7, 11)), 0.55, 0.4), (level(pad([52, 59, 64, 67, 71], 1.5, 1500)), 0.55, 0.5),
+                               (level(chimes([83, 88, 91, 95, 100], 0.05, 0.7)), 1.42, 0.5), (level(mallet(40, 0.7)), 1.42, 0.6)),
+    # the acorn knocks at 0.24, then a note for each season, and everything rustles down from 1.26 on
+    "enter-oak": lambda: mix((level(wood("wooden_02")), 0.24, 0.6), (level(mallet(60, 0.4)), 0.24, 0.5), *[(level(mallet(n, 0.7)), 0.4 + i * 0.2, 0.42) for i, n in enumerate((64, 67, 71, 74, 72))], (level(pad([48, 55, 60, 64, 67], 1.6, 1200)), 0.5, 0.6),
+                             (level(whirl(0.8, 11, 5)), 1.24, 0.5), (level(chimes([79, 76, 72, 67, 64], 0.11, 0.6, [0.6, 0.6, 0.7, 0.8, 0.9])), 1.3, 0.35)),
+    # hardly anything: glass that hums, one low note as he's seated at 1.2, and it opens
+    "enter-sage": lambda: mix((level(pad([55, 62, 67, 71, 74], 2.2, 1600)), 0, 0.7), *[(level(mallet(n, 0.6)), 0.15 + i * 0.27, 0.16) for i, n in enumerate((91, 86, 95, 88))], (level(mallet(43, 1.0)), 1.18, 0.5), (level(chimes([74, 79, 83, 86, 91], 0.09, 0.8)), 1.28, 0.32), (level(air(0.7, 300, 1600, 0.5)), 1.26, 0.2)),
+    # four hooves, water from 0.66 on, the rainbow runs up a scale, and it splashes down at 1.02
+    "enter-elephant": lambda: mix(*[(level(mallet(41 + i % 2 * 3, 0.3)), 0.13 + i * 0.14, 0.5) for i in range(4)], (level(rise(0.2, 55, 62)), 0.52, 0.25), (level(noise(0.75, 500, 3200) * np.sin(np.pi * np.linspace(0, 1, int(0.75 * RATE))) ** 0.7), 0.66, 0.4),
+                                  (level(chimes([72, 74, 76, 79, 81, 84], 0.05, 0.6)), 0.84, 0.4), (level(air(0.4, 400, 2600, 0.15)), 1.02, 0.4), *[(level(mallet(n, 0.25)), 1.04 + i * 0.055, 0.3) for i, n in enumerate((79, 84, 88, 86, 91))]),
+    # wind that passes twice as the dragon goes round, a chord that opens as it closes on her at 1.42, and blossoms
+    "enter-midori": lambda: mix((level(air(0.68, 200, 1700, 0.55)), 0, 0.5), (level(air(0.72, 240, 2100, 0.6)), 0.58, 0.6), (level(pad([38, 45, 50, 57, 62], 1.6, 900)), 0, 0.6), *[(level(mallet(n, 0.7)), 0.1 + i * 0.21, 0.3) for i, n in enumerate((62, 69, 67, 74, 72, 79))],
+                                (level(mallet(26, 1.0)), 1.42, 0.9), (level(pad([50, 57, 62, 66, 69, 74], 1.0, 1700)), 1.36, 0.7), (level(chimes([86, 81, 90, 86, 93, 98], 0.08, 0.6, [1, 0.8, 0.8, 0.6, 0.5, 0.4])), 1.46, 0.4)),
+    # a seed drops, a shoot pops up and asks twice, pop at 1.0, he lands at 1.46, and the wind takes the seeds at 1.72
+    "enter-wakaba": lambda: mix((level(mallet(76, 0.15)), 0.18, 0.4), (level(mallet(81, 0.12)), 0.32, 0.3), (level(rise(0.14, 60, 72)), 0.36, 0.3), (level(chimes([79, 83], 0.07, 0.25)), 0.52, 0.4), (level(chimes([83, 78], 0.07, 0.25)), 0.72, 0.4),
+                                (level(mallet(38, 0.6)), 1.0, 0.8), (level(chimes([67, 72, 76, 79, 84], 0.04, 0.4)), 1.0, 0.45), (level(mallet(45, 0.4)), 1.46, 0.7), (level(chimes([88, 91, 95, 100], 0.03, 0.6)), 1.48, 0.4),
+                                (level(pad([55, 60, 64, 67, 72], 1.1, 1600)), 1.15, 0.5), (level(air(0.62, 400, 2800, 0.4)), 1.68, 0.4)),
+    # --- Nocthra
+    # a dark hum, eleven plates of a shell clack into place, the last one at 1.08 lets the light out
+    "enter-eclipse": lambda: mix((level(pad([28, 40, 47, 52], 1.7, 700)), 0, 0.8), *[(level(mallet(45 + i * 7 % 11, 0.2)), 0.42 + i * 0.048, 0.32 + i * 0.02) for i in range(12)], (level(air(0.34, 250, 1600, 0.9)), 0.74, 0.4),
+                                 (level(mallet(28, 1.2)), 1.08, 1), (level(rec("rpg", "bookPlace3", 900)), 1.08, 0.5), (level(pad([52, 59, 64, 68, 71], 1.2, 1700)), 1.04, 0.6), (level(chimes([76, 83, 88], 0.08, 0.8)), 1.14, 0.3)),
+    # water and a creaking boat, a small bell for each soul, and the lantern shines at 1.54
+    "enter-ferry": lambda: mix((level(air(1.9, 140, 800, 0.45)), 0, 0.5), (level(pad([45, 52, 57, 60], 2.1, 1000)), 0, 0.6), (level(rec("rpg", "creak3", 1100)), 0.5, 0.25), (level(mallet(69, 1.2)), 0.12, 0.35),
+                               *[(level(mallet(n, 0.5)), 1.2 + i * 0.05, 0.28) for i, n in enumerate((72, 76, 79, 81, 84, 88))], (level(pad([57, 64, 69, 72, 76], 0.9, 1700)), 1.4, 0.7), (level(chimes([81, 88, 93], 0.07, 0.8)), 1.54, 0.4)),
+    # a clock strikes twelve, 0.09 apart, silk unwinds, and wings open at 1.24
+    "enter-empress": lambda: mix(*[(level(mallet(69 if i % 3 == 2 else 64, 0.45)), 0.16 + i * 0.09, 0.28 + i * 0.025) for i in range(12)], (level(rise(1.1, 40, 52)), 0.08, 0.35), (level(rec("rpg", "cloth1", 3000, 150)), 1.18, 0.5),
+                                 (level(air(0.7, 250, 2000, 0.25)), 1.2, 0.55), (level(pad([49, 56, 61, 65, 68], 1.1, 1700)), 1.14, 0.8), (level(chimes([80, 85, 89, 92, 97], 0.06, 0.8)), 1.26, 0.4)),
+    # seven times wings and a stolen coin, he lands at 1.14, and his treasure jingles
+    "enter-magpie": lambda: mix(*[(level(air(0.13, 500, 2600, 0.5)), 0.27 + i * 0.09, 0.4) for i in range(7)], *[(level(mallet(n, 0.25)), 0.36 + i * 0.09, 0.45) for i, n in enumerate((79, 83, 81, 86, 84, 88, 91))],
+                                (level(mallet(40, 0.5)), 1.14, 0.8), (level(pad([55, 62, 67, 71], 0.65, 1600)), 1.1, 0.45), (level(chimes([88, 91, 95, 93, 98, 91, 95], 0.055, 0.4)), 1.16, 0.4)),
+    # a heavy book falls at 0.2 and opens, letters tumble out, he pops up at 0.56 and lands at 1.02
+    "enter-worm": lambda: mix((level(rec("rpg", "bookPlace3", 1000)), 0.2, 1), (level(mallet(31, 0.6)), 0.2, 0.8), (level(rec("rpg", "bookFlip2", 3000, 100)), 0.36, 0.7), *[(level(mallet(67 + i * 5 % 14, 0.16)), 0.5 + i * 0.05, 0.28) for i in range(10)],
+                              (level(rise(0.22, 60, 76)), 0.42, 0.4), (level(mallet(79, 0.3)), 0.62, 0.5), (level(rec("rpg", "bookFlip3", 2600, 100)), 0.8, 0.5), (level(rec("rpg", "bookPlace2", 1100)), 1.02, 0.6), (level(chimes([72, 76, 79, 84], 0.07, 0.5)), 1.04, 0.5)),
+    # three beats of a great drum, bones that rattle together, the helmet at 1.44, and the fire at 1.62
+    "enter-gasha": lambda: mix(*[(level(mallet(29 + i, 0.8)), at, 0.8 + i * 0.1) for i, at in enumerate((0.14, 0.46, 0.78))], *[(level(rumble(0.4, 50, 400, 9)), at, 0.35) for at in (0.14, 0.46, 0.78)],
+                               *[(level(mallet(74 + i * 5 % 9, 0.09)), 0.92 + i * 0.025, 0.35) for i in range(10)], (level(rec("rpg", "metalLatch", 1800)), 1.44, 0.45), (level(mallet(24, 0.9)), 1.62, 1), (level(air(0.75, 150, 1300, 0.15)), 1.6, 0.7), (level(pad([33, 45, 52, 57, 60], 1.0, 1000)), 1.45, 0.8)),
+    # something terrible growls at 0.64. Three tiny steps, a tiny jump that lands at 1.68, and at 1.98 the shadow lands too
+    "enter-kage": lambda: mix((level(pad([26, 33, 39, 44], 1.2, 500)), 0, 0.9), (level(noise(0.6, 50, 420) * (0.6 + 0.4 * np.sin(times(0.6) * 150)) * np.sin(np.pi * times(0.6) / 0.6)), 0.5, 1), (level(mallet(27, 0.7)), 0.64, 0.7),
+                              *[(level(mallet(n, 0.14)), 1.04 + i * 0.12, 0.5) for i, n in enumerate((79, 81, 83))], (level(rise(0.2, 66, 78)), 1.4, 0.35), (level(mallet(84, 0.35)), 1.68, 0.5), (level(chimes([88, 91], 0.06, 0.4)), 1.72, 0.3),
+                              (level(mallet(30, 0.6)), 1.98, 0.8), (level(air(0.35, 200, 1200, 0.2)), 1.96, 0.35)),
+    # --- the café
+    "enter-barista": lambda: mix((level(whirl(1.15, 5, 17)), 0, 0.55), (level(air(1.0, 250, 1500, 0.85)), 0, 0.5), (level(noise(0.8, 900, 2600)), 0.05, 0.16), (level(mallet(38, 0.7)), 0.92, 0.7), (level(air(0.2, 900, 3600, 0.3)), 1.1, 0.7), (level(air(0.22, 700, 3000, 0.3)), 1.22, 0.55),
+                                  (level(mallet(50, 1.0)), 1.12, 0.6), (level(chimes([74, 79, 83, 86], 0.07, 0.9)), 1.36, 0.45), (level(air(0.8, 700, 2200, 0.25)), 1.35, 0.25)),
+    "enter-golem": lambda: mix((level(rumble(1.3, 45, 260, 0.6)), 0, 0.5), (level(rise(0.95, 38, 62)), 0.05, 0.3), *[(level(rec("sfx2", "sfx100v2_wood_hit_01", 520)), 0.42 + i * 0.075, 0.18 + i * 0.045) for i in range(8)], (level(mallet(57, 0.7)), 0.98, 0.45),
+                               (level(shot(24, 0.9)), 1.42, 1), (level(mallet(26, 1.3)), 1.42, 0.9), (level(rumble(0.85, 40, 420)), 1.44, 0.6), (level(pad([45, 52, 57], 0.9, 900)), 1.4, 0.35)),
+    "enter-wraith": lambda: mix((level(pad([33, 40, 46], 1.5, 520)), 0, 0.7), (level(mallet(93, 0.8)), 0.16, 0.22), (level(mallet(92, 0.8)), 0.24, 0.2), (level(air(1.0, 180, 900, 0.92)), 0.15, 0.6), (level(air(0.7, 300, 2400, 0.12)), 1.12, 0.8), (level(mallet(34, 1.2)), 1.16, 0.8),
+                                (level(pad([46, 53, 58, 61, 65], 1.1, 1300)), 1.14, 0.55), (level(chimes([89, 85, 82, 77], 0.09, 0.9)), 1.3, 0.3)),
+    "enter-herder": lambda: mix((level(pad([48, 55, 60, 64], 2.4, 900)), 0, 0.45), *[(level(rec("sfx2", "sfx100v2_footstep_wood_01", 700)), 0.42 + i * 0.19, 0.22) for i in range(4)], (level(mallet(43, 0.8)), 1.16, 0.6), *[(level(mallet(n, 1.5)), 1.16 + i * 0.17, 0.62 - i * 0.12) for i, n in enumerate((84, 84, 88))],
+                                *[(level(mallet(n, 0.7)), at, 0.4) for n, at in ((67, 1.50), (72, 1.64), (76, 1.78), (79, 1.92))], (level(rise(0.32, 55, 79)), 2.2, 0.25), (level(pad([48, 60, 64, 67, 72, 76], 1.0, 2000)), 2.42, 0.75), (level(chimes([84, 88, 91, 96, 100], 0.055, 0.9)), 2.5, 0.5)),
+    "dying-star": lambda: mix((level(rise(0.38, 46, 74)), 0, 0.35), (level(shot(22, 1.1)), 0.38, 1), (level(rumble(1.5, 35, 340)), 0.4, 0.6), (level(air(1.2, 260, 1900, 0.1)), 0.4, 0.55), (level(pad([45, 52, 57, 60, 64], 1.7, 1100)), 0.45, 0.45), (level(chimes([88, 84, 81, 76, 72, 69], 0.13, 1.2)), 0.75, 0.28)),
 }
 
 EDGE = 0.25

@@ -40,9 +40,9 @@ The timing was tuned in play and didn't change with the new look. Keep to it:
 - **Finisher:** 3 seconds. **Swarm:** 3 seconds, at 0.55 the skull rises, at 1.55 the first bite.
 - Shaking is much weaker for people whose system asks for less motion.
 
-## Entrances of super rares
+## Entrances
 
-The nine super rares of Neon Outlaws have one each, 2 to 3.3 seconds long, in `src/client/entrances/scenes.ts`. Every scene has two parts:
+Every super rare monster has one, up to 3.3 seconds long, and every rare one of the first seven centuries, up to 2.4. Only Deathskull in Space Wood has its swarm instead (`swarm.ts`). They're in `src/client/entrances/`: `cindra.ts`, `vitrix.ts`, `mosshara.ts`, `nocthra.ts` and `cafe.ts` have the first seven centuries, `scenes.ts` Neon Outlaws, `craft.ts` what they share, and `list.ts` puts them together. Each has an idea of its own, a build-up, one climax and something that's left behind and goes away. A rare one has a single climax and stays around its monster, a super rare takes the whole table. Every scene has two parts:
 
 - `stage(show, place)` puts light on the stage of the spells (`spellStage.ts`): blocks from `spellBlocks.ts`, and pictures of light from `plates.ts`
   (sun, eclipse, rift, wheel, star, vortex, shatter, galaxy, beam, sight, horizon). All plates share one shader, so another one costs no new program.
@@ -56,14 +56,15 @@ If it attacks or dies, `hurry()` ends its scene. It ends standing exactly as it 
 With reduced motion there's only a pool of color and the usual sound. Whoever joins later sees none.
 
 **A new one:** add it to `ENTRANCES` under the card's id, with a sound of its own from `bake.py` that has the same beats, then look at six moments of it:
-`node scripts/art/gallery/spells.mjs out.png cindra-scarlett 0.2,0.6,1.1,1.6,2.0,2.4 "" 620`. `"by=1"` instead of `""` shows it on the far side.
+`node scripts/art/gallery/spells.mjs out.png cindra-scarlett 0.01,0.6,1.1,1.6,2.0,2.4 "" 620`. The first moment has to be 0.01: until then the model loads, and the others would come too late.
+`"by=1"` instead of `""` shows it on the far side, `"calm"` with reduced motion. `node scripts/art/gallery/states.mjs <folder> entrances` shows some in a real match, two at once, and measures how smooth they are.
 
 ## Add one
 
 1. Write down what it tells the player. If something already tells it, stop here.
 2. Build it from the blocks above. One burst and one wave are nearly always enough.
 3. Start white-hot, then the color, then gone, within 1 second.
-4. Look at it in the middle: `npm run art:look out.png "view=table&fx=defeat&after=0.9"`. `fx` can be `hit`, `block`, `capture`, `defeat`, `starlight`, `swarm`, `deny` or `finisher`; add yours to `effects` in `scripts/art/gallery/gallery.ts`. Opening a booster is `"view=booster&kind=cindra&ids=cindra-m1,cindra-skull&press=0.2,2,2.6&after=9"`.
+4. Look at it in the middle: `npm run art:look out.png "view=table&fx=defeat&after=0.9"`. `fx` can be `hit`, `block`, `capture`, `defeat`, `swarm`, `deny` or `finisher`; add yours to `effects` in `scripts/art/gallery/gallery.ts`. Opening a booster is `"view=booster&kind=cindra&ids=cindra-m1,cindra-skull&press=0.2,2,2.6&after=9"`.
 5. Destroy every `halo()` you made. They aren't cached.
 
 | Correct | Incorrect |
