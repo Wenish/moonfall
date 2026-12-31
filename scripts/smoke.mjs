@@ -1,7 +1,7 @@
 // Plays the production build the way a static host like itch.io serves it: a static client in a subfolder, talking to
 // a server on another origin. Two browsers must join without errors. Needs Chrome.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { chromium } from "playwright-core";
@@ -35,6 +35,13 @@ await Promise.all([
     VITE_ENDPOINT: `http://localhost:${SERVER_PORT}`,
   }),
 ]);
+// itch.io refuses more than 1000 files, and counts folders too
+const entries = readdirSync(`${OUT}/html/game`, { recursive: true }).length;
+console.log(`${entries} files and folders in the client, of 1000 itch.io takes`);
+if (entries > 1000) {
+  console.error("Too many: put files together that are always loaded together, see `packs()` in vite.config.ts");
+  process.exit(1);
+}
 
 const server = spawn("node", ["dist/server/server.mjs"], {
   stdio: "inherit",

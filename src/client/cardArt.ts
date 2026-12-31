@@ -1,8 +1,9 @@
-import { Assets, Container, FillGradient, Graphics, Mesh, Point, RenderTexture, Sprite, Text, Texture, type Application, type WebGLRenderer } from "pixi.js";
+import { Assets, Container, FillGradient, Graphics, ImageSource, Mesh, Point, RenderTexture, Sprite, Text, Texture, type Application, type WebGLRenderer } from "pixi.js";
 import { CARDS, PLANETS, TRIGGERS, abilitiesOf, colorOf, effectText, gearText, isEquipment, keywordName, recycled, type Card, type Cost } from "../shared/cards.js";
 import { TOP_GRADE, WEAR_LOOKS, type Copy } from "../shared/grading.js";
 import { LEAN, createFoil, foilGeometry, hasFoil } from "./foil.js";
 import { Leaf, half } from "./leaf.js";
+import { PACKED, loadPack } from "./pack.js";
 import { SIGN, drawSetSymbol } from "./setSymbol.js";
 import { PALETTE, mixColor as mix } from "./style.js";
 import { drawTiming, COLORS, label, term, termTags } from "./theme.js";
@@ -125,6 +126,20 @@ export function createCardArt(app: Application) {
    */
   const paintings = new Map<string, Promise<unknown>>();
   const load = (name: string) => Assets.load<Texture>({ src: new URL(`assets/cards/${name}.webp`, document.baseURI).href, data: { autoGenerateMipmaps: true } });
+  /** The three layers of a rare: its figure, how close it is, and the world behind. The built client has them in one file. */
+  async function loadLayers(id: string): Promise<{ layers: Texture[]; unload(): void }> {
+    const names = [id, `${id}-z`, `${id}-back`];
+    if (!PACKED) {
+      const layers = await Promise.all(names.map(load));
+      return { layers, unload() { void Assets.unload(layers.map((texture) => texture.label)).catch(() => {}); } };
+    }
+    const files = await loadPack(`assets/cards/${id}.bin`);
+    // the same way `Assets` makes them
+    const layers = await Promise.all(names.map(async (name) => new Texture({ source: new ImageSource({
+      resource: await createImageBitmap(new Blob([files.get(`${name}.webp`)], { type: "image/webp" })), alphaMode: "premultiply-alpha-on-upload", autoGenerateMipmaps: true,
+    }) })));
+    return { layers, unload() { for (const texture of layers) { texture.destroy(true); } } };
+  }
   const warn = (id: string) => (err: unknown) => { console.warn(`No picture for ${id}`, err); };
 
   /** What stands in the window of a rare card: its figure, how close each point of it is, and the world behind. */
@@ -144,9 +159,9 @@ export function createCardArt(app: Application) {
       fill(figure, new Container(), [0, 0, 0, 0]);
       fill(depth, new Container(), [0, 0, 0, 1]);
       fill(back, new Container(), [r, g, b, 1]);
-      paintings.set(id, Promise.all([load(id), load(`${id}-z`), load(`${id}-back`)]).then((loaded) => {
-        [figure, depth, back].forEach((target, i) => { fill(target, new Sprite(loaded[i]), [0, 0, 0, i ? 1 : 0]); });
-        void Assets.unload(loaded.map((texture) => texture.label)).catch(() => {});
+      paintings.set(id, loadLayers(id).then(({ layers, unload }) => {
+        [figure, depth, back].forEach((target, i) => { fill(target, new Sprite(layers[i]), [0, 0, 0, i ? 1 : 0]); });
+        unload();
       }).catch(warn(id)));
       subjects.set(id, subject);
     }

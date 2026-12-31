@@ -123,6 +123,7 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - Run one script of `scripts/art/gallery/` at a time: each starts Vite, and two at once get "504 Outdated Optimize Dep".
+- itch.io takes 1000 files and folders at most, and `npm run smoke` fails above that. So the build puts the short sounds and the three layers of each rare card together (`packs()` in `vite.config.ts`, read by `src/client/pack.ts`). `public/assets/` and `npm run dev` have them one by one. The next to put together would be what guests wear, or creatures by set.
 - `public/assets/` has a limit of 36 MB, which a test checks. A piece of furniture takes about 5 KB of `models.bin`.
 - The store is much larger than a room: its light and shadows follow the camera (`followLight()` in `lights.ts`), far pieces are hidden, and its floor is drawn by `storeHall.ts`. `PieceState` keeps `x` and `z` as `int8`, so no layout can be wider than 127 tiles. Its planet hangs behind its back wall (`sky()` in `home.ts`), and `scene.ts` makes the sky's dome and the camera's `far` larger while you're there.
 - Barriers are drawn by `buildPiece()` from the same parts as the store's walls (`src/client/furniture/barriers.ts`), so both look alike. A barrier gate's moving top and panel (`flapParts()`) aren't baked: `buildPiece()` adds them.

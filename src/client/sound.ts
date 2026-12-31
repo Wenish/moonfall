@@ -1,4 +1,5 @@
 import { chatterLevel, counterMix } from "./ambience.js";
+import { PACKED, loadPack } from "./pack.js";
 import { AMBIENT_IN_MATCH, CAFE_CHATTER, CAFE_COUNTER, CHANNELS, FADE, MUSIC, SOUNDS, type Channel, type Playlist, type Scene, type Sound, type SoundId } from "./soundConfig.js";
 
 /** Plays what's listed in `soundConfig.ts`: sounds and loops go through their channel, then through "master". */
@@ -175,9 +176,14 @@ function createAudioManager() {
     ducking = new GainNode(context);
     ducking.connect(gains.music);
     initCounterBus();
-    // the short ones first
+    // the short ones first. The built client has them in one file
     const files = new Set(Object.values(SOUNDS).flatMap(({ files }) => files));
-    Promise.all([...files].map((file) => decode(file).then((buffer) => { buffers.set(file, buffer); }, missing)))
+    (PACKED ? loadPack("assets/sound/short.bin") : Promise.resolve(new Map<string, ArrayBuffer>()))
+      .then((short) => Promise.all([...files].map((file) => {
+        const bytes = short.get(`${file}.mp3`);
+        return (bytes ? context.decodeAudioData(bytes) : decode(file)).then((buffer) => { buffers.set(file, buffer); }, missing);
+      })))
+      .catch(missing)
       .then(() => {
         startMusic();
         startCafeChatter().catch(missing);
