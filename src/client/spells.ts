@@ -113,6 +113,8 @@ export function createSpells(table: Table, places: Places, calm: boolean) {
   }
 
   return {
+    /** For what else is staged like them. */
+    open: stage.open,
     /** The effect of this card, for whom sits on the `near` side of the table (1) or the far one (-1), in `later` seconds. */
     play,
     /** Rare Gear flares up as its wearer attacks. `reach` is -1 or 1, toward the enemy. */

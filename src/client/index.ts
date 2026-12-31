@@ -159,7 +159,7 @@ type Drag = { kind: "card"; card: HandSprite } | { kind: "monster"; id: number }
 async function main() {
   await loading.step("Switching on the neon…", 0.5);
   await loadFont();
-  const scene = await createScene();
+  const scene = await createScene((sound) => audio.play(sound));
   const { app } = scene;
   const art = createCardArt(app);
 
@@ -1610,7 +1610,10 @@ async function main() {
     }
     if (before && lastPhase !== "over") {
       const zones = new Map(before.monsters.map((m) => [m.id, m.zone]));
-      if (match.monsters.some((m) => !zones.has(m.id))) { audio.play("creatureSpawn", { delay: 0.12 }); }
+      if (match.monsters.some((m) => !zones.has(m.id))) {
+        if (!entering) { audio.play("creatureSpawn", { delay: 0.12 }); }
+        entering = false;
+      }
       if (match.monsters.some((m) => zones.has(m.id) && zones.get(m.id) !== m.zone)) { audio.play("creatureMove"); }
     }
     if (hud.setNight(state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null)) { layout(); }
@@ -1957,10 +1960,13 @@ async function main() {
     clashing = -1;
   }
 
+  /** Someone with an entrance of their own was just played: it has its own sound. */
+  let entering = false;
   /** What Tricks and Gear look like as they take effect. A Trick that happens twice is seen twice. */
   function showSpells(events: GameEvent[]) {
     if (!match) { return; }
     for (const event of events) {
+      if (event.type === "play" && scene.announce(event.card, event.seat)) { entering = true; }
       const look = spellIn(event, match.showdown !== null);
       if (look && "seat" in event) { scene.spell(look, castOf(look, event, events, match), event.type === "echo" ? 0.5 : 0); }
     }

@@ -7,6 +7,7 @@
  *   ?view=spell     the effect of a Trick or Gear, `id`, `at` seconds after it's played, in the match from the gameplay camera. `ids` and `zones` as above,
  *                   `target` is the monster it's aimed at (1 to 6), `moon` its moon, `by` who plays it (0 is the near side). With several times in `at`,
  *                   `later(n)` in the page goes on to the n-th: `node scripts/art/gallery/spells.mjs` makes sheets of many
+ *                   With the id of a super rare of Neon Outlaws it's their entrance, `by` this side, in the dock or on the moon `zone`
  *   ?view=shapes    everything the effects are made of (`src/client/spellShapes.ts`), `across` in a row
  *   ?view=cards     cards at the size `scale` (0.42 is the hand, 1.6 the largest). With `worn=<monster>` Gear is shown as on whoever wears it
  *   ?view=symbols   the signs of the centuries, large and as small as they get on cards
@@ -31,6 +32,7 @@ import type { BoosterKind } from "../../../src/shared/collection.js";
 import { createCardArt } from "../../../src/client/cardArt.js";
 import { NEUTRAL, SHOWCASE, light } from "../../../src/client/lights.js";
 import { buildModel } from "../../../src/client/models.js";
+import { loadCreature } from "../../../src/client/creatures.js";
 import { createScene } from "../../../src/client/scene.js";
 import { drawSetSymbol } from "../../../src/client/setSymbol.js";
 import { castOf, lookOf } from "../../../src/client/spellLooks.js";
@@ -143,7 +145,12 @@ if (view === "cards") {
     finisher: () => scene.startFinisher({ ...match, winner: 0, winMoon: 0 }),
   };
   start = effects[query.get("fx") ?? ""] ?? null;
-  if (view === "spell") {
+  if (view === "spell" && CARDS[query.get("id")!]?.type === "monster") {
+    // the entrance of a super rare, into the dock or to `target`, a moon
+    const card = query.get("id")!, owner = Number(query.get("by") ?? 0);
+    start = () => { scene.announce(card, owner); scene.sync({ ...match, monsters: [...monsters, { ...monsters[0], id: 50, card, owner, zone: Number(query.get("zone") ?? -1), power: CARDS[card].power, shielded: false }] }, 0, () => false); };
+    void loadCreature(card);
+  } else if (view === "spell") {
     const look = lookOf(query.get("id")), { aim } = CARDS[look.card], by = Number(query.get("by") ?? 0), foe = aim.startsWith("enemy") ? 1 - by : by;
     const target = aim === "table" || aim === "moon" ? undefined : Number(query.get("target") ?? monsters.find((m) => m.owner === foe && m.zone === 0)?.id), moon = aim === "moon" ? Number(query.get("moon") ?? 0) : undefined;
     const there = look.scope === "fight" || /showdown/.test(CARDS[look.card].effect) ? { ...match, showdown: { moon: 0 } } as Match : match;

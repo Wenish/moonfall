@@ -5,6 +5,7 @@
  */
 import { Container3D, FlatMaterial, Geometry3D, Mesh3D, PlaneGeometry, PointLight, Vector3, type ShaderBit } from "@pixi/3d";
 import { halo } from "./artDirection.js";
+import { PLATES, plateBit, type PlateId } from "./entrances/plates.js";
 import { TINTED, trianglesOf, type Point, type ShapeId } from "./spellShapes.js";
 
 export const clamp = (x: number) => Math.max(0, Math.min(1, x));
@@ -89,7 +90,7 @@ export function shapeMesh(id: ShapeId, glow = 0.2): Mesh3D {
   return new Mesh3D({ geometry: geometryOf(id), material, castShadow: false });
 }
 /** Materials that nobody uses right now, by kind. */
-const idle: Record<"paint" | "veil" | "halo" | "dusk", FlatMaterial[]> = { paint: [], veil: [], halo: [], dusk: [] };
+const idle: Record<"paint" | "veil" | "halo" | "dusk" | "plate", FlatMaterial[]> = { paint: [], veil: [], halo: [], dusk: [], plate: [] };
 
 /** Something drawn by an effect. `reveal` says which part of it is there, from and to, 0 to 1; `alpha` is for light without a surface. */
 export interface Prop { node: Mesh3D; material: FlatMaterial; }
@@ -115,10 +116,12 @@ export interface Show {
   pool(color: number, from: number, to: number, move: (prop: Prop, k: number) => void, ring?: number, thin?: number): Prop;
   /** Light in the air, in a shape. */
   veil(shape: ShapeId, color: number, from: number, to: number, move: (prop: Prop, k: number) => void): Prop;
+  /** A picture of light on a square, one of `PLATES`. Its `material.data.plate` is which one, how far it's open, its time and how hot it is. */
+  plate(kind: PlateId, tone: number, deep: number, from: number, to: number, move: (prop: Prop, k: number, t: number) => void): Prop;
   /** Lights up the table and all on it. The strongest effect has the lamp. */
   lamp(color: number, strength: number, from: number, to: number, at?: Point): void;
   /** Darkens the table around it, not what stands on it. */
-  dusk(amount: number, from: number, to: number): void;
+  dusk(amount: number, from: number, to: number, wide?: number): void;
   cue(at: number, run: () => void): void;
 }
 
@@ -134,7 +137,7 @@ export function createStage({ world, quake }: Table) {
 
   function take(kind: keyof typeof idle, color: number, show: Running): FlatMaterial {
     let material = idle[kind].pop();
-    material ??= kind === "halo" ? halo(color) : kind !== "paint" ? new FlatMaterial({ baseColor: color, alphaMode: "blend", doubleSided: true, extraBits: [kind === "veil" ? veilBit : duskBit] })
+    material ??= kind === "halo" ? halo(color) : kind !== "paint" ? new FlatMaterial({ baseColor: color, alphaMode: "blend", doubleSided: true, extraBits: [kind === "veil" ? veilBit : kind === "plate" ? plateBit : duskBit] })
       : new FlatMaterial({ baseColor: color, doubleSided: true, extraBits: [paintBit] });
     material.baseColor = color;
     material.alpha = 1;
@@ -145,7 +148,7 @@ export function createStage({ world, quake }: Table) {
 
   // drawn once, tiny and under the table, so the first card played doesn't wait for its shaders
   const warm: Running = { root: new Container3D({ parent: world, position: { x: 0, y: -0.3, z: 0 }, scale: 0.0001 }), acts: [], cues: [], used: [], time: 0, end: 0, follow: null };
-  for (const kind of ["paint", "veil", "dusk"] as const) { new Mesh3D({ geometry: geometryOf("star"), material: take(kind, 0xffffff, warm), castShadow: false, parent: warm.root }); }
+  for (const kind of ["paint", "veil", "dusk", "plate"] as const) { new Mesh3D({ geometry: geometryOf("star"), material: take(kind, 0xffffff, warm), castShadow: false, parent: warm.root }); }
 
   function end(show: Running) {
     show.root.destroy({ children: true });
@@ -190,6 +193,14 @@ export function createStage({ world, quake }: Table) {
           act(prop.node, from, to, (k) => move(prop, k));
           return prop;
         },
+        plate(kind, tone, deep, from, to, move) {
+          const material = take("plate", 0xffffff, show), prop = { node: mesh(SQUARE, material), material };
+          material.data.plate = [PLATES.indexOf(kind), 0, 0, 0];
+          material.data.tone = hueOf(tone);
+          material.data.deep = hueOf(deep);
+          act(prop.node, from, to, (k, t) => move(prop, k, t));
+          return prop;
+        },
         lamp(color, strength, from, to, [x, y, z] = [0, 0.8, 0.2]) {
           act(null, from, to, (k) => {
             const now = strength * 1.7 * swell(k, 0.25, 0.45);
@@ -199,12 +210,12 @@ export function createStage({ world, quake }: Table) {
             lamp.position.set(root.position.x + x, y, root.position.z + z);
           });
         },
-        dusk(amount, from, to) {
+        dusk(amount, from, to, wide = 0) {
           const material = take("dusk", 0x0c0620, show), node = mesh(SQUARE, material);
           node.rotation.x = -Math.PI / 2;
-          node.scale.set(9, 6.5, 1);
+          node.scale.set(wide || 9, wide || 6.5, 1);
           // the table stays in the dark, not its surroundings
-          node.position.set(-root.position.x * 0.6, 0.0305, -root.position.z * 0.6);
+          node.position.set(wide ? 0 : -root.position.x * 0.6, 0.0305, wide ? 0 : -root.position.z * 0.6);
           node.renderOrder = -1;
           act(node, from, to, (k) => { material.alpha = amount * 0.8 * swell(k, 0.2, 0.65); });
         },
@@ -212,6 +223,7 @@ export function createStage({ world, quake }: Table) {
       };
       running.push(show);
       stage(api);
+      return { end: () => { if (running.includes(show)) { end(show); } } };
     },
     stop() { for (const show of [...running]) { end(show); } lamp.intensity = 0; },
     update(dt: number) {

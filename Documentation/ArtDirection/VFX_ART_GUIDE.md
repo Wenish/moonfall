@@ -40,6 +40,24 @@ The timing was tuned in play and didn't change with the new look. Keep to it:
 - **Finisher:** 3 seconds. **Swarm:** 3 seconds, at 0.55 the skull rises, at 1.55 the first bite.
 - Shaking is much weaker for people whose system asks for less motion.
 
+## Entrances of super rares
+
+The nine super rares of Neon Outlaws have one each, 2 to 3.3 seconds long, in `src/client/entrances/scenes.ts`. Every scene has two parts:
+
+- `stage(show, place)` puts light on the stage of the spells (`spellStage.ts`): blocks from `spellBlocks.ts`, and pictures of light from `plates.ts`
+  (sun, eclipse, rift, wheel, star, vortex, shatter, galaxy, beam, sight, horizon). All plates share one shader, so another one costs no new program.
+- `stance(time, stance, place)` moves the figure itself: where it is, how it's turned, how large, whether it's seen, or all in one `shade`.
+
+**The beats:** a sign of what's coming, the figure, the one thing it's known for, and what's left of it. Each is told apart from the others by its shape
+and not only its color: eight shots that draw stars, a sun fired over the table, a run on rails of light, a fall from the sky.
+
+**What an entrance may never do:** make anybody wait, cover a number, turn the camera, or flash a large part of the picture more than 3 times a second. The monster is in the match from the start.
+If it attacks or dies, `hurry()` ends its scene. It ends standing exactly as it does without one, which `test/entrances.test.ts` checks for both sides of the table.
+With reduced motion there's only a pool of color and the usual sound. Whoever joins later sees none.
+
+**A new one:** add it to `ENTRANCES` under the card's id, with a sound of its own from `bake.py` that has the same beats, then look at six moments of it:
+`node scripts/art/gallery/spells.mjs out.png cindra-scarlett 0.2,0.6,1.1,1.6,2.0,2.4 "" 620`. `"by=1"` instead of `""` shows it on the far side.
+
 ## Add one
 
 1. Write down what it tells the player. If something already tells it, stop here.

@@ -1,5 +1,6 @@
 // Contact sheets of what Tricks and Gear look like as they're played: node scripts/art/gallery/spells.mjs <out.png> <ids> [times] [query] [width]
 // Each id is a row and each time (0.15,0.45,0.9 if not given) a picture in it, cut to the table. `query` is added to each, as "by=1".
+// With `calm` in `query` it looks as for people whose system asks for less motion.
 // `ids` can also be a kind and a rarity, as "trick/rare".
 import { rmSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -13,10 +14,10 @@ const server = await createServer({ configFile: false, cacheDir, optimizeDeps: {
 await server.listen();
 const { CARDS } = await server.ssrLoadModule("/src/shared/cards.ts"), [kind, rarity] = wanted.split("/");
 const ids = rarity ? Object.values(CARDS).filter((card) => card.type === kind && card.rarity === rarity).map(({ id }) => id) : wanted.split(",");
-const moments = times.split(","), browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", "--use-angle=metal"] });
+const moments = times.split(","), browser = await chromium.launch({ ...BROWSER, args: ["--enable-unsafe-swiftshader", "--enable-gpu", process.platform === "win32" ? "--use-angle=d3d11" : "--use-angle=metal"] });
 let failed = false;
 try {
-  const rows = [], page = await browser.newPage({ viewport: { width: 1180, height: 700 } });
+  const rows = [], page = await browser.newPage({ viewport: { width: 1180, height: 700 }, reducedMotion: query.includes("calm") ? "reduce" : "no-preference" });
   page.on("pageerror", (err) => { failed = true; console.error("pageerror", err.message); });
   page.on("console", (msg) => { if (msg.type() === "error" && !msg.location().url.includes("favicon")) { console.error(msg.text().slice(0, 1500)); } });
   for (const id of ids) {

@@ -17,13 +17,14 @@ export type Act = "shot" | "fall" | "slash" | "erupt" | "rise" | "close" | "pres
 /** Whom or what it's about. The last five are places on the side of who played it, but for the middle of the table. */
 export type Scope = "target" | "foes" | "friends" | "everyone" | "dockedFoes" | "dock" | "deck" | "energy" | "fight" | "middle";
 
-/** Rares and super rares with a scene of their own, in `spellScenes.ts`. */
+/** Those with a scene of their own, all rares and super rares, in `spellScenes.ts`. */
 export const SCENES = [
   "cafe-lotus", "cafe-dose", "cafe-sword",
   "cindra-t3", "vitrix-t3", "mosshara-t3", "nocthra-t3", "cafe-t1", "vitrix-swap", "nocthra-invite", "cindra-chain", "mosshara-bloom", "vitrix-null", "nocthra-eclipse", "cindra-finale",
   "vitrix-sender", "vitrix-echo", "mosshara-net", "nocthra-shells", "cafe-door", "cindra-duel", "vitrix-cranes", "mosshara-doubles", "nocthra-bow",
   "cindra-skillet", "mosshara-acorn", "nocthra-mask",
   "cindra-furnace", "vitrix-orrery", "mosshara-greenhouse", "nocthra-shrine",
+  "cindra-peacemaker", "vitrix-spurs", "mosshara-noon", "nocthra-deadman", "mosshara-stampede",
 ] as const;
 export type SceneId = (typeof SCENES)[number];
 /** Shown by modules of their own since before this one: `denial.ts`, `thunder.ts` and `starlight()` in `scene.ts`. */
@@ -46,10 +47,16 @@ export const OBJECTS: Record<string, ShapeId> = {
   "vitrix-astrolabe": "astrolabe", "vitrix-beacon": "beacon", "vitrix-orrery": "orrery",
   "mosshara-watering": "watering", "mosshara-trellis": "trellis", "mosshara-greenhouse": "greenhouse",
   "nocthra-chime": "chime", "nocthra-censer": "censer", "nocthra-shrine": "reliquary",
+
+  "cindra-reload": "bullet", "cindra-draw": "bullet", "cindra-pistol": "raygun", "cindra-ricochet": "bullet", "cindra-sixshooter": "revolver", "cindra-peacemaker": "golden",
+  "vitrix-warning": "bullet", "vitrix-escape": "outlawhat", "vitrix-cartridges": "cartridges", "vitrix-duststorm": "tumbleweed", "vitrix-lasso": "lasso", "vitrix-spurs": "spurs",
+  "mosshara-covering": "bullet", "mosshara-sunset": "outlawhat", "mosshara-holster": "holster", "mosshara-stampede": "horse", "mosshara-duster": "duster",
+  "nocthra-collected": "coin", "nocthra-brawl": "chalice", "nocthra-bandana": "bandana", "nocthra-wanted": "poster", "nocthra-luckystar": "luckystar",
 };
 /** Where the text alone would lead to something else. */
 export const ACTS: Record<string, Act> = {
   "cindra-meteor": "fall", "cindra-rain": "fall", "cindra-spit": "fall", "cindra-bite": "slash", "nocthra-oil": "fan", "nocthra-ticket": "close", "mosshara-path": "sprout", "nocthra-needle": "shot", "cindra-double": "rise", "nocthra-creep": "bind", "nocthra-bargain": "press",
+  "mosshara-sunset": "gust", "nocthra-wanted": "bind",
 };
 
 /** Read from top to bottom: the first that fits the text of a Trick is what it does. */

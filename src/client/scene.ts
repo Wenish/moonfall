@@ -10,11 +10,14 @@ import { createAmbience } from "./ambience.js";
 import { bubble, dissolving, halo, mote, planetSkin, starsBit, veiled } from "./artDirection.js";
 import { cardBack } from "./booster.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
+import { fill, loadCreature } from "./creatures.js";
 import { createDenial } from "./denial.js";
 import { MATCH, light } from "./lights.js";
 import { createHome } from "./home.js";
 import { createLobby } from "./lobby.js";
 import { build, bareTree, buildModel, loadModels, paint, skullet, type Part } from "./models.js";
+import type { SoundId } from "./soundConfig.js";
+import { createEntrances, entranceOf, type Actor } from "./entrances/index.js";
 import { createSevering } from "./severing.js";
 import { createShips, type Outlook } from "./ships.js";
 import { OBJECTS, type Cast, type Look } from "./spellLooks.js";
@@ -68,6 +71,8 @@ interface Piece {
   dissolve: boolean;
   /** What it's made of then: its own, for each is burned down to a different height. */
   ash: Material3D | null;
+  /** Its entrance, while that plays. */
+  actor: Actor | null;
 }
 
 interface Spark { mesh: Mesh3D; velocity: Vector3; life: number; size: number; }
@@ -140,7 +145,8 @@ const gleam = (color: number, alpha: number, ring: number, thin?: number) => {
 
 export type Scene = Awaited<ReturnType<typeof createScene>>;
 
-export async function createScene() {
+/** `heard` is told what an entrance sounds like, as it starts. */
+export async function createScene(heard: (sound: SoundId) => void = () => {}) {
   const app = new Application();
   const models = loadModels(asset("models.bin"));
   await app.init({
@@ -322,12 +328,30 @@ export async function createScene() {
   const spells = createSpells({ world, quake, foot: (id) => standing(id)?.node.position ?? null, tall: (id) => standing(id)?.height ?? 0.42 }, {
     moons: MOON_X.map((x) => new Vector3(x, 0, 0)), dock: (near) => new Vector3(0, 0, near * 1.02), deck: (near) => new Vector3(near * 1.35, 0, near * 0.95), energy: (near) => new Vector3(near * -1.7, 0, near * 1.02),
   }, MOTION < 1);
+  const entrances = createEntrances(spells.open, quake, heard, MOTION < 1);
+  /** Who was just played and gets an entrance: once it's in the match. */
+  const awaited: { card: string; seat: number; until: number }[] = [];
   /** Also those that are gone from the match, but haven't burst yet. */
   const standing = (id: number) => pieces.get(id) ?? dying.find(({ monster }) => monster.id === id);
   const chestOf = (id: number) => {
     const piece = standing(id);
     return piece ? new Vector3().copyFrom(piece.node.position).add({ x: 0, y: piece.height * 0.55, z: 0 }) : null;
   };
+
+  /** Ends its entrance, wherever that is. */
+  function settle(piece: Piece) {
+    if (!piece.actor) { return; }
+    piece.actor.hurry();
+    shade(piece, null);
+    piece.actor = null;
+    piece.model.visible = true;
+  }
+  /** All in one color, only during an entrance. */
+  function shade(piece: Piece, color: number | null) {
+    for (const mesh of piece.model.children as (Mesh3D & { own?: Mesh3D["material"] })[]) {
+      if (color === null) { if (mesh.own) { mesh.material = mesh.own; mesh.own = undefined; } } else { mesh.own ??= mesh.material; mesh.material = paint(color, color > 0x808080 ? 1.2 : 0.12); }
+    }
+  }
 
   function explode({ node, height, monster, dissolve, ash }: Piece) {
     if (dissolve) {
@@ -401,6 +425,10 @@ export async function createScene() {
     piece.flash = Math.max(0, piece.flash - real);
     piece.cheer = Math.max(0, piece.cheer - dt);
 
+    if (piece.actor && (!piece.actor.stance || piece.dying > 0 || piece.lunge >= 0 || piece.flash > 0)) { settle(piece); }
+    const stance = piece.actor?.stance ?? null;
+    if (stance) { piece.born = 1; }
+
     const doom = piece.dying > 0 && !piece.dissolve ? Math.max(0, 1 - piece.dying / DEATH_SECONDS) : 0;
     // about to burst, it flickers instead of flashing once
     setFlash(piece, piece.flash > 0 || (doom > 0.55 && Math.floor(piece.dying * 24) % 2 === 0));
@@ -419,6 +447,15 @@ export async function createScene() {
     // a face as flat as the skull's has to look up, or only its top shows
     // they lean back a little, so you see their faces from above
     model.rotation.set((m.tired ? 0.06 : -0.2) - (piece.swarm ? 0.4 : 0) + back * 1.3, -node.position.x * 0.16 + (m.owner === mySeat ? 0.35 : -0.1), Math.sin(time * 71 + piece.phase) * tremble * 0.22);
+    if (stance) {
+      model.position.add({ x: stance.x, y: stance.y, z: stance.z });
+      model.rotation.x += stance.lean;
+      model.rotation.y += stance.turn;
+      const { x, y, z } = model.scale, large = Math.max(0.001, stance.size);
+      model.scale.set(x * large, y * large, z * large);
+      model.visible = stance.seen;
+      shade(piece, stance.shade);
+    }
     if (piece.dissolve && piece.dying < DISSOLVE_SECONDS) {
       for (const ring of piece.gears.values()) { ring.visible = false; }
       if (piece.bubble) { piece.bubble.visible = false; }
@@ -477,6 +514,8 @@ export async function createScene() {
       severing.stop();
       thunder.stop();
       spells.stop();
+      entrances.stop();
+      awaited.length = 0;
       pieces.clear();
       gearPieces.clear();
       gearFrom.clear();
@@ -510,7 +549,7 @@ export async function createScene() {
           node.addChild(model, base, disc);
           piece = {
             node, model, base, disc, gears: new Map(), bubble: null, swarm: null, monster: m, target: new Vector3(), height, born: 0, lunge: -1, phase: Math.random() * 6,
-            push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null,
+            push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null, actor: null,
           };
           node.position.set(0, 0.5, near(m.owner) * 1.4);
           if (m.card === "cindra-skull") {
@@ -528,6 +567,12 @@ export async function createScene() {
             }
           }
           pieces.set(m.id, piece);
+          const called = awaited.findIndex(({ card, seat, until }) => card === m.card && seat === m.owner && until > time);
+          if (called !== -1) {
+            awaited.splice(called, 1);
+            const id = m.id;
+            piece.actor = entrances.start(m.card, colorOf(CARDS[m.card]), { near: near(m.owner), tall: height * 0.88 }, () => model.children.length > 0, () => (pieces.has(id) ? pieces.get(id).node.position : null));
+          }
         }
         piece.monster = m;
         const ready = movable(m);
@@ -721,6 +766,14 @@ export async function createScene() {
       spells.play(look, cast, near(cast.seat), later);
     },
 
+    /** This monster was just played, or is about to be. Returns whether it has an entrance of its own: that starts as soon as it's in the match. */
+    announce(card: string, seat: number): boolean {
+      if (!entranceOf(card)) { return false; }
+      awaited.push({ card, seat, until: time + 3 });
+      loadCreature(card).catch(() => {});
+      return true;
+    },
+
     /** Horizon's Edge: a black hole opens behind these monsters, and `land` is called as a cut of light goes through them all. */
     sever(ids: number[], land: () => void) {
       severing.start(ids, () => {
@@ -798,6 +851,7 @@ export async function createScene() {
       severing.update(slow);
       thunder.update(dt); // it keeps moving while what it hits stands still
       spells.update(dt);
+      entrances.update(dt);
       for (const [id, piece] of pieces) {
         if (id !== held) {
           piece.node.position.addScaledVector(piece.target.subtract(piece.node.position, scratch), ease(9));

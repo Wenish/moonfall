@@ -599,10 +599,111 @@ export const SCENE: Record<SceneId, Scene> = {
     ring(s, NIGHT.light, 1.5, 0.4, 1.15);
     wind(s, "star", NIGHT.pale, 10, 0.35, 1.5, { size: 0.13, radius: 0.54, high: 0.95, glow: 1 });
   },
+
+  // ---------------------------------------------------------------- Neon Outlaws
+
+  // the legend itself: it spins in from the sky, six rounds of light load themselves one by one, and it fires once over the wearer's head
+  "cindra-peacemaker"(s, { tall, quake }) {
+    const at: Point = [0, tall + 0.42, 0.02], muzzle = facing(at, 0.46, 0.17);
+    s.dusk(0.75, 0, 1.75);
+    s.lamp(0xff7a4c, 11, 0.05, 1.7, [0, 1, 0.4]);
+    seal(s, "seal-cindra", FIRE.main, 0.66, 0, 1.6);
+    s.put("golden", 0xffffff, 0, 1.75, ({ node, material }, k, t) => {
+      const kick = t > 1.02 ? Math.exp(-(t - 1.02) * 7) : 0;
+      node.position.set(at[0] - kick * 0.13, at[1] + 0.7 * (1 - smooth(k / 0.2)), at[2]);
+      node.rotation.set(LEAN * 0.8, 0, -TAU * 2 * (1 - fast(k / 0.3)) + kick * 0.55);
+      node.scale = 0.8 * spring(k / 0.16);
+      material.data.reveal = [k > 0.8 ? smooth((k - 0.8) / 0.2) * 1.1 : -1, 2, 0.12 + kick * 0.6, 0];
+    });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU, there = 0.42 + i * 0.075;
+      s.put("bullet", 0xffffff, 0.1, there + 0.04, ({ node }, k, t) => { const near = smooth((t - (there - 0.2)) / 0.2), r = 0.52 * (1 - near) + 0.02, turn = a + t * 5; node.position.set(...facing(facing(at, -0.08, 0.14), Math.cos(turn) * r, Math.sin(turn) * r)); node.rotation.set(LEAN, 0, turn + Math.PI / 2); node.scale = 0.17 * spring(k / 0.3); }, 0.8);
+    }
+    s.cue(1.02, () => { quake(0.6); });
+    rays(s, 0xfff0c0, 12, 0.78, 1.02, 1.42, muzzle, 2);
+    s.put("ray", 0xffd88a, 1.02, 1.34, ({ node, material }, k) => { node.position.set(...muzzle); node.rotation.set(LEAN, 0, -Math.PI / 2); node.scale.set(4.5 * (1 - k), 2.6, 1); material.data.reveal = [k * 1.05 - 0.04, 2, 1, 1]; }, 1);
+    ring(s, GOLD, 1.7, 1.02, 1.6);
+    scatter(s, "flame", FIRE.light, 10, 1.02, 1.7, muzzle, { size: 0.13, speed: 1.2, up: 1.2, glow: 0.9 });
+  },
+
+  // two wheels of light race around the wearer's feet, faster and faster, until the boots step out of the world for a moment and back in
+  "vitrix-spurs"(s, { tall, quake }) {
+    s.dusk(0.55, 0, 1.6);
+    s.lamp(0x6fe8ff, 10, 0.08, 1.55, [0, 0.8, 0.4]);
+    seal(s, "seal-vitrix", ICE.main, 0.64, 0, 1.55, undefined, 1.6);
+    s.put("spurs", 0xffffff, 0, 1.6, ({ node, material }, k, t) => { const gone = clamp(1 - Math.abs(t - 0.86) / 0.13); node.position.set((t > 0.86 ? 0.16 : -0.16) * smooth(t / 0.4) * (1 - smooth((t - 1.1) / 0.3)), tall + 0.42 + 0.35 * (1 - spring(k / 0.18)), 0.02); node.rotation.set(LEAN * 0.7, Math.sin(t * 3) * 0.3, 0); node.scale.set(0.74 * spring(k / 0.18) * (1 + gone * 0.7), 0.74 * spring(k / 0.18) * Math.max(0.02, 1 - gone), 0.74); material.data.reveal = [k > 0.78 ? smooth((k - 0.78) / 0.22) * 1.1 : -1, 2, 0.25 + gone, 0]; });
+    for (const side of [0, 1]) {
+      s.many("star", side ? 0xe8ffff : ICE.light, 9, 0.12 + side * 0.06, 1.5, (node, i, k, t) => { const a = side * Math.PI + t * t * 7.5 + 1 - i * 0.12 * (1 + t), r = 0.52 - 0.08 * side; node.position.set(Math.cos(a) * r, 0.07 + side * 0.05, Math.sin(a) * r); node.rotation.set(LEAN, 0, a * 3); node.scale = Math.max(0.001, 0.21 * (1 - i / 10) * swell(k, 0.12, 0.72)); }, 1);
+    }
+    [ICE.light, 0xb89cff].forEach((color, i) => swirl(s, color, 0.45 + i * 0.12, 1.5, { radius: 0.5 + i * 0.1, high: 0.7, turn: i * Math.PI, spinning: 5.5 }));
+    s.cue(0.86, () => { quake(0.35); });
+    column(s, ICE.pale, 0.42, 1.25, 0.8, 1.3, undefined, 0.6);
+    ring(s, ICE.pale, 1.7, 0.86, 1.45);
+    scatter(s, "spike", 0xbff8ff, 10, 0.86, 1.5, [0, tall * 0.4, 0], { size: 0.13, speed: 1.6, up: 0.9, glow: 0.8 });
+  },
+
+  // twelve o'clock: the sun stands over it, a clock is drawn on the ground, its hand creeps up to twelve, and the shadow of the big one is suddenly here
+  "mosshara-noon"(s, { near, tall, quake }) {
+    const strike = 0.95;
+    s.dusk(0.95, 0, 1.95);
+    s.lamp(0xffc25a, 12, 0.05, 1.9, [0, 1.4, 0.2]);
+    s.put("sun", 0xffffff, 0, 1.9, ({ node, material }, k, t) => { const hot = t > strike ? Math.exp(-(t - strike) * 4) : 0; node.position.set(0, 0.3 + (tall + 0.3) * spring(k / 0.35), -0.42); node.rotation.set(LEAN, 0, 0); node.scale = 0.78 + hot * 0.2; material.data.reveal = [k > 0.8 ? smooth((k - 0.8) / 0.2) * 1.1 - 0.05 : -1, 2, 0.5 + hot, 0]; });
+    s.many("bar", GOLD, 12, 0.08, 1.85, (node, i, k) => { const a = (i / 12) * TAU, r = 0.86; node.position.set(Math.sin(a) * r, 0.045, Math.cos(a) * r); node.rotation.set(-Math.PI / 2, 0, a); const long = (i % 3 ? 0.11 : 0.2) * swell(clamp(k * 1.6 - i * 0.02), 0.2, 0.95); node.scale.set(0.32, Math.max(0.001, long), 0.2); }, 0.9);
+    ring(s, GOLD, 2.0, 0.05, 1.5);
+    s.put("clockhand", 0xffffff, 0.1, 1.85, ({ node, material }, k, t) => { const tick = Math.min(3, Math.floor((t - 0.1) / 0.28)), step = smooth(((t - 0.1) % 0.28) / 0.1), left = Math.max(0, 3 - tick - (tick < 3 ? step : 0)); node.position.set(0, 0.06, 0); node.rotation.set(-Math.PI / 2, 0, (left * TAU) / 12 + (near < 0 ? Math.PI : 0)); node.scale = 0.86; material.data.reveal = [k > 0.82 ? smooth((k - 0.82) / 0.18) * 1.1 : -1, k * 9, 0.5, 0]; });
+    s.put("tumbleweed", 0xffffff, 0.12, 1.5, ({ node }, k) => { node.position.set(-1.5 + k * 3, 0.17 + Math.abs(Math.sin(k * 11)) * 0.12, near * 0.55); node.rotation.set(0.3, 0, -k * 12); node.scale = 0.4 * swell(k, 0.12, 0.88); });
+    s.cue(strike, () => { quake(0.65); });
+    column(s, 0xffe08a, 0.42, 1.7, strike, 1.75, undefined, 0.9);
+    rays(s, 0xfff0b0, 16, 1.05, strike, strike + 0.5, [0, tall * 0.6, 0.08], 4);
+    shock(s, GREEN.light, 1.1, strike, strike + 0.6);
+    arrows(s, GREEN.light, 4, strike, 1.8, false, 0.4, tall + 0.5);
+    wind(s, "leaf", 0xffd36a, 12, strike, 1.85, { radius: 0.5, high: tall + 0.4, size: 0.14, glow: 0.5 });
+  },
+
+  // a herd of light thunders across the moon, and whoever stands there is carried along
+  "mosshara-stampede"(s, { near, ids, quake }) {
+    s.dusk(0.45, 0, 1.25);
+    s.lamp(0x78f0a0, 8, 0.05, 1.2, [0, 0.8, 0.3]);
+    s.many("horse", 0xffffff, 7, 0, 1.2, (node, i, k, t) => { const late = chance(i, 4) * 0.28, run = (t - late) / 0.88, side = near * (0.62 + (i % 3) * 0.24) - near * 0.05; node.position.set(-1.65 + run * 3.3, 0.2 + Math.abs(Math.sin(t * 15 + i * 2)) * 0.09, side - (i % 2) * near * 0.5); node.rotation.set(LEAN * 0.45, 0, Math.sin(t * 15 + i * 2) * 0.16); node.scale = Math.max(0.001, 0.44 * swell(clamp(run), 0.14, 0.86)); }, 0.45);
+    for (let i = 0; i < 3; i++) { fly(s, "leaf", i % 2 ? GOLD : GREEN.light, 5, 0.1 + i * 0.12, 1.1 + i * 0.05, [-1.4, 0.12, near * (0.4 + i * 0.25)], [1.5, 0.2, near * (0.4 + i * 0.25)], { size: 0.13, high: 0.2, glow: 0.7, spread: 0.3 }); }
+    s.cue(0.35, () => { quake(0.35); });
+    ids.slice(0, 4).forEach((at, i) => { column(s, GREEN.light, 0.24, 0.85, 0.45 + i * 0.07, 1.15 + i * 0.03, at, 0.7); ring(s, GREEN.pale, 0.9, 0.45 + i * 0.07, 1.1 + i * 0.03, ground(at)); });
+  },
+
+  // five cards are dealt in the air: aces and eights, and one with a skull. The last is turned, and violet fire takes the chips
+  "nocthra-deadman"(s, { near, quake, hits }) {
+    const at: Point = [0, 0.62, near * 0.1], faces: ShapeId[] = ["acespades", "acediamonds", "aceskull", "acediamonds", "acespades"], order = [0, 4, 1, 3, 2];
+    s.dusk(0.95, 0, 2.15);
+    s.lamp(0xb060ff, 11, 0.05, 2.1, [0, 1.1, at[2] + 0.3]);
+    seal(s, "mandala", 0x8a4af0, 1.05, 0.05, 2.05, [0, 0.036, at[2]], 0.5);
+    order.forEach((slot, i) => {
+      const dealt = 0.08 + i * 0.09, turned = 0.62 + i * 0.13, x = slot - 2, skull = slot === 2;
+      s.put(faces[slot], 0xffffff, dealt, 2.1, ({ node, material }, k, t) => {
+        const come = fast((t - dealt) / 0.3), flip = smooth((t - turned) / 0.2), lift = skull ? 0.16 * smooth((t - turned) / 0.3) : 0;
+        node.position.set(...facing(at, x * 0.4 * come + 1.5 * (1 - come), -Math.abs(x) * 0.055 + lift - 0.4 * (1 - come)));
+        node.rotation.set(LEAN, Math.PI * (1 - flip), -x * 0.13);
+        node.scale = (skull ? 0.62 + 0.13 * lift / 0.16 : 0.58) * spring((t - dealt) / 0.2);
+        material.data.reveal = [k > 0.82 ? smooth((k - 0.82) / 0.18) * 1.1 - 0.05 : -1, 2, skull ? 0.3 * flip : 0.08, 0];
+      });
+    });
+    s.cue(1.2, () => { quake(0.6); });
+    s.many("flame", 0xb45aff, 11, 1.14, 2.05, (node, i, k) => { const x = (i - 5) * 0.075; node.position.set(...facing([at[0], at[1], at[2] - 0.05], x, 0.42 + 0.2 * chance(i, 3) - Math.abs(x) * 0.5 + k * 0.16)); node.rotation.set(LEAN, 0, -x); node.scale = Math.max(0.001, (0.3 + 0.16 * chance(i, 7)) * swell(k, 0.15, 0.55)); }, 0.9);
+    rays(s, 0xe8b0ff, 14, 1, 1.2, 1.7, at, 6);
+    ring(s, 0xb060ff, 2.3, 1.2, 1.9, ground(at));
+    scatter(s, "chip", 0xffffff, 12, 1.2, 2.1, at, { size: 0.15, speed: 1.7, up: 1.7 });
+    strikes(s, hits, 1.28, 0.1, (hit, when) => { fly(s, "star", 0xd090ff, 3, 1.2, when + 0.1, at, up(hit, 0.35), { size: 0.16, high: 0.3, glow: 1 }); rays(s, 0xd090ff, 7, 0.42, when + 0.08, when + 0.45, up(hit, 0.35)); });
+  },
 };
 
 /** What rare Gear does for a moment as its wearer attacks. `reach` is toward the enemy. */
 export const ACCENTS: Partial<Record<SceneId, (s: Show, tall: number, reach: number) => void>> = {
+  "cindra-peacemaker"(s, tall, reach) {
+    const from: Point = [0, tall * 0.62, reach * 0.24];
+    rays(s, 0xfff0c0, 9, 0.5, 0.36, 0.7, from, 2);
+    s.many("bullet", 0xffffff, 3, 0.36, 0.72, (node, i, k) => { node.position.set((i - 1) * 0.09, tall * 0.62, reach * (0.24 + k * 0.9 - i * 0.05)); node.rotation.set(reach < 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0); node.scale = Math.max(0.001, 0.15 * swell(k, 0.1, 0.8)); }, 0.9);
+    scatter(s, "flame", FIRE.light, 6, 0.38, 0.95, from, { size: 0.11, speed: 1.1, glow: 0.9 });
+  },
+  "vitrix-spurs"(s, tall, reach) { swirl(s, ICE.light, 0.3, 0.9, { radius: 0.42, high: tall * 0.8, spinning: 6 }); ring(s, ICE.pale, 1, 0.4, 0.85); scatter(s, "spike", 0xbff8ff, 6, 0.4, 0.9, [0, 0.1, reach * 0.15], { size: 0.11, speed: 1.2, up: 0.8, glow: 0.8 }); },
   "cindra-skillet"(s, tall, reach) {
     const chest: Point = [0, tall * 0.6, reach * 0.22];
     slash(s, FIRE.light, 0.42, 0.34, 0.75, chest, reach < 0 ? 1.57 : -1.57);

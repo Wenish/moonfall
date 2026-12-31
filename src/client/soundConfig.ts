@@ -144,6 +144,16 @@ export const SOUNDS = {
   thunder: { files: ["thunder"], channel: "sfx", volume: 0.65, duck: { to: 0.35, seconds: 2.4 } },
   /** Horizon's Edge strikes: a black hole opens, the cut goes through after 0.4 seconds and the hole falls in after 0.9. */
   sever: { files: ["sever"], channel: "sfx", volume: 0.65, duck: { to: 0.4, seconds: 1.7 } },
+  /** The entrances of the super rares of Neon Outlaws: each starts with its scene in `entrances/scenes.ts`, and its beats are at the same seconds. */
+  enterScarlett: { files: ["enter-scarlett"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.5 } },
+  enterJax: { files: ["enter-jax"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.35, seconds: 2.5 } },
+  enterNyxara: { files: ["enter-nyxara"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.2 } },
+  enterSeraphine: { files: ["enter-seraphine"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.7 } },
+  enterCross: { files: ["enter-cross"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.35, seconds: 2.6 } },
+  enterAtlas: { files: ["enter-atlas"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.35, seconds: 2.4 } },
+  enterVelvet: { files: ["enter-velvet"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.8 } },
+  enterLucian: { files: ["enter-lucian"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.7 } },
+  enterStranger: { files: ["enter-stranger"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.3, seconds: 3.4 } },
   creatureMove: { files: ["move-1", "move-2"], channel: "sfx", volume: 0.5, vary: 0.07, gap: 0.1 },
   attack: { files: ["attack"], channel: "sfx", volume: 0.4, vary: 0.07, gap: 0.2 },
   hit: { files: ["hit-1", "hit-2", "hit-3"], channel: "sfx", volume: 0.75, vary: 0.08, duck: { to: 0.65, seconds: 0.8 } },

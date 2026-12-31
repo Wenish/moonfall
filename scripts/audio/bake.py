@@ -209,6 +209,16 @@ def spaceship():
     return band((level(hum) * 0.6 + level(noise(6, 120, 420)) * 0.7) * near, 70, 420)
 
 
+def shot(deep=30, seconds=0.5, ring=None):
+    """A soft shot of light: a round thump, a short breath of air and, with `ring`, a note that stays."""
+    x = [(level(mallet(deep, seconds)), 0, 1), (level(noise(0.12, 300, 2600) * np.linspace(1, 0, int(0.12 * RATE)) ** 3), 0, 0.45), (level(air(seconds * 0.8, 300, 1400, 0.08)), 0.02, 0.25)]
+    return mix(*x, *([(level(mallet(ring, seconds)), 0.01, 0.4)] if ring else []))
+
+
+def rumble(seconds, low=40, high=300, fall=2.5):
+    return noise(seconds, low, high) * np.exp(-times(seconds) * fall)
+
+
 def zap(seconds=0.34):
     """A small bolt of electricity: a tone that falls and crackles, without its sharpest edge."""
     t = times(seconds)
@@ -295,6 +305,34 @@ SOUNDS = {
     # the hole opens with a deep swell, the blade rings at 0.4, and everything falls in at 0.9
     "sever": lambda: mix((level(pad([28, 35, 40, 47], 1.5, 600)), 0, 0.9), (level(air(0.6, 140, 900, 0.8)), 0, 0.5), (level(air(0.26, 700, 3600, 0.3)), 0.36, 0.55),
                          (level(chimes([88, 95, 91, 100], 0.02, 0.9, [0.8, 0.6, 0.5, 0.35])), 0.41, 0.45), (level(mallet(31, 1.1)), 0.5, 1), (level(chimes([79, 72, 67, 60], 0.06, 0.6)), 0.9, 0.3)),
+    # The entrances of the super rares of Neon Outlaws. The seconds are those of their scenes in src/client/entrances/scenes.ts
+    # she whirls in, the rounds fly up at 0.5, and from 1.02 on eight shots, each on its own note
+    "enter-scarlett": lambda: mix((level(whirl(0.65, 6, 13)), 0.08, 0.6), (level(chimes([84, 88, 91, 86], 0.03, 0.4)), 0.52, 0.25), *[(level(shot(38 + i % 2 * 3, 0.3, n)), 1.02 + i * 0.066, 0.5) for i, n in enumerate((69, 73, 76, 81, 78, 83, 85, 88))],
+                                  (level(pad([45, 57, 61, 64, 69], 1.3, 1500)), 1.3, 0.5), (level(mallet(33, 0.9)), 1.56, 0.7)),
+    # the sun is wound up until 1.1, leaves with a thump and rolls away
+    "enter-jax": lambda: mix((level(rise(1.08, 36, 50)), 0, 0.6), (level(noise(1.05, 60, 500) * np.linspace(0, 1, int(1.05 * RATE)) ** 1.5), 0, 0.5), (level(mallet(24, 1.4)), 1.1, 1), (level(shot(28, 0.7)), 1.1, 0.7), (level(rumble(1.3, 40, 900)), 1.12, 0.75)),
+    # the world tears, hooves of glass gallop closer, and she stops at 0.86
+    "enter-nyxara": lambda: mix((level(air(0.55, 400, 3000, 0.25)), 0, 0.45), (level(pad([47, 54, 59, 61], 1.9, 1300)), 0, 0.55), *[(level(mallet(43 + i % 3 * 2, 0.22)), 0.36 + i * 0.075, 0.35 + i * 0.07) for i in range(6)],
+                                (level(mallet(35, 0.9)), 0.86, 0.8), (level(chimes([95, 90, 97, 88, 92, 85, 83], 0.05, 0.9, [1, 0.8, 0.7, 0.8, 0.6, 0.5, 0.5])), 0.88, 0.5)),
+    # six wings open one after the other, find their targets with a tick each, and fire at 1.5
+    "enter-seraphine": lambda: mix((level(pad([52, 59, 64, 68, 71], 2.5, 1700)), 0, 0.6), (level(air(0.8, 350, 2200, 0.6)), 0.1, 0.35), *[(level(mallet(88 + i % 2 * 3, 0.16)), 0.92 + i * 0.07, 0.25) for i in range(6)],
+                                   (level(rise(0.42, 64, 71)), 1.06, 0.25), *[(level(shot(40 + i * 2, 0.45, 76 + i * 4)), 1.5 + i * 0.05, 0.7) for i in range(3)], (level(chimes([88, 92, 95, 100], 0.07, 0.8)), 1.6, 0.3)),
+    # the star lights up, its beams close in with ticks that speed up, and the strike comes down at 1.08
+    "enter-cross": lambda: mix((level(pad([50, 57, 62, 66], 1.3, 1200)), 0, 0.5), *[(level(mallet(83, 0.12)), at, 0.3) for at in (0.3, 0.52, 0.7, 0.84, 0.94, 1.01)], (level(air(0.35, 300, 2400, 0.95)), 0.73, 0.4),
+                               (level(mallet(26, 1.4)), 1.08, 1), (level(zap(0.4)), 1.08, 0.35), (level(rumble(1.3, 45, 600)), 1.1, 0.6), (level(chimes([74, 78, 81, 86], 0.08, 1.0)), 1.2, 0.3)),
+    # he falls out of the sky and hits the ground at 0.7, stones hang in the air, and come down at 1.86
+    "enter-atlas": lambda: mix((level(air(0.72, 120, 900, 0.95)), 0, 0.7), (level(mallet(21, 1.6)), 0.7, 1), (level(mallet(33, 0.8)), 0.7, 0.6), (level(rumble(1.6, 40, 420, 2)), 0.7, 1), (level(pad([38, 45, 50, 57], 1.3, 700)), 0.85, 0.4),
+                               *[(level(mallet(40 + i * 5 % 9, 0.25)), 1.8 + i * 0.055, 0.3) for i in range(6)]),
+    # the wheel ticks, slower and slower, cards turn over from 1.5 on, and the royal flush rings out at 1.98
+    "enter-velvet": lambda: mix(*[(level(mallet(86, 0.09)), 0.08 + 1.2 * (i / 17) ** 1.5, 0.28) for i in range(18)], (level(whirl(1.0, 12, 6)), 0.3, 0.35), *[(level(mallet(n, 0.4)), 1.52 + i * 0.075, 0.5) for i, n in enumerate((69, 73, 76, 80, 83))],
+                                (level(pad([45, 57, 61, 64, 68, 71], 1.0, 1800)), 1.9, 0.7), (level(chimes([81, 85, 88, 92, 95, 100], 0.045, 0.9)), 1.98, 0.5), (level(mallet(33, 0.9)), 1.98, 0.8)),
+    # a bell for the dead, a breath as they rise, their salute at 1.42, and all of it is drawn back into him
+    "enter-lucian": lambda: mix((level(mallet(45, 1.6)), 0.05, 0.8), (level(mallet(52, 1.6)), 0.05, 0.4), (level(mallet(60, 1.1)), 0.05, 0.3), (level(pad([33, 45, 48, 52, 56], 2.4, 800)), 0.1, 0.7), (level(air(0.9, 250, 1300, 0.8)), 0.45, 0.35),
+                                *[(level(shot(29 + i, 0.5)), 1.42 + i * 0.022, 0.5) for i in range(4)], (level(air(0.6, 200, 1600, 0.9)), 1.75, 0.5), (level(mallet(28, 0.6)), 2.3, 0.7)),
+    # the sun goes out, a low choir, he steps out at 0.9. One shot at 1.62, silence, the pieces of the night run back, and a small galaxy rings in his hand
+    "enter-stranger": lambda: mix((level(pad([26, 38, 45, 50, 53], 2.0, 600)), 0, 0.9), (level(air(0.7, 120, 700, 0.8)), 0, 0.5), (level(mallet(33, 0.5)), 0.78, 0.5), (level(mallet(31, 0.5)), 1.06, 0.5),
+                                  (level(mallet(22, 1.5)), 1.62, 1), (level(shot(26, 0.8, 62)), 1.62, 0.8), (level(chimes([98, 93, 100, 88, 95, 86, 91], 0.024, 0.6)), 1.66, 0.35), (level(air(0.62, 300, 2400, 0.95)), 2.08, 0.4),
+                                  (level(pad([50, 57, 62, 66, 69, 74], 1.3, 1800)), 2.45, 0.7), (level(chimes([74, 78, 81, 86, 90, 93], 0.07, 1.1)), 2.62, 0.5)),
     "move-1": lambda: mix((level(air(0.32, 250, 1300)), 0, 0.7), (level(rec("sfx2", "sfx100v2_wood_hit_01", 700)), 0.22, 0.7)),
     "move-2": lambda: mix((level(air(0.36, 220, 1100)), 0, 0.7), (level(rec("sfx2", "sfx100v2_footstep_wood_01", 700)), 0.24, 0.7)),
     "attack": lambda: air(0.45, 250, 1500, 0.75),
