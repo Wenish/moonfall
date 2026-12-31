@@ -13,6 +13,7 @@ import {
 } from "../src/shared/night.js";
 import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
 import { CAFE, LANTERNS, LANTERN_IDS, hasLantern } from "../src/shared/lanterns.js";
+import { BLESSINGS, SPIRITS } from "../src/shared/spirits.js";
 import { act, finishTurn, leavePartner, powerOf, priceOf, startTurn, type Match } from "../src/shared/rules.js";
 import { leaning, themesOf } from "../src/shared/themes.js";
 
@@ -27,9 +28,10 @@ function settle(run: Run, pick = 0) {
     if (decide(run, seat, { pick })) { assert.strictEqual(decide(run, seat, { pick: last }), undefined, JSON.stringify(task)); }
   }
 }
-/** Walks a whole run and wins every fight without a scratch. `turn` picks the way. */
-function walk(run: Run, turn: (step: number, ways: number[]) => number, each: (run: Run) => void = () => {}): Run {
+/** Walks a whole run and wins every fight without a scratch. `turn` picks the way. `before` sees what there is to decide after a place, `each` what's at the next. */
+function walk(run: Run, turn: (step: number, ways: number[]) => number, each: (run: Run) => void = () => {}, before: (run: Run) => void = () => {}): Run {
   for (let step = 0; !run.over; step++) {
+    before(run);
     settle(run);
     const ways = roads(run);
     assert.ok(ways.length, "there's always a way");
@@ -314,8 +316,64 @@ describe("The Long Night", () => {
     assert.deepStrictEqual([charms.length, new Set(charms).size], [4, 4]);
     assert.ok(charms.every((id) => run.seen.includes(`charm:${id}`)));
     const whole = walk(start(4), (step) => step);
-    for (const id of whole.met) { assert.ok(whole.seen.includes(`${id in FOES ? "foe" : "encounter"}:${id}`), id); }
+    for (const id of whole.met) { assert.ok(whole.seen.includes(`${id in FOES ? "foe" : id in SPIRITS ? "spirit" : "encounter"}:${id}`), id); }
     assert.strictEqual(new Set(whole.seen).size, whole.seen.length);
+  });
+
+  it("meets a spirit after the first and the second boss, another one each time, with a boss charm and two blessings", () => {
+    const all = Object.values(SPIRITS), blessings = all.flatMap((spirit) => spirit.blessings);
+    assert.deepStrictEqual(Object.keys(CHARMS).filter((id) => CHARMS[id].rarity === "spirit").sort(), [...blessings].sort(), "each belongs to one of them");
+    for (const { portrait, blessings } of all) { assert.ok(CARDS[portrait]?.type === "monster" && blessings.length > BLESSINGS); }
+    const offered = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const met: string[] = [], run = start(seed, seed % 11);
+      walk(run, (step) => step, ({ light, most }) => { assert.ok(light <= most); }, ({ crew: [{ tasks }], stop }) => {
+        const task = tasks.at(-1);
+        if (task?.kind !== "spirit") { return; }
+        assert.ok(isRun(JSON.parse(JSON.stringify(run))));
+        const [boss, ...gifts] = task.charms;
+        assert.deepStrictEqual([CHARMS[boss].rarity, gifts.length, met.length], ["boss", BLESSINGS, stop - 1]);
+        assert.ok(gifts.every((id) => SPIRITS[task.id].blessings.includes(id) && run.seen.includes(`charm:${id}`)));
+        met.push(task.id);
+        gifts.forEach((id) => offered.add(id));
+      });
+      assert.deepStrictEqual([run.over, met.length, new Set(met).size], ["won", 2, 2], `${seed}: ${met}`);
+    }
+    assert.strictEqual(offered.size, blessings.length);
+    const run = facing({ kind: "spirit", id: "koi", charms: ["crown", "spirit-tide", "spirit-rise"] });
+    assert.ok(decide(run, 0, { pick: -1 }) && decide(run, 0, { pick: 3 }), "one of them is without a price, so there's always something to take");
+    assert.ok(!isRun({ ...run, crew: [{ ...run.crew[0], tasks: [{ kind: "spirit", id: "ghost", charms: [] }] }] }));
+  });
+
+  it("gives what a blessing says at once, and takes its price", () => {
+    const take = (id: string, options = {}) => { const run = facing({ kind: "spirit", id: "koi", charms: ["crown", id] }, options), before = structuredClone(run); assert.strictEqual(decide(run, 0, { pick: 1 }), undefined); assert.ok(run.charms.includes(id)); return { run, before, who: run.crew[0] }; };
+    /** The same fight with and without it. */
+    const fights = (id: string) => [[], [id]].map((charms) => { const run = fighting("nest", { stop: 1 }); run.charms = charms; return { run, match: dealFight(run) }; });
+
+    const glass = take("spirit-glass", { light: 22 });
+    assert.deepStrictEqual([glass.run.most, glass.run.light], [START_LIGHT - 10, START_LIGHT - 10]);
+    const pearls = take("spirit-pearls", { dust: 5 });
+    assert.deepStrictEqual([pearls.who.dust, pearls.run.opened], [205, ["lamp-magpie"]]);
+    assert.deepStrictEqual([take("spirit-pack"), take("spirit-bargain")].map(({ who }) => who.tasks), [Array(4).fill({ kind: "deck", what: "remove" }), Array(3).fill({ kind: "deck", what: "polish" })]);
+    const quiet = take("spirit-quiet"), kinds = (run: Run, stop: number) => run.stops[stop].steps.flat().map(({ kind }) => kind);
+    assert.deepStrictEqual(kinds(quiet.run, quiet.run.stop), kinds(quiet.before, quiet.run.stop).map((kind) => (kind === "elite" ? "treasure" : kind)));
+    assert.deepStrictEqual(kinds(quiet.run, 1), kinds(quiet.before, 1), "only at one stop");
+    assert.deepStrictEqual([rulesOf(quiet.run, FOES.enkai), rulesOf({ ...quiet.run, stop: 1 }, FOES.enkai)], [[...FOES.enkai.charms, FOES.enkai.second], FOES.enkai.charms]);
+
+    const [bare, tide] = fights("spirit-tide");
+    assert.strictEqual(tide.match.dark, bare.match.dark - 3);
+    for (const [id, cards] of [["spirit-guest", 2], ["spirit-pearls", 1]] as const) { const [bare, blessed] = fights(id); assert.strictEqual(blessed.match.sides[1].hand.length, bare.match.sides[1].hand.length + cards, id); }
+    const [, palm] = fights("spirit-palm"), [mine] = palm.match.sides;
+    assert.deepStrictEqual([mine.hand.length, mine.hand.length + mine.deck.length], [3, palm.run.crew[0].deck.length], "the card is still in the deck");
+
+    const rise = facing({ kind: "campfire" }, { charms: ["spirit-rise"] });
+    assert.strictEqual(campfireLight(rise), CAMPFIRE - 4);
+    assert.strictEqual(campfireLight({ ...rise, level: 10, charms: ["spirit-rise", "lamp-magpie"] }), 0, "never less than nothing");
+    const after = (charms: string[], light = START_LIGHT) => { const run = fighting("nest", { stop: 1 }); Object.assign(run, { charms, light }); run.crew[0].dust = 0; endFight(run, true, 2); return run; };
+    assert.deepStrictEqual([after(["spirit-sworn"]).light, after(["spirit-sworn"], 3).light], [START_LIGHT - 3, 1], "it never ends a run");
+    assert.ok(after(["spirit-bargain"]).crew[0].dust < after([]).crew[0].dust);
+    const [less] = after(["spirit-pack"]).crew[0].tasks;
+    assert.ok(less.kind === "cards" && less.cards.length === 2);
   });
 
   it("refuses made-up decisions", () => {
@@ -626,7 +684,7 @@ describe("The Long Night for two", () => {
   it("takes turns: one, the enemy, the other, the enemy, and both draw and flip energy each time", () => {
     const { run, match } = fighting((run) => { run.charms = []; }), decks = run.crew.map(({ deck }) => [...deck].sort());
     assert.strictEqual(goalOf(run), 4, "it takes a point more");
-    assert.deepStrictEqual([0, 1, 2].map((stop) => goalOf({ ...run, foe: "nest", stop, way: [0, 0] })), [7, 10, 14], "and later more than that");
+    assert.deepStrictEqual([0, 1, 2].map((stop) => goalOf({ ...run, foe: "nest", stop, way: [0, 0] })), [7, 10, 13], "and later more than that");
     const seen: number[][] = [];
     for (let turn = 0; turn < 8; turn++) {
       startTurn(match);

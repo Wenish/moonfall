@@ -2,17 +2,18 @@ import { Container, Graphics } from "pixi.js";
 import { CARDS, PLANETS, effectText } from "../shared/cards.js";
 import { CHARMS } from "../shared/charms.js";
 import { DARES, dareText, type Dared } from "../shared/dares.js";
+import { SPIRITS } from "../shared/spirits.js";
 import { ENCOUNTERS, effectWords, type Effect } from "../shared/encounters.js";
 import { ENGRAVINGS, canEngrave, engravingText, markOf } from "../shared/engravings.js";
 import { FOES } from "../shared/foes.js";
 import { CLEAN, LEAST_CARDS, LEVEL_RULES, SKIP_DUST, campfireLight, goalOf, rerollPrice, rulesOf, whyNotChoice, type NightReward, type Run, type RunView, type Task } from "../shared/night.js";
 import { THEMES } from "../shared/themes.js";
 import { CARD_HEIGHT, type CardArt } from "./cardArt.js";
-import { charmBadge, drawFlame, drawLantern, plane } from "./charmIcons.js";
+import { charmBadge, drawFlame, drawLantern, plane, rimOf } from "./charmIcons.js";
 import { readLook } from "../shared/grading.js";
 import { engravingSign } from "./engravingSigns.js";
 import { drawPlanet } from "./menu.js";
-import { createNightMap, foePortrait } from "./nightMap.js";
+import { createNightMap, foePortrait, roundPortrait } from "./nightMap.js";
 import { createNightOffers, type Form, type Item, type Offer } from "./nightOffers.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { COLORS, label, term } from "./theme.js";
@@ -104,6 +105,11 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       const first = !view.way.length && !view.stop && !view.won.fight, both = view.crew.length > 1 ? " It works for both of you." : "";
       return { title: first ? "Take a charm along" : "Pick a charm", note: (first ? `It works all night, in every fight.${both} ${watching() ? "Their" : "Your"} deck has ${stars()} tonight.` : `It lasts until the night is over.${both}`), items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" }, ...(first ? { none: { text: "Your deck", press: () => { looking = true; arrange(); } } } : {}) };
     }
+    if (task.kind === "spirit") {
+      const { name, line, portrait: face } = SPIRITS[task.id];
+      return { title: name, note: `“${line}”${view.crew.length > 1 && form !== "flat" ? " What you take is for both of you." : ""}`, picture: { make: () => roundPortrait(art, face, form === "flat" ? 40 : 58, rimOf("spirit-tide")), height: form === "flat" ? 80 : 116 },
+        items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick one" } };
+    }
     if (task.kind === "planet") {
       const more = me().planets.length >= 2;
       return {
@@ -127,9 +133,9 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
       };
     }
     if (task.kind === "campfire") {
-      const back = Math.min(view.most - view.light, Math.ceil(campfireLight(view as unknown as Run) / view.crew.length)), flame = (paint: (g: Graphics) => void) => () => { const g = new Graphics(), node = new Container(); paint(g); g.scale.set(2.6); node.addChild(g); return node; };
+      const warm = campfireLight(view as unknown as Run), back = Math.min(view.most - view.light, Math.ceil(warm / view.crew.length)), flame = (paint: (g: Graphics) => void) => () => { const g = new Graphics(), node = new Container(); paint(g); g.scale.set(2.6); node.addChild(g); return node; };
       return { title: "A campfire", note: "Time for one thing before you go on.", items: [
-        { key: "rest", title: "Rest", text: back ? `Get ${back} Light back.` : "Your lantern is full already.", sign: flame((g) => { drawFlame(g, [0xffe2b0, 0xffb45e, 0xff5a3c], 0, 0, 1.05); }), take: back ? `Rest for ${back} Light` : "Rest anyway", pick: () => actions.decide(0) },
+        { key: "rest", title: "Rest", text: back ? `Get ${back} Light back.` : warm ? "Your lantern is full already." : "This fire gives you no Light.", sign: flame((g) => { drawFlame(g, [0xffe2b0, 0xffb45e, 0xff5a3c], 0, 0, 1.05); }), take: back ? `Rest for ${back} Light` : "Rest anyway", pick: () => actions.decide(0) },
         { key: "polish", title: "Engrave a card", text: "Make 1 of your cards better, for the rest of the run.", sign: flame((g) => { plane(g, 0x7d74a6, -9, -12, 9, -12, 9, 13, -9, 13); plane(g, 0xb9b0dc, -9, -12, 1, -12, -3, 13, -9, 13); g.star(2, 0, 4, 11, 3.6).fill(0xfff1cf); }), take: "Engrave a card", blocked: me().deck.some((card) => canEngrave(me(), card)) ? null : "Everything is engraved already", pick: () => actions.decide(1) },
       ], main: { text: "Pick one" } };
     }

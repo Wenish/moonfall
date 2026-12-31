@@ -17,12 +17,12 @@ export type Moment =
   /** An enemy is weakened. */
   | "weakened";
 
-export type CharmRarity = "common" | "uncommon" | "boss" | "lantern" | "foe";
+export type CharmRarity = "common" | "uncommon" | "boss" | "spirit" | "lantern" | "foe";
 
 export interface Charm {
   id: string;
   name: string;
-  /** Boss charms only come from bosses, a lantern is picked before a run: see `lanterns.ts`. Those of enemies ("foe") never belong to a player. */
+  /** Boss charms only come from bosses, a blessing from a spirit (`spirits.ts`), and a lantern is picked before a run (`lanterns.ts`). Those of enemies ("foe") never belong to a player. */
   rarity: CharmRarity;
   /** For the player, also when an enemy has it. Keywords are written like in cards: {boost:1}. */
   text: string;
@@ -83,6 +83,18 @@ const LIST: Charm[] = [
   { id: "radio", name: "Shell Radio", rarity: "boss", themes: ["tricks"], when: "turnStart", text: "The first Trick you play in each of your turns happens twice." },
   { id: "greenhouse", name: "Greenhouse", rarity: "boss", when: "turnEnd", text: "End of Turn: If your dock is empty, put 1 Thornling there." },
   { id: "lantern", name: "Big Lantern", rarity: "boss", text: "Your lantern holds 10 more Light, and gets them now." },
+
+  // --- blessings, each with its price ---
+  { id: "spirit-tide", name: "Hunger of the Tide", rarity: "spirit", text: "Your monsters have +2 Power. The dark comes 3 rounds earlier." },
+  { id: "spirit-rise", name: "Second Moonrise", rarity: "spirit", when: "turnStart", text: "Start of Turn: Draw 2 cards. Campfires give 4 Light less." },
+  { id: "spirit-pearls", name: "String of Pearls", rarity: "spirit", text: "You get 200 stardust now, and traders take half. Enemies begin with 1 more card." },
+  { id: "spirit-pack", name: "Small Pack", rarity: "spirit", when: "begin", text: "Take up to 4 cards out of your deck now. Start of Fight: Draw 2 cards. After each fight you pick from 1 card less." },
+  { id: "spirit-bargain", name: "The Long Bargain", rarity: "spirit", text: "Engrave 3 cards now. Enemies leave half as much stardust." },
+  { id: "spirit-guest", name: "A Guest for the Night", rarity: "spirit", when: "begin", text: "Start of Fight: Put 1 Croissant Ram in your dock. Enemies begin with 2 more cards." },
+  { id: "spirit-glass", name: "Glass Lantern", rarity: "spirit", when: "turnStart", text: "Start of Turn: Gain 3 energy. Your lantern holds 10 Light less." },
+  { id: "spirit-sworn", name: "Sworn Moon", rarity: "spirit", when: "begin", text: "Start of Fight: You have 2 points already. Each fight you win takes 1 Light." },
+  { id: "spirit-quiet", name: "Quiet Path", rarity: "spirit", text: "At the next stop, treasures wait where strong enemies were. The boss there has a second rule." },
+  { id: "spirit-palm", name: "Open Palm", rarity: "spirit", text: "Your cards cost 1 energy less, but at least 1. You begin each fight with 1 card less." },
 
   // --- what they carry from the start ---
   { id: "lamp-tinker", name: "Tinker's Lantern", rarity: "lantern", themes: ["gear"], when: "geared", once: true, text: "The first Gear you play each turn costs 1 energy less, but at least 1. 2 Gears more to begin with." },

@@ -67,8 +67,10 @@ function drawNightBarista(g: Graphics, r: number) {
 }
 
 /** An enemy in a round window, `r` in radius. */
-export function foePortrait(art: CardArt, id: string, r: number, rim: number = COLORS.pink): Container {
-  const { portrait } = FOES[id], root = new Container(), back = new Graphics().circle(0, 0, r).fill(mix(rim, PALETTE.void, 0.78));
+export const foePortrait = (art: CardArt, id: string, r: number, rim: number = COLORS.pink) => roundPortrait(art, FOES[id].portrait, r, rim);
+/** A monster's picture in a round window, or Barista Bot at night. */
+export function roundPortrait(art: CardArt, portrait: string, r: number, rim: number): Container {
+  const root = new Container(), back = new Graphics().circle(0, 0, r).fill(mix(rim, PALETTE.void, 0.78));
   root.addChild(back);
   if (portrait === "barista") { const face = new Graphics(); drawNightBarista(face, r); root.addChild(face); } else {
     const picture = art.window(portrait, r * 2), mask = new Graphics().circle(0, 0, r).fill(0xffffff);

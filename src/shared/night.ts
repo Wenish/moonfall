@@ -5,6 +5,7 @@ import { DARES, FOR_DUST, FOR_MORE, RULES, dareFor, keptDare, type Dare, type Da
 import { ENCOUNTERS, type Effect } from "./encounters.js";
 import { ENGRAVINGS, canEngrave, engravingsFor, isMark } from "./engravings.js";
 import { FOES, foesOf, type Foe } from "./foes.js";
+import { BLESSINGS, SPIRITS } from "./spirits.js";
 import { CAFE, LANTERNS, LANTERN_IDS, MAGPIE_DUST, PAPER_DARES, fitsLantern, isLantern, type Lantern } from "./lanterns.js";
 import { createMatch, type Match } from "./rules.js";
 import { THEMES, leaning, themesOf, type Theme } from "./themes.js";
@@ -18,13 +19,13 @@ import { THEMES, leaning, themesOf, type Theme } from "./themes.js";
  */
 export const START_LIGHT = 25;
 /** Light back at a campfire, and on the way from one stop to the next. */
-export const CAMPFIRE = 8, DAYBREAK = 4;
+export const CAMPFIRE = 8, DAYBREAK = 6;
 /** From this round on the dark takes Light. */
 export const DARK = 10;
 /** The points an enemy takes at each stop, and at the very first place. */
 const GOALS = { first: 3, fight: [4, 6, 9], elite: [5, 7, 9], boss: [7, 10, 11] };
 /** What enemies take on top of that from two who travel together, by stop. */
-const MORE_FOR_TWO = { first: 1, fight: [3, 4, 5], elite: [3, 4, 5], boss: [4, 5, 6] };
+const MORE_FOR_TWO = { first: 1, fight: [3, 4, 4], elite: [3, 4, 4], boss: [4, 4, 4] };
 const DUST = { fight: 25, elite: 45, boss: 60 };
 /** Stardust for a clean win, with at most so many points given up. */
 export const CLEAN = { points: 1, dust: 15 };
@@ -64,7 +65,7 @@ export const LEAST_CARDS = 8;
 export type PlaceKind = "fight" | "elite" | "trader" | "campfire" | "encounter" | "treasure" | "boss";
 export interface Place { lane: number; kind: PlaceKind; /** The lanes it leads to in the next step. */ next: number[]; }
 /** One planet of the night. `steps` go from the bottom of the map to the boss. */
-export interface Stop { planet: PlanetId | null; boss: string; steps: Place[][]; }
+export interface Stop { planet: PlanetId | null; boss: string; steps: Place[][]; /** Its boss has a second rule. */ ruled?: true; }
 export const LANES = 3;
 
 export interface Ware { id: string; price: number; sold: boolean; }
@@ -73,6 +74,8 @@ export type Task =
   | { kind: "cards"; cards: string[]; /** They come from a fight against such an enemy, and can be swapped for others. */ from?: Foe["kind"]; /** What the first one was picked for. */ fits?: Theme }
   | { kind: "dare"; foe: string; dares: Dared[] }
   | { kind: "charm"; charms: string[] }
+  /** What one of `SPIRITS` offers: a boss charm first, then its blessings. */
+  | { kind: "spirit"; id: string; charms: string[] }
   | { kind: "planet"; planets: PlanetId[] }
   /** Which card. "polish" is to engrave it: what with is the next task. */
   | { kind: "deck"; what: "remove" | "polish" | "copy" }
@@ -154,7 +157,7 @@ export const slotOf = (run: Run) => (run.pair ? PAIR : run.day);
 // ---------------------------------------------------------------- chance
 
 /** Notes what they've met, once each. */
-function meet(run: Run, kind: "charm" | "foe" | "encounter" | "engraving", ...ids: string[]) {
+function meet(run: Run, kind: "charm" | "foe" | "encounter" | "engraving" | "spirit", ...ids: string[]) {
   run.seen = [...new Set([...run.seen ?? [], ...ids.map((id) => `${kind}:${id}`)])];
 }
 
@@ -196,7 +199,7 @@ export function leaveRun(run: Run, who: number) {
   if (run.crew.length < 2) { return; }
   const [gone] = run.crew.splice(who, 1), [left] = run.crew;
   run.lanterns?.splice(who, 1);
-  left.tasks.push(...gone.tasks.filter(({ kind }) => kind === "charm" || kind === "encounter" || kind === "dare"));
+  left.tasks.push(...gone.tasks.filter(({ kind }) => ["charm", "spirit", "encounter", "dare"].includes(kind)));
   delete run.pairId;
   delete run.mates;
   delete run.mateNames;
@@ -307,7 +310,7 @@ const isFar = (run: Run) => run.stop === run.stops.length - 1;
 /** Charms nobody of them has yet. When a kind runs out, others take its place. */
 function findCharms(run: Run, rarity: CharmRarity, count: number, purpose: string, not: string[] = []): string[] {
   // what's still to be decided about could be taken, too
-  const open = run.crew.flatMap(({ tasks }) => tasks.flatMap((task) => (task.kind === "charm" ? task.charms : [])));
+  const open = run.crew.flatMap(({ tasks }) => tasks.flatMap((task) => (task.kind === "charm" || task.kind === "spirit" ? task.charms : [])));
   const free = (from: CharmRarity) => charmsOf(from).filter((id) => ![...run.charms, ...open, ...not].includes(id));
   const random = chance(run.seed, `charm ${purpose}`);
   const found = shuffled(free(rarity), random);
@@ -343,19 +346,46 @@ function rewardCards(run: Run, who: Traveller, kind: Foe["kind"], count: number,
   const cards = findCards(who.planets, count, () => rollRarity(kind, random), random, not, theme);
   return { kind: "cards", from: kind, cards, ...(theme && themesOf(cards[0]).includes(theme) ? { fits: theme } : {}) };
 }
-const rewardSize = (run: Run) => 3 + (run.charms.includes("loupe") ? 1 : 0);
+const rewardSize = (run: Run) => 3 + (run.charms.includes("loupe") ? 1 : 0) - (run.charms.includes("spirit-pack") ? 1 : 0);
+
+/** Who waits after a boss, and what it offers. Never the same one twice in a run, and only what can work here. */
+function meetSpirit(run: Run): Extract<Task, { kind: "spirit" }> {
+  const random = chance(run.seed, `spirit ${here(run)}`), fresh = Object.values(SPIRITS).filter(({ id }) => !run.met.includes(id));
+  const { id, blessings } = one(fresh.length ? fresh : Object.values(SPIRITS), random);
+  const fits = blessings.filter((blessing) => !run.charms.includes(blessing)
+    && (blessing !== "spirit-glass" || run.most > GLASS + 5)
+    // on the highest level bosses have that rule anyway
+    && (blessing !== "spirit-quiet" || (run.level < 10 && elitesAhead(run).length > 0)));
+  const gifts = shuffled(fits, random).slice(0, BLESSINGS);
+  run.met.push(id);
+  meet(run, "spirit", id);
+  meet(run, "charm", ...gifts);
+  return { kind: "spirit", id, charms: [...findCharms(run, "boss", 1, here(run)), ...gifts] };
+}
+/** The strong enemies of the stop they're at. */
+const elitesAhead = (run: Run) => run.stops[run.stop].steps.flat().filter(({ kind }) => kind === "elite");
+/** What Glass Lantern takes. */
+const GLASS = 10;
 
 export function heal(run: Run, amount: number) { run.light = Math.min(run.most, run.light + amount); }
-export const campfireLight = (run: Run) => CAMPFIRE - (run.level >= 6 ? 3 : 0) + (run.charms.includes("jar") ? 5 : 0) - (run.charms.includes("lamp-magpie") ? 2 : 0);
+/** At least 0: on high levels little is left with some charms. */
+export const campfireLight = (run: Run) => Math.max(0, CAMPFIRE - (run.level >= 6 ? 3 : 0) + (run.charms.includes("jar") ? 5 : 0) - (run.charms.includes("lamp-magpie") ? 2 : 0) - (run.charms.includes("spirit-rise") ? 4 : 0));
 
 function gainCharm(run: Run, id: string) {
   run.charms.push(id);
   if (id === "lantern") { run.most += 10; run.light += 10; }
+  if (id === "spirit-glass") { run.most -= GLASS; run.light = Math.min(run.light, run.most); }
+  if (id === "spirit-quiet") { for (const place of elitesAhead(run)) { place.kind = "treasure"; } run.stops[run.stop].ruled = true; }
+  // the rest is for each of them, right after what they decide now
+  const next = (count: number, what: "remove" | "polish") => { for (const who of run.crew) { who.tasks.splice(1, 0, ...Array.from({ length: count }, () => ({ kind: "deck" as const, what }))); } };
+  if (id === "spirit-pack") { next(4, "remove"); }
+  if (id === "spirit-bargain") { next(3, "polish"); }
+  if (id === "spirit-pearls") { for (const who of run.crew) { gainDust(run, who, 200); } }
 }
 
 /** `shown` is what he had before, if he goes to get something else. */
 function openTrader(run: Run, who: Traveller, purpose: string, shown?: Extract<Task, { kind: "trader" }>): Extract<Task, { kind: "trader" }> {
-  const random = chance(run.seed, `trader ${purpose}`), dearer = run.level >= 4 ? 1.25 : 1;
+  const random = chance(run.seed, `trader ${purpose}`), dearer = (run.level >= 4 ? 1.25 : 1) * (run.charms.includes("spirit-pearls") ? 0.5 : 1);
   const priced = (price: number) => Math.round((price * dearer * (0.9 + random() * 0.2)) / 5) * 5;
   const slots: Rarity[] = ["common", "common", "uncommon", "uncommon", random() < SUPER * 2 ? "super" : "rare"];
   const cards = findCards(who.planets, slots.length, () => slots.shift(), random, shown?.cards.map(({ id }) => id));
@@ -512,6 +542,11 @@ export function decide(run: Run, seat: number, data: { pick?: unknown; what?: un
     if (at !== -1) { gainCharm(run, task.charms[at]); }
     return done();
   }
+  if (task.kind === "spirit") {
+    if (!task.charms[at]) { return "Pick one"; }
+    gainCharm(run, task.charms[at]);
+    return done();
+  }
   if (task.kind === "planet") {
     if (at === -1 && who.planets.length >= 2) { return done(); }
     if (!task.planets[at]) { return "Pick a planet"; }
@@ -584,7 +619,7 @@ export function goalOf(run: Run, foe = run.foe): number {
 }
 /** The rules of who they fight now. */
 export function rulesOf(run: Run, foe = FOES[run.foe]): string[] {
-  const more = foe.second && ((foe.kind === "elite" && run.level >= 8) || (foe.kind === "boss" && run.level >= 10));
+  const more = foe.second && ((foe.kind === "elite" && run.level >= 8) || (foe.kind === "boss" && (run.level >= 10 || run.stops[run.stop].ruled)));
   const { rule } = dareOf(run);
   return [...foe.charms, ...(more ? [foe.second] : []), ...(isFar(run) ? ["foe-far"] : []), ...(rule ? [rule] : [])];
 }
@@ -616,11 +651,16 @@ export function dealFight(run: Run, nextId = 1): Match {
     match.partner.pile = match.partner.pile.slice(2);
     match.nextId = dealt.nextId;
   }
+  if (run.charms.includes("spirit-palm")) {
+    for (const side of match.partner ? [mine, match.partner] : [mine]) {
+      for (const { card, look } of side.hand.splice(0, 1)) { side.deck.unshift(card); if (look) { side.looks[card] = [...side.looks[card] ?? [], look]; } }
+    }
+  }
   theirs.pile = theirs.pile.slice(2 + run.stop + (run.level >= 7 ? 1 : 0) + (dare.energy ?? 0));
-  for (let i = 0; i < (dare.cards ?? 0) && theirs.deck.length; i++) { theirs.hand.push({ id: match.nextId++, card: theirs.deck.pop(), look: "" }); }
+  for (let i = 0; i < (dare.cards ?? 0) + (run.charms.includes("spirit-guest") ? 2 : 0) + (run.charms.includes("spirit-pearls") ? 1 : 0) && theirs.deck.length; i++) { theirs.hand.push({ id: match.nextId++, card: theirs.deck.pop(), look: "" }); }
   Object.assign(mine, { goal: goalOf(run), charms: [...run.charms], polished: [...who.polished], marks: [...who.marks ?? []] });
   Object.assign(theirs, { goal: run.light, charms: [...rulesOf(run)] });
-  match.dark = DARK - (run.level >= 9 ? 2 : 0) - (dare.dark ?? 0);
+  match.dark = DARK - (run.level >= 9 ? 2 : 0) - (dare.dark ?? 0) - (run.charms.includes("spirit-tide") ? 3 : 0);
   return match;
 }
 
@@ -661,7 +701,8 @@ export function endFight(run: Run, won: boolean, scored: number, rounds = 1): Wo
   if (kind === "boss" && isFar(run)) { opens(run, "lamp-hollow"); }
   if (kind === "boss" && isFar(run)) { run.over = "won"; return { coins, boss: true, last: true }; }
   if (run.charms.includes("plaster")) { heal(run, 2); }
-  const dust = DUST[kind] * (run.charms.includes("purse") ? 1.25 : 1);
+  if (run.charms.includes("spirit-sworn")) { run.light = Math.max(1, run.light - 1); }
+  const dust = DUST[kind] * (run.charms.includes("purse") ? 1.25 : 1) * (run.charms.includes("spirit-bargain") ? 0.5 : 1);
   for (const who of run.crew) {
     gainDust(run, who, Math.round(dust + random() * 10 - 5) + (clean ? CLEAN.dust : 0) + (kept ? dare.reward.dust ?? 0 : 0));
     who.tasks.push(rewardCards(run, who, kind, rewardSize(run), random));
@@ -674,11 +715,12 @@ export function endFight(run: Run, won: boolean, scored: number, rounds = 1): Wo
     for (const who of run.crew) { who.tasks.push(...tasksOf(run, who, own, gift)); }
   }
   if (kind === "boss") {
-    decider(run).tasks.push({ kind: "charm", charms: findCharms(run, "boss", 3, here(run)) });
     if (run.stop < 2) { run.crew.forEach((who) => { who.tasks.push({ kind: "planet", planets: shuffled(PLANET_IDS.filter((id) => !who.planets.includes(id)), random) }); }); }
     heal(run, DAYBREAK);
     run.stop++;
     run.way = [];
+    // it knows what's ahead, so it comes last
+    decider(run).tasks.push(meetSpirit(run));
     for (const who of run.crew) { who.rolls = 0; }
   }
   return { coins, boss: kind === "boss", last: false };
@@ -766,6 +808,7 @@ export function isRun(data: unknown): data is Run {
   const fits = (dared: Dared) => dared.id in DARES && (!dared.rule || dared.rule in CHARMS);
   return run?.version === RUN_VERSION && (!run.foe || run.foe in FOES) && (!run.dare || fits(run.dare)) && run.charms.every((id) => id in CHARMS) && (run.lanterns ?? []).every(isLantern) && run.stops.every(({ boss }) => boss in FOES)
     && run.crew.every((who) => who.deck.every(isCard) && (who.marks ?? []).every(isMark) && who.tasks.every((task) => (task.kind !== "encounter" || task.id in ENCOUNTERS)
+      && (task.kind !== "spirit" || (task.id in SPIRITS && task.charms.every((id) => id in CHARMS)))
       && (task.kind !== "dare" || (task.foe in FOES && task.dares.every(fits)))
       && (task.kind !== "cards" || (task.cards.every(isCard) && (!task.fits || task.fits in THEMES))) && (task.kind !== "engrave" || (isCard(task.card) && task.options.every((id) => id in ENGRAVINGS))) && (task.kind !== "charm" || task.charms.every((id) => id in CHARMS))
       && (task.kind !== "trader" || (task.cards.every(({ id }) => isCard(id)) && task.charms.every(({ id }) => id in CHARMS)))));

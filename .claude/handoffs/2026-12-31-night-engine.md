@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: WP-4, Moon spirits: a charm rarity `spirit`, `src/shared/spirits.ts`, a task `spirit` that `endFight()` pushes instead of the boss charms
+Next step: WP-5, the Night book: `profile.night.seen` and `.felled` from `Run.seen`, then a tab "Book" at the airlock (`src/client/nightBook.ts`)
 
 ## Goal
 
@@ -68,11 +68,12 @@ is lost or given up. Changed while measuring: Moth lets On Death happen twice, P
 Bot, 400 to 1000 runs each: Café 23 to 28%, Tinker's 20%, Moth 24%, Paper 28%, Magpie 24%, Hollow 20%. For two 40% (600 runs, all lanterns). Level 10 with all lanterns only 0.3% (2 of 600): measure again after WP-4.
 All tests, smoke and the pictures alone, for two, wide and on a phone are fine. `states.mjs` had to click elsewhere, as the airlock is taller now.
 
-### WP-4 Moon spirits [ ]
+### WP-4 Moon spirits [x]
 Agent: inline
 Do: after bosses 1 and 2 a spirit offers 1 boss charm without a price and 2 blessings with one, instead of 3 boss charms (`src/shared/spirits.ts`, charm rarity `spirit`). About 10 blessings from 3 spirits.
 Check: tests, gallery, balance
-Result:
+Result: `src/shared/spirits.ts`, 10 charms of the rarity `spirit`, task `spirit`. What happens at once is in `gainCharm()`, `Stop.ruled` is the price of Quiet Path. All blessings last, so none needs a counter.
+Balance needed two changes: a new morning brings 6 Light instead of 4, and enemies of two take fewer points late (`MORE_FOR_TWO`). Bot: 22.4% alone (2400 runs), 40.8% for two (1200), level 10 0.6 to 1.3% (3 times 1200).
 
 ### WP-5 The Night book [ ]
 Agent: inline

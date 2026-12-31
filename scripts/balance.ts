@@ -13,7 +13,7 @@ import { DECK_MAX, autoEnergy, buildDeck as randomDeck } from "../src/shared/col
 import { playTurn } from "../src/shared/bot.js";
 import { FOES } from "../src/shared/foes.js";
 import { DARES } from "../src/shared/dares.js";
-import { chance, shuffled, rerollPrice, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
+import { campfireLight, chance, shuffled, rerollPrice, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
 import { ENCOUNTERS } from "../src/shared/encounters.js";
 import { ENGRAVINGS, canEngrave } from "../src/shared/engravings.js";
 import { LANTERNS, LANTERN_IDS, isLantern } from "../src/shared/lanterns.js";
@@ -150,10 +150,12 @@ function decideWell(run: Run, seat = 0) {
     // one for a theme is only of use to who builds that
     const theme = leaning(who.deck, run.charms), any = task.charms.map((_, i) => i), fine = any.filter((i) => { const { themes } = CHARMS[task.charms[i]]; return !themes || themes.includes(theme); });
     choose(any.length ? pickOne(fine.length ? fine : any) : -1);
+  } else if (task.kind === "spirit") {
+    choose(Math.floor(Math.random() * task.charms.length));
   } else if (task.kind === "planet") {
     choose(Math.floor(Math.random() * task.planets.length));
   } else if (task.kind === "campfire") {
-    choose(run.light < run.most * 0.7 || !who.deck.some((id) => canEngrave(who, id)) ? 0 : 1);
+    choose((run.light < run.most * 0.7 && campfireLight(run) > 0) || !who.deck.some((id) => canEngrave(who, id)) ? 0 : 1);
   } else if (task.kind === "deck") {
     const pick = task.what === "polish" ? toEngrave() : task.what === "remove" ? toRemove() : bestOf(who.deck, (id) => liking(run, id, who));
     choose((task.what === "polish" && !canEngrave(who, who.deck[pick])) || (task.what === "remove" && who.deck.length <= 10) ? -1 : pick);

@@ -89,6 +89,13 @@ const PROOFS: Record<string, () => void> = {
   "lamp-tinker"() { const m = table(["lamp-tinker"]), gear = CARDS["cindra-furnace"], costs = [costOf(m, 0, gear)]; play(m, gear.id); costs.push(costOf(m, 0, gear)); assert.deepStrictEqual(costs, [gear.cost - 1, gear.cost]); assert.strictEqual(costOf(m, 0, CARDS[CHICK]), CARDS[CHICK].cost); },
   "lamp-moth"() { const m = table(["lamp-moth"]); put(m, 0, "vitrix-slime", DOCK, { damage: 9 }); put(m, 0, "cindra-phoenix", DOCK, { damage: 9 }); play(m, "vitrix-charts"); assert.deepStrictEqual(m.sides[0].hand.map(({ card }) => card).filter((card) => card === "cindra-phoenix").length, 1, "one phoenix is enough"); assert.strictEqual(m.sides[0].hand.length, 2 + 2 + 1); },
   "lamp-paper"() { const m = table(["lamp-paper"]), mine = [0, 1, 1].map(() => put(m, 0, CHICK)); mine.forEach((one, i) => { move(m, one.id, [0, 1, 1][i]); }); assert.deepStrictEqual(mine.map(({ surge }) => surge), [0, 2, 0]); },
+  "spirit-tide"() { const m = table(["spirit-tide"]), mine = put(m, 0, CHICK), foe = put(m, 1, CHICK); assert.deepStrictEqual([powerOf(m, mine), powerOf(m, foe)], [4, 2]); },
+  "spirit-rise"() { const m = fresh(["spirit-rise"]); startTurn(m); assert.strictEqual(m.sides[0].hand.length, 4 + 1 + 2); },
+  "spirit-pack"() { const m = fresh(["spirit-pack"]); startTurn(m); assert.strictEqual(m.sides[0].hand.length, 4 + 1 + 2); finishTurn(m); startTurn(m); finishTurn(m); startTurn(m); assert.strictEqual(m.sides[0].hand.length, 4 + 1 + 2 + 1, "only as the fight begins"); },
+  "spirit-guest"() { const m = fresh(["spirit-guest"]); startTurn(m); assert.deepStrictEqual(m.monsters.map(({ card, owner, zone }) => [CARDS[card].name, owner, zone]), [["Croissant Ram", 0, DOCK]]); },
+  "spirit-glass"() { const m = fresh(["spirit-glass"]); startTurn(m); assert.strictEqual(m.sides[0].energy, flippedOf(m.sides[0]).length + 3); },
+  "spirit-sworn"() { const m = fresh(["spirit-sworn"]); startTurn(m); assert.strictEqual(m.sides[0].score, 2); },
+  "spirit-palm"() { const m = table(["spirit-palm"]); assert.deepStrictEqual([costOf(m, 0, CARDS[FILL]), costOf(m, 1, CARDS[FILL]), costOf(m, 0, { ...CARDS[FILL], cost: 1 })], [CARDS[FILL].cost - 1, CARDS[FILL].cost, 1]); },
   "lamp-hollow"() { const m = fresh(["lamp-hollow"]); startTurn(m); assert.strictEqual(m.sides[0].hand.length, 4 + 1 + 1); },
 
   "foe-furnace"() { const m = table([], ["foe-furnace"]), there = put(m, 0, "cafe-m3", 0), home = put(m, 0, "cafe-m3"); pass(m); assert.deepStrictEqual([there.damage, home.damage], [1, 0]); },
@@ -109,7 +116,7 @@ const PROOFS: Record<string, () => void> = {
   "foe-tide"() { const m = table([], ["foe-tide"]), weak = put(m, 0, CHICK, 0), strong = put(m, 0, "cafe-m5", 1); pass(m); assert.deepStrictEqual([weak.zone, strong.zone], [DOCK, 1]); },
 };
 /** Charms that only matter between fights. */
-const ON_THE_WAY = ["jar", "purse", "plaster", "loupe", "lantern", "lamp-magpie"];
+const ON_THE_WAY = ["jar", "purse", "plaster", "loupe", "lantern", "lamp-magpie", "spirit-pearls", "spirit-bargain", "spirit-quiet"];
 
 describe("charms", () => {
   for (const [id, prove] of Object.entries(PROOFS)) { it(`${CHARMS[id].name} does what it says`, prove); }
@@ -122,6 +129,7 @@ describe("charms", () => {
       assert.ok(text.endsWith("."), id);
       for (const [, keyword] of text.matchAll(/\{(\w+)/g)) { assert.ok(keyword in KEYWORDS, `${id}: ${keyword}`); }
       assert.strictEqual(id.startsWith("foe-"), rarity === "foe", id);
+      assert.strictEqual(id.startsWith("spirit-"), rarity === "spirit", id);
     }
     assert.ok(charmsOf("common").length >= 12 && charmsOf("uncommon").length >= 8 && charmsOf("boss").length >= 7);
   });
