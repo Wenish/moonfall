@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [gears] [herder] [outlaws] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [gears] [herder] [outlaws] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +15,8 @@ Object.assign(process.env, { DATABASE_URL: "", STATE_DIRECTORY: "" }); // never 
 const BROWSER = { channel: "chrome" };
 /** SHARP=2 for a close look. */
 const WIDTH = 1280, HEIGHT = 720, SHARP = Number(process.env.SHARP ?? 1);
+/** Where the cards over the head of the one with the booster are, for "pulled". */
+const PULLED = { x: 688, y: 253, phone: { x: 147, y: 348 } };
 
 const server = await createServer({ server: { port: 0, hmr: false }, logLevel: "error" });
 await server.listen();
@@ -419,6 +421,48 @@ try {
     await shot(page, "decks-editor-energy");
     const taps = [["decks-phone", 195, 754], ["decks-phone-open", 290, 180], ["decks-phone-editor", 270, 800], ["decks-phone-filter", 343, 77], ["decks-phone-list", 270, 32]];
     for (const [name, x, y] of taps) { await phone.touchscreen.tap(x, y); await phone.waitForTimeout(2000); await shot(phone, name); }
+  }
+  if (wants("pulled")) {
+    // someone opens a booster, and the small cards over their head are read with the mouse and with a finger
+    const [page, phone] = [await open(1, ["vitrix", "cindra"]), await open(2, ["mosshara", "nocthra"], undefined, true)];
+    const { room, stand } = floor(), [first] = room.state.guests.values(), puller = new first.constructor();
+    stand([-0.4, 2.6], [0.4, 2.6]);
+    Object.assign(puller, { name: "Puller", x: 0, z: 1, look: first.look, pack: "vitrix", ripped: true });
+    for (const text of ["vitrix-m1 9/1", "vitrix-m2 3/2", "vitrix-m4 7/3", "vitrix-m6 8/4"]) { puller.pulled.push(text); }
+    room.state.guests.set("puller", puller);
+    await page.waitForTimeout(3500);
+    /** Everything but the cards over the head stands still for whoever compares: whether my guest walked. */
+    const where = (i) => { const { x, z } = room.walkers.get([...room.clients][i].sessionId); return `${x.toFixed(2)} ${z.toFixed(2)}`; };
+    const stays = (i, before, what) => { if (where(i) !== before) { problems.push(`pulled: ${what} walked off, from ${before} to ${where(i)}`); } };
+    const [mouse, finger] = [where(0), where(1)];
+    await Promise.all([(async () => {
+      await shot(page, "pulled");
+      for (const [name, x] of [["first", PULLED.x - 50], ["last", PULLED.x + 50]]) { await page.mouse.move(x, PULLED.y); await page.waitForTimeout(500); await shot(page, `pulled-${name}`); }
+      await page.mouse.click(PULLED.x + 50, PULLED.y);
+      await page.waitForTimeout(500);
+      stays(0, mouse, "a click on a card");
+      await page.mouse.move(300, 600);
+      await page.waitForTimeout(400);
+      await shot(page, "pulled-left");
+    })(), (async () => {
+      await shot(phone, "pulled-phone");
+      await phone.touchscreen.tap(PULLED.phone.x, PULLED.phone.y);
+      await phone.waitForTimeout(700);
+      await shot(phone, "pulled-phone-read");
+      await phone.touchscreen.tap(60, 600);
+      await phone.waitForTimeout(700);
+      await shot(phone, "pulled-phone-closed");
+      stays(1, finger, "a tap on a card, or the one that puts it away,");
+    })()]);
+    puller.pulled.clear();
+    Object.assign(puller, { pack: "", ripped: false, prize: "cafe-sword 9/1" });
+    await page.waitForTimeout(2500);
+    await page.mouse.move(PULLED.x, PULLED.y - 20);
+    await page.waitForTimeout(500);
+    await shot(page, "pulled-super");
+    room.state.guests.delete("puller");
+    await page.context().close();
+    await phone.context().close();
   }
   if (wants("trade")) {
     // one opens a booster with a super rare in it while the other two watch, then two of them trade

@@ -1,4 +1,4 @@
-import { Container3D, FlatMaterial, Mesh3D, Vector3, type View3D } from "@pixi/3d";
+import { Container3D, FlatMaterial, Mesh3D, Vector3, type RaycastHit3D, type View3D } from "@pixi/3d";
 import { Container, Graphics, Point, type Text } from "pixi.js";
 import type { FloorState, GuestState, TableState } from "../rooms/schema/LobbyState.js";
 import { distance, readPreview, type Place, type Preview, type Spot, type Walker } from "../shared/lobby.js";
@@ -10,7 +10,7 @@ import { silenced } from "./silence.js";
 import { applyPose, createPose, ease as soft, poseAt, type Moment, type Pose } from "./avatarMotion.js";
 import { createAvatar, restOf, type Avatar } from "./avatars.js";
 import { build, buildModel, pair, type Part } from "./models.js";
-import { createPackShow, type PackShow, type Pictures } from "./packShow.js";
+import { createPackShow, type Face, type PackShow, type Pictures } from "./packShow.js";
 import { audio } from "./sound.js";
 import { EARSHOT, OTHERS_STEPS } from "./soundConfig.js";
 import { mixColor } from "./style.js";
@@ -204,7 +204,7 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
   /** Seconds since my guest last moved by itself. */
   let still = 0;
   let time = 0;
-  const scratch = new Vector3(), screen = new Point(), fewMoves = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scratch = new Vector3(), screen = new Point(), hits: RaycastHit3D[] = [], fewMoves = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const self = () => state?.guests.get(myId);
   const seated = () => (self()?.table ?? -1) !== -1;
@@ -563,6 +563,19 @@ export function createGuests(view: View3D, root: Container3D, ground: Ground, ta
           const d = dx * dx + dy * dy;
           if (d < nearest) { nearest = d; best = id; }
         }
+      }
+      return best;
+    },
+    /** The card from a booster, over whoever's head, that's under a screen position. Within `reach` pixels of its middle is enough: fingers miss small ones. */
+    pullUnder(global: Point, reach = 0): Face | null {
+      const faces = [...guests.values()].flatMap(({ show }) => show?.faces() ?? []);
+      if (!faces.length) { return null; }
+      const count = view.raycastAll(view.screenToRay(global), hits, { filter: (node) => faces.some(({ mesh }) => mesh === node) });
+      if (count) { return faces.find(({ mesh }) => mesh === hits[0].node) ?? null; }
+      let best: Face | null = null, nearest = reach;
+      for (const face of faces) {
+        const at = view.worldToScreen(scratch.set(face.x, face.y, face.z), screen), far = at ? Math.hypot(at.x - global.x, at.y - global.y) : Infinity;
+        if (far < nearest) { best = face; nearest = far; }
       }
       return best;
     },

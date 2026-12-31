@@ -93,6 +93,10 @@ const LIFE = 0xffec80;
 const TOUCH_SCALE = 1.6;
 /** What a finger hides around its tip, in screen pixels. */
 const FINGER = 60;
+/** How far a finger can be from the middle of a small card over someone's head, in pixels. */
+const PULL_REACH = 26;
+/** The large one is on the left, where the café has no panels, unless the mouse is there: this wide it gets with its explanations. */
+const PULL_LEFT = 540;
 
 /** Storage can be blocked where the game is embedded; then a reload just loses the seat. */
 function remember(token: string | null) {
@@ -263,6 +267,8 @@ async function main() {
   let drag: Drag | null = null;
   let hovered: { card?: HandSprite; monster?: number; gear?: number } = {};
   let touch = matchMedia("(pointer: coarse)").matches;
+  /** A card over the head of someone who opens a booster, that's shown large. A finger taps it, and it stays until the next tap. */
+  let pull: { card: string; look: string; at: Point } | null = null;
   /** A finger that is down but not dragging yet, and where it landed (or slid onto another card). */
   let press: Point | null = null;
   /** The monster or Dock Gear whose Actions/Equip are open beside it, or, once `aiming`, whose target is being picked. */
@@ -415,7 +421,7 @@ async function main() {
     });
     // a card shown large goes before it
     const box = chat.bounds();
-    const behind = playing && [preview, terms, played.root, hud.after].some((card) => {
+    const behind = (playing ? [preview, terms, played.root, hud.after] : [preview, terms]).some((card) => {
       if (!card.visible) { return false; }
       const { left, right, top, bottom } = card.getBounds();
       return left < box.right && right > box.left && top < box.bottom && bottom > box.top;
@@ -802,7 +808,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, gambles.root, playLog.reader, preview, terms, actionPanel.root, menu.root, guide.root, playerCard.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, gambles.root, playLog.reader, menu.root, guide.root, playerCard.root, preview, terms, actionPanel.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim, forecast.front);
 
   function layout() {
@@ -2411,6 +2417,13 @@ async function main() {
     if (!match) {
       if (furnish.isOn() && !covered()) { return furnish.down(pointer, touch); }
       if (!walking()) { return; }
+      // reading a card from a booster: nobody walks off for it, nor for the tap that puts it away
+      const face = scene.floor().pullUnder(pointer, touch ? PULL_REACH : 0), read = pull;
+      if (face || (touch && read)) {
+        if (touch) { pull = face && !(read?.card === face.card && read.look === face.look) ? { card: face.card, look: face.look, at: pointer.clone() } : null; }
+        if (touch && pull) { audio.play("cardHover"); }
+        return;
+      }
       const eye = scene.floor().eyeUnder(pointer);
       if (eye !== -1) { return watch(eye); }
       const someone = scene.floor().guestUnder(pointer, true, true);
@@ -2921,9 +2934,19 @@ async function main() {
     return [problem && `<no>${problem}</no>`, stateNote(card.card)].filter(Boolean).join("\n");
   }
 
+  /** With the mouse, the card from a booster it's on. A tapped one stays, even once whoever pulled it is done, but not under other screens. */
+  function updatePull() {
+    if (!walking() || furnish.isOn()) { pull = null; return; }
+    if (touch) { return; }
+    const face = scene.floor().pullUnder(pointer);
+    if (face && (face.card !== pull?.card || face.look !== pull.look)) { audio.play("cardHover"); }
+    pull = face && { card: face.card, look: face.look, at: pointer };
+  }
+
   function placePreview() {
     const reading = choice.reading();
     if (reading) { return placeTouchPreview(reading.card, reading.look, "", reading); }
+    if (pull) { return touch ? placeTouchPreview(pull.card, pull.look, "", pull.at) : placeSidePreview(pull.card, pull.look, "", [], ui.toLocal(pointer).x > PULL_LEFT); }
     if (touch) {
       const m = match?.monsters.find((m) => m.id === hovered.monster);
       const g = !m && hovered.gear !== undefined && match ? findGear(match, hovered.gear) : null;
@@ -2944,14 +2967,17 @@ async function main() {
       const half = (CARD_WIDTH * 0.84) / 2 + (card ? caseEdge(card.look, 0.84) : 0);
       return placeTerms(card ? card.card : null, card ? card.x - half : 0, card ? card.x + half : 0, size.height - 24, card ? handNote(card) : "", [], true);
     }
-    const shownId = m ? m.card : g.card;
-    const shownLook = m ? m.look : g.look;
-    const worn = m ? gearsOn(match, m) : [];
+    if (m) { placeSidePreview(m.card, m.look, describe(m), gearsOn(match, m)); } else { placeSidePreview(g.card, g.look, describeGear(g), []); }
+  }
+
+  /** A card at the side of the screen, where the mouse isn't unless `left` says so, with a note below it. */
+  function placeSidePreview(shownId: string, shownLook: string | undefined, note: string, worn: Gear[], left = ui.toLocal(pointer).x > size.width / 2 || !!room?.state?.lesson) {
+    preview.visible = true;
     const baseRim = caseEdge(shownLook, 1);
     const slipsTall = showSlips(worn, shownLook, 1);
     const unscaled = CARD_HEIGHT + baseRim + slipsTall;
     previewNote.visible = true;
-    previewNote.text = m ? describe(m) : describeGear(g);
+    previewNote.text = note;
     const fitScale = (noteGap: number) => {
       const maxH = size.height - 32 - noteGap;
       return (unscaled + baseRim) * 0.76 <= maxH ? 0.76 : Math.max(0.32, Math.min(0.76, Math.max(120, maxH) / (unscaled + baseRim)));
@@ -2964,12 +2990,10 @@ async function main() {
     showPreview(shownId, shownLook, scale);
     const rim = caseEdge(shownLook, scale), below = showSlips(worn, shownLook, scale);
     const cardW = CARD_WIDTH * scale, cardH = CARD_HEIGHT * scale;
-    const x = ui.toLocal(pointer).x;
-    const onLeft = x > size.width / 2 || room?.state?.lesson;
-    previewNote.position.set(onLeft ? 0 : Math.min(0, cardW - wrapW), cardH + 10 + rim + below);
+    previewNote.position.set(left ? 0 : Math.min(0, cardW - wrapW), cardH + 10 + rim + below);
     const totalH = cardH + rim + below + (previewNote.text ? 10 + previewNote.height : 0);
     const top = Math.max(16 + rim, Math.min(112, size.height - 16 - totalH));
-    preview.position.set(onLeft ? 24 + rim : size.width - 24 - cardW - rim, top);
+    preview.position.set(left ? 24 + rim : size.width - 24 - cardW - rim, top);
     placeTerms(shownId, preview.x - rim, preview.x + cardW + rim, top + cardH, "", worn);
   }
 
@@ -3019,9 +3043,10 @@ async function main() {
     scene.update(dt, held, heldGear);
     wardrobe.update(dt);
     app.canvas.style.cursor = drag ? "grabbing" : "";
-    const ware = scene.floor().wareUnder(walking() && !touch ? pointer : null);
+    updatePull();
+    const ware = scene.floor().wareUnder(walking() && !touch && !pull ? pointer : null);
     const overBolt = !drag && !watching && !acting?.aiming && !deckView.isOpen() && !hovered.card && boltUnder(pointer) !== null;
-    app.stage.cursor = ware || overBolt || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, true, true) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined || hovered.gear !== undefined ? "grab" : "default";
+    app.stage.cursor = ware || (pull && !touch) || overBolt || (walking() && (scene.floor().eyeUnder(pointer) !== -1 || scene.floor().guestUnder(pointer, true, true) !== null)) ? "pointer" : drag ? "grabbing" : watching ? "default" : hovered.card || hovered.monster !== undefined || hovered.gear !== undefined ? "grab" : "default";
 
     const user = acting && !acting.aiming && match
       ? (acting.monster !== undefined ? scene.pieceOnScreen(acting.monster, 0.6) : acting.gear !== undefined ? scene.gearOnScreen(acting.gear, 0.35) : null) : null;

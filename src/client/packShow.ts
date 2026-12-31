@@ -41,6 +41,8 @@ export interface Pictures {
   /** Paints this copy as it looks, which can take a moment. Whoever gets the picture destroys it. */
   card(card: string, copy: Copy | null): Promise<Texture | null>;
 }
+/** A card over someone's head, with its condition as in `lookOf`. */
+export interface Face { card: string; look: string; mesh: Mesh3D; x: number; y: number; z: number; }
 /** `age` starts once its picture is there. */
 interface Shown { text: string; card: string; node: Container3D; mesh: Mesh3D | null; texture: Texture | null; gone: boolean; age: number; x: number; size: number; }
 
@@ -134,6 +136,12 @@ export function createPackShow(world: Container3D, body: Container3D, pictures: 
     holds: () => kind !== "" && !ripped && halves.length > 0,
     /** The card they hold up, for its name. */
     prize: () => prize?.card ?? null,
+    /** The cards that can be seen over their head right now, and where the middle of each is. */
+    faces(): Face[] {
+      if (!above.visible) { return []; }
+      return [...cards, ...(prize ? [prize] : [])].flatMap(({ text, card, node, mesh }) => (mesh && node.visible
+        ? [{ card, look: text.slice(card.length + 1), mesh, x: above.position.x + node.position.x, y: node.position.y, z: above.position.z + node.position.z }] : []));
+    },
     /** `loud` is how well you hear them, `own` whether it's you, who has the real booster on the screen. Returns how high they jump, and how they lean and turn. */
     update(state: GuestState, at: { x: number; y: number; z: number }, dt: number, loud: number, own: boolean): { up: number; roll: number; spin: number } {
       time += dt;
