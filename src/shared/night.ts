@@ -1,4 +1,4 @@
-import { CARDS, PLANET_IDS, baseOf, recycled, type PlanetId, type Rarity } from "./cards.js";
+import { CARDS, PLANET_IDS, baseOf, recycled, totalCost, type Card, type PlanetId, type Rarity } from "./cards.js";
 import { CHARMS, charmsOf, type CharmRarity } from "./charms.js";
 import { autoEnergy, isCard, isEnergy, planetsOf, type Profile } from "./collection.js";
 import { ENCOUNTERS, type Effect } from "./encounters.js";
@@ -203,7 +203,7 @@ export function createRun(options: { seed: number; level?: number; day?: string;
   const most = START_LIGHT;
   const run: Run = {
     version: RUN_VERSION, seed, level, day, most, light: most - (level >= 3 ? 4 : 0), charms: [],
-    crew: crew.map(({ planet, own = null }): Traveller => ({ planets: [planet], deck: [...firstCards(planet), ...(own ? [own.card] : [])], own, polished: [], dust: 40, tasks: [] })),
+    crew: crew.map(({ planet, own = null }, seat): Traveller => ({ planets: [planet], deck: [...firstCards(planet, seed, seat), ...(own ? [own.card] : [])], own, polished: [], dust: 40, tasks: [] })),
     stops: planets.map((planet) => ({ planet, boss: one(foesOf("boss", planet), random).id, steps: drawMap(random) })),
     stop: 0, way: [], foe: "", met: [], won: { fight: 0, elite: 0, boss: 0 }, restarts: 0, coins: 0, over: "", ...(crew.length > 1 ? { pair: true } : {}),
   };
@@ -211,14 +211,31 @@ export function createRun(options: { seed: number; level?: number; day?: string;
   return run;
 }
 
-/** Ten simple cards: two each of three commons that show what the planet is about, and the café's four monsters. */
-const FIRST: Record<PlanetId, string[]> = {
-  cindra: ["cindra-m1", "cindra-match", "cindra-wombat"],
-  vitrix: ["vitrix-m1", "vitrix-penguin", "vitrix-t2"],
-  mosshara: ["mosshara-m1", "mosshara-panda", "mosshara-tanuki"],
-  nocthra: ["nocthra-kitten", "nocthra-m1", "nocthra-slime"],
-};
-export const firstCards = (planet: PlanetId) => [...FIRST[planet].flatMap((id) => [id, id]), "cafe-m2", "cafe-m3", "cafe-m5", "cafe-m6"];
+/** How often the star of a first deck is a super rare. */
+const SUPER_STAR = 0.25;
+/**
+ * The ten cards a run begins with, others in every run. The core can always be played: two each of two common monsters for 2 energy, one of
+ * them without a Power cost, and two of the café's large plain ones. The rest is what makes a run special: two uncommon or rare monsters, a
+ * surprise of any rarity, and last the star, a rare or super rare monster. What they may cost in all keeps them from getting stuck in the hand.
+ * The same seed, planet and seat always bring the same cards, so a daily run is fair.
+ */
+export function firstCards(planet: PlanetId, seed: number, seat = 0): string[] {
+  const random = chance(seed, `first ${planet}${seat || ""}`), deck: string[] = [];
+  const find = (rarities: Rarity[], fits: (card: Card) => boolean) => {
+    const rarity = one(rarities, random);
+    const { id } = one(Object.values(CARDS).filter((card) => card.rarity === rarity && !isEnergy(card) && !card.altOf && !deck.includes(card.id)
+      && (!card.planet || card.planet === planet) && fits(card)), random);
+    deck.push(id);
+    return id;
+  };
+  const monster = (most: number, least = 0) => (card: Card) => card.type === "monster" && card.cost >= least && totalCost(card) <= most;
+  for (const most of [2, 3]) { deck.push(find(["common"], (card) => card.cost === 2 && monster(most)(card))); }
+  deck.push(...shuffled(["cafe-m3", "cafe-m5", "cafe-m6"], random).slice(0, 2));
+  for (let i = 0; i < 2; i++) { find(["uncommon", "rare"], monster(7)); }
+  find(["common", "uncommon", "uncommon", "rare", "rare", "super"], (card) => totalCost(card) <= 6);
+  find([random() < SUPER_STAR ? "super" : "rare"], monster(10, 4));
+  return deck;
+}
 
 /** Who has no card of their own for a planet can borrow this one. */
 export const LENT: Record<PlanetId, string> = { cindra: "cindra-m2", vitrix: "vitrix-m2", mosshara: "mosshara-m2", nocthra: "nocthra-m2" };
@@ -247,7 +264,7 @@ function findCharms(run: Run, rarity: CharmRarity, count: number, purpose: strin
 }
 const someCharm = (random: () => number): CharmRarity => (random() < 0.35 ? "uncommon" : "common");
 
-/** What a traveller can find: cards of their planets and the café's, but not those everyone starts with. */
+/** What a traveller can find: cards of their planets and the café's, but not its plain monsters. */
 const pool = (planets: PlanetId[], rarity: Rarity) => Object.values(CARDS)
   .filter((card) => card.rarity === rarity && !isEnergy(card) && (card.planet ? planets.includes(card.planet) : card.rarity !== "common"));
 function findCards(planets: PlanetId[], count: number, rarity: () => Rarity, random: () => number): string[] {

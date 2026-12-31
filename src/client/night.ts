@@ -77,6 +77,11 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     });
   }
   const cannotPolish = (card: string) => (canPolish(me(), card) ? null : me().polished.includes(baseOf(card)) ? "Polished already" : "Can't get any cheaper");
+  /** The two best cards of a first deck, apart from the one they brought: every run begins with others. The star is its last one. */
+  const stars = () => {
+    const { deck, own } = me(), names = [...new Set(deck)].filter((card) => card !== own?.card && ["rare", "super"].includes(CARDS[card].rarity)).slice(-2).map((card) => CARDS[card].name);
+    return names.join(" and ") || "ten cards";
+  };
   const none = (text: string) => ({ text, press: () => actions.decide(-1) });
 
   function offerFor(task: Task): Offer {
@@ -87,7 +92,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     if (task.kind === "charm") {
       if (task.charms.length === 1) { const [id] = task.charms; return { title: "You found a charm", picture: { make: () => charmBadge(id, 96), height: 96 }, story: `${CHARMS[id].name}\n${plain(id)}`, main: { text: "Take it", press: () => actions.decide(0) } }; }
       const first = !view.way.length && !view.stop && !view.won.fight, both = view.crew.length > 1 ? " It works for both of you." : "";
-      return { title: first ? "Take a charm along" : "Pick a charm", note: (first ? "It works all night, in every fight." : "It lasts until the night is over.") + both, items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" } };
+      return { title: first ? "Take a charm along" : "Pick a charm", note: (first ? `It works all night, in every fight.${both} ${watching() ? "Their" : "Your"} deck has ${stars()} tonight.` : `It lasts until the night is over.${both}`), items: task.charms.map((charm, i) => ({ key: charm, charm, take: `Take ${CHARMS[charm].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a charm" }, ...(first ? { none: { text: "Your deck", press: () => { looking = true; arrange(); } } } : {}) };
     }
     if (task.kind === "planet") {
       const more = me().planets.length >= 2;

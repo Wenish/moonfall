@@ -14,7 +14,7 @@ const NAMES: Record<Step, [name: string, about: string]> = {
   booster: ["Open a booster", `New cards from the cashier. You start with ${START_COINS} coins, and a booster costs ${BOOSTER_PRICE}.`],
   deck: ["Build a deck", "Put your new cards in one, or start another. A deck has 20 to 25 cards of up to two planets, and you can have 6."],
   look: ["Choose your look", "The button with the T-shirt at the bottom opens your wardrobe. A lot of it is free, and the rest costs coins from your matches."],
-  night: ["Go into The Long Night", "An adventure from the airlock on the right. You start with ten simple cards and find better ones. Fights you win bring coins, and bosses a free booster. Leave whenever you like: your run waits for you."],
+  night: ["Go into The Long Night", "An adventure from the airlock on the right. You start with ten cards, others every time, and find better ones. Fights you win bring coins, and bosses a free booster. Leave whenever you like: your run waits for you."],
   grade: ["Have a card graded", "The owl on the left tells how well a card is kept. With a high grade it's worth much more."],
   home: ["Get a room of your own", "Take the lift on the left. Your first room in size S is free."],
   furniture: ["Buy some furniture", `The lift on the left takes you to the furniture store, from ${CHEAPEST} coins. What you buy comes in a parcel, and "Furnish" in your own room puts it there.`],

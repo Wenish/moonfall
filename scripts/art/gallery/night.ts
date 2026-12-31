@@ -51,7 +51,7 @@ const SCENES: Record<string, () => Run | void> = {
   found: () => facing({ kind: "charm", charms: ["umbrella"] }),
   planet: () => facing({ kind: "planet", planets: ["cindra", "vitrix", "mosshara"] }),
   campfire: () => facing({ kind: "campfire" }),
-  polish: () => { const run = walk(start(), (run) => run.stop === 1 && run.way.length === 4 && free(run)); run.crew[0].polished = ["nocthra-m1", "cafe-m5"]; return facing({ kind: "deck", what: "polish" }, run); },
+  polish: () => { const run = walk(start(), (run) => run.stop === 1 && run.way.length === 4 && free(run)); run.crew[0].polished = run.crew[0].deck.slice(3, 5); return facing({ kind: "deck", what: "polish" }, run); },
   trader: () => { const run = walk(start(), (run) => run.crew[0].tasks[0]?.kind === "trader"); run.crew[0].dust = 120; return run; },
   encounter: () => facing({ kind: "encounter", id: "wreck" }),
   after: () => facing({ kind: "encounter", id: "fox", after: "“Good? Well. A night, anyway.”" }),

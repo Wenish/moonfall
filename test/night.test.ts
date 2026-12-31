@@ -75,12 +75,32 @@ describe("The Long Night", () => {
     assert.strictEqual(LEVEL_RULES.length, LEVELS);
   });
 
+  it("starts with other cards in every run, that can be played and have a star, and the same for the same seed", () => {
+    const tiers = new Set<string>();
+    for (const planet of PLANET_IDS) {
+      const decks = Array.from({ length: 500 }, (_, seed) => firstCards(planet, seed));
+      for (const [seed, deck] of decks.entries()) {
+        const cards = deck.map((id) => CARDS[id]), told = `${planet} ${seed}: ${deck}`;
+        assert.deepStrictEqual([deck.length, new Set(deck.map(baseOf)).size], [10, 8], told);
+        assert.ok(deck.every((id) => canBring(id, planet)), told);
+        assert.ok(cards.slice(0, 4).every(({ type, cost, rarity }) => type === "monster" && cost === 2 && rarity === "common"), `${told}: something to play from the start`);
+        assert.ok(cards.filter(({ type }) => type === "monster").length >= 9, told);
+        assert.ok(cards[9].type === "monster" && ["rare", "super"].includes(cards[9].rarity), `${told}: a star`);
+        cards.forEach(({ rarity }) => tiers.add(rarity));
+      }
+      assert.ok(new Set(decks.map(String)).size > 490, `${planet}: hardly ever the same twice`);
+      assert.deepStrictEqual(firstCards(planet, 7), decks[7]);
+      assert.notDeepStrictEqual(firstCards(planet, 7, 1), decks[7], "two on the same planet have different ones");
+      const daily = () => createRun({ seed: 7, day: "2026-12-31", crew: [{ planet }] }).crew[0].deck;
+      assert.deepStrictEqual(daily(), daily(), "a daily run is fair");
+    }
+    assert.strictEqual(tiers.size, 4, "of every rarity");
+  });
+
   it("starts with ten cards of the planet and the café, one's own card and a charm to pick", () => {
     for (const planet of PLANET_IDS) {
       const run = start(3, 0, planet), [who] = run.crew;
-      assert.deepStrictEqual(who.deck, [...firstCards(planet), OWN.card]);
-      assert.strictEqual(firstCards(planet).length, 10);
-      for (const id of firstCards(planet)) { assert.ok(canBring(id, planet) && CARDS[id].rarity === "common", id); }
+      assert.deepStrictEqual(who.deck, [...firstCards(planet, 3), OWN.card]);
       assert.strictEqual(run.light, START_LIGHT);
       assert.ok(canBring(LENT[planet], planet));
       assert.ok(who.tasks[0].kind === "charm" && new Set(who.tasks[0].charms).size === 3);
@@ -441,8 +461,9 @@ describe("The Long Night for two", () => {
     const run = pair();
     settle(run);
     run.crew[1].tasks = [{ kind: "deck", what: "polish" }];
-    assert.strictEqual(decide(run, 1, { pick: run.crew[1].deck.indexOf("cafe-m5") }), undefined);
-    assert.deepStrictEqual(run.crew.map(({ polished }) => polished), [["cafe-m5"], ["cafe-m5"]]);
+    const [polished] = run.crew[1].deck;
+    assert.strictEqual(decide(run, 1, { pick: 0 }), undefined);
+    assert.deepStrictEqual(run.crew.map(({ polished }) => polished), [[polished], [polished]]);
   });
 
   it("goes on when either of them leaves, also in the middle of a fight", () => {
