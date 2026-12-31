@@ -2,7 +2,7 @@
 
 Status: done
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: none. It waits on the branch `rare-entrances`, which starts at `neon-outlaws`, for the user to merge it
+Next step: none. Merged into `main` on 2026-12-31
 
 ## Goal
 

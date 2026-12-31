@@ -2,7 +2,7 @@
 
 Status: done
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: none here. The user looks at the branch and merges it
+Next step: none. Merged into `main` on 2026-12-31
 
 ## Goal
 

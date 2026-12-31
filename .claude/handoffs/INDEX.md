@@ -3,8 +3,8 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
-- [done] 2026-12-31 rare-entrances: Entrances on the board for the rares and super rares of the first seven centuries. Waits on the branch `rare-entrances` for the user to merge it
-- [done] 2026-12-31 neon-outlaws: The 8th century, 63 cards with human characters. Waits on the branch `neon-outlaws` for the user to merge it
+- [done] 2026-12-31 rare-entrances: Entrances on the board for the rares and super rares of the first seven centuries. Merged into `main`
+- [done] 2026-12-31 neon-outlaws: The 8th century, 63 cards with human characters. Merged into `main`
 - [done] 2026-12-30 mofu-herder: A neutral super rare that calls the Mofus and whistles them ready
 - [done] 2026-12-30 violet-cards: Violet cards worth playing, and 1 energy for 1 Power on every monster
 - [done] 2026-12-30 barrier-gates: A gate with a top that flips up for every barrier
