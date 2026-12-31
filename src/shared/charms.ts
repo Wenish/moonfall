@@ -77,6 +77,7 @@ const LIST: Charm[] = [
   { id: "foe-feast", name: "Night Feast", rarity: "foe", when: "felled", once: true, text: "The first time each turn 1 of your monsters is destroyed, its strongest monster gets {boost:1}." },
   { id: "foe-battery", name: "Full Batteries", rarity: "foe", when: "turnStart", text: "At the start of its turn, it gets 1 more energy." },
   { id: "foe-far", name: "Far Moon", rarity: "foe", text: "Its monsters have +1 Power." },
+  { id: "foe-strong", name: "Old Strength", rarity: "foe", text: "Its monsters have +1 Power." },
   { id: "foe-tide", name: "Undertow", rarity: "foe", when: "turnStart", text: "At the start of its turn, your weakest monster on a moon goes back to your dock." },
 ];
 

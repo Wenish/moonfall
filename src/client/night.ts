@@ -1,9 +1,10 @@
 import { Container, Graphics } from "pixi.js";
 import { CARDS, PLANETS, baseOf, effectText } from "../shared/cards.js";
 import { CHARMS } from "../shared/charms.js";
+import { DARES, dareText, type Dared } from "../shared/dares.js";
 import { ENCOUNTERS, effectWords, type Effect } from "../shared/encounters.js";
 import { FOES } from "../shared/foes.js";
-import { LEAST_CARDS, LEVEL_RULES, campfireLight, canPolish, goalOf, rulesOf, whyNotChoice, type NightReward, type Run, type RunView, type Task } from "../shared/night.js";
+import { CLEAN, LEAST_CARDS, LEVEL_RULES, SKIP_DUST, campfireLight, canPolish, goalOf, rerollPrice, rulesOf, whyNotChoice, type NightReward, type Run, type RunView, type Task } from "../shared/night.js";
 import type { CardArt } from "./cardArt.js";
 import { charmBadge, drawFlame, drawLantern, plane } from "./charmIcons.js";
 import { drawPlanet } from "./menu.js";
@@ -83,12 +84,15 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     return names.join(" and ") || "ten cards";
   };
   const none = (text: string) => ({ text, press: () => actions.decide(-1) });
+  /** Other cards or goods, for stardust. */
+  const again = (text: string) => { const price = rerollPrice(me()); return { text: `${text} for ${price}`, press: () => actions.decide(0, "reroll"), enabled: me().dust >= price }; };
 
   function offerFor(task: Task): Offer {
     const fresh = news ?? { title: "", note: "", bonus: "" };
     if (task.kind === "cards") {
-      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus}${watching() ? "" : " Pick a card for your deck."}` : watching() ? "It goes in their deck for this run." : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none("None of them") };
+      return { title: news ? fresh.title : "Pick a card", note: news ? `${fresh.note}${fresh.bonus}${watching() ? "" : " Pick a card for your deck."}` : watching() ? "It goes in their deck for this run." : "It goes in your deck for this run.", items: task.cards.map((card, i) => ({ key: `${i} ${card}`, card, take: `Take ${CARDS[card].name}`, pick: () => actions.decide(i) })), main: { text: "Pick a card" }, none: none(task.from ? `None, +${SKIP_DUST} stardust` : "None of them"), ...(task.from ? { again: again("Other cards") } : {}) };
     }
+    if (task.kind === "dare") { return dareOffer(task.foe, task.dares); }
     if (task.kind === "charm") {
       if (task.charms.length === 1) { const [id] = task.charms; return { title: "You found a charm", picture: { make: () => charmBadge(id, 96), height: 96 }, story: `${CHARMS[id].name}\n${plain(id)}`, main: { text: "Take it", press: () => actions.decide(0) } }; }
       const first = !view.way.length && !view.stop && !view.won.fight, both = view.crew.length > 1 ? " It works for both of you." : "";
@@ -135,7 +139,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     return { title: "The trader", note: `“Everything's fresh. Well. Everything's here.” You have ${me().dust} stardust.`, shelves: true, items: [
       ...task.cards.flatMap((one, i) => ware(one, i, "cards")), ...task.charms.flatMap((one, i) => ware(one, i, "charms")),
       ...(task.removed ? [] : [{ key: "remove", title: "Take a card out", text: "A smaller deck brings its best cards sooner.", tag: String(task.remove), sign: scissors, take: `Pick one, for ${task.remove} stardust`, blocked: small ? `A deck keeps at least ${LEAST_CARDS} cards` : me().dust < task.remove ? `${task.remove - me().dust} stardust short` : null, pick: () => { removing = true; arrange(); } }]),
-    ], none: none("Go on"), main: { text: "Nothing left" } };
+    ], none: none("Go on"), again: again("Other goods"), main: { text: "Nothing left" } };
   }
   function scissors() {
     const node = new Container(), g = new Graphics();
@@ -145,17 +149,36 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     return node;
   }
 
+  /** What was special about a fight that was won. */
+  function lastWords(last: RunView["last"]): string {
+    const { clean = false, dare = "", kept = false } = last ?? {};
+    return `${clean ? ` A clean win: ${CLEAN.dust} of it for giving up ${CLEAN.points} point at most.` : ""}${dare ? kept ? " You kept your dare!" : ` You didn't keep your dare: -${DARES[dare].fine} Light.` : ""}`;
+  }
+
   /** What a spectator sees of what there's to decide. */
-  function lookAt({ none: _none, main: _main, ...offer }: Offer, task: Task): Offer {
+  function lookAt({ none: _none, main: _main, again: _again, ...offer }: Offer, task: Task): Offer {
     return { ...offer, look: `${theirName()} ${task.kind === "trader" ? "looks around" : "decides"}…` };
   }
 
-  function foeOffer(): Offer {
-    const foe = FOES[view.foe], run = view as unknown as Run, goal = goalOf(run);
+  const dareWords = (dared: Dared) => dareText(dared, view.crew.length);
+  /** Who waits, and what they can dare. Nothing of it is known on the map. */
+  function dareOffer(id: string, dares: Dared[]): Offer {
+    const { story: _story, main: _main, ...offer } = foeOffer(id), run = view as unknown as Run;
+    // the fight begins right away: they've seen who it is
+    const face = (pick: number) => { met = key(); actions.decide(pick); };
+    return {
+      ...offer, story: `Score ${goalOf(run, id)} points to win. Each point they score takes 1 of your ${view.light} Light. Dare to make it harder?`,
+      rows: [...offer.rows, ...dares.flatMap(({ rule }) => (rule ? [{ badge: () => charmBadge(rule, 44), title: `${CHARMS[rule].name}, if you dare`, text: plain(rule) }] : []))],
+      choices: dares.map((dared, i) => ({ text: dareWords(dared), note: effectWords(DARES[dared.id].reward), blocked: null as string | null, pick: () => face(i) })),
+      main: { text: "Fight without a dare", press: () => face(-1) },
+    };
+  }
+  function foeOffer(id = view.foe): Offer {
+    const foe = FOES[id], run = view as unknown as Run, goal = goalOf(run, id);
     return {
       title: foe.name, note: `“${foe.line}”`, picture: { make: () => foePortrait(art, foe.id, 74), height: 148 },
       rows: rulesOf(run, foe).map((id) => ({ badge: () => charmBadge(id, 44), title: CHARMS[id].name, text: plain(id) })),
-      story: `Score ${goal} points to win. Each point they score takes 1 of your ${view.light} Light.`,
+      story: `Score ${goal} points to win. Each point they score takes 1 of your ${view.light} Light.${view.dare ? `\nYou dared: ${dareWords(view.dare)}.` : ""}`,
       main: { text: "Fight", press: () => { met = key(); arrange(); actions.begin(); } },
     };
   }
@@ -227,7 +250,7 @@ export function createNight(art: CardArt, tooltip: Tooltip, actions: NightAction
     /** How the run stands. */
     set(next: RunView) {
       // what a fight brought is seen from what changed
-      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[next.who].dust - dustBefore)} stardust.`, bonus }; bonus = ""; }
+      if (view && view.foe && !next.foe) { news = { title: `${FOES[view.foe].name.replace(/,.*/, "")} ${/^The .*s$/.test(FOES[view.foe].name) ? "are" : "is"} beaten`, note: `+${next.coins - view.coins} coins, +${Math.max(0, next.crew[next.who].dust - dustBefore)} stardust.${lastWords(next.last)}`, bonus }; bonus = ""; }
       else if (view && next.way.length !== view.way.length) { news = null; }
       if (next.foe) { beaten = next.foe; }
       dustBefore = next.crew[next.who].dust;

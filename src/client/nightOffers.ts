@@ -45,6 +45,8 @@ export interface Offer {
   main?: { text: string; press?(): void };
   /** The way out. */
   none?: { text: string; press(): void };
+  /** Something else to pick from, for a price. */
+  again?: { text: string; press(): void; enabled: boolean };
   /** Someone else decides: everything can be looked at, nothing taken. Says who. */
   look?: string;
 }
@@ -213,6 +215,14 @@ export function createNightOffers(art: CardArt) {
 
     // buttons at the bottom: the way out on the left, what to do on the right
     y += 6;
+    if (offer.again && !offer.look) {
+      // between the others where there's room, else above them
+      const { text, press: swap, enabled } = offer.again, beside = !narrow && inner >= 180 + 300 + 216, w = beside ? Math.min(240, inner - 480 - 24) : inner;
+      const other = new Button("", w, 54, "quiet", () => once(swap));
+      other.set(text, enabled);
+      add(other, beside ? EDGE + 180 + (inner - 480 - w) / 2 : EDGE, beside ? y + 2 : y);
+      if (!beside) { y += 64; }
+    }
     const none = offer.none && new Button(offer.none.text, narrow ? 170 : 180, 54, "quiet", () => once(offer.none.press));
     main = offer.main || items.length || offer.look ? new Button("", narrow ? inner - (none ? 184 : 0) : 300, 58, "primary", press) : null;
     if (none) { add(none, EDGE, y + 2); }

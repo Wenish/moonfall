@@ -238,24 +238,27 @@ The Colyseus server owns shuffles, timers, moves and scores. Hands are sent only
 
 ## The Long Night
 
-Runs against bots, alone or for two, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `foes.ts` (enemies), `charms.ts` and `encounters.ts`.
+Runs against bots, alone or for two, with the pull of a game like Slay the Spire: different every time, easy to begin, and hard to master. Its rules are in `src/shared/night.ts` (map, rewards, prices, coins, levels), `dares.ts`, `foes.ts` (enemies), `charms.ts` and `encounters.ts`.
 
 **The idea:** the moons have gone dark, and you carry a lantern through the night. The points of a match are the damage: yours beat the enemy, and each point they score takes 1 **Light** from you, for the whole run. So it's played like any other match, and every moon you give up hurts until the end.
 
 **The airlock**, on a landing right of the café's floor, opposite the lift, is where it begins. Its tabs are **Alone** (a run of your own, or "Go on" and "Give up" for one that waits, beside the daily run with its board), **For two** (look for a partner or join one), and **Watch**.
 - **You start** with 25 Light and 10 cards of 1 of the four planets and the café, others in every run (`firstCards()`). The core can always be played: two each of two common monsters for 2 energy, and two of the café's large plain monsters. The rest makes each run its own: two uncommon or rare monsters, a surprise of any rarity, and a star, which is a rare monster or, once in four runs, a super rare one. The first screen names the two best of them, and "Your deck" shows all. Two who start on the same planet get different ones. One card of your own of that planet or the café comes along, in its condition, and stays yours whatever happens. Whoever has none borrows one. Then you pick 1 of 3 charms.
-- **The map:** three stops, two random planets and then the Far Moon, each with 6 steps and a boss. Paths split and join, and every path ends at the boss, who can be seen from the start. About 11 fights and 40 minutes for a whole run.
+- **The map:** three stops, two random planets and then the Far Moon, each with 6 steps and a boss. Paths split and join, on two of three steps there's more than one way, and every path ends at the boss, who can be seen from the start. About 11 fights and 40 minutes for a whole run.
 
 | Place | What happens |
 |---|---|
-| Fight | First to 3 points at the very first place, then 4, 6 and 8 at the three stops. Then pick 1 of 3 cards, or none |
-| Strong enemy | 5, 7 and 8 points, and a rule of its own. Brings a charm too, and better cards |
-| Boss | 7, 9 and 10 points and a rule that changes the match. Then 1 of 3 rares and 1 of 3 strong charms. The first boss also brings a second planet, and the second boss lets you add a third (or stay with two) |
+| Fight | First to 3 points at the very first place, then 4, 6 and 9 at the three stops. Then pick 1 of 3 cards, or none for 10 stardust |
+| Strong enemy | 5, 7 and 9 points, and a rule of its own. Brings 1 of 2 charms too, and better cards |
+| Boss | 7, 10 and 11 points and a rule that changes the match. Then 1 of 3 rares and 1 of 3 strong charms. The first boss also brings a second planet, and the second boss lets you add a third (or stay with two) |
 | Trader | Sells 5 cards and 2 charms, and takes a card out of your deck, for stardust. That's what enemies leave behind, and it's only good for this run |
 | Campfire | 8 Light back, or polish a card: +1 Power for a monster; a Trick or Gear costs 1 energy less (at least 1) and 1 Power less (down to none), on all its copies |
 | Encounter | One of 12 short stories with 2 or 3 choices. What each brings and costs is on its button |
 | Treasure | A charm |
 
+- **Dares:** before each fight but the very first and the last boss, the enemy's screen offers two ways to make it harder, one for stardust and one for a charm, a rare card, a polish or a copy. Take one or none. "It begins with 2 more energy cards" or "Its monsters have +1 Power" always pay when the fight is won. "Give up 3 points at most" and "Win by round 6" only pay when they're kept, and cost 3 more Light if not (two who travel together get 5 points and 8 rounds). Of two, whoever's turn it is to pick charms decides.
+- **Good play pays early:** a clean win, with 1 point given up at most, brings 15 stardust. So the easy fights at the first stop are where a strong deck begins.
+- **Other cards or goods:** what a fight brings and what a trader has can be swapped for something else, for 15 stardust and 10 more each time. At the next stop it's 15 again.
 - **Your deck** can have any number of copies of a card, and three or more planets, which allows what normal matches don't. Your energy deck automatically splits its 12 cards across every color whose Power your cards need.
 - **Fights** begin with 2 planets on the table for each side. You go first, and there's no clock. From round 10 on the dark takes 1 Light at the start of your turn, then 2, then 3, so nobody can wait forever. There's no last round.
 - **Charms** last the whole run: 33 of them, built on words players know from cards, like "On Trick: Deal 1 damage to the weakest enemy". The rules of enemies are charms on their side. In a fight both stand below the score, and jump when they do something.
@@ -267,7 +270,7 @@ Runs against bots, alone or for two, with the pull of a game like Slay the Spire
 - **Levels:** winning a run opens the next of 10 levels, and brings an extra free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).
 - **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
 - **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and polished cards; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. In showdowns both share focus and priority: either can play Showdown Tricks or use Showdown Actions with their own hand and energy, and both pass to hand focus or priority over. Enemies take more points (+1 in the very first fight, then +3, +4 and +5 by stop, one more for bosses). Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, the other can keep playing alone right away; if neither plays on alone (or the server restarts), the same two players can continue the run together from "For two" at the airlock, or either can choose to go on alone or give up. No daily run for two.
-- **Balance:** the bot wins 22% of runs on level 0 (45% for two) and 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
+- **Balance:** the bot wins 24% of runs on level 0 (41% for two) and 1% on level 10 (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
 
 ## Cards
 

@@ -258,6 +258,24 @@ describe("NightRoom", () => {
     assert.strictEqual(later.got.run.restarts, 0);
   });
 
+  it("asks what they dare before the second fight, and begins it once they said", async () => {
+    const { lobby, told } = await enter("a-traveller-who-dares"), { joined, got, room } = await go(lobby, told, BEGIN);
+    room.run.crew[0].tasks = [{ kind: "dare", foe: "nest", dares: [{ id: "charged" }, { id: "strong" }] }];
+    joined.send("travel", { lane: 0 });
+    joined.send("decide", { pick: 2 });
+    await until("both are refused", () => got.refused.length === 2);
+    assert.strictEqual(joined.state.phase, "travelling");
+    joined.send("decide", { pick: 1 });
+    await until("the fight begins", () => joined.state.phase === "playing" && got.run.foe === "nest");
+    assert.deepStrictEqual([got.run.dare, [...joined.state.sides[1].charms]], [{ id: "strong" }, ["foe-strong"]]);
+    await until("it's saved", async () => (await loadNight(await playerOf("a-traveller-who-dares"), "")).dare?.id === "strong");
+    await finish(room, joined);
+    await until("the reward is there", () => joined.state.phase === "travelling" && got.run.last?.kept && got.run.task?.kind === "cards");
+    const { cards } = got.run.task as Extract<RunView["task"], { kind: "cards" }>;
+    joined.send("decide", { pick: 0, what: "reroll" });
+    await until("other cards are there", () => got.run.crew[0].rolls === 1 && !(got.run.task as any).cards.some((card: string) => cards.includes(card)));
+  });
+
   it("begins a fight again that was left, with the same cards, and lets a lost connection come back into it", async () => {
     const { lobby, told } = await enter("a-traveller-who-leaves-in-the-middle"), { joined, got, room } = await go(lobby, told, BEGIN);
     joined.send("decide", { pick: -1 });

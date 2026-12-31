@@ -51,7 +51,11 @@ export class NightRoom extends CafeRoom {
     /** Goes on to a place of the map, by its lane. Two have to agree. */
     travel: (client: Client, data: any) => this.change(client, (run, who) => this.vote(run, who, data?.lane)),
     /** About what's in front of them: `pick` is the place of what they take, -1 for nothing, and `what` a shelf of the trader. */
-    decide: (client: Client, data: any) => this.change(client, (run, who) => decide(run, who, { pick: data?.pick, what: data?.what })),
+    decide: (client: Client, data: any) => this.change(client, (run, who) => {
+      const reason = decide(run, who, { pick: data?.pick, what: data?.what });
+      if (!reason && run.foe) { this.fight(); } // that was about a dare
+      return reason;
+    }),
   };
 
   onCreate() {
@@ -219,7 +223,7 @@ export class NightRoom extends CafeRoom {
 
   /** The run knows how the fight went right away, but it's shown once the end of the match has been. */
   protected pay() {
-    const won = endFight(this.run, this.match.winner === 0, this.match.sides[1].score);
+    const won = endFight(this.run, this.match.winner === 0, this.match.sides[1].score, this.match.round);
     if (won) { this.won.push(won); }
     this.store();
   }

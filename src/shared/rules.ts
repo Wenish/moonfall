@@ -347,6 +347,7 @@ export function powerOf(match: Match, m: Monster): number {
   let power = CARDS[m.card].power + m.bonus + m.grown + m.surge;
   if (side.polished.includes(baseOf(m.card))) { power++; }
   if (hasCharm(side, "crown") || hasCharm(side, "foe-far")) { power++; }
+  if (hasCharm(side, "foe-strong")) { power++; }
   for (const g of worn) {
     power += CARDS[g.card].power;
     if (g.card === "mosshara-cozy" && side.energy >= 2) { power += 2; }

@@ -33,7 +33,7 @@ const start = (level = 0, seed = 5) => createRun({ seed, level, crew: [{ planet:
 function walk(run: Run, until: (run: Run) => boolean): Run {
   for (let i = 0; i < 200 && !until(run); i++) {
     const [task] = run.crew[0].tasks;
-    if (task) { if (decide(run, 0, { pick: task.kind === "trader" ? -1 : task.kind === "encounter" ? ENCOUNTERS[task.id].choices.length - 1 : 0 })) { decide(run, 0, { pick: -1 }); } } else if (run.foe) { endFight(run, true, 2); if (run.light < 9) { run.light = 14; } } else { travel(run, roads(run).at(-1)); }
+    if (task?.kind === "dare") { decide(run, 0, { pick: -1 }); } else if (task) { if (decide(run, 0, { pick: task.kind === "trader" ? -1 : task.kind === "encounter" ? ENCOUNTERS[task.id].choices.length - 1 : 0 })) { decide(run, 0, { pick: -1 }); } } else if (run.foe) { endFight(run, true, 2); if (run.light < 9) { run.light = 14; } } else { travel(run, roads(run).at(-1)); }
   }
   return run;
 }
@@ -55,6 +55,8 @@ const SCENES: Record<string, () => Run | void> = {
   trader: () => { const run = walk(start(), (run) => run.crew[0].tasks[0]?.kind === "trader"); run.crew[0].dust = 120; return run; },
   encounter: () => facing({ kind: "encounter", id: "wreck" }),
   after: () => facing({ kind: "encounter", id: "fox", after: "“Good? Well. A night, anyway.”" }),
+  dare: () => walk(start(), (run) => run.crew[0].tasks[0]?.kind === "dare"),
+  dares: () => { const run = walk(start(10), (run) => run.stop === 1 && run.way.length === 7 && run.crew[0].tasks[0]?.kind === "dare"); (run.crew[0].tasks[0] as Extract<Task, { kind: "dare" }>).dares = [{ id: "awake" }, { id: "ruled", rule: "foe-plates" }]; return run; },
   foe: () => walk(start(), (run) => run.way.length === 1 && !!run.foe),
   boss: () => { const run = walk(start(10), (run) => run.stop === 2 && run.way.length === 7 && !!run.foe); run.foe = "afterhours"; return run; },
   won: () => walk(start(), (run) => !!run.over),

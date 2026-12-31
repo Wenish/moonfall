@@ -89,6 +89,7 @@ const PROOFS: Record<string, () => void> = {
   "foe-feast"() { const m = table([], ["foe-feast"]), foe = put(m, 1, "cafe-m5"); put(m, 0, CHICK, DOCK, { damage: 2 }); play(m, "vitrix-charts"); assert.strictEqual(foe.bonus, 1); },
   "foe-battery"() { const m = table([], ["foe-battery"]); pass(m); assert.strictEqual(m.sides[1].energy, 4); },
   "foe-far"() { const m = table([], ["foe-far"]), foe = put(m, 1, CHICK), mine = put(m, 0, CHICK); assert.deepStrictEqual([powerOf(m, foe), powerOf(m, mine)], [3, 2]); },
+  "foe-strong"() { const m = table([], ["foe-far", "foe-strong"]), foe = put(m, 1, CHICK), mine = put(m, 0, CHICK); assert.deepStrictEqual([powerOf(m, foe), powerOf(m, mine)], [4, 2], "also on the Far Moon"); },
   "foe-tide"() { const m = table([], ["foe-tide"]), weak = put(m, 0, CHICK, 0), strong = put(m, 0, "cafe-m5", 1); pass(m); assert.deepStrictEqual([weak.zone, strong.zone], [DOCK, 1]); },
 };
 /** Charms that only matter between fights. */

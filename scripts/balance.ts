@@ -11,7 +11,8 @@ import { CHARMS } from "../src/shared/charms.js";
 import { DECK_MAX, autoEnergy, buildDeck as randomDeck } from "../src/shared/collection.js";
 import { playTurn } from "../src/shared/bot.js";
 import { FOES } from "../src/shared/foes.js";
-import { chance, shuffled, canPolish, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
+import { DARES } from "../src/shared/dares.js";
+import { chance, shuffled, rerollPrice, canPolish, createRun, dealFight, decide, endFight, placeOf, roads, travel, whyNotChoice, type Run } from "../src/shared/night.js";
 import { ENCOUNTERS } from "../src/shared/encounters.js";
 import { createMatch, startTurn, type Match } from "../src/shared/rules.js";
 
@@ -134,7 +135,10 @@ function decideWell(run: Run, seat = 0) {
   const toRemove = () => bestOf(who.deck, (id) => -liking(run, id, who));
   if (task.kind === "cards") {
     const pick = bestOf(task.cards, (id) => liking(run, id, who));
+    if (task.from && liking(run, task.cards[pick], who) < 1.6 && rerollPrice(who) <= Math.min(25, who.dust - 60)) { return choose(0, "reroll"); }
     choose(liking(run, task.cards[pick], who) > 0.6 || who.deck.length < 16 ? pick : -1);
+  } else if (task.kind === "dare") {
+    choose(process.env.NO_DARES || run.light < run.most * 0.5 ? -1 : Math.floor(Math.random() * task.dares.length));
   } else if (task.kind === "charm") {
     choose(task.charms.length ? Math.floor(Math.random() * task.charms.length) : -1);
   } else if (task.kind === "planet") {
@@ -156,7 +160,7 @@ function decideWell(run: Run, seat = 0) {
     else if (!task.removed && who.dust >= task.remove && who.deck.length > 10) { choose(toRemove(), "remove"); } else { choose(-1); }
   }
 }
-interface Told { seed: number; planet: PlanetId; won: boolean; bosses: number; fights: number; rounds: number; coins: number; light: number; lostTo: string; lostAt: string; charms: string[]; hurt: [foe: string, points: number, stop: number][]; deck: number; }
+interface Told { seed: number; planet: PlanetId; won: boolean; bosses: number; fights: number; rounds: number; coins: number; light: number; lostTo: string; lostAt: string; charms: string[]; hurt: [foe: string, points: number, stop: number][]; dared: [dare: string, kept: boolean, points: number][]; deck: number; }
 function playFight(match: Match): number {
   let turns = 0;
   while (match.winner === -1) { startTurn(match); if (match.winner === -1) { if (match.turn === 0) { turns++; } playTurn(match); } }
@@ -164,16 +168,18 @@ function playFight(match: Match): number {
 }
 function playNight(seed: number, level: number, two: boolean): Told {
   const planet = PLANET_IDS[seed % 4], run = createRun({ seed: Math.floor(Math.random() * 2 ** 31), level, crew: [planet, ...(two ? [PLANET_IDS[(seed >> 2) % 4]] : [])].map((planet) => ({ planet, own: { card: "cafe-m3", look: "" } })) });
-  const told: Told = { seed, planet, won: false, bosses: 0, fights: 0, rounds: 0, coins: 0, light: 0, lostTo: "", lostAt: "", charms: [], hurt: [], deck: 0 };
+  const told: Told = { seed, planet, won: false, bosses: 0, fights: 0, rounds: 0, coins: 0, light: 0, lostTo: "", lostAt: "", charms: [], hurt: [], dared: [], deck: 0 };
   while (!run.over) {
     const busy = run.crew.findIndex(({ tasks }) => tasks.length);
     if (busy !== -1) { decideWell(run, busy); continue; }
     if (!run.foe) { const ways = roads(run); travel(run, ways[Math.floor(Math.random() * ways.length)]); continue; }
     const match = dealFight(run), { foe, stop } = run, { kind } = placeOf(run);
+    const dared = run.dare?.id ?? "none";
     told.rounds += playFight(match);
     told.fights++;
     told.hurt.push([foe, match.sides[1].score, stop]);
-    endFight(run, match.winner === 0, match.sides[1].score);
+    endFight(run, match.winner === 0, match.sides[1].score, match.round);
+    told.dared.push([dared, run.last?.kept ?? false, match.sides[1].score]);
     if (run.over === "lost") { told.lostTo = foe; told.lostAt = `${stop + 1} ${kind}`; }
   }
   return { ...told, won: run.over === "won", bosses: run.won.boss, coins: run.coins, light: run.light, charms: run.charms, deck: run.crew[0].deck.length };
@@ -199,6 +205,7 @@ async function rateNights(level: number, two: boolean) {
   for (const { id, name, kind } of Object.values(FOES)) {
     console.log(`  ${kind.padEnd(5)} ${name.padEnd(26)} ${[0, 1, 2].map((stop) => { const of = fights.filter(([foe, , at]) => foe === id && at === stop); return of.length ? `${mean(of.map(([, points]) => points))} (${of.length})` : "-"; }).map((text) => text.padEnd(11)).join(" ")}`);
   }
+  console.log(`Dares, how often they're kept and the Light their fights take: ${["none", ...Object.keys(DARES)].map((id) => { const of = told.flatMap(({ dared }) => dared.filter(([dare]) => dare === id)); return `${id} ${id === "none" ? "" : `${pct(of.filter(([, kept]) => kept).length, Math.max(1, of.length))} `}${mean(of.map(([, , points]) => points))} (${of.length})`; }).join(", ")}`);
   console.log("Charms, by the bosses beaten by who had them:");
   console.log(Object.keys(CHARMS).filter((id) => told.some(({ charms }) => charms.includes(id))).map((id) => { const of = told.filter(({ charms }) => charms.includes(id)); return [Number(mean(of.map(({ bosses }) => bosses))), `${id} ${mean(of.map(({ bosses }) => bosses))} (${share(of, ({ won }) => won)} of ${of.length})`] as const; })
     .sort((a, b) => b[0] - a[0]).map(([, text]) => text).join(", "));

@@ -99,6 +99,7 @@ const SIGNS: Record<string, Paint> = {
   "foe-feast": (g) => { line(g, BONE[0], 2.6, -6, 13, -6, -3); for (const x of [-9, -6, -3]) { line(g, BONE[0], 1.6, x, -12, x, -5); } line(g, BONE[0], 1.8, -9, -4.4, -3, -4.4); line(g, BONE[1], 2.6, 6, 13, 6, 0); p(g, BONE[0], 5, 2, 5, -13, 10, -8, 10, 0); },
   "foe-battery": (g) => { SIGNS.battery(g); },
   "foe-far": (g) => { ball(g, STONE, 0, 0, 9); g.ellipse(0, 0, 15, 4).stroke({ width: 2, color: PINK[1] }); g.moveTo(-8.6, -2.5).arc(0, 0, 9, Math.PI + 0.3, -0.3).fill(STONE[1]); dot(g, STONE[0], -3, -4, 2.4); },
+  "foe-strong": (g) => { p(g, STONE[2], -13, 10, -9, -6, 9, -6, 13, 10); p(g, STONE[1], -13, 10, -9, -6, 1, -6, 0, 10); p(g, STONE[0], -9, -6, -6, -9, 6, -9, 9, -6); g.circle(0, -9, 4.5).stroke({ width: 2.6, color: STONE[0] }); p(g, RED[1], 0, -3, 6, 4, 2.4, 4, 2.4, 9, -2.4, 9, -2.4, 4, -6, 4); },
   "foe-tide": (g) => { g.moveTo(-14, 6).quadraticCurveTo(-8, -12, 4, -10).quadraticCurveTo(12, -8, 9, 0).quadraticCurveTo(6, -6, 1, -3).quadraticCurveTo(-3, 0, 2, 8).lineTo(14, 8).lineTo(14, 13).lineTo(-14, 13).closePath().fill(BLUE[1]); g.moveTo(-14, 6).quadraticCurveTo(-8, -12, 4, -10).quadraticCurveTo(-6, -6, -9, 13).lineTo(-14, 13).closePath().fill(BLUE[0]); },
 };
 

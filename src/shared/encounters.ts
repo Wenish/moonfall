@@ -8,6 +8,8 @@ export interface Effect {
   most?: number;
   dust?: number;
   charm?: CharmRarity;
+  /** Pick 1 of so many charms. */
+  of?: number;
   /** Pick 1 of 3 cards of this rarity. */
   cards?: Rarity;
   /** A certain card, more than once with `times`. */
@@ -81,7 +83,7 @@ export function effectWords(does: Effect): string {
     ...(does.light ? [signed(does.light, "Light")] : []),
     ...(does.most ? [signed(does.most, "Light at most")] : []),
     ...(does.dust ? [signed(does.dust, "stardust")] : []),
-    ...(does.charm ? ["a charm"] : []),
+    ...(does.charm ? [does.of ? `1 of ${does.of} ${does.charm === "uncommon" ? "better " : ""}charms` : "a charm"] : []),
     ...(does.cards ? [`1 of 3 ${does.cards} cards`] : []),
     ...(does.card ? [`${does.times ?? 1}× ${CARDS[does.card].name}`] : []),
     ...(does.deck ? [{ remove: "remove a card", polish: "polish a card", copy: "copy a card" }[does.deck]] : []),
