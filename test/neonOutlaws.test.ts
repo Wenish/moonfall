@@ -136,7 +136,7 @@ describe("Neon Outlaws", () => {
     assert.strictEqual(TRIGGERS.collecting.name, "On Bounty");
     assert.strictEqual(keywordName("quickdraw", 2), "Quickdraw 2");
     assert.match(effectText(CARDS["nocthra-sierra"].action.effect), /or Weaken 3 if it has a Bounty\.$/);
-    for (const [id, names] of [["cindra-scarlett", ["Quickdraw 2", "On Kill"]], ["mosshara-cross", ["Bounty 1", "On Bounty", "Boost 1"]], ["nocthra-deadman", ["Gamble 4", "Weaken 2"]]] as const) {
+    for (const [id, names] of [["cindra-scarlett", ["Quickdraw 3", "On Kill"]], ["mosshara-cross", ["Bounty 1", "On Bounty", "Boost 1"]], ["nocthra-deadman", ["Gamble 4", "Weaken 2"]]] as const) {
       const told = explain(CARDS[id]).map(({ name }) => name);
       for (const name of names) { assert.ok(told.includes(name), `${id}: ${name}`); }
     }

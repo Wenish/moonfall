@@ -3,7 +3,7 @@
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 const server = await createServer({ configFile: false, server: { port: 0, hmr: false }, logLevel: "error" }); await server.listen();
-const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", "--use-angle=metal", "--enable-unsafe-swiftshader", "--disable-frame-rate-limit", "--disable-gpu-vsync"] });
+const browser = await chromium.launch({ channel: "chrome", args: ["--enable-gpu", process.platform === "win32" ? "--use-angle=d3d11" : "--use-angle=metal", "--enable-unsafe-swiftshader", "--disable-frame-rate-limit", "--disable-gpu-vsync"] });
 try {
   const rounds = process.argv.slice(2).map((ids) => ({ ids, fps: [] }));
   for (let i = 0; i < 2; i++) {

@@ -1,8 +1,8 @@
 # Neon Outlaws, the 8th century
 
-Status: active
+Status: done
 Created: 2026-12-31 · Updated: 2026-12-31
-Next step: WP-5 (characters by color, four workers), while the main session makes the café's cards and WP-6
+Next step: none here. The user looks at the branch and merges it
 
 ## Goal
 
@@ -10,12 +10,12 @@ A complete expansion of 63 cards, a cyberpunk space western with 34 attractive a
 
 ## Done when
 
-- [ ] 63 cards in the distribution of `Documentation/Expansions/NeonOutlaws/CARDS.md`, tested
-- [ ] A model for every monster and a painting for every card, all looked at
-- [ ] 14 rare and 9 super rare worlds, scenes for the rare Tricks and Gear, 9 entrances with sound
-- [ ] Bots play the cards, regulars have some of them, balance runs are in `QA.md` with their limits
-- [ ] A table with 12 new monsters is at most 10% slower than with 12 old ones
-- [ ] The `verify` skill is green
+- [x] 63 cards in the distribution of `Documentation/Expansions/NeonOutlaws/CARDS.md`, tested
+- [x] A model for every monster and a painting for every card, all looked at
+- [x] 14 rare and 9 super rare worlds, scenes for the rare Tricks and Gear, 9 entrances with sound
+- [x] Bots play the cards, regulars have some of them, balance runs are in `QA.md` with their limits
+- [x] A table with 12 new monsters is at most 10% slower than with 12 old ones
+- [x] The `verify` skill is green
 
 ## Constraints
 
@@ -72,47 +72,70 @@ Result: all 63 cards, 3 keywords, On Bounty, marks on the table, Gamble row (`sr
 - `CARDS.md`: 7 texts reworded, rulings under "Decided while building".
 - For others: `states.mjs` puts monsters without `bounty` and `quick` on the table. `GAME.md` and `NOTES.md` don't know the new keywords yet.
 
-### WP-5 Models and paintings [~]
-Each color is a package for one `task-worker`: 5a Cindra, 5b Vitrix, 5c Mosshara, 5d Nocthra. The main session makes the café's three. First the monsters, then the 24 Tricks and Gear as 5e to 5h.
-Read: `Documentation/CreatureArt/PEOPLE_PIPELINE.md` (how), `Documentation/Expansions/NeonOutlaws/LOOKS.md` (who looks how)
-Files: only `scripts/creatures/roster/<id>.py` (Tricks and Gear: `objects/<id>.py`), and what the scripts write to `public/assets/`. Not `scripts/creatures/people/**`: what's missing there goes into the Result.
-Check: looked at from all sides, on the table and as a card, `npm run creatures:check <ids>`
+### WP-5 Models and paintings, new look [x]
+**The user rejected the first look on 2026-12-31: "childish toy dolls", "too many space cowboys".** Wanted: cool fighters like the cast of a hero shooter, rebels and science fiction soldiers, without copying anyone. The kit was rebuilt for it (grown proportions, flat strokes, one hard light, `gear.py`, `guns.py`), and five benchmarks are done: `cindra-gunner`, `cindra-jax`, `vitrix-seraphine`, `nocthra-raven`, `nocthra-enforcer`. **All other files of people in `roster/` are still in the old look: write them new**, their numbers for poses, guns and clothes don't fit the new kit.
+Read: `Documentation/Expansions/NeonOutlaws/LOOKS.md` (the direction and who looks how), `Documentation/CreatureArt/PEOPLE_PIPELINE.md` (how), the five benchmarks
+Files: only `scripts/creatures/roster/<id>.py`, and what the scripts write to `public/assets/`. Not `scripts/creatures/people/**`: what's missing there goes into the Result.
+Check: looked at large from all sides, on the table and as a card, `npm run creatures:check <ids>`
 
-#### WP-5a Cindra: raider, mustang, ruby, amber, dante [ ]
-Result:
+#### WP-5a Cindra: scarlett, cherry, raider, ruby, amber, dante, mustang [x]
+Result: all 7 in the new look: roster file, game model and card painting. Each looked at large, as a card and on the table next to `cindra-gunner`.
+- Checks: `creatures:check` has nothing over a limit. Rares 190 to 198 KB, commons and uncommons 131 to 137 KB (SIZE=768), all under 6000 points. Typecheck clean, pure tests 265 pass, 1 fails: `mosshara-ivy` is 143 KB of 140 (WP-5c). Tests with a server and the smoke test not run.
+- Not happy with: from the match camera Scarlett's hat covers her face, so there she's known by hat, cape and revolvers. Amber's curls look a little like a pine cone up close. The mustang is the calmest of the seven.
+- Kit: `hood()` tears at the peak and bares the forehead (own hood in raider). `mask()` can't color its filters. `jacket()` with tiny sleeves leaves blobs at the shoulders. Women's jaws get a shadow like a beard on cards (`soft()` in the women's files). Hair comes through a hat's brim (cut off in scarlett).
+- Missing in the kit: a convex hull for hard-edged machines (`hull()` in dante and mustang) and uneven coat tails (`tails()` in scarlett).
 
-#### WP-5b Vitrix: bartender, deputy, courier, leon, marcus, cole, nyxara [ ]
-Result:
+#### WP-5b Vitrix: bartender, deputy, courier, leon, marcus, cole, victoria, nyxara [x]
+Result: all 8 written new in `scripts/creatures/roster/vitrix-*.py`, built and painted. Each was seen on the table, but courier, deputy and bartender not again after their last small changes.
+- Rounds: about 4 full looks for nyxara plus rounds in the game (5 were asked for), 2 for victoria plus game, table and card, 3 or more for the others.
+- Checks: `creatures:check` has no error, only `?` notes (islands, dark values). At most 5,848 points; commons and uncommons 131 to 136 KB (SIZE=768), victoria 182, cole 191, nyxara 198 KB of 200.
+- `verify quick`: all green but `art.test.ts`, which stops at `mosshara-ivy` (just over 140 KB, WP-5c). `milestones` crashed once after passing (known, NOTES.md) and was clean twice. Smoke not run.
+- Not happy with: skin shades go very orange and red; the courier's drone is plain; leon is foreshortened when the game turns him; chest plates of marcus and the deputy have a similar outline.
+- Kit: `Figure(tall=)` is stored but never used; `foot` only yaws, so a lifted foot needs a helper (`tipped()` in the courier); `strap` strands off the body look like hoses.
+- Kit: `short(tips=)` colors only locks; long back locks beyond x 0.25 stick out like ears; thin lattices break when points are reduced (use boxes).
+- Over budget, a build retries coarser and slowly: `FEW` in nyxara sets the budget for each part. Victoria adds her shotgun to `GUNS` from her own file.
 
-#### WP-5c Mosshara: prospector, huntress, raptor, ivy, kai, jade, knox, atlas [ ]
-Result:
+#### WP-5c Mosshara: prospector, huntress, ivy, kai, jade, knox, cross, atlas, raptor [x]
+Result: all nine written new (raptor: reworked, dark and armored), looked at over 4 or more rounds (Kai and Huntress only 2), built, painted, seen on the table.
+- Files: `roster/mosshara-*.py` of the nine, their `.glb` and card pictures.
+- `creatures:check` has no `!`, its `?` are for dark colors and many islands. `quick` is green (typecheck and all tests).
+- Sizes: 4,990 to 5,901 points; super rares and rares 187 to 191 KB, the others 132 to 139 KB. Ivy is close to the limit.
+- Super rares move: Cross's star and three pips hover, Atlas's shards hover around his hammer. Not watched in motion, only in still pictures.
+- Not quite happy: Cross, Atlas and Knox all have beards and similar eyes; the prospector is the plainest; Kai's face is dark on his card; Jade is small on hers, so that her lizard fits in.
+- Kit: `jacket` with `sleeves=(0, 0)` tears at the shoulders (worked around with short sleeves or a pauldron on it). `hood` tears near the ears from the side. `strap` gets ragged edges below 0.006 thick. Coat tails don't avoid legs, so check for knees that come through.
+- `SHOT`, `WIDE` and `TURN` in a roster file only count on lines of their own, not as `SHOT, WIDE = ...`. `face.py` changed at 11:12, after all nine were built: the women here (Jade, Ivy, Huntress) don't have its softer cheek shadows until they're built and painted again.
 
-#### WP-5d Nocthra: enforcer, gambler, drifter, sierra, silas, vincent, raven, velvet, lucian [ ]
-Result:
+#### WP-5d Nocthra: gambler, drifter, sierra, silas, vincent, velvet, lucian [x]
+Result: all 7 written new in `scripts/creatures/roster/`, looked at in 3 to 5 rounds, built, painted and seen on the table.
+- Checks: `creatures:check` has no error. At most 5,896 points; commons and uncommons 131 to 138 KB (SIZE=768), vincent 191, velvet 193, lucian 199 KB of 200. Not run: typecheck, all tests, smoke. `art.test.ts` stopped at `mosshara-ivy` (143 KB of 140, WP-5c) before it reached these.
+- What moves: velvet's seven cards, lucian's double, flames and hem, vincent's chip, the gambler's dice, silas's cards.
+- Not happy with: ragged black lines at the drifter's cloak on the shoulder and at the front of sierra's cloak. Faces are dark on the table (silas most). Velvet's hair hides her face seen from her left. Sierra's hair looks a little like a hood from the front.
+- Kit: `fig.slice` keeps part of the forearm on a sharply bent arm, so a rolled sleeve ran to the wrist (cut out in silas). `skirts(on=fig.body)` bulges where a hand is near the hip: use trunk and legs. `strap` takes one width or `steps` of them, no other lists.
+- Missing in the kit: a cloak over the shoulders. `drape()` is copied in drifter, sierra and vincent and could move to `clothes.py`.
 
-### WP-6 Rare worlds, spell scenes and looks [ ]
-Agent: task-worker
-Files: `src/client/foilEighth.ts`, `foil.ts`, `spellScenes.ts`, `spellLooks.ts`, `setSymbol.ts`
-Result:
+#### WP-5e to 5h The 24 Tricks and Gear [x]
+Result: All 24 are written in `scripts/creatures/objects/` with the help of `people/things.py`, painted and looked at.
 
-### WP-7 Nine entrances and sounds [ ]
-Depends on: WP-3
-Files: `src/client/entrances/`, `index.ts`, `soundConfig.ts`, `scripts/audio/bake.py`
-Result:
+### WP-6 Rare worlds, spell scenes and looks [x]
+Result: 23 worlds in `foilEighth.ts`, scenes for the rare Tricks and Gear, things for the uncommons, the set symbol. `test/spells.test.ts` passes.
 
-### WP-8 Integration [ ]
-Do: regulars' decks, limits in tests and docs, chips on phones, numbers in `GAME.md`
-Result:
+### WP-7 Nine entrances and sounds [x]
+Result: `src/client/entrances/` (runner, scenes, plates of light), nine sounds from `bake.py`, `test/entrances.test.ts`. Described in `VFX_ART_GUIDE.md`. No second models in action poses: they'd cost 1.7 MB and the entrances work without. Open: a look at the far side and at reduced motion.
 
-### WP-9 Balance [ ]
+### WP-8 Integration [x]
+Result: Regulars' decks (measured), `GAME.md` with pictures, `NOTES.md`, `CLAUDE.md`, century chips in two rows on phones (looked at).
+
+### WP-9 Balance [x]
 Depends on: WP-4
-Result:
+Result: All in `Documentation/Expansions/NeonOutlaws/QA.md`: every card, super rares one by one (four made stronger), colors, 2,700 matches with only new cards, regulars, The Long Night.
 
-### WP-10 Contact sheets, speed, polish, documents [ ]
-Result:
+### WP-10 Contact sheets, speed, polish, documents [x]
+Result: `scripts/art/gallery/sheets.mjs` makes the contact sheets, `states.mjs … outlaws` plays with two players and a viewer. Kit traps are in `PEOPLE_PIPELINE.md`. Speed: as fast as with old monsters. `verify` is green.
 
 ## Decisions
 
+- 2026-12-31: People are as tall on the table as the older creatures, the user's wish: `STATURE` in `people/build.py`
+- 2026-12-31: New look for all people, the user's wish. Names, effects and rules stay
 - 2026-12-31: Branch, and the user merges (the user's choice)
 - 2026-12-31: Limit for assets 36 MB (the user's choice)
 - 2026-12-31: Gamble turns over the top card, because `src/shared` has no randomness

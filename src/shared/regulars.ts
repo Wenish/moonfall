@@ -69,7 +69,7 @@ const LIST: Regular[] = [
     about: "A loud regular who charges headlong with Cindra and Vitrix.",
     look: outfit("masculine", 0xcf8d5e, "face-confident", "hat-cowboy", ["top-denim", { secondary: 0xe0483e }],
       "pants-cuffed", "shoes-casual-boots", ["neck-scarf", { primary: 0xe58a3c }], "hair-side-part"),
-    deck: deck(["cindra-m1", "cindra-goat", "cindra-m2", "cindra-akita", "cindra-bull", "vitrix-m4", "vitrix-squid", "vitrix-ninja", "vitrix-t2", "cindra-fan", "cindra-rhino", "cindra-ninja"],
+    deck: deck(["cindra-m1", "cindra-raider", "cindra-m2", "cindra-gunner", "cindra-bull", "vitrix-m4", "vitrix-squid", "vitrix-ninja", "vitrix-t2", "cindra-fan", "cindra-dante", "cindra-ninja"],
       ["vitrix-m6"]),
     style: style({ attack: 1.4, moons: 1.1, hand: 0.9, mistakes: 0.1 }),
     lines: {
@@ -95,7 +95,7 @@ const LIST: Regular[] = [
     about: "Plays Cindra and Nocthra after midnight, and turns losses into trouble.",
     look: outfit("feminine", 0xb97858, ["hair-long-wavy", { primary: 0x26222b }], "face-playful", ["hat-beret", { primary: 0x71365e }],
       ["top-turtleneck", { primary: 0xad3845 }], ["pants-wide", { primary: 0x26222f, secondary: 0x353141 }], "shoes-combat", "ears-stars", ["neck-necklace", { secondary: 0xd23f8c }]),
-    deck: deck(["nocthra-kitten", "cindra-drone", "nocthra-yokai", "nocthra-cat", "cindra-macaque", "nocthra-angler", "nocthra-raccoon", "cindra-oni", "nocthra-needle", "cindra-fry", "nocthra-empress", "nocthra-slime"],
+    deck: deck(["nocthra-kitten", "cindra-drone", "nocthra-drifter", "nocthra-cat", "cindra-macaque", "nocthra-raven", "nocthra-raccoon", "cindra-oni", "nocthra-needle", "cindra-fry", "nocthra-empress", "nocthra-slime"],
       ["cindra-phoenix"]),
     style: style({ attack: 1.3, hand: 1.15, energy: 1.1, mistakes: 0.12 }),
     lines: {
@@ -121,7 +121,7 @@ const LIST: Regular[] = [
     about: "Grows a whole forest with Mosshara and Nocthra while you aren't looking.",
     look: outfit("feminine", 0xe0a070, ["hair-braids", { primary: 0x58b56a, secondary: 0xf2b544 }], "face-friendly", ["top-zip-hoodie", { primary: 0x2a8c86, secondary: 0xbfe3c0 }],
       "pants-cargo", "shoes-hiking", "clip-moon", ["neck-scarf", { primary: 0x4e9d5b, secondary: 0xbfe3c0 }], ["back-moon", { primary: 0xbfe3c0 }]),
-    deck: deck(["mosshara-cub", "mosshara-m1", "mosshara-doubles", "mosshara-marshal", "mosshara-ram", "mosshara-trellis", "mosshara-regrow", "mosshara-queen", "nocthra-m1", "nocthra-yokai", "nocthra-moose", "nocthra-empress"],
+    deck: deck(["mosshara-cub", "mosshara-m1", "mosshara-doubles", "mosshara-kai", "mosshara-ram", "mosshara-trellis", "mosshara-regrow", "mosshara-queen", "nocthra-m1", "mosshara-huntress", "nocthra-moose", "nocthra-empress"],
       ["mosshara-greenhouse"]),
     style: style({ board: 1.15, moons: 0.95, energy: 1.2, attack: 0.9, deep: true }),
     lines: {
@@ -135,7 +135,7 @@ const LIST: Regular[] = [
     look: outfit("masculine", 0xf0a886, ["hair-undercut", { primary: 0x4a86dc, secondary: 0x26222b }], "face-serious", "hat-wizard",
       ["top-cosmic", { primary: 0x2c3563, secondary: 0xa274dc, accent: 0xb5dcf2, detail: 0x40e5d0 }], ["pants-joggers", { primary: 0x26222f, secondary: 0x40e5d0 }],
       ["shoes-skate", { accent: 0x40e5d0 }], "glasses-sun"),
-    deck: deck(["vitrix-heron", "vitrix-walrus", "vitrix-m4", "vitrix-kraken", "vitrix-wrap", "vitrix-check", "vitrix-scarf", "vitrix-orrery", "nocthra-yokai", "nocthra-moose", "nocthra-g", "nocthra-empress"],
+    deck: deck(["vitrix-courier", "vitrix-walrus", "vitrix-m4", "vitrix-cole", "vitrix-wrap", "vitrix-check", "vitrix-scarf", "vitrix-orrery", "nocthra-yokai", "nocthra-moose", "nocthra-g", "nocthra-empress"],
       ["nocthra-shogun"]),
     style: style({ hand: 1.1, moons: 1.1, energy: 1.1, deep: true }),
     lines: {

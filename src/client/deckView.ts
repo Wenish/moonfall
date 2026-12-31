@@ -393,7 +393,7 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
   const onlyChip = createChip("", COLORS.teal, () => filter(() => { only = !only; }));
   const centuries = [null, ...CENTURIES].map((id) => ({
     id, share: id === null ? 126 : 74,
-    chip: createChip(id === null ? "All centuries" : id.name.split(" ")[0], COLORS.lamp, () => filter(() => { century = id?.id ?? null; }),
+    chip: createChip(id === null ? "All centuries" : ["1st", "2nd", "3rd"][id.id - 1] ?? `${id.id}th`, COLORS.lamp, () => filter(() => { century = id?.id ?? null; }),
       id === null ? undefined : (g) => drawSetSymbol(g, id.id, 0, 0, 20, COLORS.text, COLORS.inset)),
   }));
   /** Which page of the open view, when it has more cards than fit on one. */
@@ -1205,7 +1205,7 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
     // the card you're reading, or the filters in its place
     const x = right - detail.width, y = height - 12 - detail.height;
     if (filtering) {
-      const choices = groups.filter(({ id }) => groupsHere().includes(id)), perRow = flat ? 2 : 4, inRow = 4;
+      const choices = groups.filter(({ id }) => groupsHere().includes(id)), perRow = flat ? 2 : 4, inRow = Math.ceil(centuries.length / 2);
       const lines = [];
       for (let i = 0; i < choices.length; i += perRow) { lines.push(choices.slice(i, i + perRow)); }
       for (let i = 0; i < centuries.length; i += inRow) { lines.push(centuries.slice(i, i + inRow)); }

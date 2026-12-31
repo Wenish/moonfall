@@ -668,7 +668,7 @@ eighth("cindra", "sixshooter", "gear", "uncommon", 3, 1, "Six-Shooter Mk. IV", {
 eighth("cindra", "cherry", "monster", "rare", 5, 2, "Cherry Dynamite", { power: 5, action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there." } });
 eighth("cindra", "dante", "monster", "rare", 6, 2, "Dante Wildfire", { power: 6, abilities: { warp: 1 }, trigger: "killing", effect: "{ready} this monster." });
 eighth("cindra", "peacemaker", "gear", "rare", 3, 2, "The Peacemaker", { equip: { cost: 2 }, power: 2, abilities: { quickdraw: 2 }, trigger: "killing", effect: "Draw 1 card." });
-eighth("cindra", "scarlett", "monster", "super", 6, 2, "Scarlett Vayne", { power: 6, abilities: { quickdraw: 2 }, trigger: "killing", effect: "Deal 3 damage to the strongest enemy on the other moon.", flavor: "Queen of the Outlaws." });
+eighth("cindra", "scarlett", "monster", "super", 6, 2, "Scarlett Vayne", { power: 6, abilities: { quickdraw: 3 }, trigger: "killing", effect: "Deal 3 damage to the strongest enemy on the other moon.", flavor: "Queen of the Outlaws." });
 eighth("cindra", "jax", "monster", "super", 8, 3, "Jax Hellborn", { power: 8, trigger: "attacking", effect: "Use up to 4 of the energy you have left. Deal that much damage to all enemies there.", flavor: "The Last Gunslinger." });
 
 // Blue has backup: who fights is settled in the middle of the fight, and small bets are safe ones
@@ -685,8 +685,8 @@ eighth("vitrix", "lasso", "gear", "uncommon", 3, 1, "Plasma Lasso", { equip: { c
 eighth("vitrix", "cole", "monster", "rare", 5, 2, "Cole Maverick", { power: 5, abilities: { warp: 1 }, trigger: "moving", effect: "{gamble:3}. If you win, draw 1 card and give this monster {shield}." });
 eighth("vitrix", "victoria", "monster", "rare", 6, 2, "Victoria Steele", { power: 6, trigger: "reacting", effect: "Send the weakest enemy in that showdown to its dock." });
 eighth("vitrix", "spurs", "gear", "rare", 2, 2, "Phantom Spurs", { equip: { cost: 1 }, power: 1, abilities: { drift: 1, warp: 1 }, trigger: "moving", effect: "Give this monster {armor:1}." });
-eighth("vitrix", "nyxara", "monster", "super", 6, 2, "Nyxara", { power: 6, abilities: { warp: 1 }, action: { cost: 2, aim: "other", showdown: true, effect: "Move 1 of your other monsters from your dock to this monster's moon." }, flavor: "Void Rider." });
-eighth("vitrix", "seraphine", "monster", "super", 8, 3, "Seraphine Six", { power: 8, trigger: "turnEnd", effect: "Use up to 6 of the energy you have left. For every 2, {pin} the strongest enemy that isn't pinned yet.", flavor: "Angel of Death." });
+eighth("vitrix", "nyxara", "monster", "super", 6, 1, "Nyxara", { power: 6, abilities: { warp: 1 }, action: { cost: 1, aim: "other", showdown: true, effect: "Move 1 of your other monsters from your dock to this monster's moon." }, flavor: "Void Rider." });
+eighth("vitrix", "seraphine", "monster", "super", 8, 2, "Seraphine Six", { power: 8, trigger: "turnEnd", effect: "Use up to 6 of the energy you have left. For every 2, {pin} the strongest enemy that isn't pinned yet.", flavor: "Angel of Death." });
 
 // Green hunts: every Bounty is a trail, and whoever follows it comes back bigger
 eighth("mosshara", "prospector", "monster", "common", 3, 1, "Asteroid Prospector", { power: 3, trigger: "capturing", effect: "Flip 1 extra energy card." });
@@ -703,7 +703,7 @@ eighth("mosshara", "jade", "monster", "rare", 5, 2, "Jade Wilder", { power: 5, t
 eighth("mosshara", "knox", "monster", "rare", 6, 2, "Hunter Knox", { power: 6, trigger: "played", effect: "Put {bounty:1} on all enemies." });
 eighth("mosshara", "noon", "trick", "rare", 4, 2, "High Noon", { aim: "ally", showdown: true, effect: "Give 1 of your monsters Boosts until it has as much Power as the strongest enemy, and {surge:1}." });
 eighth("mosshara", "cross", "monster", "super", 7, 2, "Alexander Cross", { power: 7, trigger: "collecting", effect: "Give all your monsters {boost:1}.", action: { cost: 1, aim: "enemyOnMoon", effect: "Put {bounty:1} on 1 enemy on a moon." }, flavor: "High Marshal." });
-eighth("mosshara", "atlas", "monster", "super", 9, 3, "Atlas Kane", { power: 9, trigger: "capturing", effect: "Give all your monsters there {boost:2} and {armor:2}.", flavor: "Frontier Titan." });
+eighth("mosshara", "atlas", "monster", "super", 9, 2, "Atlas Kane", { power: 9, trigger: "capturing", effect: "Give all your monsters there {boost:2} and {armor:2}.", flavor: "Frontier Titan." });
 
 // Violet sets the prices: on heads, and on the next card
 eighth("nocthra", "enforcer", "monster", "common", 4, 1, "Railway Enforcer", { power: 4, trigger: "mourning", effect: "Give this monster {armor:2}." });

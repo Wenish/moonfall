@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [herder] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [trade] [grade] [home] [match] [damaged] [herder] [outlaws] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -417,7 +417,7 @@ try {
     await page.mouse.click(1130, 126); // its energy
     await page.waitForTimeout(1500);
     await shot(page, "decks-editor-energy");
-    const taps = [["decks-phone", 195, 754], ["decks-phone-open", 290, 180], ["decks-phone-editor", 270, 800], ["decks-phone-list", 270, 32]];
+    const taps = [["decks-phone", 195, 754], ["decks-phone-open", 290, 180], ["decks-phone-editor", 270, 800], ["decks-phone-filter", 343, 77], ["decks-phone-list", 270, 32]];
     for (const [name, x, y] of taps) { await phone.touchscreen.tap(x, y); await phone.waitForTimeout(2000); await shot(phone, name); }
   }
   if (wants("trade")) {
@@ -868,7 +868,7 @@ try {
     const { match } = room, named = (name) => Object.keys(CARDS).find((id) => CARDS[id].name === name);
     const put = (owner, name, zone, more) => {
       const id = match.nextId++;
-      match.monsters.push({ id, owner, card: named(name), zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", ...more });
+      match.monsters.push({ id, owner, card: named(name), zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", bounty: 0, quick: 0, ...more });
       return id;
     };
     match.turn = 0;
@@ -911,6 +911,93 @@ try {
     await page.waitForTimeout(1200);
     await shot(page, "damaged-tall");
     await page.context().close();
+  }
+  if (wants("outlaws")) {
+    // Neon Outlaws between two players and someone who watches: Bounties, two entrances at once, a Gamble, Quickdraw in a clash and a phone
+    const pages = [await open(5, ["cindra", "nocthra"]), await open(6, ["vitrix", "mosshara"])], [one, two] = pages;
+    for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
+    const viewer = await open(7, ["cindra", "vitrix"]);
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 300 && room.state.phase !== "playing"; i++) { await one.waitForTimeout(100); }
+    // the eye floats over their table
+    const { table } = [...floor().room.state.guests.values()].find((guest) => guest.table >= 0);
+    const { TABLES } = await server.ssrLoadModule("/src/shared/lobby.ts"), { x, z } = TABLES[table], me = floor().room.clients[2].sessionId;
+    for (const who of [floor().room.walkers.get(me), floor().room.state.guests.get(me)]) { Object.assign(who, { x, z: z + 1.3 }); }
+    await viewer.waitForTimeout(2500);
+    await shot(viewer, "outlaws-eye");
+    for (let y = HEIGHT / 2 + 40; y > 120 && room.clients.length < 3; y -= 22) { await viewer.mouse.click(WIDTH / 2, y); await viewer.waitForTimeout(350); }
+    if (room.clients.length < 3) { problems.push("outlaws: the viewer didn't get to watch"); await shot(viewer, "outlaws-eye"); }
+    await viewer.waitForTimeout(2500);
+    const all = [[one, "one"], [two, "two"], [viewer, "viewer"]], each = async (name) => { await Promise.all(all.map(([page, end]) => shot(page, `outlaws-${name}-${end}`))); };
+    room.nextStep?.clear();
+    room.schedule = () => {}; // nobody runs out of time
+    const { match } = room;
+    match.turn = 0;
+    const put = (owner, card, zone, more) => {
+      const id = match.nextId++;
+      match.monsters.push({ id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", bounty: 0, quick: 0, ...more });
+      return id;
+    };
+    /** Plays these cards in the same moment, whoever's turn it is. */
+    const enter = async (cards, name, moments) => {
+      const plays = cards.map(([owner, card]) => {
+        const side = match.sides[owner], id = match.nextId++;
+        side.energies = side.energies.map(() => CARDS[card].planet ? `${CARDS[card].planet}-e1` : side.energies[0]);
+        side.energy = 12;
+        side.hand = [{ id, card }];
+        return [owner, id];
+      });
+      room.publish([]);
+      await one.waitForTimeout(900);
+      for (const [owner, card] of plays) {
+        const monsters = match.monsters.length;
+        match.turn = owner;
+        room.perform(owner, { type: "play", card });
+        if (match.monsters.length <= monsters) { problems.push(`outlaws: ${name}, seat ${owner} couldn't play`); }
+      }
+      match.turn = 0;
+      if (!moments.length) {
+        // no pictures: how smooth it is. All three browsers draw at the same time
+        const times = await one.evaluate(() => new Promise((done) => { const list = []; let last = performance.now(); const step = () => { const now = performance.now(); list.push(now - last); last = now; if (list.reduce((sum, t) => sum + t, 0) > 2600) { done(list); } else { requestAnimationFrame(step); } }; requestAnimationFrame(step); }));
+        times.sort((a, b) => a - b);
+        console.log(`${name}: ${times.length} frames in 2.6 seconds, half of them within ${times[times.length >> 1].toFixed(1)} ms, 99 of 100 within ${times[Math.floor(times.length * 0.99)].toFixed(1)}, the longest ${times.at(-1).toFixed(1)}`);
+      }
+      let at = 0;
+      for (const moment of moments) { await one.waitForTimeout(Math.max(0, moment - at)); at = moment; await each(`${name}-${moment}`); }
+      await one.waitForTimeout(2500);
+    };
+    match.monsters = [];
+    put(1, "mosshara-huntress", 0, { bounty: 2 });
+    put(0, "cindra-gunner", 0, { tired: true });
+    put(1, "vitrix-deputy", 1, { bounty: 1 });
+    await enter([[0, "cindra-scarlett"], [1, "mosshara-atlas"]], "red-green", [700, 1500, 2300]);
+    match.monsters = match.monsters.filter((m) => m.zone >= 0);
+    await enter([[0, "nocthra-velvet"], [1, "vitrix-nyxara"]], "violet-blue", [700, 1500, 2300]);
+    await each("table");
+    match.monsters = match.monsters.filter((m) => m.zone >= 0);
+    await enter([[0, "cindra-jax"], [1, "vitrix-seraphine"]], "two entrances, first time", []);
+    match.monsters = match.monsters.filter((m) => m.zone >= 0);
+    await enter([[0, "cindra-jax"], [1, "vitrix-seraphine"]], "two entrances again", []);
+    match.monsters = match.monsters.filter((m) => m.zone >= 0);
+    put(0, "nocthra-velvet", -1, {});
+    room.publish([]);
+    await one.waitForTimeout(1500);
+    const velvet = match.monsters.find((m) => m.card === "nocthra-velvet").id;
+    room.perform(0, { type: "activate", monster: velvet });
+    await one.waitForTimeout(700);
+    await each("gamble");
+    await one.waitForTimeout(2500);
+    match.monsters = match.monsters.filter((m) => m.zone >= 0);
+    const shooter = put(0, "cindra-scarlett", -1, {});
+    room.publish([]);
+    await one.waitForTimeout(1500);
+    room.perform(0, { type: "move", monster: shooter, to: 1 });
+    await one.waitForTimeout(1800);
+    await each("showdown");
+    await one.setViewportSize({ width: 390, height: 844 });
+    await one.waitForTimeout(1200);
+    await shot(one, "outlaws-tall");
+    for (const page of [...pages, viewer]) { await page.context().close(); }
   }
   if (wants("herder")) {
     // the Mofu Herder comes, his flock with him, and one whistle later both of them go to a moon

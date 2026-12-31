@@ -81,7 +81,7 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `cindra-cherry` | Cherry Dynamite | R | 5+2, 5 | Action [2, exhaust]: Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there | Fights from the dock, but then she stays there |
 | `cindra-dante` | Dante Wildfire | R | 6+2, 6 | Warp. On Kill: Ready this monster | Rides from one moon to the other. His wounds stay |
 | `cindra-peacemaker` | The Peacemaker | R Gear | 3+2, +2, equip 2 | Quickdraw 2. On Kill: Draw 1 card | The best gun in the set |
-| `cindra-scarlett` | Scarlett Vayne | S | 6+2, 6 | Quickdraw 2. On Kill: Deal 3 damage to the strongest enemy on the other moon | One won fight decides two moons. Shields, Armor and Daze stop her |
+| `cindra-scarlett` | Scarlett Vayne | S | 6+2, 6 | Quickdraw 3. On Kill: Deal 3 damage to the strongest enemy on the other moon | One won fight decides two moons. Shields, Armor and Daze stop her |
 | `cindra-jax` | Jax Hellborn | S | 8+3, 8 | On Attack: Use up to 4 of the energy you have left. Deal that much damage to all enemies there | Worth waiting for a turn with 12 energy |
 
 ### Vitrix
@@ -101,8 +101,8 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `vitrix-cole` | Cole Maverick | R | 5+2, 5 | Warp. On Move: Gamble 3. If you win, draw 1 card and give this monster Shield | Wants to move all the time |
 | `vitrix-victoria` | Victoria Steele | R | 6+2, 6 | On Reaction: Send the weakest enemy in that showdown to its dock | Every answer clears the street |
 | `vitrix-spurs` | Phantom Spurs | R Gear | 2+2, +1, equip 1 | Drift and Warp. On Move: Give this monster Armor 1 | For everything with On Move |
-| `vitrix-nyxara` | Nyxara | S | 6+2, 6 | Warp. Action [2, SD]: Move 1 of your other monsters from your dock to this monster's moon | Opens a rift for the others. 4 places on a moon are the limit |
-| `vitrix-seraphine` | Seraphine Six | S | 8+3, 8 | End of Turn: Use up to 6 of the energy you have left. For every 2, Pin the strongest enemy that isn't pinned yet | Costs the energy you'd answer with. Those on moons still fight |
+| `vitrix-nyxara` | Nyxara | S | 6+1, 6 | Warp. Action [1, SD]: Move 1 of your other monsters from your dock to this monster's moon | Opens a rift for the others. 4 places on a moon are the limit |
+| `vitrix-seraphine` | Seraphine Six | S | 8+2, 8 | End of Turn: Use up to 6 of the energy you have left. For every 2, Pin the strongest enemy that isn't pinned yet | Costs the energy you'd answer with. Those on moons still fight |
 
 ### Mosshara
 
@@ -122,7 +122,7 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `mosshara-knox` | Hunter Knox | R | 6+2, 6 | On Play: Put Bounty 1 on all enemies | Every fight after this pays |
 | `mosshara-noon` | High Noon | R Trick SD | 4+2 | Give 1 of your monsters Boosts until it has as much Power as the strongest enemy, and Surge 1 | The small one stands up to the big one |
 | `mosshara-cross` | Alexander Cross | S | 7+2, 7 | On Bounty: Give all your monsters Boost 1. Action [1]: Put Bounty 1 on 1 enemy on a moon | Brings his own hunt |
-| `mosshara-atlas` | Atlas Kane | S | 9+3, 9 | On Capture: Give all your monsters there Boost 2 and Armor 2 | What he builds stays. 12 to pay, and he has to arrive first |
+| `mosshara-atlas` | Atlas Kane | S | 9+2, 9 | On Capture: Give all your monsters there Boost 2 and Armor 2 | What he builds stays. 11 to pay, and he has to arrive first |
 
 ### Nocthra
 
@@ -178,4 +178,12 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 
 ## Changes after testing
 
-None yet. The balance runs and their limits are in `QA.md`.
+The numbers below are how much less often a deck of bots wins with two copies than with two Kettle Hounds instead. Large rares of the older
+centuries are between -1 and -13. The runs and their limits are in `QA.md`.
+
+| Card | Change | Before | After |
+|---|---|---|---|
+| Scarlett Vayne | Quickdraw 2 to 3 | -12.1 | -3.2 |
+| Nyxara | Power cost 2 to 1, Action 2 to 1 energy | -13.3 | -6.0 |
+| Seraphine Six | Power cost 3 to 2 | -15.7 | -10.6 |
+| Atlas Kane | Power cost 3 to 2 | -16.1 | -9.7 |

@@ -8,6 +8,7 @@
 | `npm test` | monsters without a model or a card, assets above 36 MB, files nobody uses |
 | `npm run smoke` | two players can join and play |
 | `node scripts/art/gallery/states.mjs <folder>` | pictures of the real café and match in two browsers |
+| `node scripts/art/gallery/sheets.mjs <folder>` | contact sheets of Neon Outlaws: cards by color, rarity and kind, women, men, super rares, shapes without paint, backs, on the table |
 | `node scripts/art/gallery/speed.mjs` | frames per second with a full table |
 
 ## By eye

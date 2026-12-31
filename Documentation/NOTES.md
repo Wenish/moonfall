@@ -13,6 +13,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Café cards have no planet: use `colorOf()`, not `PLANETS[card.planet]`. A booster's planet can be `"energy"`.
 - Card ids are never reused in a room, also not in a rematch, or hands show the wrong pictures.
 
+- Whatever destroys monsters goes through the same path in `rules.ts`: On Death, Gear off, Bounty paid, On Bounty, On Loss, in that order. Don't take a monster off the table past it, or its Bounty is never paid.
+- A Gamble turns over the real top card. The bot has to judge it by the odds of its whole pile: never let it look at `pile[0]`.
+
 ## Balance
 - `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes. Don't run it at the same time as the tests: together they can run out of memory, and test files stop without a message.
 - Bots play Gear with Actions, sacrifices and extra energy badly, so check those cards with real players.
@@ -91,6 +94,9 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `avatarRig.ts` is written by `npm run avatars`. A change to bones or paints in `scripts/avatars/kit/rig.py` changes every model: make them all again and commit both.
 - Only colors in `palettes.ts`, or the color a thing comes with, get past the server.
 - An id in `wardrobe.ts` is saved with players. Never rename one or take one away.
+- A super rare of the 8th century needs an entrance in `src/client/entrances/scenes.ts` with a sound of its own, or `test/entrances.test.ts` fails. It has to end standing exactly as the monster does without one. Look at them with `node scripts/art/gallery/spells.mjs <out.png> <ids,comma> <seconds,comma>`.
+- `scene.announce()` has to hear about a played card before the match shows its monster: the entrance starts as that appears. Whoever joins later sees no entrance.
+- `matchMedia` is read as `artDirection.ts` loads, so a test that imports drawing code has to define it first: see `test/entrances.test.ts`.
 
 ## Sound
 - `bake.py` makes all sounds equally loud. Set volumes only in `soundConfig.ts`.

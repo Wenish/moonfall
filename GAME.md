@@ -93,7 +93,7 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 **Collecting**: every card is something you own, and your decks are made of those. All numbers are in `src/shared/collection.ts`.
 - **Start:** pick two planets at the cashier for a free starter deck: two of each of their 1st century commons and of the café's own monsters, 20 cards. You also have 200 coins, enough for two boosters. Whoever sits down without a deck plays with a borrowed starter deck of two random planets.
-- **Boosters** cost 100 coins, one kind per planet: 3 commons, 1 uncommon, 1 rare, opened by ripping the pack and turning the cards over, the rare last (see Opening a booster). In 8 of 100 the rare is a **super rare** instead. Every card is from that planet or the café, and can come again: there's no limit to how many copies you own. Cards you have fewer than 2 of are three times as likely as the others. It takes about 73 boosters to have 2 of everything of one planet but its super rares, and 272 for all four (63 and 233 before the 7th century), less with the coins from spares and the cashier's single cards.
+- **Boosters** cost 100 coins, one kind per planet: 3 commons, 1 uncommon, 1 rare, opened by ripping the pack and turning the cards over, the rare last (see Opening a booster). In 8 of 100 the rare is a **super rare** instead. Every card is from that planet or the café, and can come again: there's no limit to how many copies you own. Cards you have fewer than 2 of are three times as likely as the others. It takes about 93 boosters to have 2 of everything of one planet but its super rares, and 353 for all four (77 and 287 before the 8th century), less with the coins from spares and the cashier's single cards.
 - **Energy boosters** cost 50 coins and hold 3 energy cards, each from any of the four planets: 2 commons and 1 uncommon. One of the commons can be something better: an uncommon in 8 of 100, a rare in 3, a super rare in 1. The uncommon is a rare in 10 of 100. So about one booster in five has an upgrade, turned over last. Free boosters from stamp cards are planet boosters only.
 - **Opening a booster**:
   - **Rip it** with a swipe, like in Fruit Ninja: the pack is cut exactly where you swiped, in any direction. The two halves fly apart, foil and light burst out, and the cards are dealt onto the table. A tap or a short swipe only makes it wobble. Space swipes for you.
@@ -154,8 +154,8 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - **Views** at the top: your decks, all cards, the energy deck and **Keywords**, the glossary (see Cards). The cashier has Buy and Sell there, the grading counter No grade and Graded. Each view can be narrowed down by planet, by century, with one more switch like "Cards I own", and with the search field, which finds names, types, rarities, planets, keywords and words in the text (`matches` in `src/shared/browse.ts`).
 - Cards are sorted by cost, with how many you own. Ones you don't have are dark. Point at or tap one to read it large, with its rarity, century and what its keywords and trigger mean.
 - **Pages** have up to 21 cards (15 in the editor), and as many as fit at a readable size on phones. Go back and forth with ‹ and ›, straight to a page by its number, or by scrolling, swiping or the Left and Right keys. Cards are the same size on every page.
-- **Century** is the edition a card came out in. Every card has one, and the browser filters by it. The first set is the 1st century, the later sets are the 2nd to the 7th.
-- **Set symbols**: each century has a small symbol, at the bottom left of its cards and on its filter: a mug under a crescent moon (1st), a ringed planet (2nd), a cut crystal (3rd), a counter bell (4th), a telescope (5th), a wizard's hat (6th) and a throwing star (7th). They're drawn in `src/client/setSymbol.ts`. A new century needs one.
+- **Century** is the edition a card came out in. Every card has one, and the browser filters by it. The first set is the 1st century, the later sets are the 2nd to the 7th, and Neon Outlaws, the 8th.
+- **Set symbols**: each century has a small symbol, at the bottom left of its cards and on its filter: a mug under a crescent moon (1st), a ringed planet (2nd), a cut crystal (3rd), a counter bell (4th), a telescope (5th), a wizard's hat (6th) a throwing star (7th) and a sheriff's star with a revolver's chamber before a setting sun (Neon Outlaws). They're drawn in `src/client/setSymbol.ts`. A new century needs one.
 - On a card the symbol shines more the rarer it is, always in the same shape: one flat color on commons, silver on uncommons, polished metal in the color of the frame on rares, with light that moves as the card leans, and foil in all colors with a flashing star on super rares. On the filter it's one color.
 
 ![One card of each century with its symbol](Documentation/ArtDirection/images/set-symbols.webp)
@@ -311,6 +311,112 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **In a showdown** only Showdown Actions work, for both players. They wait on the chain like a Trick and can be answered. If who used it or its target is gone by then, nothing happens.
 - An Action isn't a Trick: On Trick doesn't fire and Null Signal can't stop it. Paying Power for one does fire On Recycle on your other monsters. Using one doesn't exhaust anybody unless its price says so.
 - In code: `action` on a card in `cards.ts`, its effect in `ACTIONS` and what else it needs in `ACTION_NEEDS` in `rules.ts`. `usesOf()` lists every way to use one, for the client, the bot and automatic passes.
+
+**The 8th century, Neon Outlaws,** is 63 cards: rebels, mercenaries and bounty hunters on the frontier between the planets. Its 34 people are the first humans among the cards. 15 per planet (6 commons, 4 uncommons, 3 rares, 2 super rares; 9 of them monsters) and 3 for everyone. Why each card is what it is: `Documentation/Expansions/NeonOutlaws/CARDS.md`.
+
+*Cindra*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Frontier Gunner, common | Monster | 3 | 1 | 3 | Quickdraw 1. |
+| Dustborn Raider, common | Monster | 4 | 1 | 4 | On Attack: Deal 1 damage to all enemies there. |
+| Chrome Mustang, common | Monster | 2 | 1 | 2 | Action, 2 energy, Exhaust: Ready 1 of your other monsters. |
+| Quick Reload, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Quickdraw 2 until the end of this turn. |
+| Draw!, common | Showdown Trick | 2 | 1 |  | Deal 3 damage to the strongest enemy in this showdown. If it has more Power than your strongest there, deal 3 to yours too. |
+| Standard Plasma Pistol, common | Gear | 1 | 1 | +1 | While Worn: Gives +1 Power and Quickdraw 1. |
+| Ruby Riot, uncommon | Monster | 4 | 1 | 4 | On a Moon: Has +1 Power for each of your Gears, up to 3. |
+| Amber Fang, uncommon | Monster | 3 | 1 | 3 | On Attack: Give this monster Surge 1 for each enemy there. |
+| Ricochet, uncommon | Showdown Trick | 4 | 2 |  | Deal 3 damage to 1 enemy, then 2 to the strongest other one, then 1 to the next strongest. |
+| Six-Shooter Mk. IV, uncommon | Gear | 3 | 1 | +1 | Showdown Action, 2 energy: Deal 1 damage to the strongest enemy there. Works 3 times each turn. |
+| Cherry Dynamite, rare | Monster | 5 | 2 | 5 | Action, 2 energy, Exhaust: Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there. |
+| Dante Wildfire, rare | Monster | 6 | 2 | 6 | Warp. On Kill: Ready this monster. |
+| The Peacemaker, rare | Gear | 3 | 2 | +2 | Quickdraw 2. On Kill: Draw 1 card. |
+| Scarlett Vayne, super rare | Monster | 6 | 2 | 6 | Quickdraw 3. On Kill: Deal 3 damage to the strongest enemy on the other moon. |
+| Jax Hellborn, super rare | Monster | 8 | 3 | 8 | On Attack: Use up to 4 of the energy you have left. Deal that much damage to all enemies there. |
+
+*Vitrix*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Saloon Bartender, common | Monster | 2 | 1 | 2 | Action, 1 energy: Gamble 3. If you win, draw 1 card. |
+| Colony Deputy, common | Monster | 2 | 1 | 2 | On Capture: Pin the strongest enemy in their dock. |
+| Neon Courier, common | Monster | 3 | 1 | 3 | On Capture: Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1. |
+| Warning Shot, common | Showdown Trick | 2 | 1 |  | Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card. |
+| Emergency Escape, common | Showdown Trick | 1 | 1 |  | Send your monsters on 1 moon to your dock and Ready them. |
+| Energy Cartridges, common | Gear | 2 | 1 | +1 | On Reaction: Give this monster Surge 2. |
+| Leon Sterling, uncommon | Monster | 4 | 1 | 4 | Showdown Action, 2 energy: Move this monster from your dock into this showdown. |
+| Marcus Hale, uncommon | Monster | 5 | 1 | 5 | On a Moon: The enemy's Tricks and Actions can only pick this monster there. |
+| Duststorm Ambush, uncommon | Showdown Trick | 2 | 1 |  | Swap 1 of your monsters in this showdown with the strongest one in your dock. |
+| Plasma Lasso, uncommon | Gear | 3 | 1 | +1 | Showdown Action, 1 energy + 1 Vitrix Power: Pull 1 enemy from its dock into this showdown. |
+| Cole Maverick, rare | Monster | 5 | 2 | 5 | Warp. On Move: Gamble 3. If you win, draw 1 card and give this monster Shield. |
+| Victoria Steele, rare | Monster | 6 | 2 | 6 | On Reaction: Send the weakest enemy in that showdown to its dock. |
+| Phantom Spurs, rare | Gear | 2 | 2 | +1 | Drift and Warp. On Move: Give this monster Armor 1. |
+| Nyxara, super rare | Monster | 6 | 1 | 6 | Warp. Showdown Action, 1 energy: Move 1 of your other monsters from your dock to this monster's moon. |
+| Seraphine Six, super rare | Monster | 8 | 2 | 8 | End of Turn: Use up to 6 of the energy you have left. For every 2, Pin the strongest enemy that isn't pinned yet. |
+
+*Mosshara*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Asteroid Prospector, common | Monster | 3 | 1 | 3 | On Capture: Flip 1 extra energy card. |
+| Desert Huntress, common | Monster | 3 | 1 | 3 | On Play: Put Bounty 1 on the strongest enemy. |
+| Frontier Raptor, common | Monster | 4 | 1 | 4 | On Attack: Give this monster Boost 1. |
+| Covering Fire, common | Showdown Trick | 2 | 1 |  | Give your monsters on 1 moon Armor 1 and deal 1 damage to all enemies there. |
+| Into the Sunset, common | Showdown Trick | 2 | 1 |  | Send 1 of your monsters from its moon to your dock and give it Boost 2. |
+| Reinforced Holster, common | Gear | 1 | 1 | +1 | On Attack: Give this monster Armor 2. |
+| Ivy Thorn, uncommon | Monster | 4 | 1 | 4 | Action, 1 energy + 1 Mosshara Power: Give 1 of your other monsters that costs 3 energy or less Boost 2. |
+| Kai Redwood, uncommon | Monster | 4 | 1 | 4 | Grow 2. On Bounty: Give this monster Boost 2. |
+| Neon Stampede, uncommon | Showdown Trick | 4 | 2 |  | Give your monsters on 1 moon Surge 1 for each of them. |
+| Outlaw's Duster, uncommon | Gear | 3 | 1 | +1 | Start of Turn: Give this monster Armor 3 if it has none. |
+| Jade Wilder, rare | Monster | 5 | 2 | 5 | On Kill: Put a new copy of the last monster the enemy lost in your dock, if it costs 5 energy or less. |
+| Hunter Knox, rare | Monster | 6 | 2 | 6 | On Play: Put Bounty 1 on all enemies. |
+| High Noon, rare | Showdown Trick | 4 | 2 |  | Give 1 of your monsters Boosts until it has as much Power as the strongest enemy, and Surge 1. |
+| Alexander Cross, super rare | Monster | 7 | 2 | 7 | On Bounty: Give all your monsters Boost 1. Action, 1 energy: Put Bounty 1 on 1 enemy on a moon. |
+| Atlas Kane, super rare | Monster | 9 | 2 | 9 | On Capture: Give all your monsters there Boost 2 and Armor 2. |
+
+*Nocthra*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Railway Enforcer, common | Monster | 4 | 1 | 4 | On Loss: Give this monster Armor 2. |
+| Backstreet Gambler, common | Monster | 2 | 1 | 2 | On Play: Gamble 3. If you win, give the strongest enemy Weaken 2. |
+| Wanted Drifter, common | Monster | 3 | 1 | 4 | On Play: Put Bounty 1 on this monster. |
+| Bounty Collected, common | Showdown Trick | 2 | 1 |  | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards. |
+| Saloon Brawl, common | Showdown Trick | 3 | 1 |  | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4. |
+| Outlaw's Bandana, common | Gear | 1 | 1 | +1 | On Attack: Give the strongest enemy there Weaken 1. |
+| Sierra Frost, uncommon | Monster | 4 | 1 | 4 | Action, 2 energy, Exhaust: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty. |
+| Silas Crow, uncommon | Monster | 3 | 1 | 3 | On Trick: Gamble 3. If you win, give the weakest enemy Weaken 1. |
+| Wanted Dead or Alive, uncommon | Showdown Trick | 1 | 1 |  | Put Bounty 2 on 1 enemy and give it Weaken 1. |
+| Lucky Star, uncommon | Gear | 2 | 1 |  | Start of Turn: Gamble 3. If you win, gain 2 energy. |
+| Vincent Noir, rare | Monster | 5 | 2 | 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action, 1 energy + 1 Nocthra Power: Put Bounty 1 on 1 enemy. |
+| Raven Lux, rare | Monster | 5 | 2 | 5 | Stealth. On Attack: Destroy the weakest enemy there if it has 4 Power or less. |
+| Dead Man's Hand, rare | Trick | 3 | 2 |  | Do this 5 times: Gamble 4, and if you win, give the strongest enemy Weaken 2. |
+| Lady Velvet, super rare | Monster | 6 | 2 | 6 | Action, 1 energy: Gamble 3. If you win, put that card in your hand instead. If not, give the strongest enemy Weaken 1. Works twice each turn. |
+| Lucian Graves, super rare | Monster | 6 | 2 | 6 | On Death: Put this monster back in your dock with 2 Power less, as long as it has any left. |
+
+*Café*
+
+| Card | Type | Energy | Power cost | Power | Text or Action |
+|---|---|---|---|---|---|
+| Whiskey, rare | Monster | 4 |  | 4 | Action, 1 energy: Heal 1 of your other monsters and give it Surge 1 and Armor 1. |
+| Black Market Express, rare | Monster | 6 |  | 6 | On Move: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| The Stranger, super rare | Monster | 9 |  | 9 | On Attack: Daze all others there but the strongest enemy. |
+
+- **Quickdraw X** (red) is for clashes: right before one it's in, a monster deals X damage to the strongest enemy there. Both sides draw at the same moment, so who falls to it still draws, but deals no damage in the clash. It comes after both players passed, so nobody can answer it any more: its number stands beside the monster's Power for all to see, and the forecast counts it. Shield and Armor stop it, and a dazed monster doesn't draw.
+- **Bounty X** (green and violet) is a price on a monster's head. When it's destroyed, however that happens, the other player draws X cards. Bounties add up, to 9, and are gone if the monster changes owner. **On Bounty** is each time you collect one.
+- **Gamble X** (violet and blue) turns over your top card for both to see, then puts it at the bottom. You win if it costs X energy or more, printed on it. The rules have no randomness here either: the deck was shuffled before the match. Bots judge it by the odds and never look.
+- **In the match** a Bounty is a golden star beside the monster's Power, and Quickdraw a red sight, both with their number. A Gamble shows its card over the table, lit when it won.
+- **Colors:** Cindra shoots first and burns what energy is left. Vitrix brings reinforcements into showdowns and moves others out of them. Mosshara hunts, and grows with every catch. Nocthra puts prices on heads and gambles.
+- **Super rares have an entrance:** when one is played, a scene of 2 to 3 seconds shows who it is: Scarlett Vayne shoots eight rounds out of the air, Lady Velvet deals herself a royal flush, The Stranger steps out of an eclipse. The monster is on the table from the start, so nobody waits for it and nothing is hidden: rules and clock run on. Several can play at once, and with reduced motion it only fades in. They're in `src/client/entrances/`.
+- **Decks:** cards of the set go with all others. Whoever rewards a Bounty or draws first does something without that, too. Four café regulars play some of them: Bruno, Vesper, Juniper and Sable.
+- **Where they come from:** planet boosters and the cashier's single cards, at the same odds as before. Starter decks stay as they were.
+- **Balance** and what bots can't tell about it: `Documentation/Expansions/NeonOutlaws/QA.md`.
+
+![The 8th century, Neon Outlaws](Documentation/ArtDirection/images/century-8-cards.webp)
+
+![Its nine super rares as they stand on the table](Documentation/ArtDirection/images/century-8-super.webp)
+
+![Atlas Kane and Lady Velvet come to the table](Documentation/ArtDirection/images/century-8-entrances.webp)
 
 **The 7th century** is 51 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
 
@@ -748,6 +854,9 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Shell X | +X Power on a moon during the enemy's turn | Moon Crab, Eclipse Tortoise, Obsidian Shell |
 | Formation X | +X Power while another of yours is on the same moon | Clover Cub |
 | Shield | Blocks the next damage, all of it, then it's used up; no help against Destroy or Weaken | Snow Globe Seal, Bubble Helmet, Bubble Wrap |
+| Bounty X | When it's destroyed, the other player draws X cards; adds up, gone if it changes owner | Desert Huntress, Hunter Knox, Wanted Dead or Alive |
+| Quickdraw X | Deals X damage to the strongest enemy there right before a clash, both sides at once; not while dazed | Frontier Gunner, The Peacemaker |
+| Gamble X | Turn over your top card, then put it at the bottom: you win if it costs X energy or more | Saloon Bartender, Lady Velvet |
 | Stealth | The enemy can't target it while it's in its dock, its owner can | Ninja Kitten, Astral Kitsune, Shinobi Scarf |
 | Boost X | +X Power for as long as the monster lives; adds up | Fern Stag, Rich Soil |
 | Surge X | +X Power until the end of the turn; adds up | Matchbox Mimic, Overheat |
@@ -780,6 +889,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | On Recycle | each time its owner pays Power for another card or its Action, before that does anything | Drill Mole, Salsa Hyena, Prism Turtle, Scarecrow Keeper, Quill Hedgehog |
 | On Kill | it's still standing after a clash that destroyed an enemy, once per clash, on either turn | Grill Boar, Caldera Bull, Solar Rhino |
 | On Death | it's destroyed or its Power is used up, on either turn | Night Owl: draw 1 card. Thornling, Shadeling, Torte Colossus |
+| On Bounty | each time its owner collects a Bounty, on either player's turn | Kai Redwood, Vincent Noir, Alexander Cross |
 | On Loss | another of its owner's monsters is destroyed | Umbra Cat, Trashcan Raccoon |
 | End of Turn | end of its owner's turn, after captures | Sprinkler Axolotl, Mushroom Queen |
 | On a Moon | lasting: while it stands on one | Hedgehog Marshal, Great Grove Bear |
@@ -856,6 +966,8 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 **Shape and scale:** Table 4 × 2.6 units, moons 0.6 wide, cards 0.36 × 0.5. Monsters stand 0.3 to 0.6 tall by cost, each with one clear silhouette. They may be wild, funny, cute or cool science fiction, as long as they fit this world. No brows, lids or hoods added to look angry. Nothing floats around them: rings, bubbles and sparks there always mean something in the game. Power floats above them in large digits.
 
 **Guests** are the one exception to flat planes and crisp edges: collectible vinyl toys, soft, round and smooth, 2.35 heads tall, with large oval eyes, thick loose clothes and far too large shoes, so people stand out from the world around them. No blush on their cheeks. `Documentation/AvatarArt/` has their art direction and says how to make something new to wear.
+
+**The people of Neon Outlaws** (8th century) are the other exception, because a hewn stone can't have a human face. They're adults of about 7 heads: smooth underneath, with hard painted planes, dark clothes and armor, and one strong accent in their planet's color that also lights them from behind. Rebels, mercenaries and soldiers first, the west only as a spice: three of them wear a hat. Faces have brows and lids, and super rares may have a small light close to the body, never like a Shield bubble or the ring of a Gear. `Documentation/CreatureArt/PEOPLE_PIPELINE.md` says how they're made, `Documentation/Expansions/NeonOutlaws/LOOKS.md` who they are.
 
 **Café floor:** guests stand about 1 unit tall, and are recognized by their outline from across the room. 40° down, following your guest, with a teal ring under it. What you can use gets a lamp-colored ring.
 

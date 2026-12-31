@@ -3,7 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
-- [active] 2026-12-31 neon-outlaws: The 8th century, 63 cards with human characters, on a branch of its own
+- [done] 2026-12-31 neon-outlaws: The 8th century, 63 cards with human characters. Waits on the branch `neon-outlaws` for the user to merge it
 - [done] 2026-12-30 mofu-herder: A neutral super rare that calls the Mofus and whistles them ready
 - [done] 2026-12-30 violet-cards: Violet cards worth playing, and 1 energy for 1 Power on every monster
 - [done] 2026-12-30 barrier-gates: A gate with a top that flips up for every barrier
