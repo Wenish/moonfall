@@ -6,7 +6,7 @@ import { loadProfile, publicName } from "../profiles.js";
 import { RECONNECT_SECONDS, SPECTATORS } from "../shared/constants.js";
 import { FOES } from "../shared/foes.js";
 import { VOTE_SECONDS, dealFight, decide, endFight, leaveRun, roads, travel, viewOf, type Run, type Won } from "../shared/night.js";
-import { leavePartner, type GameEvent } from "../shared/rules.js";
+import { canRespond, leavePartner, type GameEvent } from "../shared/rules.js";
 import { whatFailed } from "../storage.js";
 
 const SAVE_AGAIN_MS = 3000;
@@ -122,6 +122,12 @@ export class NightRoom extends CafeRoom {
     return who !== -1 && this.match?.partner ? who : undefined;
   }
 
+  /** Only bots play against them, so their hand is no secret: whoever can't do anything passes, each of two on their own. */
+  protected idle() {
+    const { match } = this, crews = match.partner ? [0, 1].filter((who) => !(match.showdown.passed & (1 << who))) : [undefined];
+    return crews.filter((who) => !canRespond(match, who));
+  }
+
   onDrop(client: Client) {
     const one = this.travellers[this.whoIs(client)];
     if (one && this.run.over) { return; } // there's nothing to come back to
@@ -153,6 +159,7 @@ export class NightRoom extends CafeRoom {
       leavePartner(this.match, who);
       if (this.match.winner === -1) { this.match.sides[0].goal = Math.max(this.match.sides[0].score + 1, this.match.sides[0].goal - 1); }
       this.publish([]);
+      if (this.state.phase === "playing") { this.schedule(); } // who passes by themselves has changed
     }
     this.nameThem();
     if (!this.run.over && (this.won.length || this.unsaved)) { this.store(); }

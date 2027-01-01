@@ -396,7 +396,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** Where a player sits in this match, or -1. */
   seatOf(player: string) { return this.players.indexOf(player); }
 
-  /** Whether turns and showdowns run out of time, and the game passes for who has nothing to respond with. */
+  /** Whether turns and showdowns run out of time, and the game passes for who, as everyone can see, has nothing to respond with. */
   protected timed = true;
 
   /** Whether this match has a clock: only between two players, never against a bot, in lessons or in The Long Night. */
@@ -599,8 +599,11 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.state.seconds = Math.max(this.turnSeconds, MIN_SECONDS_AFTER);
   }
 
-  /** Lets a bot act, or passes for a player who, as everyone can see, has nothing to respond with. */
-  private schedule() {
+  /** Whom the game passes for in this showdown, as `crew`: a player who, as everyone can see, has nothing to respond with. */
+  protected idle(): (number | undefined)[] { return this.timed && !mayRespond(this.match) ? [undefined] : []; }
+
+  /** Lets a bot act, or passes for who has nothing to respond with. */
+  protected schedule() {
     this.nextStep?.clear();
     const { match, state } = this;
     const seat = activeSeat(match);
@@ -609,8 +612,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
         const action = this.think(seat);
         if (action) { this.perform(seat, action); } else { this.resolveTurn(); }
       });
-    } else if (this.timed && match.showdown && !mayRespond(match)) {
-      this.nextStep = this.wait(1000, () => this.perform(seat, { type: "pass" }));
+    } else if (match.showdown) {
+      const idle = this.idle();
+      if (idle.length > 0) { this.nextStep = this.wait(1000, () => { for (const crew of idle) { this.perform(seat, { type: "pass" }, crew); } }); }
     }
   }
 

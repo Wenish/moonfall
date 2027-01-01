@@ -7,7 +7,7 @@ import type { LobbyState } from "../rooms/schema/LobbyState.js";
 import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, isEquipment, recycled, type Card, type Cost, type PlanetId } from "../shared/cards.js";
 import { MOONS } from "../shared/constants.js";
 import {
-  DOCK, at, movesLeft, powerOf, quickdrawOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
+  DOCK, at, movesLeft, powerOf, quickdrawOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, playsOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
   type Action, type GameEvent, type Gear, type HandCard, type Match, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
@@ -1830,16 +1830,7 @@ async function main() {
   }
 
   /** Every way this card could be played right now. */
-  function targets(card: HandCard): PlayAction[] {
-    const play = { type: "play" as const, card: card.id };
-    const spec = CARDS[card.card];
-    const all: PlayAction[] = isEquipment(spec)
-      ? [play, ...match.monsters.map((m) => ({ ...play, monster: m.id }))]
-      : spec.aim === "table" ? [play]
-      : spec.aim === "moon" ? match.moons.map((_, moon) => ({ ...play, moon }))
-      : match.monsters.map((m) => ({ ...play, monster: m.id }));
-    return all.filter((action) => whyNot(match, seat, action) === null);
-  }
+  const targets = (card: HandCard): PlayAction[] => playsOf(match, seat, card);
   const playable = (card: HandCard) => canAct() && targets(card).length > 0;
 
   /** Why a card can't be played right now, or null when it can. If it has nothing to be aimed at, it says so unless every try fails the same way. */

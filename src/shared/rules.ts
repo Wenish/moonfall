@@ -672,6 +672,16 @@ export function equipUsesOf(match: Match, seat: number, g: Gear): Extract<Action
   return allOf(match, seat).map((m) => ({ type: "equip" as const, gear: g.id, monster: m.id })).filter((action) => whyNot(match, seat, action) === null);
 }
 
+/** Every way to play a card from the hand right now. */
+export function playsOf(match: Match, seat: number, { id, card }: HandCard): Extract<Action, { type: "play" }>[] {
+  const play = { type: "play" as const, card: id }, spec = CARDS[card];
+  const all: Extract<Action, { type: "play" }>[] = isEquipment(spec) ? [play, ...match.monsters.map((m) => ({ ...play, monster: m.id }))]
+    : spec.aim === "table" ? [play]
+    : spec.aim === "moon" ? match.moons.map((_, moon) => ({ ...play, moon }))
+    : match.monsters.map((m) => ({ ...play, monster: m.id }));
+  return all.filter((action) => whyNot(match, seat, action) === null);
+}
+
 /** Why this action isn't allowed, in words for the player, or null when it is. */
 export function whyNot(match: Match, seat: number, action: Action, crew?: number): string | null {
   if (match.winner !== -1) { return "The match is over"; }
@@ -2541,19 +2551,23 @@ function travel(match: Match, m: Monster, to: number, events: GameEvent[]) {
 
 /** Whether the active player could do more than pass in this showdown, as far as anyone at the table can tell. */
 export function mayRespond(match: Match): boolean {
+  const { hand, energy } = match.sides[activeSeat(match)];
+  return (hand.length > 0 && energy >= CHEAPEST_RESPONSE) || canRespond(match);
+}
+
+/** Whether the active player, or `crew` of two, really can do more than pass in this showdown. Passing for who can't tells something about their hand. */
+export function canRespond(match: Match, crew?: number): boolean {
   if (match.bets.length > 0) { return true; }
-  const { opening, moon, passed } = match.showdown;
-  const seat = activeSeat(match);
-  const can = (crew?: number) => asCrew(match, seat, crew, () => {
-    const { hand, energy, looking } = match.sides[seat];
-    if (looking.length > 0) { return true; } // Black Market Express brought cards to pick from
-    if (hand.length > 0 && energy >= CHEAPEST_RESPONSE) { return true; }
-    if (match.monsters.some((m) => usesOf(match, seat, m).length > 0)) { return true; }
-    if (match.gears.some((g) => gearUsesOf(match, seat, g).length > 0)) { return true; }
-    return opening && (crew === undefined || crew === match.lead) && match.monsters.some((m) => whyNot(match, seat, { type: "move", monster: m.id, to: moon }, crew) === null);
+  const seat = activeSeat(match), to = match.showdown.moon;
+  // outside `asCrew()`, which also changes who leads: only they can add monsters
+  if (match.monsters.some((m) => whyNot(match, seat, { type: "move", monster: m.id, to }, crew) === null)) { return true; }
+  return asCrew(match, seat, crew, () => {
+    const { hand, looking } = match.sides[seat];
+    return looking.length > 0 // Black Market Express brought cards to pick from
+      || hand.some((held) => playsOf(match, seat, held).length > 0)
+      || match.monsters.some((m) => usesOf(match, seat, m).length > 0)
+      || match.gears.some((g) => gearUsesOf(match, seat, g).length > 0);
   });
-  if (seat === 0 && match.partner) { return [0, 1].some((c) => !(passed & (1 << c)) && can(c)); }
-  return can();
 }
 
 function resolveTop(match: Match, events: GameEvent[]) {

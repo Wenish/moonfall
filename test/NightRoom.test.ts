@@ -224,6 +224,24 @@ describe("NightRoom", () => {
     return { ana: { ...ana, ...await sit(ana.told.nightSeat.reservation) }, ben: { ...ben, ...await one } };
   }
 
+  /** Goes into the first fight and lays it out: an attacker in the dock, an enemy on the left moon, and only these cards in each hand. */
+  async function ambush(room: NightRoom, all: { joined: any; got: { run?: RunView; hand?: any } }[], ...hands: string[][]) {
+    all[0].joined.send("decide", { pick: 0 });
+    await until("there are ways", () => all.every(({ got }) => got.run.roads.length));
+    for (const { joined, got } of all) { joined.send("travel", { lane: got.run.roads[0] }); }
+    await until("the fight begins", () => room.state.phase === "playing" && all.every(({ got }) => got.hand?.cards.length));
+    const { match } = room, [attacker, defender] = [match.nextId++, match.nextId++];
+    const plain = { bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" };
+    match.monsters = [{ ...plain, id: attacker, owner: 0, card: "cindra-m4", zone: -1, order: attacker }, { ...plain, id: defender, owner: 1, card: "mosshara-m4", zone: 0, order: defender }];
+    match.gears = [];
+    [match.sides[0], match.partner].forEach((side, i) => {
+      if (side) { Object.assign(side, { energy: 10, charms: [], deck: [], hand: hands[i].map((card) => ({ id: match.nextId++, card, look: "" })) }); }
+    });
+    Object.assign(match.sides[1], { energy: 0, charms: [], hand: [] });
+    const attack = () => all[0].joined.send("act", { type: "move", monster: attacker, to: 0 });
+    return { match, attacker, attack, fought: () => match.monsters.find((m) => m.id === attacker)?.used !== 0 && !match.showdown && room.state.phase === "playing" };
+  }
+
   /** Makes the fight end with this turn: the player takes a moon for the last point, or the dark takes the last Light. */
   async function finish(room: NightRoom, joined: any, win = true) {
     await until("it's the player's move", () => room.state.phase === "playing" && activeSeat(room.match) === 0);
@@ -431,26 +449,13 @@ describe("NightRoom", () => {
 
   it("lets both co-op players act and requires both to pass in showdowns", async () => {
     const { ana, ben } = await together("coop-showdown"), { room } = ana;
-    ana.joined.send("decide", { pick: 0 });
-    await until("there are ways", () => ben.got.run.roads.length);
-    for (const { joined, got } of [ana, ben]) { joined.send("travel", { lane: got.run.roads[0] }); }
-    await until("the fight begins", () => room.state.phase === "playing" && ana.got.hand?.cards.length && ben.got.hand?.cards.length);
-
-    const { match } = room;
-    // Set up an attack on moon 0 on Ana's turn (lead = 0) with Ben holding Bubble Wrap
-    const attackerId = match.nextId++, defenderId = match.nextId++, trickId = match.nextId++;
-    match.monsters = [
-      { id: attackerId, owner: 0, card: "cindra-m4", zone: -1, order: attackerId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" },
-      { id: defenderId, owner: 1, card: "mosshara-m4", zone: 0, order: defenderId, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "" },
-    ];
-    match.sides[0].energy = 10;
-    match.partner.energy = 10;
-    match.partner.hand.push({ id: trickId, card: "vitrix-wrap", look: "" });
-    match.sides[1].hand = [];
-    match.sides[1].energy = 0;
+    // Ana's turn (lead = 0). Both always hold something they could play, so nobody passes by themselves
+    const { match, attacker: attackerId, attack } = await ambush(room, [ana, ben], ["vitrix-wrap"], ["vitrix-wrap", "vitrix-wrap"]);
+    const trickId = match.partner.hand[0].id;
+    match.partner.deck = ["vitrix-m1"];
 
     // Ana attacks moon 0 -> showdown starts on seat 0
-    ana.joined.send("act", { type: "move", monster: attackerId, to: 0 });
+    attack();
     await until("showdown starts", () => ana.joined.state.showdown.moon === 0 && ben.joined.state.showdown.moon === 0);
 
     // Ana passes first -> showdown stays on seat 0 waiting for Ben (passed === 1)
@@ -459,7 +464,7 @@ describe("NightRoom", () => {
     assert.strictEqual(ben.joined.state.showdown.priority, 0);
 
     // Ben (waiting partner) plays Bubble Wrap from his own hand onto Ana's attacker
-    const benHandBefore = ben.got.hand.cards.length;
+    const benHandBefore = 2;
     ben.joined.send("act", { type: "play", card: trickId, monster: attackerId });
     await until("ben's trick resolves and draws into ben's hand", () =>
       room.match.monsters.find((m) => m.id === attackerId)?.shielded
@@ -478,6 +483,41 @@ describe("NightRoom", () => {
     assert.strictEqual(room.match.lead, 0, "still ana's turn after showdown");
     await ana.joined.leave();
     await ben.joined.leave();
+  });
+
+  it("passes for whoever can't do anything in a showdown, each of two on their own", async () => {
+    const { ana, ben } = await together("nothing-to-play"), { room } = ana;
+    const { match, attacker, attack, fought } = await ambush(room, [ana, ben], ["vitrix-m1"], ["vitrix-wrap"]);
+    attack();
+    await until("the game passes for Ana, who only has a monster", () => ben.joined.state.showdown.passed === 1);
+    assert.strictEqual(ben.joined.state.showdown.priority, 0, "Ben can still do something");
+    ben.joined.send("act", { type: "play", card: match.partner.hand[0].id, monster: attacker });
+    await until("with nothing left to play for anyone, it goes on to the clash", fought);
+    assert.deepStrictEqual([ben.got.refused, room.state.plays.at(-1).card, match.round, match.turn], [[], "vitrix-wrap", 1, 0]);
+    await ana.joined.leave();
+    await ben.joined.leave();
+  });
+
+  it("passes for who travels alone too, when they can't do anything", async () => {
+    const { lobby, told } = await enter("a-traveller-without-tricks"), one = await go(lobby, told, BEGIN);
+    const { match, attack, fought } = await ambush(one.room, [one], []);
+    attack();
+    await until("it goes on to the clash", fought);
+    assert.deepStrictEqual([match.round, match.turn], [1, 0], "the turn goes on");
+    await one.joined.leave();
+  });
+
+  it("doesn't pass for who stays, when who left was about to", async () => {
+    const { ana, ben } = await together("left-before-passing"), { room } = ana;
+    const { match, attack } = await ambush(room, [ana, ben], ["vitrix-wrap"], []);
+    const planned = () => (room as any).nextStep.active;
+    room.pace = 1;
+    attack();
+    await until("Ben is about to pass", () => match.showdown && planned());
+    await ben.joined.leave();
+    await until("Ana is alone", () => match.partner === null);
+    assert.deepStrictEqual([planned(), match.showdown.priority, match.showdown.passes], [false, 0, 0]);
+    await ana.joined.leave();
   });
 
   it("goes on alone for both when one of two leaves in the middle of a fight", async () => {

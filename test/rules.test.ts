@@ -3,7 +3,7 @@ import { nextAction } from "../src/shared/bot.js";
 import { CARDS, baseOf, CENTURIES, KEYWORDS, PLANET_IDS, TRIGGERS, abilitiesOf, effectText, explain, isDockGear, isEquipment, keywordsOn, type Keyword, type PlanetId } from "../src/shared/cards.js";
 import { DECK_MAX, autoEnergy, buildDeck, starterDeck } from "../src/shared/collection.js";
 import { PLANET_PILE } from "../src/shared/constants.js";
-import { DOCK, act, activeSeat, clash, costOf, createMatch, dockGears, equipUsesOf, finishTurn, flippedOf, gearUsesOf, gearsOn, glowing, leavePartner, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
+import { DOCK, act, activeSeat, canRespond, clash, costOf, createMatch, dockGears, equipUsesOf, finishTurn, flippedOf, gearUsesOf, gearsOn, glowing, leavePartner, mayRespond, movesLeft, passThrough, powerOf, startTurn, usesOf, whyNot, whyNotPay, type Match, type Side } from "../src/shared/rules.js";
 
 /** A match on seat 0's turn with plenty of energy and empty hands. */
 function table(): Match {
@@ -1435,6 +1435,41 @@ describe("rules", () => {
     coop2.partner.fired = ["spring"];
     startTurn(coop2);
     assert.deepStrictEqual([coop2.partner.tricks, coop2.partner.echo, coop2.partner.fired], [0, false, []]);
+  });
+
+  it("knows who really can't do more than pass in a showdown, and who only looks like they could", () => {
+    const attack = () => {
+      const match = table();
+      fund(match.sides[0], "cindra", "vitrix");
+      const mine = put(match, 0, "cindra-m2", DOCK), theirs = put(match, 1, "mosshara-m4", 0);
+      act(match, 0, { type: "move", monster: mine, to: 0 });
+      return { match, mine, theirs };
+    };
+    const { match, theirs } = attack();
+    assert.ok(!canRespond(match) && !mayRespond(match), "no cards");
+    give(match, 0, "cindra-m1");
+    give(match, 0, "cafe-t1");
+    assert.ok(!canRespond(match) && mayRespond(match), "no Showdown Tricks, but nobody else knows");
+    give(match, 0, "cindra-bite");
+    assert.ok(!canRespond(match), "nobody is damaged");
+    find(match, theirs).damage = 1;
+    assert.ok(canRespond(match));
+    match.sides[0].energy = CARDS["cindra-bite"].cost - 1;
+    assert.ok(!canRespond(match), "too expensive");
+
+    const crab = attack();
+    put(crab.match, 0, "cindra-crab", DOCK, { tired: true });
+    assert.ok(canRespond(crab.match), "a Showdown Action");
+
+    const pair = attack();
+    pair.match.partner = createMatch([["vitrix", "cindra"], ["mosshara", "nocthra"]], [[], []], 0).sides[0];
+    pair.match.partner.energy = 20;
+    assert.ok(!canRespond(pair.match, 0) && !canRespond(pair.match, 1));
+    const late = put(pair.match, 0, "cindra-m1", DOCK);
+    assert.ok(canRespond(pair.match, 0) && !canRespond(pair.match, 1), "only the attacker can add monsters");
+    find(pair.match, late).tired = true;
+    pair.match.partner.hand.push({ id: pair.match.nextId++, card: "vitrix-wrap" });
+    assert.ok(!canRespond(pair.match, 0) && canRespond(pair.match, 1), "each has their own hand");
   });
 
   it("always ends when two bots play", () => {
