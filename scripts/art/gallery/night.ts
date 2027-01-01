@@ -21,7 +21,7 @@ const scene = await createScene(), { app } = scene, art = createCardArt(app), ui
 scene.layBacks(art);
 scene.setMode("match");
 const size = { width: 1280, height: 720 }, tooltip = createTooltip(over, () => size);
-const night = createNight(art, tooltip, { travel() {}, decide() {}, leave() {}, sound() {}, begin() {} }), sheet = new Container();
+const night = createNight(art, tooltip, { travel() {}, decide() {}, look() {}, tell() {}, leave() {}, sound() {}, begin() {} }), sheet = new Container();
 ui.addChild(night.root, sheet, over);
 app.stage.addChild(ui);
 const scale = Math.max(0.5, Math.min(1.7, Math.min(app.screen.width / 1180, app.screen.height / 720)));
@@ -40,6 +40,19 @@ function walk(run: Run, until: (run: Run) => boolean): Run {
   return run;
 }
 const facing = (task: Task, run = walk(start(), (run) => run.way.length === 3 && !run.foe && !run.crew[0].tasks.length)) => { run.crew[0].tasks = [task]; return run; };
+/** Two on their way, the second of them with `task`. Seen by the first. */
+function two(task: Task | null, own: Task | null = null): Run {
+  const run = createRun({ seed: 5, crew: [{ planet: "nocthra", own: { card: "nocthra-m2", look: "7g/2" } }, { planet: "cindra", own: { card: "cindra-m2", look: "" } }] });
+  run.crew.forEach((who) => { who.tasks = []; });
+  run.charms.push("umbrella", "crown");
+  run.way = [run.stops[0].steps[0][0].lane];
+  run.crew[0].tasks = own ? [own] : [];
+  run.crew[1].tasks = task ? [task] : [];
+  return run;
+}
+const TRADER: Task = { kind: "trader", removed: false, remove: 50, cards: ["cindra-m1", "cindra-m3", "cindra-m4", "cafe-m3", "cafe-m5"].map((id, i) => ({ id, price: 30 + i * 10, sold: i === 1 })), charms: [{ id: "hourglass", price: 70, sold: false }, { id: "greenhouse", price: 90, sold: false }] };
+/** What the second of two has picked, and where each of them wants to go. */
+let eyes = "", votes: number[] = [], away = [false, false];
 const free = (run: Run) => !run.foe && !run.crew[0].tasks.length;
 let before: Run | null = null;
 const SCENES: Record<string, () => Run | void> = {
@@ -69,6 +82,14 @@ const SCENES: Record<string, () => Run | void> = {
   boss: () => { const run = walk(start(10), (run) => run.stop === 2 && run.way.length === 7 && !!run.foe); run.foe = "afterhours"; return run; },
   won: () => walk(start(), (run) => !!run.over),
   lost() { const run = walk(start(), (run) => run.won.fight >= 6 && !!run.foe); before = structuredClone(run); endFight(run, false, 30); return run; },
+  twoCharm() { eyes = "hourglass"; return two({ kind: "charm", charms: ["lantern", "hourglass", "greenhouse"] }); },
+  twoDare() { eyes = "choice 1"; return two({ kind: "dare", foe: "nest", dares: [{ id: "awake" }, { id: "ruled", rule: "foe-plates" }] }); },
+  twoStory: () => two({ kind: "encounter", id: "wreck" }),
+  twoOwn: () => two(TRADER, { kind: "charm", charms: ["lantern", "hourglass", "greenhouse"] }),
+  twoTrader: () => two(TRADER),
+  twoWatch() { eyes = "cards cindra-m4"; return two(TRADER); },
+  twoWays() { const run = two(null); votes = [-1, roads(run).at(-1)]; return run; },
+  twoAway() { away = [false, true]; return two({ kind: "campfire" }); },
   marks() {
     sheet.addChild(new Graphics().rect(0, 0, size.width, size.height).fill(COLORS.panel));
     Object.keys(ENGRAVINGS).forEach((id, i) => { const sign = engravingSign(id, 110), small = engravingSign(id, 26), x = 90 + (i % 4) * 150, y = 90 + Math.floor(i / 4) * 160; sign.position.set(x, y); small.position.set(x + 70, y + 40); sheet.addChild(sign, small); });
@@ -91,11 +112,16 @@ Object.assign(window, {
     for (const child of sheet.removeChildren()) { child.destroy({ children: true }); }
     night.clear();
     before = null;
+    eyes = "";
+    votes = [];
+    away = [false, false];
     const run = SCENES[name]();
     if (!run) { return; }
     if (before) { night.set(viewOf(before, 0)); }
-    night.set(viewOf(run, 0));
+    night.set(viewOf(run, 0, ["Mochi", "Churro"], votes, away));
     night.show(!!run.foe && !run.over);
+    if (name === "twoWatch") { night.watch(); }
+    night.eyes(1, eyes);
   },
 });
 document.documentElement.dataset.ready = "true";

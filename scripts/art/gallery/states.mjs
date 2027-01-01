@@ -251,7 +251,16 @@ try {
     await viewer.mouse.click(562, 306);
     const room = run(), does = (who, what, data) => room.messages[what](room.clients.getById(room.travellers[who].id), data);
     room.pace = 0.5;
+    await viewer.waitForTimeout(1200);
+    // one picks something without taking it, and the other looks on, puts it away and opens it again
+    await one.mouse.click(640, 400);
     await all("charm");
+    await other.touchscreen.tap(86, 630);
+    await other.waitForTimeout(500);
+    await shot(other, "pair-closed-phone");
+    await other.touchscreen.tap(312, 819);
+    await other.waitForTimeout(500);
+    await shot(other, "pair-opened-phone");
     does(0, "decide", { pick: 0 });
     await one.waitForTimeout(300);
     const ways = roads(room.run);

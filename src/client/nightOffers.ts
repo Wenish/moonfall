@@ -57,12 +57,27 @@ export type Form = "wide" | "tall" | "flat";
 const EDGE = 26, GAP = 14;
 
 /** The panel of The Long Night: whatever there is to decide is one offer in it. */
-export function createNightOffers(art: CardArt) {
+export function createNightOffers(art: CardArt, looked: (key: string) => void) {
   const root = new Container({ visible: false }), dim = new Graphics({ eventMode: "static" }), box = new Container({ eventMode: "static" });
   for (const type of ["pointerdown", "pointerup", "wheel"] as const) { root.on(type, (e) => e.stopPropagation()); }
   root.addChild(dim, box);
   let offer: Offer | null = null, chosen = "", form: Form = "wide", area = { width: 1280, height: 640, top: 0 }, main: Button | null = null, sent = -9, time = 0;
   let redraw: () => void = () => {};
+  /** The choice under the mouse, what was last told about it or about what's picked, and since when. */
+  let over = "", told = "", toldAt = -9;
+  /** What someone else has picked in an offer that's only looked at, and where its flag goes. What's picked here follows, until something is picked by hand. */
+  let theirs = { key: "", name: "" }, byHand = false;
+  const spots = new Map<string, { x: number; y: number }>(), flag = new Container();
+  const showFlag = () => {
+    for (const child of flag.removeChildren()) { child.destroy({ children: true }); }
+    const at = offer?.look ? spots.get(theirs.key) : null;
+    if (!at) { return; }
+    const words = label(theirs.name, 15, { fontWeight: "800", fill: COLORS.space }), half = Math.min(70, words.width / 2);
+    words.scale.set(Math.min(1, 140 / words.width));
+    words.anchor.set(0.5);
+    flag.addChild(new Graphics().roundRect(-half - 10, -12, half * 2 + 20, 24, 12).fill(COLORS.lamp).stroke({ width: 2, color: COLORS.space }), words);
+    flag.position.set(at.x, at.y + 5);
+  };
 
   const keyword = 0xd9b8ff;
   const wrapped = (text: string, size: number, width: number, options: object = {}) => label(text, size, { wordWrap: true, wordWrapWidth: width, lineHeight: size * 1.42, fontWeight: "600", tagStyles: termTags(keyword), ...options });
@@ -87,6 +102,7 @@ export function createNightOffers(art: CardArt) {
   /** Picks something. A second press on the same thing takes it. */
   function choose(item: Item) {
     if (chosen === item.key) { return press(); }
+    byHand = true;
     chosen = item.key;
     audio.play("cardFlip");
     redraw();
@@ -125,7 +141,7 @@ export function createNightOffers(art: CardArt) {
       add(badge(), EDGE + 24, y + 30);
       y += Math.max(58, 27 + words.height + 12, head.height);
     }
-    for (const choice of offer.choices ?? []) {
+    for (const [i, choice] of (offer.choices ?? []).entries()) {
       const node = new Container(), back = new Graphics(), words = label(choice.text, 19, { fontWeight: "800", fill: choice.blocked ? COLORS.muted : COLORS.text }), note = label(choice.blocked ?? choice.note, 16, { fill: choice.blocked ? COLORS.danger : COLORS.lamp, fontWeight: "700" });
       const stacked = words.width + note.width + 54 > inner, height = stacked ? 72 : 56, draw = (hovered: boolean) => tile(back.clear(), 0, 0, inner, height, 16, null, hovered && !choice.blocked);
       draw(false);
@@ -134,8 +150,9 @@ export function createNightOffers(art: CardArt) {
       words.position.set(18, stacked ? 24 : height / 2);
       note.position.set(stacked ? 18 : inner - 18, stacked ? 49 : height / 2);
       node.addChild(back, words, note);
-      if (!choice.blocked && !offer.look) { pressable(node, () => { audio.play("click"); once(() => choice.pick()); }, draw); }
+      if (!choice.blocked && !offer.look) { pressable(node, () => { audio.play("click"); once(() => choice.pick()); }, (hovered) => { draw(hovered); over = hovered ? `choice ${i}` : ""; }); }
       add(node, EDGE, y);
+      spots.set(`choice ${i}`, { x: width / 2, y });
       y += height + 10;
     }
 
@@ -151,6 +168,7 @@ export function createNightOffers(art: CardArt) {
           back.roundRect(-w / 2 - 7, -tall / 2 - 7, w + 14, tall + 14, 24).fill(COLORS.lamp);
           node.addChild(back, pictureOf(item, w, tall));
           add(node, EDGE + (inner - total) / 2 + w / 2 + i * (w + GAP), y + tall / 2 + 6);
+          spots.set(item.key, { x: node.x, y: y + 2 });
           glow.push((on) => { back.alpha = on === item.key ? 1 : 0; });
           pressable(node, () => choose(item), (hovered) => { node.scale.set(hovered ? 1.05 : 1); node.zIndex = hovered ? 1 : 0; });
           return;
@@ -171,6 +189,7 @@ export function createNightOffers(art: CardArt) {
         glow.push(() => draw(false));
         pressable(node, () => choose(item), draw);
         add(node, narrow ? EDGE : EDGE + (inner - total) / 2 + i * (w + GAP), y);
+        spots.set(item.key, { x: node.x + w / 2, y });
         if (narrow) { y += height + 10; }
       });
       if (!narrow) { y += tall + (cards ? 22 : 16); }
@@ -192,6 +211,7 @@ export function createNightOffers(art: CardArt) {
         if (tag) { tag.anchor.set(0.5); tag.position.set(0, h / 2 + 13); node.addChild(tag); }
         glow.push((on) => { back.alpha = on === item.key ? 1 : 0; });
         add(pressable(node, () => choose(item), (hovered) => node.scale.set(hovered ? 1.06 : 1)), x + w / 2, top + h / 2);
+        spots.set(item.key, { x: x + w / 2, y: top });
       };
       pictures.forEach((item, i) => small(item, cw, (cw / CARD_WIDTH) * CARD_HEIGHT, shelfX + (i % across) * (cw + 10), at + Math.floor(i / across) * cellH(cw)));
       if (pictures.length) { at += rows(cw) * cellH(cw) + 8; }
@@ -256,11 +276,16 @@ export function createNightOffers(art: CardArt) {
     box.position.set((area.width - measured.width * scale) / 2, area.top + (area.height - measured.height * scale) / 2);
   }
   function rebuild() {
+    flag.removeFromParent();
+    spots.clear();
+    over = "";
     for (const child of box.removeChildren()) { child.destroy({ children: true }); }
     main = null;
     box.sortableChildren = false;
     measured = build();
+    box.addChild(flag);
     redraw();
+    showFlag();
     place();
   }
 
@@ -270,13 +295,25 @@ export function createNightOffers(art: CardArt) {
     /** Shows an offer. The same thing stays picked if it's still there. */
     show(next: Offer) {
       // a second press that was meant for the last one doesn't decide this one, but nobody has to wait for it
-      if (next.title !== offer?.title) { sent = time - 0.35; }
+      if (next.title !== offer?.title) { sent = time - 0.35; byHand = false; }
+      if (!next.look !== !offer?.look) { byHand = false; }
       offer = next;
+      if (next.look && !byHand && next.items?.some(({ key }) => key === theirs.key)) { chosen = theirs.key; }
       if (!next.items?.some(({ key }) => key === chosen)) { chosen = next.shelves || (form !== "wide" && next.items?.some(({ card }) => card)) ? next.items?.[0]?.key ?? "" : ""; }
       root.visible = true;
       rebuild();
     },
-    hide() { if (!root.visible) { return; } root.visible = false; offer = null; chosen = ""; for (const child of box.removeChildren()) { child.destroy({ children: true }); } main = null; },
+    /** What the one who decides has picked, in an offer that's only looked at. */
+    mark(key: string, name: string) {
+      if (key === theirs.key && name === theirs.name) { return; }
+      theirs = { key, name };
+      if (!offer?.look) { return; }
+      if (!byHand && chosen !== key && offer.items?.some((item) => item.key === key)) { chosen = key; redraw(); }
+      showFlag();
+    },
+    /** There's something new to decide: tell what's picked again. */
+    forget() { told = ""; },
+    hide() { if (!root.visible) { return; } root.visible = false; offer = null; chosen = over = ""; flag.removeFromParent(); for (const child of box.removeChildren()) { child.destroy({ children: true }); } main = null; },
     /** The main button, for Space. */
     press() { if (main?.enabled) { audio.play("click"); press(); } },
     layout(width: number, height: number, top: number, next: Form) {
@@ -285,6 +322,13 @@ export function createNightOffers(art: CardArt) {
       area = { width, height: height - top, top };
       if (offer && changed) { rebuild(); } else { place(); }
     },
-    tick(dt: number) { time += dt; },
+    tick(dt: number) {
+      time += dt;
+      const key = over || chosen;
+      if (!offer || offer.look || key === told || time - toldAt < 0.2) { return; }
+      told = key;
+      toldAt = time;
+      looked(key);
+    },
   };
 }

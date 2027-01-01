@@ -9,8 +9,8 @@ import { canEngrave } from "../src/shared/engravings.js";
 import { FOES, foesOf } from "../src/shared/foes.js";
 import {
   CAMPFIRE, CLEAN, LEAST_CARDS, LEVELS, LEVEL_RULES, NIGHT_COINS, SKIP_DUST, START_LIGHT, LENT, campfireLight, canBring, createRun, dealFight, decide, endFight, firstCards,
-  goalOf, isRun, keepRun, leaveRun, payNight, placeOf, planetOfDay, rerollPrice, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task,
-} from "../src/shared/night.js";
+  goalOf, isRun, keepRun, leaveRun, payNight, placeOf, planetOfDay, rerollPrice, roads, rulesOf, scoreOf, travel, viewOf, whyNotChoice, type PlaceKind, type Run, type Task, forBoth } from "../src/shared/night.js";
+import { callOf, doing } from "../src/client/nightWords.js";
 import { CAFE_LIFT, CASHIER, GATE, LESSON, atCafeLift, atCoffee, atGate, atGrader, atLesson, atTactics, clearSpot, step, type Walker } from "../src/shared/lobby.js";
 import { CAFE, LANTERNS, LANTERN_IDS, hasLantern } from "../src/shared/lanterns.js";
 import { BOOK, BOOK_SIZE, metOf } from "../src/shared/nightBook.js";
@@ -780,5 +780,33 @@ describe("The Long Night for two", () => {
     for (const { planets, dust, deck } of run.crew) { assert.ok(planets.length === 3 && dust > 200 && deck.length > 20); }
     const view = viewOf(run, 1, ["Mochi", "Churro"], [2, -1]);
     assert.deepStrictEqual([view.who, view.seat, view.names, view.votes], [1, 1, ["Mochi", "Churro"], [2, -1]]);
+  });
+
+  it("shows everyone what each of them has to decide, and says so in words", () => {
+    const run = pair(), names = ["Mochi", "Churro"], says = (seat: number, votes: number[] = [], away: boolean[] = []) => { const view = viewOf(run, seat, names, votes, away); return [0, 1].map((who) => `${callOf(view, who)} ${doing(view, who).text}`); };
+    for (const seat of [0, 1, -1]) {
+      const view = viewOf(run, seat, names);
+      assert.deepStrictEqual(view.crew.map(({ doing }) => doing), [run.crew[0].tasks[0], null]);
+      assert.ok(!view.crew.some((who) => "tasks" in who));
+    }
+    assert.strictEqual(viewOf(run, 1).task, null, "it's not theirs to decide");
+    assert.deepStrictEqual([says(0), says(1), says(-1)], [["You pick a charm for both", "Churro waits"], ["Mochi picks a charm for both", "You wait"], ["Mochi picks a charm for both", "Churro waits"]]);
+    assert.deepStrictEqual(says(0, [], [false, true]), ["You pick a charm for both", "Churro is reconnecting…"]);
+
+    const tasks: Task[] = [
+      { kind: "cards", cards: [] }, { kind: "dare", foe: "nest", dares: [] }, { kind: "charm", charms: [] }, { kind: "spirit", id: "koi", charms: [] }, { kind: "planet", planets: [] }, { kind: "deck", what: "remove" }, { kind: "deck", what: "polish" },
+      { kind: "deck", what: "copy" }, { kind: "engrave", card: "cafe-m5", options: [] }, { kind: "campfire" }, { kind: "trader", cards: [], charms: [], remove: 50, removed: false }, { kind: "encounter", id: "wreck" }, { kind: "encounter", id: "wreck", after: "Well." },
+    ];
+    for (const task of tasks) {
+      run.crew[1].tasks = [task];
+      const [own, theirs] = [viewOf(run, 1, names), viewOf(run, 0, names)].map((view) => doing(view, 1));
+      assert.ok(own.text && theirs.text && own.text !== theirs.text && own.state === "busy" && theirs.state === "busy", task.kind);
+      assert.strictEqual(/ for both$/.test(theirs.text), forBoth(task) && !("after" in task), task.kind);
+    }
+
+    run.crew.forEach((who) => { who.tasks = []; });
+    const [{ lane, kind }] = run.stops[0].steps[0];
+    assert.strictEqual(kind, "fight");
+    assert.deepStrictEqual(says(0, [-1, lane]), ["You pick a way", "Churro wants the fight"]);
   });
 });

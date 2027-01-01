@@ -4,19 +4,20 @@ import { FOES } from "../shared/foes.js";
 import type { Place, PlaceKind, RunView } from "../shared/night.js";
 import type { CardArt } from "./cardArt.js";
 import { drawFlame, drawLine, drawSkull, plane } from "./charmIcons.js";
+import { PLACE_NAMES, doing } from "./nightWords.js";
 import { audio } from "./sound.js";
 import { PALETTE, mixColor as mix } from "./style.js";
 import { COLORS, label } from "./theme.js";
-import type { Tooltip } from "./widgets.js";
+import { Button, type Tooltip } from "./widgets.js";
 
 export const PLACES: Record<PlaceKind, { name: string; text: string; color: number }> = {
-  fight: { name: "Fight", text: "Win it for a card, stardust and coins. What they score, you lose in Light.", color: 0xd9cbf5 },
-  elite: { name: "Strong enemy", text: "It has a rule of its own. Win for a charm, more stardust and more coins.", color: COLORS.pink },
-  boss: { name: "Boss", text: "The end of this planet. Win for a strong charm.", color: COLORS.pink },
-  trader: { name: "Trader", text: "Cards and charms for stardust. You can also have a card taken out of your deck.", color: COLORS.teal },
-  campfire: { name: "Campfire", text: "Rest for some Light, or engrave a card for good.", color: COLORS.lamp },
-  encounter: { name: "Encounter", text: "Something is there. You choose what to do.", color: COLORS.violet },
-  treasure: { name: "Treasure", text: "A charm, just like that.", color: 0xffe2b0 },
+  fight: { name: PLACE_NAMES.fight, text: "Win it for a card, stardust and coins. What they score, you lose in Light.", color: 0xd9cbf5 },
+  elite: { name: PLACE_NAMES.elite, text: "It has a rule of its own. Win for a charm, more stardust and more coins.", color: COLORS.pink },
+  boss: { name: PLACE_NAMES.boss, text: "The end of this planet. Win for a strong charm.", color: COLORS.pink },
+  trader: { name: PLACE_NAMES.trader, text: "Cards and charms for stardust. You can also have a card taken out of your deck.", color: COLORS.teal },
+  campfire: { name: PLACE_NAMES.campfire, text: "Rest for some Light, or engrave a card for good.", color: COLORS.lamp },
+  encounter: { name: PLACE_NAMES.encounter, text: "Something is there. You choose what to do.", color: COLORS.violet },
+  treasure: { name: PLACE_NAMES.treasure, text: "A charm, just like that.", color: 0xffe2b0 },
 };
 
 /** The sign of a place, around (0, 0) and about 28 wide. */
@@ -84,26 +85,35 @@ export function roundPortrait(art: CardArt, portrait: string, r: number, rim: nu
 const RADIUS = 27, BOSS = 54;
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The map of one stop: from left to right, or on a phone held upright from the bottom to the top. */
-export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number) => void) {
+/** The map of one stop: from left to right, or on a phone held upright from the bottom to the top. `peek` looks at what the other of two does. */
+export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number) => void, peek: () => void) {
   const root = new Container(), sky = new Graphics(), ways = new Graphics(), here = new Graphics(), nodes = new Container();
   const title = label("", 30, { fontWeight: "900", stroke: { color: COLORS.space, width: 8 } }), hint = label("", 18, { fill: COLORS.lamp, fontWeight: "800", stroke: { color: COLORS.space, width: 6 } });
+  const plain = hint.style.fontSize as number;
   title.anchor.set(0.5);
   hint.anchor.set(0.5);
-  root.addChild(sky, ways, here, nodes, title, hint);
+  const watch = new Button("Watch", 104, 42, "quiet", () => peek());
+  root.addChild(sky, ways, here, nodes, title, hint, watch);
   /** What to do, or whom it waits for. */
   function say() {
     if (!view) { return; }
     const { roads, way, votes, names, seat, crew } = view, other = names[1 - seat] ?? "", own = votes[seat] ?? -1, theirs = votes[1 - seat] ?? -1;
-    hint.text = view.over ? "" : crew.length > 1 && seat !== -1 && !roads.length && !view.task ? `${other} still decides…`
+    // nothing can be done here until the other one is through
+    const waits = !view.over && crew.length > 1 && seat !== -1 && !roads.length && !view.task;
+    hint.text = view.over ? "" : waits ? `${other} ${doing(view, 1 - seat).text}`
       : !roads.length ? ""
       : seat === -1 ? (crew.length > 1 ? "They pick where to go" : `${names[0]} picks where to go`)
       : own !== -1 && theirs !== -1 ? `You want different ways. In ${seconds} s it's where ${seat === 0 ? "you want" : `${other} wants`} to go`
       : own !== -1 ? `Waiting for ${other}… ${seconds} s`
       : theirs !== -1 ? `${other} has picked. Pick the same, or another way… ${seconds} s`
       : roads.length === 1 && way.length === 6 ? "The boss is waiting" : way.length ? "Pick where to go" : "Pick where to go. Every path ends at the boss";
+    watch.visible = waits && !!crew[1 - seat].doing;
+    const button = watch.visible ? 104 + 14 : 0;
+    hint.style.fontSize = plain * (crew.length > 1 ? 1.2 : 1);
     hint.scale.set(1);
-    hint.scale.set(Math.min(1, (size.width - 24) / Math.max(1, hint.width)));
+    hint.scale.set(Math.min(1, (size.width - 24 - button) / Math.max(1, hint.width)));
+    hint.position.set((size.width - button) / 2, size.height - 34);
+    watch.position.set(hint.x + hint.width / 2 + 14, hint.y - 21);
   }
   let view: RunView | null = null, drawn = "", size = { width: 1280, height: 640, tall: false }, time = 0, sent = 0;
   /** Where each of two wants to go, and the seconds they have left to agree. */
@@ -228,7 +238,6 @@ export function createNightMap(art: CardArt, tooltip: Tooltip, go: (lane: number
     title.style.fill = planet ? mix(PLANETS[planet].color, 0xffffff, 0.35) : COLORS.text;
     title.position.set(size.width / 2, 30);
     say();
-    hint.position.set(size.width / 2, size.height - 34);
   }
 
   return {

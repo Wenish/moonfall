@@ -10,7 +10,7 @@ import type { NightRoom } from "../src/rooms/NightRoom.js";
 import { PLANET_IDS } from "../src/shared/cards.js";
 import { addCopy, type Profile } from "../src/shared/collection.js";
 import { FOES } from "../src/shared/foes.js";
-import { LENT, PAIR, START_LIGHT, createRun, endFight, roads, travel, type NightNews, type Run, type RunView } from "../src/shared/night.js";
+import { LENT, PAIR, START_LIGHT, createRun, endFight, roads, travel, type NightNews, type Run, type RunView, type Task } from "../src/shared/night.js";
 import { activeSeat } from "../src/shared/rules.js";
 import { db, savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
@@ -445,6 +445,31 @@ describe("NightRoom", () => {
     await until("one is through", () => ana.got.run.task === null && ben.got.run.crew[0].busy === 0);
     assert.deepStrictEqual(ana.got.run.roads, [], "they wait for the other");
     assert.ok([...ana.got.all, ...ben.got.all].every((text) => !text.includes(`${room.run.seed}`) && players.every((player) => !text.includes(player))));
+  });
+
+  it("shows each of two what the other has before them and has picked, and who lost the connection", async () => {
+    const { ana, ben } = await together("looking-on"), { room } = ana, cleo = await enter("who-watches-two");
+    await until("the café knows", () => cleo.lobby.state?.nights?.size === 1);
+    const watcher = await go(cleo.lobby, cleo.told, { id: room.roomId }, "nightWatch"), seen: Record<string, any[]> = { ana: [], ben: [], cleo: [] };
+    for (const [name, { joined }] of Object.entries({ ana, ben, cleo: watcher })) { joined.onMessage("eyes", (data: any) => { seen[name].push(data); }); }
+    const [task] = room.run.crew[0].tasks, { charms } = task as Extract<Task, { kind: "charm" }>;
+    for (const { got } of [ana, ben, watcher]) { assert.deepStrictEqual(got.run.crew.map(({ doing }) => doing), [task, null]); }
+
+    watcher.joined.send("eyes", { key: charms[0] });
+    for (const data of [undefined, {}, { key: 5 }, { key: { a: 1 } }, { key: "x".repeat(61) }, { key: charms[1] }]) { ana.joined.send("eyes", data); }
+    await until("both others see it", () => seen.ben.length && seen.cleo.length);
+    ben.joined.send("eyes", { key: "" });
+    await until("it works the other way, too", () => seen.ana.length);
+    assert.deepStrictEqual([seen.ana, seen.ben], [[{ who: 1, key: "" }], [{ who: 0, key: charms[1] }]], "only what a traveller picked, and never back to them");
+    assert.strictEqual(room.run.charms.length, 0, "nothing is taken with it");
+
+    ben.joined.reconnection.enabled = false;
+    const { reconnectionToken } = ben.joined;
+    ben.joined.connection.close();
+    await until("ana sees that ben is gone", () => ana.got.run.away.join() === "false,true");
+    const back = await colyseus.sdk.reconnect<any>(reconnectionToken);
+    back.onMessage("*", () => {});
+    await until("and that they're back", () => ana.got.run.away.join() === "false,false");
   });
 
   it("lets both co-op players act and requires both to pass in showdowns", async () => {

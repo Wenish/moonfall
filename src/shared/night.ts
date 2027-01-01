@@ -179,12 +179,14 @@ function gainDust(run: Run, who: Traveller, amount: number) {
   if (who.dust >= MAGPIE_DUST) { opens(run, "lamp-magpie"); }
 }
 
+/** One of two decides about it for both of them. All else is each one's own. */
+export const forBoth = ({ kind }: Task) => ["charm", "spirit", "encounter", "dare"].includes(kind);
 /** One of two leaves. What the other still has to decide for both of them comes to them. */
 export function leaveRun(run: Run, who: number) {
   if (run.crew.length < 2) { return; }
   const [gone] = run.crew.splice(who, 1), [left] = run.crew;
   run.lanterns?.splice(who, 1);
-  left.tasks.push(...gone.tasks.filter(({ kind }) => ["charm", "spirit", "encounter", "dare"].includes(kind)));
+  left.tasks.push(...gone.tasks.filter(forBoth));
   delete run.pairId;
   delete run.mates;
   delete run.mateNames;
@@ -758,18 +760,20 @@ export interface RunView extends Omit<Run, "seed" | "crew" | "met" | "version" |
   names: string[];
   /** The lane each of two wants to take, or -1. */
   votes: number[];
-  crew: (Omit<Traveller, "tasks"> & { /** How much they still have to decide. */ busy: number })[];
+  /** Whose connection is gone right now. */
+  away: boolean[];
+  crew: (Omit<Traveller, "tasks"> & { /** How much they still have to decide. */ busy: number; /** What they have before them, for the other one to see. */ doing: Task | null })[];
   /** What `who` has to decide now. */
   task: Task | null;
   roads: number[];
   score: number;
 }
-export function viewOf(run: Run, seat: number, names: string[] = [], votes: number[] = []): RunView {
+export function viewOf(run: Run, seat: number, names: string[] = [], votes: number[] = [], away: boolean[] = []): RunView {
   const { seed: _seed, crew, met: _met, version: _version, self: _self, pairId: _pairId, mates: _mates, mateNames: _mateNames, ...rest } = run;
   const who = seat === -1 ? Math.max(0, crew.findIndex(({ tasks }) => tasks.length)) : seat;
   return {
-    ...rest, seat, who, names, votes, roads: roads(run), score: scoreOf(run), task: crew[who]?.tasks[0] ?? null,
-    crew: crew.map(({ tasks, ...who }) => ({ ...who, busy: tasks.length })),
+    ...rest, seat, who, names, votes, away, roads: roads(run), score: scoreOf(run), task: crew[who]?.tasks[0] ?? null,
+    crew: crew.map(({ tasks, ...who }) => ({ ...who, busy: tasks.length, doing: tasks[0] ?? null })),
   };
 }
 

@@ -354,6 +354,8 @@ async function main() {
   const night = createNight(art, tooltip, {
     travel: (lane) => room?.send("travel", { lane }),
     decide: (pick, what) => room?.send("decide", { pick, what }),
+    look: (key) => room?.send("eyes", { key }),
+    tell: (text) => say(text, COLORS.lamp),
     leave: leaveTable,
     sound: openSounds,
     begin: () => { dirty = true; if (match && canAct()) { say("Your turn", sideColor(true)); } },
@@ -1277,6 +1279,7 @@ async function main() {
     });
     joined.onMessage("events", (events: GameEvent[]) => { if (current()) { showSpells(events); showSevering(showDenial(showSwarm(events))).forEach(showEvent); showCauses(events); showClashResult(events); } });
     joined.onMessage("run", (view: RunView) => { if (current()) { night.set(view); preload(view.crew.flatMap(({ deck }) => deck)); dirty = true; } });
+    joined.onMessage("eyes", ({ who, key }: { who: number; key: string }) => { if (current()) { night.eyes(who, key); } });
     joined.onMessage("paid", ({ rewards, orders, profile: next }: { rewards: NightReward[]; orders?: OrdersNews; profile: OwnProfile }) => {
       const before = profile?.night.lanterns ?? next.night.lanterns, opened = next.night.lanterns.filter((id) => !before.includes(id) && LANTERNS[id]).map((id) => `The ${LANTERNS[id].name} is yours now`);
       const pages = next.night.seen.length - (profile?.night.seen ?? next.night.seen).length;

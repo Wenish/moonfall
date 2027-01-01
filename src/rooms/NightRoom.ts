@@ -12,6 +12,8 @@ import { whatFailed } from "../storage.js";
 const SAVE_AGAIN_MS = 3000;
 /** Seconds the second of two has to come, a bit more than their seat is kept. */
 const COME_SECONDS = 35;
+/** The longest name a thing to pick has on the screen. */
+const KEY_LENGTH = 60;
 
 /** All that are being played, for the airlock. */
 export const nights = new Set<NightRoom>();
@@ -56,6 +58,12 @@ export class NightRoom extends CafeRoom {
       if (!reason && run.foe) { this.fight(); } // that was about a dare
       return reason;
     }),
+    /** What they have picked on their screen and not taken yet, for whoever looks on. Nothing comes of it, so it's only passed on. */
+    eyes: (client: Client, data: any) => {
+      const who = this.whoIs(client), key = data?.key;
+      if (who === -1 || this.state.phase !== "travelling" || typeof key !== "string" || key.length > KEY_LENGTH) { return; }
+      this.broadcast("eyes", { who, key }, { except: client });
+    },
   };
 
   onCreate() {
@@ -131,14 +139,14 @@ export class NightRoom extends CafeRoom {
   onDrop(client: Client) {
     const one = this.travellers[this.whoIs(client)];
     if (one && this.run.over) { return; } // there's nothing to come back to
-    if (one) { one.connected = false; this.nameThem(); }
+    if (one) { one.connected = false; this.nameThem(); this.showRun(); }
     this.allowReconnection(client, RECONNECT_SECONDS).catch(() => {});
   }
   onReconnect(client: Client) {
     const one = this.travellers[this.whoIs(client)];
     if (one) { one.connected = true; this.nameThem(); }
     this.sendHand(client);
-    this.sendRun(client);
+    this.showRun();
   }
   onLeave(client: Client) {
     const one = this.travellers[this.whoIs(client)];
@@ -275,7 +283,7 @@ export class NightRoom extends CafeRoom {
   private showRun() { for (const client of this.clients) { this.sendRun(client); } }
 
   private sendRun(client: Client) {
-    if (this.run) { client.send("run", viewOf(this.run, this.whoIs(client), this.travellers.map(({ name }) => name), this.votes)); }
+    if (this.run) { client.send("run", viewOf(this.run, this.whoIs(client), this.travellers.map(({ name }) => name), this.votes, this.travellers.map(({ connected }) => !connected))); }
   }
 
   protected sendDeck() {}
