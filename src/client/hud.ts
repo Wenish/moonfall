@@ -15,7 +15,7 @@ import { shapeOf, touchZoom } from "./screen.js";
 import { createTableTalk } from "./tableTalk.js";
 import { charmTip, drawLight } from "./night.js";
 import { activeSeat, flippedOf, glowing, planetAt, type Match, type Side } from "../shared/rules.js";
-import { ALARM_SECONDS, COLORS, frame, label, sideColor } from "./theme.js";
+import { ALARM_SECONDS, COLORS, HURRY_SECONDS, frame, label, sideColor } from "./theme.js";
 import { Button, panel, soundButton, type Tooltip } from "./widgets.js";
 
 export interface Seating {
@@ -37,6 +37,8 @@ export interface Seating {
   tactic: { number: number; of: number; name: string; learned: string; missed: string } | null;
   /** Picking one of the cards from Stacked Coffee. */
   choosing: boolean;
+  /** Someone plays a Gamble. */
+  gambling: boolean;
   /** In The Long Night: the most Light there can be. What the enemy scores is taken from it. */
   night: { most: number } | null;
   /** In The Long Night for two: the other one, who plays while you wait. `both` are their names. */
@@ -373,11 +375,11 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
       cards.visible = !over && !watching && !info.lesson;
       leave.visible = !watching && !info.lesson; // the coach has a button for it
       help.x = leave.x + (leave.visible ? -52 : 48);
-      if (watching) { endTurn.set("Stop watching"); } else { endTurn.set(info.choosing ? "Pick a card" : info.phase === "resolving" ? "Resolving…"
+      if (watching) { endTurn.set("Stop watching"); } else { endTurn.set(info.gambling ? (info.choosing ? "Your Gamble" : "Waiting…") : info.choosing ? "Pick a card" : info.phase === "resolving" ? "Resolving…"
         : showdown ? (pair?.iPassed ? `Waiting for ${pair.name}…` : !myTurn ? "Waiting…" : info.lesson ? "Pass" : showdown.chain.length > 0 ? "Pass priority" : "Pass focus")
         : myTurn ? (info.scores > 0 && !info.lesson ? `End turn +${info.scores}` : "End turn") : pair?.waits && match.turn === seat ? `${pair.name}'s turn` : "Their turn", myTurn && !info.choosing); }
       const running = info.phase === "playing";
-      urgent = running && info.timed && info.seconds < ALARM_SECONDS;
+      urgent = running && info.timed && info.seconds <= (info.gambling ? HURRY_SECONDS : ALARM_SECONDS - 1);
       if (info.seconds !== shownSeconds) { shownSeconds = info.seconds; sinceSecond = 0; }
       const timeColor = urgent ? COLORS.text : sideColor(activeSeat(match) === seat);
       timer.alpha = running ? 1 : 0.5;

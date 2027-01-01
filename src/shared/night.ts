@@ -1,4 +1,5 @@
 import { CARDS, PLANET_IDS, baseOf, totalCost, type Card, type PlanetId, type Rarity } from "./cards.js";
+import { chance, shuffled } from "./chance.js";
 import { CHARMS, charmsOf, type CharmRarity } from "./charms.js";
 import { autoEnergy, isCard, isEnergy, planetsOf, type Profile } from "./collection.js";
 import { DARES, FOR_DUST, FOR_MORE, RULES, dareFor, keptDare, type Dare, type Dared } from "./dares.js";
@@ -10,6 +11,8 @@ import { BLESSINGS, SPIRITS } from "./spirits.js";
 import { CAFE, LANTERNS, LANTERN_IDS, MAGPIE_DUST, PAPER_DARES, fitsLantern, isLantern, type Lantern } from "./lanterns.js";
 import { createMatch, type Match } from "./rules.js";
 import { THEMES, leaning, themesOf, type Theme } from "./themes.js";
+
+export { chance, shuffled };
 
 /**
  * The Long Night: a run over three stops, each with a map of places and a boss at its end. The points of a match are the damage: what
@@ -162,25 +165,6 @@ function meet(run: Run, kind: "charm" | "foe" | "encounter" | "engraving" | "spi
   run.seen = [...new Set([...run.seen ?? [], ...ids.map((id) => `${kind}:${id}`)])];
 }
 
-/** Always the same numbers for the same seed and purpose. */
-export function chance(seed: number, purpose: string): () => number {
-  let h = seed ^ 0x9e3779b9;
-  for (let i = 0; i < purpose.length; i++) { h = Math.imul(h ^ purpose.charCodeAt(i), 0x5bd1e995); h ^= h >>> 15; }
-  return () => {
-    h = (h + 0x6d2b79f5) | 0;
-    let t = Math.imul(h ^ (h >>> 15), 1 | h);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-export function shuffled<T>(items: readonly T[], random: () => number): T[] {
-  const list = [...items];
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
 const one = <T>(items: readonly T[], random: () => number): T => items[Math.floor(random() * items.length)];
 /** Where a run is, as the purpose of what happens there. */
 const here = (run: Run) => `${run.stop}/${run.way.join("")}`;
@@ -642,6 +626,7 @@ export function dealFight(run: Run, nextId = 1): Match {
   // a deck of nothing but café cards still has planets
   energies.forEach((cards, i) => { if (!cards.length) { energies[i] = Array<string>(12).fill(`${planets[i][0]}-e1`); } });
   const match = createMatch(planets, decks, dare.second ? 1 : 0, energies, [who.own?.look ? { [who.own.card]: [who.own.look] } : {}, {}], nextId);
+  match.seed = Math.floor(chance(run.seed, `gambles ${here(run)}`)() * 2 ** 31);
   const [mine, theirs] = match.sides;
   mine.pile = mine.pile.slice(2);
   if (other) {

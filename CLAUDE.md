@@ -71,7 +71,7 @@ Where things are in `src/client/`:
 | Creatures and look | `creatures.ts` (loads them), `creatureList.ts`, `modelFile.ts`, `models.ts` (shows them), `style.ts` (palette), `artDirection.ts` (shaders), `lights.ts` |
 | Cards | `cardArt.ts`, `foil.ts`, `foilSeventh.ts`, `foilEighth.ts` and `foilNinth.ts` (rares), `setSymbol.ts` (one per century), `wear.ts` (condition) |
 | Effects of Tricks and Gear | `spells.ts`, `spellLooks.ts`, `spellBlocks.ts` (commons, uncommons), `spellScenes.ts` (rares), `spellShapes.ts`, `spellStage.ts` |
-| Effects of single cards | `swarm.ts` (Deathskull in Space Wood), `denial.ts` (Deny), `severing.ts` (Horizon's Edge), `thunder.ts` (Thunder Bolt), `gambles.ts` (the card a Gamble turns over), `entrances/` (super rares, and rares of centuries 1 to 7, as they're played: one file for each planet, `scenes.ts` for the 8th century, `echoes.ts` for the 9th, `craft.ts` for what they share) |
+| Effects of single cards | `swarm.ts` (Deathskull in Space Wood), `denial.ts` (Deny), `severing.ts` (Horizon's Edge), `thunder.ts` (Thunder Bolt), `gambles.ts` (the cards of a Gamble, for who plays it and who watches. Each card's game: `src/shared/gambles.ts`), `entrances/` (super rares, and rares of centuries 1 to 7, as they're played: one file for each planet, `scenes.ts` for the 8th century, `echoes.ts` for the 9th, `craft.ts` for what they share) |
 | Cashier, decks and trading | `menu.ts`, `deckView.ts`, `deckTiles.ts`, `deckList.ts`, `trade.ts`, `dialog.ts`, `searchField.ts` |
 | Boosters | `booster.ts`, `packShow.ts` (what others see), `cut.ts` (the rip), `leaf.ts`, `sparks.ts`, `walkout.ts` (super rares) |
 | Grading | `grading.ts`, `gradingMachine.ts` |

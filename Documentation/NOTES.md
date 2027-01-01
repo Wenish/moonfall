@@ -15,7 +15,11 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Card ids are never reused in a room, also not in a rematch, or hands show the wrong pictures.
 
 - Whatever destroys monsters goes through the same path in `rules.ts`: On Death, Gear off, Bounty paid, On Bounty, On Loss, in that order. Don't take a monster off the table past it, or its Bounty is never paid.
-- A Gamble turns over the real top card. The bot has to judge it by the odds of its whole pile: never let it look at `pile[0]`.
+- A Gamble waits for its player, so an effect can't go on after it: `gamble()` in `rules.ts` only puts it in the queue `match.bets`, and what it wins goes in `PRIZES`.
+  How it plays is in `GAMES` in `src/shared/gambles.ts`, for rules, bots and client. A new card that gambles needs a line in both. While `match.bets` has one,
+  `activeSeat()` is its player, and everything but `pick` and `bet` is refused.
+- `match.seed` shuffles the cards of a Gamble. Never send it, nor a card that's face down: `showBet()` in `CafeRoom.ts` leaves them out. Bots only go by the odds of
+  the whole pile: never let them look at `pile[0]` or at a face-down card in `bet.cards`.
 
 ## Balance
 - `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes. Don't run it at the same time as the tests: together they can run out of memory, and test files stop without a message.

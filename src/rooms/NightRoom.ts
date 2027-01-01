@@ -106,11 +106,11 @@ export class NightRoom extends CafeRoom {
   }
 
   private whoIs(client: Client) { return this.travellers.findIndex(({ id }) => id === client.sessionId); }
-  /** Outside showdowns only who's playing right now can act; in showdowns both share seat 0. */
+  /** Outside showdowns only who's playing right now can act; in showdowns both share seat 0, and in a Gamble the rules know who it is. */
   protected seatFor(client: Client) {
     const who = this.whoIs(client);
     if (who === -1) { return -1; }
-    return this.match?.showdown || who === (this.match?.lead ?? 0) ? 0 : -1;
+    return this.match?.showdown || this.match?.bets.length || who === (this.match?.lead ?? 0) ? 0 : -1;
   }
   protected talkerFor(client: Client) {
     const who = this.whoIs(client);

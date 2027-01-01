@@ -131,7 +131,7 @@ export const KEYWORDS: Record<Keyword, { name: string; numbered?: true; meaning:
   armor: { name: "Armor", numbered: true, meaning: "Takes the next X damage in the monster's place, and is used up by it. Armor adds up. Doesn't stop Destroy or Weaken." },
   daze: { name: "Daze", meaning: "A dazed monster deals no damage in clashes until the end of this turn. It takes damage as always." },
   bounty: { name: "Bounty", numbered: true, meaning: "A mark that stays on a monster. When it's destroyed, the other player draws X from their deck. Bounties add up, to 9 at most." },
-  gamble: { name: "Gamble", numbered: true, meaning: "Turn over your top card, then put it at the bottom of your deck. You win if it costs X energy or more. With an empty deck you lose." },
+  gamble: { name: "Gamble", meaning: "Your top 3 cards are laid out face down, and you turn 1 over for both players to see. The card says what wins. Then they all go to the bottom of your deck. With an empty deck you lose." },
   encore: { name: "Encore", meaning: "What follows happens if you've played another Trick this turn, before this one or after it on the chain." },
   action: { name: "Action", meaning: "Click the monster, or who wears the Gear, to pay this price and use it. Once per turn, from the turn it's played." },
   exhaust: { name: "Exhaust", meaning: "Part of a price: it can't move any more this turn. Only a monster that can still move can pay it." },
@@ -675,7 +675,7 @@ eighth("cindra", "scarlett", "monster", "super", 6, 2, "Scarlett Vayne", { power
 eighth("cindra", "jax", "monster", "super", 8, 3, "Jax Hellborn", { power: 8, trigger: "attacking", effect: "Use up to 4 of the energy you have left. Deal that much damage to all enemies there.", flavor: "The Last Gunslinger." });
 
 // Blue has backup: who fights is settled in the middle of the fight, and small bets are safe ones
-eighth("vitrix", "bartender", "monster", "common", 2, 1, "Saloon Bartender", { power: 2, action: { cost: 1, aim: "table", effect: "{gamble:3}. If you win, draw 1 card." } });
+eighth("vitrix", "bartender", "monster", "common", 2, 1, "Saloon Bartender", { power: 2, action: { cost: 1, aim: "table", effect: "{gamble} for a Monster. If you win, draw 1 card." } });
 eighth("vitrix", "deputy", "monster", "common", 2, 1, "Colony Deputy", { power: 2, trigger: "capturing", effect: "{pin} the strongest enemy in their dock." });
 eighth("vitrix", "courier", "monster", "common", 3, 1, "Neon Courier", { power: 3, trigger: "capturing", effect: "Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1." });
 eighth("vitrix", "warning", "trick", "common", 2, 1, "Warning Shot", { aim: "enemyOnMoon", showdown: true, effect: "Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card." });
@@ -685,7 +685,7 @@ eighth("vitrix", "leon", "monster", "uncommon", 4, 1, "Leon Sterling", { power: 
 eighth("vitrix", "marcus", "monster", "uncommon", 5, 1, "Marcus Hale", { power: 5, trigger: "standing", effect: "The enemy's Tricks and Actions can only pick this monster there." });
 eighth("vitrix", "duststorm", "trick", "uncommon", 2, 1, "Duststorm Ambush", { aim: "ally", showdown: true, effect: "Swap 1 of your monsters in this showdown with the strongest one in your dock." });
 eighth("vitrix", "lasso", "gear", "uncommon", 3, 1, "Plasma Lasso", { equip: { cost: 2 }, power: 1, action: { cost: 1, recycle: { vitrix: 1 }, aim: "enemy", showdown: true, effect: "Pull 1 enemy from its dock into this showdown." } });
-eighth("vitrix", "cole", "monster", "rare", 5, 2, "Cole Maverick", { power: 5, abilities: { warp: 1 }, trigger: "moving", effect: "{gamble:3}. If you win, draw 1 card and give this monster {shield}." });
+eighth("vitrix", "cole", "monster", "rare", 5, 2, "Cole Maverick", { power: 5, abilities: { warp: 1 }, trigger: "moving", effect: "{gamble} for a Monster. If you win, draw 1 card and give this monster {shield}. Double or nothing: turn over another, and draw 2 cards if it's a Monster too." });
 eighth("vitrix", "victoria", "monster", "rare", 6, 2, "Victoria Steele", { power: 6, trigger: "reacting", effect: "Send the weakest enemy in that showdown to its dock." });
 eighth("vitrix", "spurs", "gear", "rare", 2, 2, "Phantom Spurs", { equip: { cost: 1 }, power: 1, abilities: { drift: 1, warp: 1 }, trigger: "moving", effect: "Give this monster {armor:1}." });
 eighth("vitrix", "nyxara", "monster", "super", 6, 1, "Nyxara", { power: 6, abilities: { warp: 1 }, action: { cost: 1, aim: "other", showdown: true, effect: "Move 1 of your other monsters from your dock to this monster's moon." }, flavor: "Void Rider." });
@@ -710,19 +710,19 @@ eighth("mosshara", "atlas", "monster", "super", 9, 2, "Atlas Kane", { power: 9, 
 
 // Violet sets the prices: on heads, and on the next card
 eighth("nocthra", "enforcer", "monster", "common", 4, 1, "Railway Enforcer", { power: 4, trigger: "mourning", effect: "Give this monster {armor:2}." });
-eighth("nocthra", "gambler", "monster", "common", 2, 1, "Backstreet Gambler", { power: 2, trigger: "played", effect: "{gamble:3}. If you win, give the strongest enemy {weaken:2}." });
+eighth("nocthra", "gambler", "monster", "common", 2, 1, "Backstreet Gambler", { power: 2, trigger: "played", effect: "{gamble} for a Monster. If you win, give the strongest enemy {weaken} by half its Power, rounded up, up to 3." });
 eighth("nocthra", "drifter", "monster", "common", 3, 1, "Wanted Drifter", { power: 4, trigger: "played", effect: "Put {bounty:1} on this monster." });
 eighth("nocthra", "collected", "trick", "common", 2, 1, "Bounty Collected", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:2}. If that destroys it, draw 2 cards." });
 eighth("nocthra", "brawl", "trick", "common", 3, 1, "Saloon Brawl", { showdown: true, effect: "Give the strongest enemy in this showdown {weaken:1} for each other monster there, up to 4." });
 eighth("nocthra", "bandana", "gear", "common", 1, 1, "Outlaw's Bandana", { equip: { cost: 1 }, power: 1, trigger: "attacking", effect: "Give the strongest enemy there {weaken:1}." });
 eighth("nocthra", "sierra", "monster", "uncommon", 4, 1, "Sierra Frost", { power: 4, action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Give 1 enemy on a moon {weaken:1}, or {weaken:3} if it has a {bounty}." } });
-eighth("nocthra", "silas", "monster", "uncommon", 3, 1, "Silas Crow", { power: 3, trigger: "casting", effect: "{gamble:3}. If you win, give the weakest enemy {weaken:1}." });
+eighth("nocthra", "silas", "monster", "uncommon", 3, 1, "Silas Crow", { power: 3, trigger: "casting", effect: "{gamble} for a Trick, with 2 tries. If you win, give the weakest enemy {weaken:2}." });
 eighth("nocthra", "wanted", "trick", "uncommon", 1, 1, "Wanted Dead or Alive", { aim: "enemy", showdown: true, effect: "Put {bounty:2} on 1 enemy and give it {weaken:1}." });
-eighth("nocthra", "luckystar", "gear", "uncommon", 2, 1, "Lucky Star", { aim: "table", trigger: "turnStart", effect: "{gamble:3}. If you win, gain 2 energy." });
+eighth("nocthra", "luckystar", "gear", "uncommon", 2, 1, "Lucky Star", { aim: "table", trigger: "turnStart", effect: "Call 3 energy or less, or 4 or more, and {gamble} for it. If you win, gain 2 energy." });
 eighth("nocthra", "vincent", "monster", "rare", 5, 2, "Vincent Noir", { power: 5, trigger: "collecting", effect: "Give the strongest enemy {weaken:2} and put {bounty:1} on it.", action: { cost: 1, recycle: { nocthra: 1 }, aim: "enemy", effect: "Put {bounty:1} on 1 enemy." } });
 eighth("nocthra", "raven", "monster", "rare", 5, 2, "Raven Lux", { power: 5, abilities: { stealth: 1 }, trigger: "attacking", effect: "Destroy the weakest enemy there if it has 4 Power or less." });
-eighth("nocthra", "deadman", "trick", "rare", 3, 2, "Dead Man's Hand", { effect: "Do this 5 times: {gamble:4}, and if you win, give the strongest enemy {weaken:2}." });
-eighth("nocthra", "velvet", "monster", "super", 6, 2, "Lady Velvet", { power: 6, action: { cost: 1, times: 2, aim: "table", effect: "{gamble:3}. If you win, put that card in your hand instead. If not, give the strongest enemy {weaken:1}. Works twice each turn." }, flavor: "Mistress of Fortune." });
+eighth("nocthra", "deadman", "trick", "rare", 3, 2, "Dead Man's Hand", { effect: "{gamble} with your top 5 cards, face up. Swap any of them once. For each that costs as much energy as another, give the strongest enemy {weaken:2}." });
+eighth("nocthra", "velvet", "monster", "super", 6, 2, "Lady Velvet", { power: 6, action: { cost: 1, times: 2, aim: "table", effect: "Call Monster, Trick or Gear, and {gamble} for it. If you win, put it in your hand, and give the strongest enemy {weaken:2} if it's no Monster. If not, give it {weaken:1}. Works twice each turn." }, flavor: "Mistress of Fortune." });
 eighth("nocthra", "lucian", "monster", "super", 6, 2, "Lucian Graves", { power: 6, trigger: "destroyed", effect: "Put this monster back in your dock with 2 Power less, as long as it has any left.", flavor: "The Undying." });
 
 // The café's: whoever drinks here rides for nobody

@@ -62,7 +62,8 @@ import { createDoors, createLiftPanel, type Stop } from "./liftPanel.js";
 import { createLoading } from "./loading.js";
 import type { Target } from "./guests.js";
 import { createMenu } from "./menu.js";
-import { createGambles } from "./gambles.js";
+import { createGambles, type Gambler } from "./gambles.js";
+import type { Bet } from "../shared/gambles.js";
 import { createPlayedCards, type Spot } from "./played.js";
 import { createPlayLog } from "./playLog.js";
 import { createEnemyHand } from "./enemyHand.js";
@@ -75,7 +76,7 @@ import { createUnpacking } from "./unpacking.js";
 import { createShowdownPanel } from "./showdown.js";
 import { castOf, spellIn } from "./spellLooks.js";
 import { engravingMark, engravingWords, plainWords } from "./engravingSigns.js";
-import { ALARM_SECONDS, COLORS, frame, label, sideColor, explainGear, explainText, loadFont, termTags } from "./theme.js";
+import { ALARM_SECONDS, COLORS, HURRY_SECONDS, frame, label, sideColor, explainGear, explainText, loadFont, termTags } from "./theme.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { createTrade, createTradeAsk } from "./trade.js";
 import { TRADE_ASK_SECONDS, type TradeEnd, type TradeView } from "../shared/trading.js";
@@ -122,13 +123,20 @@ function saveRegular(regular: Regular) {
   try { localStorage.setItem(REGULAR, JSON.stringify(regular)); } catch { /* blocked */ }
 }
 
+/** The Gamble that's being played, with "" for the cards that are face down. */
+function betOf({ bet }: CafeState): Bet[] {
+  if (!bet || bet.seat === -1) { return []; }
+  const { crew, ...rest } = bet.toJSON() as Required<Bet>;
+  return [{ ...rest, ...(crew === -1 ? {} : { crew }) }];
+}
+
 /** The shared rules work on plain data: this is the match as this player may see it. */
 /** `waits` is for one of two in The Long Night while the other plays: at the bottom are always their own cards and energy, with the points of both. */
 function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: HandCard[], waits = false): Match {
   const own = ({ planets, energies, pile, energy, deck, spent, tricks, brewed, echo }: SideState) => ({ planets, energies, pile, energy, deck, spent, tricks, brewed, echo });
   return {
     round: state.round, turn: state.turn, first: state.first, sudden: state.sudden,
-    winner: state.winner, winMoon: state.winMoon, cast: state.cast, dark: state.dark, nextId: 0, partner: null, lead: 0,
+    winner: state.winner, winMoon: state.winMoon, cast: state.cast, dark: state.dark, nextId: 0, partner: null, lead: 0, bets: betOf(state), seed: 0,
     sides: [...state.sides].map((side, i) => (waits && i === seat ? { ...own(state.partner), fired: side.fired, score: side.score, goal: side.goal, lost: side.lost, charms: side.charms, polished: side.polished, marks: side.marks } : side)).map((side, i) => ({
       planets: [...side.planets] as PlanetId[],
       deck: Array.from({ length: side.deck }, () => ""),
@@ -225,7 +233,7 @@ async function main() {
   termsText.position.set(14, 11);
   terms.addChild(termsBack, termsText);
   const played = createPlayedCards(art);
-  const gambles = createGambles(art);
+  const gambles = createGambles(art, (action) => send(action));
   const playLog = createPlayLog(art), enemyHand = createEnemyHand(art);
   const over = new Container();
   let size = { width: 1280, height: 720 };
@@ -817,7 +825,7 @@ async function main() {
   scene.layBacks(art);
   const showdownPanel = createShowdownPanel(tooltip, art);
   hud.root.addChildAt(showdownPanel.root, 0);
-  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, gambles.root, playLog.reader, menu.root, guide.root, playerCard.root, preview, terms, actionPanel.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
+  ui.addChild(scene.lobby.labels, scene.home.labels, tradeButton, outButton, labels, choice.root, gambles.dim, enemyHand.root, hud.root, playLog.root, hud.talk.menu, handLayer, played.root, gambles.root, playLog.reader, menu.root, guide.root, playerCard.root, preview, terms, actionPanel.root, night.root, deckView.root, grading.root, booster.root, trade.root, furnish.root, lift.root, catalog.root, unpacking.root, inventory.root, milestones.root, friends.root, regulars.root, invite.root, wardrobe.root, wardrobe.dialog, settings.root, rebuild.root, gate.root, tradeAsk.root, playAsk.root, friendAsk.root, bell.root, over, doors.root);
   app.stage.addChild(lines, ui, aim, forecast.front);
 
   function layout() {
@@ -1580,14 +1588,22 @@ async function main() {
   const waits = () => !watching && inPair() && myCrew() !== room.state.lead;
   const hasPassed = () => !watching && inPair() && !!match?.showdown && activeSeat(match) === seat && (match.showdown.passed & (1 << myCrew())) !== 0;
   const partnerPassed = () => !watching && inPair() && !!match?.showdown && activeSeat(match) === seat && (match.showdown.passed & (1 << (1 - myCrew()))) !== 0;
+  /** Whether this player plays that Gamble: for two in The Long Night it's one of them. */
+  const myBet = (bet: Pick<Bet, "seat" | "crew">) => !watching && bet.seat === seat && (bet.crew === undefined || !inPair() || bet.crew === myCrew());
   const canAct = () => !watching && !night.isOpen() && match !== null && room !== null && room.state.phase === "playing" && activeSeat(match) === seat
-    && (match.showdown ? !match.showdown.done && !hasPassed() : !waits());
+    && (match.bets.length ? myBet(match.bets[0]) : match.showdown ? !match.showdown.done && !hasPassed() : !waits());
 
   const movable = (m: Monster) => canAct() && !waits() && m.owner === seat
     && [DOCK, 0, 1].some((to) => whyNot(match, seat, { type: "move", monster: m.id, to }) === null);
 
-  /** Stacked Coffee is waiting for a pick: nothing else can be done. */
-  const choosing = () => canAct() && looking.length > 0;
+  /** Stacked Coffee is waiting for a pick, or a Gamble for its player: nothing else can be done. */
+  const choosing = () => canAct() && (looking.length > 0 || match.bets.length > 0);
+  const chooseFirst = () => match.bets.length > 0 ? "Finish your Gamble first" : "Pick a card to keep first";
+  /** Who plays a Gamble, for everyone at the table. */
+  function gambler(bet: Pick<Bet, "seat" | "crew">): Gambler {
+    const mine = myBet(bet), partner = !mine && bet.seat === seat && bet.crew !== undefined ? night.view()?.names[bet.crew] : undefined;
+    return { who: partner ?? nameOf(bet.seat), color: sideColor(bet.seat === seat), mine, left: match?.sides[bet.seat].deck.length ?? 0 };
+  }
 
   /** In The Long Night, between two fights or at its end. */
   function refreshNight() {
@@ -1672,7 +1688,7 @@ async function main() {
     lastTurn = state.turn;
     if (state.seconds !== lastSeconds) {
       lastSeconds = state.seconds;
-      if (state.phase === "playing" && isTimed(state) && lastSeconds > 0 && lastSeconds <= TIMER_SECONDS) { audio.play("timer", { volume: activeSeat(match) === seat ? 1 : THEIRS }); }
+      if (state.phase === "playing" && isTimed(state) && lastSeconds > 0 && lastSeconds <= (match.bets.length ? HURRY_SECONDS : TIMER_SECONDS)) { audio.play("timer", { volume: activeSeat(match) === seat ? 1 : THEIRS }); }
     }
 
     updateActing();
@@ -1684,20 +1700,22 @@ async function main() {
       regular: state.sides[1 - seat].regular ?? "", recap: recapNow,
       scores: state.phase === "playing" && canAct() && !match.showdown && !choosing() ? forecast.end() : 0,
       decks: { list: state.phase === "over" && profile ? playableDecks(profile) : [], current: (profile && !live ? deckToPlay(profile, nextDeck)?.id : 0) ?? 0 },
-      choosing: choosing(), watching, timed: isTimed(state), night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, pair: pairInfo(), lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
+      choosing: choosing(), gambling: match.bets.length > 0, watching, timed: isTimed(state), night: state.night ? { most: night.view()?.most ?? state.sides[1].goal } : null, pair: pairInfo(), lesson: state.lesson, tactic: tactic && { number: state.tactic, of: TACTICS.length, name: tactic.name, learned: tactic.learned, missed: tactic.missed },
     }, state.lesson ? "" : advise(options));
     // the hand comes a moment after the state
     if (state.lesson && state.phase === "playing" && (hand.length > 0 || state.sides[seat].hand === 0)) { hint = (tactic ? tacticHint(tactic, match) : lessonHint(match, seat)) ?? hint; }
     coach.show(state.lesson && state.phase !== "finisher" && state.phase !== "over" ? hint?.text ?? null : null);
     if (!tactic) { hud.setRematch(state.sides[seat].rematch ? state.sides[1 - seat].name : null); }
-    choice.show(choosing() && !picked ? looking : []);
+    choice.show(choosing() && !picked && match.bets.length === 0 ? looking : []);
+    const [bet = null] = live ? match.bets : [];
+    gambles.show(bet, bet && gambler(bet));
     if (choosing() || state.phase === "finisher" || state.phase === "over") { deckView.hide(); }
     if (deckView.isOpen()) { showTurn(); }
     syncHand();
     syncLabels();
     const running = state.phase !== "finisher" && state.phase !== "over", local = (x: number, y: number, z: number) => { const at = scene.pointOnScreen(x, y, z); return at && ui.toLocal(at); };
     enemyHand.root.visible = running;
-    playLog.root.visible = running && !state.lesson; // the coach is there
+    playLog.root.visible = running && !state.lesson && !gambles.isMine(); // the coach is there, and on phones the cards of a Gamble
     enemyHand.set(state.sides[1 - seat].hand, local(-1.74, 0.15, -1), local(0, 0.3, -1.02));
     playLog.set([...state.plays ?? []], seat, [...state.sides].map((side) => side.name), watching, night.view()?.names[night.view().seat] ?? "");
     if (!running) { playLog.close(); }
@@ -1844,7 +1862,7 @@ async function main() {
     const reason = whyNot(match, seat, action);
     if (reason) { return refuse(reason); }
     if (action.type === "pick") {
-      picked = true;
+      picked = match.bets.length === 0;
     } else if (action.type === "play") {
       pendingCards.set(action.card, time + 1);
     } else if (action.type === "move") {
@@ -1855,7 +1873,7 @@ async function main() {
   }
 
   function endTurn() {
-    if (choosing()) { return refuse("Pick a card to keep first"); }
+    if (choosing()) { return refuse(chooseFirst()); }
     if (!canAct()) { return; }
     if (match.showdown) { return send({ type: "pass" }); }
     if (time - showdownEnd > 1) { room.send("endTurn"); }
@@ -2026,9 +2044,8 @@ async function main() {
     } else if (event.type === "draw") {
       scene.jab(event.monster);
       float(`Quickdraw ${event.amount}`, scene.pieceOnScreen(event.monster, 1.6), COLORS.lamp, 24);
-    } else if (event.type === "gamble") {
-      audio.play("cardFlip");
-      gambles.show({ card: event.card, look: event.look, won: event.won, kept: event.kept === true }, `${event.seat === seat && !watching ? "You gamble" : `${nameOf(event.seat)} gambles`}: ${event.least} energy or more wins`, sideColor(event.seat === seat));
+    } else if (event.type === "bet") {
+      gambles.end(event, gambler({ seat: event.seat, crew: match.bets[0]?.id === event.id ? match.bets[0].crew : undefined }));
     } else if (event.type === "bounty") {
       float(`Bounty: ${event.amount} card${event.amount === 1 ? "" : "s"}`, scene.pieceOnScreen(event.monster, 1.4), sideColor(event.seat === seat), 26);
     } else if (event.type === "saved") {
@@ -2493,7 +2510,7 @@ async function main() {
   /** `from` is where a finger came down, before it picked the card up. */
   function startDrag(from = pointer) {
     if (watching) { return; }
-    if (choosing()) { return refuse("Pick a card to keep first"); }
+    if (choosing()) { return refuse(chooseFirst()); }
     if (hovered.card) {
       // any card, at any time: it can also be put somewhere else in the hand
       const { x, y } = ui.toLocal(from);
@@ -2787,7 +2804,7 @@ async function main() {
 
   function drawAim() {
     aim.clear();
-    if (tooltip.covers() || hud.talk.menu.visible) { return; }
+    if (tooltip.covers() || hud.talk.menu.visible || gambles.isOn()) { return; }
     drawShowdown();
     drawCause();
     drawHint();

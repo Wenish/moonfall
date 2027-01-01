@@ -68,6 +68,7 @@ difference can be seen.
 - The nine entrances at several moments, on both sides of the table and with reduced motion: `node scripts/art/gallery/spells.mjs`.
 - The real game with two players and someone who watches: `node scripts/art/gallery/states.mjs <folder> outlaws`. Two entrances at once, a Gamble, Bounty and
   Quickdraw marks and a showdown. All three see the same, and nothing is left on the table afterwards.
+- Every kind of Gamble, for who plays it, the enemy and who watches, on a computer and a phone: `node scripts/art/gallery/states.mjs <folder> gambles`.
 - The filters in the collection and in the deck builder, on a computer and on a phone.
 
 ## Speed and size

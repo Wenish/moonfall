@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2027-01-01 gamble: A Gamble of its own on each card, with something to decide
 - [done] 2026-12-31 night-engine: Dares, engravings, lanterns, spirits and a book for The Long Night
 - [done] 2026-12-31 echoes: The 9th century, Echoes of Eternity, 64 cards with art and effects, the Moon-Worm among them
 - [done] 2026-12-31 rare-entrances: Entrances on the board for the rares and super rares of the first seven centuries. Merged into `main`

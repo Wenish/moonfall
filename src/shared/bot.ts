@@ -1,5 +1,6 @@
 import { CARDS, isDockGear, totalCost } from "./cards.js";
 import { CHANNEL, MOONS } from "./constants.js";
+import { bestCall, goesOn, waitsFor, worthSwapping, type Bet } from "./gambles.js";
 import {
   DOCK, act, activeSeat, at, clash, equipUsesOf, finishTurn, flippedOf, gearUsesOf, movesLeft, other, abilityOf, passThrough, powerOf, quickdrawOf, usesOf, whyNot, whyNotCard, holdCap,
   type Action, type HandCard, type Match, type Monster, type Trial,
@@ -10,15 +11,16 @@ const UNKNOWN = "?";
 
 /** How lucky a bot tries to be with a plan that Gambles, to see what it brings on average. */
 const LUCK = [1 / 8, 3 / 8, 5 / 8, 7 / 8];
-/** What a side may know of its deck as a match is copied: what the cards left in it cost. The rules only count them, so their order tells nothing. */
+/** What a side may know of its deck as a match is copied: which cards are left in it, sorted so that their order tells nothing. */
 const freshTrial = (match: Match, seat: number): Trial =>
-  ({ costs: match.sides.map(({ deck }, s) => (s === seat ? deck.map((card) => CARDS[card]?.cost ?? 0) : null)), luck: 1 / 2, gambles: 0, paid: [0, 0] });
+  ({ left: match.sides.map(({ deck }, s) => (s === seat ? deck.filter((card) => CARDS[card]).sort() : null)), luck: 1 / 2, gambles: 0, paid: [0, 0] });
 
 /** Copies what a turn can change. The bot never looks at the next card or at the other hand: it only knows how many cards are left, and what its own cost. */
 function copy(match: Match, seat: number, luck?: number): Match {
   const trial = match.trial ?? freshTrial(match, seat);
   return {
     ...match,
+    bets: [],
     trial: { ...trial, luck: luck ?? trial.luck, paid: [...trial.paid] },
     sides: match.sides.map((side, i) => ({
       ...side, deck: side.deck.map(() => UNKNOWN), looks: {},
@@ -195,8 +197,20 @@ function plans(match: Match, seat: number): Action[][] {
   return result;
 }
 
+/** What a bot does in its Gamble. It knows which cards its deck still has, but not which of them lie there: it never reads what's face down. */
+function wager(match: Match, bet: Bet): Action {
+  const { deck } = bet.crew === undefined || bet.crew === match.lead ? match.sides[bet.seat] : match.partner, { source, cards } = bet;
+  const pool = [...deck, ...cards.filter((c) => !c.turned).map(({ card }) => card)].sort();
+  const waits = waitsFor(bet);
+  if (waits === "call") { return { type: "bet", call: bestCall(source, pool) }; }
+  if (waits === "swap") { return { type: "bet", swap: worthSwapping(cards, pool).slice(0, deck.length).map(({ id }) => id) }; }
+  if (waits === "double" && !goesOn(source, pool)) { return { type: "bet", stop: true }; }
+  return { type: "pick", card: cards.find((c) => !c.turned).id };
+}
+
 /** The bot's next action, a pass in a showdown, or null to end the turn. Ask again after each action. */
 export function nextAction(match: Match, seat: number, style?: BotStyle, seed = 0): Action | null {
+  if (match.bets[0]?.seat === seat) { return wager(match, match.bets[0]); }
   if (style) { return styledAction(match, seat, style, seed); }
   const { looking } = match.sides[seat];
   if (looking.length > 0) {

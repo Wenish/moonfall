@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [gears] [hand] [herder] [outlaws] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [gears] [hand] [herder] [outlaws] [gambles] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -1032,7 +1032,8 @@ try {
     }
     await page.context().close();
   }
-  for (const part of ["outlaws", "echoes", "entrances"].filter(wants)) {
+  for (const part of ["outlaws", "gambles", "echoes", "entrances"].filter(wants)) {
+    // Gambles: each kind as it waits, for who plays it, the other one and who watches, how it ends, and on a phone.
     // Neon Outlaws between two players and someone who watches: Bounties, two entrances at once, a Gamble, Quickdraw in a clash and a phone.
     // Echoes of Eternity: entrances, Resonance and Legacy on a table, and Moon-Worms of both players that come to a fight.
     // Or only entrances of the centuries before, two at once, over a table with numbers on it
@@ -1041,8 +1042,8 @@ try {
     const viewer = await open(7, ["cindra", "vitrix"]);
     const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
     for (let i = 0; i < 300 && room.state.phase !== "playing"; i++) { await one.waitForTimeout(100); }
-    // the eye floats over their table
-    const { table } = [...floor().room.state.guests.values()].find((guest) => guest.table >= 0);
+    // the eye floats over their table, and the café's regulars can be playing at another one
+    const { table } = floor().room.state.guests.get(floor().room.clients[0].sessionId);
     const { TABLES } = await server.ssrLoadModule("/src/shared/lobby.ts"), { x, z } = TABLES[table], me = floor().room.clients[2].sessionId;
     for (const who of [floor().room.walkers.get(me), floor().room.state.guests.get(me)]) { Object.assign(who, { x, z: z + 1.3 }); }
     await viewer.waitForTimeout(2500);
@@ -1092,6 +1093,45 @@ try {
     put(1, "mosshara-huntress", 0, { bounty: 2 });
     put(0, "cindra-gunner", 0, { tired: true });
     put(1, "vitrix-deputy", 1, { bounty: 1 });
+    if (part === "gambles") {
+      const TRICK = "cindra-t2", GEAR = "vitrix-g", BIG = "cafe-m6", SMALL = "cindra-m1";
+      const bet = () => match.bets[0], find = (card) => bet().cards.find((c) => c.card === card && !c.turned).id;
+      const deck = (...cards) => { match.sides[0].deck = [...Array(6).fill("cafe-m3"), ...cards.reverse()]; match.sides[0].hand = []; match.sides[0].energy = 12; };
+      const go = (action, seat = 0) => {
+        const bets = match.bets.length, stage = JSON.stringify(bet() ?? null);
+        room.perform(seat, action);
+        if (match.bets.length === bets && JSON.stringify(bet() ?? null) === stage) { problems.push(`gambles: ${JSON.stringify(action)} did nothing`); }
+      };
+      const click = async (page, x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(600); };
+      const ready = async (card) => { const id = put(0, card, -1, {}); room.publish([]); await one.waitForTimeout(900); return id; };
+      match.monsters = match.monsters.filter((m) => m.zone >= 0);
+      await one.waitForTimeout(2500);
+      // one is turned over with the mouse: the one in the middle
+      deck(BIG, TRICK, GEAR); go({ type: "activate", monster: await ready("vitrix-bartender") }); await one.waitForTimeout(900); await each("bartender");
+      await click(one, WIDTH / 2, HEIGHT * 0.44);
+      if (match.bets.length) { problems.push("gambles: clicking a card did nothing"); }
+      await each("bartender-over"); await one.waitForTimeout(2600);
+      const velvet = await ready("nocthra-velvet");
+      deck(TRICK, BIG, GEAR); go({ type: "activate", monster: velvet }); await one.waitForTimeout(900); await each("velvet");
+      go({ type: "bet", call: "trick" }); await one.waitForTimeout(700); await each("velvet-called");
+      go({ type: "pick", card: find(TRICK) }); await one.waitForTimeout(1300); await each("velvet-over"); await one.waitForTimeout(2600);
+      deck(BIG, SMALL, TRICK); go({ type: "move", monster: await ready("vitrix-cole"), to: 0 }); await one.waitForTimeout(700);
+      go({ type: "pick", card: find(BIG) }); await one.waitForTimeout(1000); await each("cole-double");
+      go({ type: "pick", card: find(SMALL) }); await one.waitForTimeout(1300); await each("cole-over"); await one.waitForTimeout(2600);
+      match.showdown = null; match.monsters = []; put(1, "cafe-m6", 0, { bonus: 20 });
+      const play = async (card) => { const id = match.nextId++; match.sides[0].hand = [{ id, card }]; match.sides[0].energies = match.sides[0].energies.map(() => "nocthra-e1"); match.sides[0].pile = []; room.publish([]); await one.waitForTimeout(700); go({ type: "play", card: id }); };
+      deck(BIG, BIG, TRICK, SMALL, "cafe-m3", BIG, GEAR); await play("nocthra-deadman"); await one.waitForTimeout(1600); await each("hand");
+      // phones: the same hand upright and sideways, then back
+      for (const [name, width, height] of [["tall", 390, 844], ["flat", 844, 390]]) { await one.setViewportSize({ width, height }); await one.waitForTimeout(1300); await shot(one, `gambles-hand-${name}`); }
+      await one.setViewportSize({ width: WIDTH, height: HEIGHT }); await one.waitForTimeout(900);
+      go({ type: "bet", swap: bet().cards.filter((c) => !c.hit).slice(0, 2).map((c) => c.id) }); await one.waitForTimeout(1600); await each("hand-over"); await one.waitForTimeout(2600);
+      match.gears.push({ id: match.nextId++, owner: 0, card: "nocthra-luckystar", on: -1, acts: 0 });
+      // the other player gambles, and the first one watches
+      match.turn = 1; deck(BIG, SMALL, TRICK, GEAR); room.resolveTurn(); await one.waitForTimeout(3500); await each("star");
+      for (const [name, width, height] of [["tall", 390, 844], ["flat", 844, 390]]) { await one.setViewportSize({ width, height }); await one.waitForTimeout(1300); await shot(one, `gambles-star-${name}`); }
+      for (const page of [...pages, viewer]) { await page.context().close(); }
+      continue;
+    }
     if (part === "entrances") {
       const clear = () => { match.monsters = match.monsters.filter((m) => m.zone >= 0); };
       await enter([[0, "nocthra-mofu"], [1, "mosshara-ryu"]], "kage-midori", [900, 1700]); clear();
@@ -1133,6 +1173,8 @@ try {
     await one.waitForTimeout(1500);
     const velvet = match.monsters.find((m) => m.card === "nocthra-velvet").id;
     room.perform(0, { type: "activate", monster: velvet });
+    room.perform(0, { type: "bet", call: "monster" });
+    room.perform(0, { type: "pick", card: match.bets[0].cards[0].id });
     await one.waitForTimeout(700);
     await each("gamble");
     await one.waitForTimeout(2500);

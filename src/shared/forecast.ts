@@ -57,6 +57,7 @@ function viewOf(match: Match, viewer: number, crew?: number): Match {
     ...match,
     sides: match.sides.map((side, seat) => copySide(side, seat === viewer && !waiting)),
     partner: match.partner ? copySide(match.partner, waiting) : null,
+    bets: [], seed: 0,
     moons: match.moons.map((moon) => ({ ...moon })),
     monsters: match.monsters.map((m) => ({ ...m })),
     gears: match.gears.map((g) => ({ ...g })),

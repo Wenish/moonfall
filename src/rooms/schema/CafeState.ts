@@ -96,6 +96,30 @@ export const ShowdownState = schema({
 }, "ShowdownState");
 export type ShowdownState = SchemaType<typeof ShowdownState>;
 
+/** A card of a Gamble. What's face down is "" here: nobody may know it, not even whoever turns it over. */
+export const BetCardState = schema({
+  id: t.uint16(),
+  card: t.string().default(""),
+  look: t.string().default(""),
+  turned: t.boolean().default(false),
+  hit: t.boolean().default(false),
+}, "BetCardState");
+export type BetCardState = SchemaType<typeof BetCardState>;
+
+/** The Gamble that's being played, see `Bet` in `src/shared/gambles.ts`. There is one while `seat` isn't -1. */
+export const BetState = schema({
+  id: t.uint16().default(0),
+  seat: t.int8().default(-1),
+  /** Who of two in The Long Night, or -1. */
+  crew: t.int8().default(-1),
+  source: t.string().default(""),
+  look: t.string().default(""),
+  monster: t.int32().default(-1),
+  call: t.string().default(""),
+  cards: t.array(BetCardState),
+}, "BetState");
+export type BetState = SchemaType<typeof BetState>;
+
 /** One player, as everyone sees them. What's in a hand goes to its owner in a "hand" message. */
 export const SideState = schema({
   name: t.string().default(""),
@@ -148,6 +172,7 @@ export const CafeState = schema({
   monsters: t.map(MonsterState),
   gears: t.map(GearState),
   showdown: ShowdownState,
+  bet: BetState,
   /** Everything played so far, the latest last. */
   plays: t.array(PlayState),
   /** Bit per seat that played a Showdown Trick this turn. */

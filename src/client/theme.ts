@@ -16,6 +16,8 @@ export const COLORS = {
 };
 /** The clock turns red and pulsates below this many seconds. */
 export const ALARM_SECONDS = 10;
+/** The same in a Gamble, which only has a few seconds. */
+export const HURRY_SECONDS = 3;
 /** Yours is always teal and theirs is always pink. */
 export const sideColor = (mine: boolean) => (mine ? COLORS.teal : COLORS.pink);
 

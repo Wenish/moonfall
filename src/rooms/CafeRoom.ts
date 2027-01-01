@@ -1,5 +1,5 @@
 import { CloseCode, Room, type Client, type Delayed } from "colyseus";
-import { CafeState, ChainState, GearState, MonsterState, MoonState, PlayState, SideState, type Phase } from "./schema/CafeState.js";
+import { BetCardState, CafeState, ChainState, GearState, MonsterState, MoonState, PlayState, SideState, type BetState, type Phase } from "./schema/CafeState.js";
 import { nextAction } from "../shared/bot.js";
 import { loadProfile, publicName, updateProfile } from "../profiles.js";
 import { askFriend, blocksChanged, bondsOf, bondChanged, keepingApart, onBondChange, related } from "../friends.js";
@@ -9,11 +9,12 @@ import { REGULARS, isRegular, pickRegular, type RegularId } from "../shared/regu
 import { settled, whatFailed } from "../storage.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../shared/cards.js";
 import { MIN_ACTIONS, autoEnergy, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
-import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
+import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, GAMBLE_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
+import { CALLS, type Bet } from "../shared/gambles.js";
 import { fillOrders, tally, type Tally } from "../shared/orders.js";
 import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
 import {
-  act, activeSeat, clash, createMatch, finishTurn, mayRespond, startTurn, whyNot,
+  act, activeSeat, clash, createMatch, finishTurn, mayRespond, rushBet, startTurn, whyNot,
   type Action, type ChainItem, type GameEvent, type Match, type Side,
 } from "../shared/rules.js";
 
@@ -54,6 +55,11 @@ function readAction(data: any): Action | null {
   }
   if (data?.type === "pass") { return { type: "pass" }; }
   if (data?.type === "pick" && isId(data.card)) { return { type: "pick", card: data.card }; }
+  if (data?.type === "bet") {
+    if (CALLS.includes(data.call)) { return { type: "bet", call: data.call }; }
+    if (data.stop === true) { return { type: "bet", stop: true }; }
+    if (Array.isArray(data.swap) && data.swap.length <= 5 && data.swap.every(isId)) { return { type: "bet", swap: [...data.swap] }; }
+  }
   if (data?.type === "equip" && isId(data.gear) && isId(data.monster)) {
     return { type: "equip", gear: data.gear, monster: data.monster };
   }
@@ -83,6 +89,21 @@ function showSide(state: SideState, side: Side) {
     if (list.join() !== now.join()) { list.clear(); list.push(...now as string[]); }
   }
   Object.assign(state, { energy, score, goal, lost, spent, tricks, brewed, echo, hand: side.hand.length, deck: side.deck.length });
+}
+
+/** What's face down goes to nobody. */
+function showBet(state: BetState, bet: Bet | undefined) {
+  if (!bet) {
+    if (state.seat !== -1) { state.cards.clear(); Object.assign(state, { seat: -1, call: "" }); }
+    return;
+  }
+  const { id, seat, crew = -1, source, look = "", monster, call, cards } = bet;
+  Object.assign(state, { id, seat, crew, source, look, monster, call });
+  if (state.cards.map((c) => c.id).join() !== cards.map((c) => c.id).join()) {
+    state.cards.clear();
+    for (const c of cards) { state.cards.push(new BetCardState({ id: c.id })); }
+  }
+  cards.forEach(({ card, look: worn = "", turned, hit }, i) => { Object.assign(state.cards[i], turned ? { card, look: worn, turned, hit } : { card: "", look: "", turned, hit: false }); });
 }
 
 /**
@@ -200,7 +221,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       this.perform(seat, action, crew);
     },
     endTurn: (client: Client) => {
-      if (this.canAct(this.seatFor(client)) && !this.match.showdown) { this.resolveTurn(); }
+      if (this.canAct(this.seatFor(client)) && !this.match.showdown && !this.match.bets.length) { this.resolveTurn(); }
     },
     /** While waiting for an opponent: `bot: false` keeps bots away until a player comes, `bot: true` asks one over right now. */
     wait: (client: Client, data: any) => {
@@ -409,7 +430,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     } else if (state.phase === "playing" && this.hasClock()) {
       if (state.seconds > 0) { state.seconds--; }
       if (state.seconds > 0) { return; }
-      if (this.match.showdown) { this.perform(activeSeat(this.match), { type: "pass" }); } else { this.resolveTurn(); }
+      if (this.match.bets.length > 0) { this.follow(() => rushBet(this.match)); } else if (this.match.showdown) { this.perform(activeSeat(this.match), { type: "pass" }); } else { this.resolveTurn(); }
     }
   }
 
@@ -476,8 +497,10 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       }
     });
     const planets = this.decks.map((deck) => { const [one, two = one] = planetsOf(deck); return [one, two]; });
-    return createMatch(planets, this.decks.map((deck) => shuffle([...deck])), this.first, this.energies.map((cards) => shuffle([...cards])),
+    const match = createMatch(planets, this.decks.map((deck) => shuffle([...deck])), this.first, this.energies.map((cards) => shuffle([...cards])),
       this.looks.map((looks) => Object.fromEntries(Object.entries(looks).map(([card, copies]) => [card, shuffle([...copies])]))), this.match?.nextId);
+    match.seed = Math.floor(Math.random() * 2 ** 31);
+    return match;
   }
 
   /** Whether it's over without a winner, as a turn ends. Only lessons can be missed. */
@@ -539,7 +562,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     const events = startTurn(this.match);
     if (this.match.winner !== -1) { return this.end(events); } // the dark took the last Light, or both moons were held for the win
     this.state.phase = "playing";
-    this.state.seconds = TURN_SECONDS;
+    this.state.seconds = this.turnSeconds = TURN_SECONDS;
+    if (this.match.bets.length > 0) { this.state.seconds = GAMBLE_SECONDS; }
     this.publish(events);
     this.schedule();
   }
@@ -560,13 +584,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   protected afterMatch() { this.state.phase = "over"; }
 
   /** Applies an allowed action, then moves the match along: into, through or out of a showdown. */
-  private perform(seat: number, action: Action, crew?: number) {
-    const { match, state } = this;
-    if (!match.showdown) { this.turnSeconds = state.seconds; }
-    const before = match.showdown;
-    this.publish(act(match, seat, action, crew));
+  private perform(seat: number, action: Action, crew?: number) { this.follow(() => act(this.match, seat, action, crew)); }
+
+  private follow(what: () => GameEvent[]) {
+    const { match, state } = this, before = match.showdown !== null || match.bets.length > 0;
+    if (!before) { this.turnSeconds = state.seconds; }
+    this.publish(what());
     if (match.showdown?.done) { return this.resolveClash(); }
-    if (match.showdown) { state.seconds = SHOWDOWN_SECONDS; } else if (before) { this.resumeTurn(); }
+    if (match.bets.length > 0) { state.seconds = GAMBLE_SECONDS; } else if (match.showdown) { state.seconds = SHOWDOWN_SECONDS; } else if (before) { this.resumeTurn(); }
     this.schedule();
   }
 
@@ -699,6 +724,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     for (const { id, seat, card, monster = -1, moon = -1, source, gear = -1, look = "", crew = -1, twice = false } of chain.slice(state.showdown.chain.length)) {
       state.showdown.chain.push(new ChainState({ id, seat, card, monster, moon, source, gear, look, crew, twice }));
     }
+    showBet(state.bet, match.bets[0]);
     if (events.length > 0) { this.broadcast("events", events); }
     for (const client of this.clients) { this.sendHand(client); }
   }

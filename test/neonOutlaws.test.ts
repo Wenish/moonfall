@@ -5,9 +5,10 @@ import { CARDS, CENTURIES, PLANET_IDS, TRIGGERS, effectText, explain, isDockGear
 import { COPIES, autoEnergy, copiesOf } from "../src/shared/collection.js";
 import { MOONS, MOON_SLOTS, PLANET_PILE } from "../src/shared/constants.js";
 import { forecastAction, forecastClash } from "../src/shared/forecast.js";
+import { GAMES, endingFor, goesOn, waitsFor, type Call } from "../src/shared/gambles.js";
 import { chance, shuffled } from "../src/shared/night.js";
 import {
-  DOCK, act, activeSeat, at, clash, createMatch, finishTurn, gearUsesOf, gearsOn, mayRespond, movesLeft, other, passThrough, powerOf, quickdrawOf, startTurn, usesOf, whyNot,
+  DOCK, act, activeSeat, at, clash, createMatch, finishTurn, gearUsesOf, gearsOn, leavePartner, mayRespond, movesLeft, other, passThrough, rushBet, powerOf, quickdrawOf, startTurn, usesOf, whyNot,
   type Action, type GameEvent, type Match,
 } from "../src/shared/rules.js";
 import { colyseus, until } from "./server.js";
@@ -15,13 +16,13 @@ import { colyseus, until } from "./server.js";
 /** The 8th century. What each card and keyword should do is in Documentation/Expansions/NeonOutlaws/CARDS.md. */
 describe("Neon Outlaws", () => {
   const SET = Object.values(CARDS).filter(({ century }) => century === 8);
-  /** Cards that win a Gamble 3 and a Gamble 4, and that lose both. */
-  const WIN = "cafe-m6", LOSE = "cindra-m1";
+  /** Monsters of 7 and 2 energy and Power, a Trick and a Gear. */
+  const BIG = "cafe-m6", SMALL = "cindra-m1", TRICK = "cindra-t2", GEAR = "vitrix-g";
   let match: Match;
 
   /** Seat 0's turn. Both sides have one color, all its planets and lots of energy. */
   function table(mine: PlanetId = "cindra", theirs: PlanetId = "nocthra") {
-    match = createMatch([[mine, mine], [theirs, theirs]], [Array(12).fill(LOSE), Array(12).fill(LOSE)], 0);
+    match = createMatch([[mine, mine], [theirs, theirs]], [Array(12).fill(SMALL), Array(12).fill(SMALL)], 0);
     startTurn(match);
     rich();
   }
@@ -103,6 +104,18 @@ describe("Neon Outlaws", () => {
   const said = (type: GameEvent["type"]) => events.filter((e) => e.type === type);
   /** The next cards of a side, the first on top. */
   const stack = (seat: number, ...cards: string[]) => { match.sides[seat].deck = [...cards].reverse(); };
+  /** Turns over the first card of a Gamble that is this one. */
+  const turn = (card: string) => {
+    const [bet] = match.bets, found = bet.cards.find((c) => !c.turned && c.card === card);
+    assert.ok(found, `${card} lies there`);
+    bets({ type: "pick", card: found.id });
+  };
+  const bets = (action: Action) => {
+    assert.strictEqual(whyNot(match, activeSeat(match), action), null);
+    events = act(match, activeSeat(match), action);
+  };
+  const call = (what: Call) => bets({ type: "bet", call: what });
+  const waits = () => match.bets[0] && waitsFor(match.bets[0]);
   const next = () => {
     events = finishTurn(match);
     if (match.winner === -1) { events.push(...startTurn(match)); }
@@ -136,7 +149,7 @@ describe("Neon Outlaws", () => {
     assert.strictEqual(TRIGGERS.collecting.name, "On Bounty");
     assert.strictEqual(keywordName("quickdraw", 2), "Quickdraw 2");
     assert.match(effectText(CARDS["nocthra-sierra"].action.effect), /or Weaken 3 if it has a Bounty\.$/);
-    for (const [id, names] of [["cindra-scarlett", ["Quickdraw 3", "On Kill"]], ["mosshara-cross", ["Bounty 1", "On Bounty", "Boost 1"]], ["nocthra-deadman", ["Gamble 4", "Weaken 2"]]] as const) {
+    for (const [id, names] of [["cindra-scarlett", ["Quickdraw 3", "On Kill"]], ["mosshara-cross", ["Bounty 1", "On Bounty", "Boost 1"]], ["nocthra-deadman", ["Gamble", "Weaken 2"]]] as const) {
       const told = explain(CARDS[id]).map(({ name }) => name);
       for (const name of names) { assert.ok(told.includes(name), `${id}: ${name}`); }
     }
@@ -246,7 +259,7 @@ describe("Neon Outlaws", () => {
   describe("Bounty", () => {
     it("adds up to 9 and pays the other player when its monster is destroyed, whoever did it", () => {
       const target = put(1, "nocthra-m2", DOCK, { bounty: 8 });
-      stack(0, ...Array(15).fill(LOSE));
+      stack(0, ...Array(15).fill(SMALL));
       play("nocthra-wanted", { monster: target });
       assert.strictEqual(find(target).bounty, 9);
       play("cindra-t2", { monster: target });
@@ -306,42 +319,163 @@ describe("Neon Outlaws", () => {
   });
 
   describe("Gamble", () => {
-    it("turns over the top card for everyone, then puts it at the bottom in its condition", () => {
-      stack(0, WIN, LOSE, LOSE);
-      match.sides[0].looks = { [WIN]: ["9g/2"] };
-      const bartender = put(0, "vitrix-bartender", DOCK);
-      use(bartender);
-      assert.deepStrictEqual(said("gamble"), [{ type: "gamble", seat: 0, card: WIN, look: "9g/2", least: 3, won: true }]);
-      assert.deepStrictEqual([hand(), match.sides[0].deck], [[LOSE], [WIN, LOSE]], "the card after it is drawn");
-      assert.deepStrictEqual(match.sides[0].looks[WIN], ["9g/2"]);
+    const over = () => said("bet").map((e) => e.type === "bet" && { source: e.source, hits: e.hits, call: e.call, cards: e.cards.map(({ card, turned }) => `${card}${turned ? "!" : ""}`).sort() });
+    /** Lays out a Bartender's cards. */
+    const bar = (...cards: string[]) => {
+      stack(0, ...cards);
+      const id = put(0, "vitrix-bartender", DOCK);
+      use(id);
+      return id;
+    };
+
+    it("lays out the top 3 cards, turns over the one that's picked, and puts all at the bottom in their condition", () => {
+      match.sides[0].looks = { [BIG]: ["9g/2"] };
+      bar(BIG, TRICK, GEAR, SMALL, SMALL);
+      const [bet] = match.bets;
+      assert.deepStrictEqual([waits(), bet.cards.map(({ card }) => card).sort(), bet.cards.some((c) => c.turned)], ["turn", [BIG, TRICK, GEAR].sort(), false]);
+      assert.deepStrictEqual([said("gamble").length, hand().length, match.sides[0].deck.length], [0, 0, 2], "nothing is won yet");
+      turn(BIG);
+      assert.deepStrictEqual(said("gamble"), [{ type: "gamble", seat: 0, source: "vitrix-bartender", card: BIG, look: "9g/2", won: true }]);
+      assert.deepStrictEqual(over(), [{ source: "vitrix-bartender", hits: 1, call: "", cards: [`${BIG}!`, TRICK, GEAR].sort() }], "and the others are shown");
+      assert.deepStrictEqual([hand(), match.sides[0].deck.length, match.sides[0].deck.at(-1)], [[SMALL], 4, SMALL], "the card after them is drawn");
+      assert.deepStrictEqual([match.sides[0].looks[BIG], match.bets], [["9g/2"], []]);
     });
 
-    it("counts the printed energy, not Power or discounts", () => {
-      stack(0, "nocthra-drifter");
-      const bartender = put(0, "vitrix-bartender", DOCK);
-      match.sides[0].polished = ["nocthra-drifter"];
-      use(bartender);
-      assert.strictEqual(said("gamble").every((e) => e.type === "gamble" && e.won), true, "3 energy");
-      const enough = SET.filter(({ cost }) => cost === 2)[0].id;
-      stack(0, enough);
-      find(bartender).acts = 0;
-      use(bartender);
-      assert.strictEqual(said("gamble").some((e) => e.type === "gamble" && e.won), false);
+    it("has to be played before anything else, by whoever Gambles", () => {
+      bar(BIG, BIG, BIG);
+      const card = match.bets[0].cards[0].id;
+      for (const action of [{ type: "pass" }, { type: "pick", card: 9999 }, { type: "bet", stop: true }, { type: "bet", call: "monster" }, { type: "play", card: hold(0, "cindra-rain") }] as Action[]) {
+        refuse(whyNot(match, 0, action) ?? "", /Turn over a card first|isn't one of/);
+      }
+      refuse(whyNot(match, 1, { type: "pick", card }) ?? "", /Wait for them to Gamble/);
+      assert.ok(mayRespond(match));
+      turn(BIG);
+      refuse(whyNot(match, 0, { type: "bet", stop: true }) ?? "", /no Gamble/);
     });
 
-    it("is lost with an empty deck", () => {
+    it("works with what's left of a deck, and is lost with an empty one", () => {
+      bar(BIG);
+      assert.strictEqual(match.bets[0].cards.length, 1);
+      turn(BIG);
+      assert.deepStrictEqual(hand(), [BIG], "it went to the bottom, and that's the top now");
       stack(0);
       const velvet = put(0, "nocthra-velvet", DOCK), foe = put(1, "cafe-m6", DOCK);
       use(velvet);
-      assert.deepStrictEqual([said("gamble").length, power(foe)], [0, 6], "and what a loss does still happens");
+      assert.deepStrictEqual([said("bet").length, match.bets.length, power(foe)], [0, 0, 6], "and what a loss does still happens");
       refuse(refuses(put(0, "vitrix-bartender", DOCK)), /deck is empty/);
     });
 
     it("isn't foretold: a forecast shows neither a win nor a loss", () => {
-      stack(0, WIN);
+      stack(0, BIG);
       const velvet = put(0, "nocthra-velvet", DOCK);
       put(1, "cafe-m6", DOCK);
       assert.deepStrictEqual(forecastAction(match, 0, { type: "activate", monster: velvet }).changes, []);
+    });
+
+    it("mixes the cards by the secret seed, so nobody knows where one lies", () => {
+      const places = new Set<number>();
+      for (let seed = 0; seed < 20; seed++) {
+        table();
+        match.seed = seed;
+        bar(BIG, TRICK, GEAR);
+        places.add(match.bets[0].cards.findIndex((c) => c.card === BIG));
+      }
+      assert.deepStrictEqual([...places].sort(), [0, 1, 2]);
+    });
+
+    it("is played by itself when time runs out or the turn ends", () => {
+      bar(BIG, BIG, BIG);
+      events = rushBet(match);
+      assert.deepStrictEqual([said("bet").length, hand()], [1, [BIG]]);
+      const cole = put(0, "vitrix-cole", DOCK);
+      stack(0, BIG, BIG, BIG);
+      move(cole);
+      finishTurn(match);
+      assert.deepStrictEqual([match.bets.length, hand().length, find(cole).shielded], [0, 2, true], "Cole takes what he has");
+      table();
+      const target = put(1, "cafe-m6", DOCK);
+      stack(0, BIG, BIG, TRICK, SMALL, "cafe-m3", BIG);
+      play("nocthra-deadman");
+      rushBet(match);
+      assert.strictEqual(power(target), 3, "a hand stays as it was dealt: one pair");
+    });
+
+    it("waits for the one before it, and takes its cards only then", () => {
+      put(0, "nocthra-silas", DOCK);
+      put(0, "nocthra-silas", DOCK);
+      const foe = put(1, "cafe-m6", 0);
+      stack(0, TRICK, SMALL, SMALL, GEAR, GEAR, GEAR);
+      play("cindra-rain");
+      assert.deepStrictEqual(match.bets.map(({ cards }) => cards.length), [3, 0]);
+      turn(TRICK);
+      assert.deepStrictEqual([power(foe), match.bets.length, match.bets[0].cards.map(({ card }) => card)], [5, 1, [GEAR, GEAR, GEAR]]);
+      turn(GEAR);
+      assert.strictEqual(waits(), "turn", "a second try");
+      turn(GEAR);
+      assert.deepStrictEqual([power(foe), match.bets.length], [5, 0]);
+    });
+
+    it("comes before the enemy may respond in a showdown, also on their turn", () => {
+      const silas = put(1, "nocthra-silas", 0), attacker = put(0, "cafe-m6", DOCK);
+      stack(1, TRICK, SMALL, SMALL);
+      move(attacker);
+      pass();
+      play("cindra-spit");
+      assert.deepStrictEqual([activeSeat(match), match.showdown.priority, match.bets[0].seat], [1, 0, 1]);
+      refuse(whyNot(match, 0, { type: "pass" }) ?? "", /Wait for them to Gamble/);
+      turn(TRICK);
+      assert.deepStrictEqual([activeSeat(match), power(attacker), alive(silas)], [0, 5, true]);
+      passThrough(match);
+      assert.strictEqual(match.showdown, null);
+    });
+
+    it("happens twice with Echo Chamber, one hand after the other", () => {
+      const foe = put(1, "cafe-m6", DOCK, { bonus: 12 });
+      stack(0, BIG, BIG, TRICK, SMALL, GEAR, BIG, TRICK, SMALL, GEAR, "cafe-m3");
+      match.sides[0].echo = true;
+      play("nocthra-deadman");
+      assert.strictEqual(match.bets.length, 2);
+      bets({ type: "bet", swap: [] });
+      assert.deepStrictEqual([power(foe), match.bets[0].cards.length], [19 - 8, 5], "7 and 7, and 2 and 2");
+      const before = power(foe), good = match.bets[0].cards.filter((c) => c.hit).length;
+      bets({ type: "bet", swap: [] });
+      assert.deepStrictEqual([match.bets.length, power(foe)], [0, before - 2 * good]);
+    });
+
+    it("is for whoever of two in The Long Night started it, with their own deck", () => {
+      match.partner = { ...structuredClone(match.sides[0]), deck: [SMALL, TRICK, TRICK, TRICK], hand: [], energies: Array(PLANET_PILE).fill("cindra-e1") };
+      put(0, "nocthra-silas", DOCK);
+      const attacker = put(0, "cafe-m6", DOCK), foe = put(1, "cafe-m6", 0);
+      stack(0, SMALL, SMALL, SMALL);
+      act(match, 0, { type: "move", monster: attacker, to: 0 }, 0);
+      match.partner.hand = [{ id: match.nextId++, card: "cindra-spit" }];
+      act(match, 0, { type: "play", card: match.partner.hand[0].id }, 1);
+      const [bet] = match.bets;
+      assert.deepStrictEqual([bet.crew, bet.cards.map(({ card }) => card), match.lead], [1, [TRICK, TRICK, TRICK], 0]);
+      const action: Action = { type: "pick", card: bet.cards[0].id };
+      refuse(whyNot(match, 0, action, 0) ?? "", /Wait for them to Gamble/);
+      assert.strictEqual(whyNot(match, 0, action, 1), null);
+      act(match, 0, action, 1);
+      assert.deepStrictEqual([power(foe), match.partner.deck.length, match.sides[0].deck.length, match.lead], [5, 4, 3, 0]);
+      match.partner.hand = [{ id: match.nextId++, card: "cindra-spit" }];
+      match.showdown.priority = 0;
+      act(match, 0, { type: "play", card: match.partner.hand[0].id }, 1);
+      leavePartner(match, 1);
+      assert.deepStrictEqual([match.bets, match.partner], [[], null], "gone with who played it");
+    });
+
+    it("is judged by the odds of the whole deck", () => {
+      const wins = (source: string, pool: string[]) => Array.from({ length: 20 }, (_, i) => endingFor(source, pool.sort(), (i + 0.5) / 20).ending.hits).filter(Boolean).length / 20;
+      assert.deepStrictEqual([wins("vitrix-bartender", [BIG, SMALL, TRICK, GEAR]), wins("vitrix-bartender", [TRICK]), wins("vitrix-bartender", [BIG])], [0.5, 0, 1]);
+      assert.ok(Math.abs(wins("nocthra-silas", [BIG, SMALL, TRICK, TRICK]) - 0.75) < 0.06, "2 tries");
+      assert.deepStrictEqual([endingFor("nocthra-luckystar", [BIG, BIG, SMALL], 0.9).ending.call, endingFor("nocthra-luckystar", [BIG, SMALL, SMALL], 0.9).ending.call], ["high", "low"]);
+      assert.deepStrictEqual([goesOn("vitrix-cole", [BIG, BIG, BIG, TRICK]), goesOn("vitrix-cole", [BIG, BIG, TRICK, TRICK])], [true, false]);
+      assert.ok(endingFor("nocthra-deadman", Array(8).fill(BIG), 0.1).ending.hits === 5);
+    });
+
+    it("has a game for each card that Gambles", () => {
+      const gambles = Object.values(CARDS).filter(({ effect, action }) => `${effect}${action?.effect}`.includes("{gamble}")).map(({ id }) => id);
+      assert.deepStrictEqual(Object.keys(GAMES).sort(), gambles.sort());
     });
   });
 
@@ -475,15 +609,17 @@ describe("Neon Outlaws", () => {
 
     "vitrix-bartender": () => {
       const bartender = put(0, "vitrix-bartender", DOCK);
-      stack(0, LOSE, WIN);
+      stack(0, TRICK, BIG, BIG, SMALL);
       use(bartender);
+      turn(TRICK);
       assert.strictEqual(hand().length, 0);
       refuse(refuses(bartender), /Already used/);
       next();
       next();
-      stack(0, WIN, LOSE);
+      stack(0, BIG, TRICK, GEAR, SMALL);
       use(bartender);
-      assert.deepStrictEqual(hand(), [LOSE]);
+      turn(BIG);
+      assert.deepStrictEqual(hand(), [SMALL]);
     },
     "vitrix-deputy": () => {
       const deputy = put(0, "vitrix-deputy", DOCK), big = put(1, "cafe-m6", DOCK), small = put(1, "nocthra-m1", DOCK);
@@ -571,13 +707,31 @@ describe("Neon Outlaws", () => {
     },
     "vitrix-cole": () => {
       const cole = put(0, "vitrix-cole", DOCK);
-      stack(0, WIN, LOSE, LOSE);
-      move(cole, 0);
-      assert.deepStrictEqual([find(cole).shielded, hand()], [true, [LOSE]]);
-      find(cole).shielded = false;
-      find(cole).used = 0;
-      move(cole, 1);
-      assert.deepStrictEqual([find(cole).shielded, hand().length], [false, 1], "lost, but Warp");
+      const ride = (to: number, ...cards: string[]) => {
+        Object.assign(find(cole), { shielded: false, used: 0 });
+        match.sides[0].hand = [];
+        stack(0, ...cards);
+        move(cole, to);
+      };
+      ride(0, BIG, SMALL, TRICK, GEAR, GEAR);
+      turn(BIG);
+      assert.deepStrictEqual([waits(), hand().length, find(cole).shielded], ["double", 0, false]);
+      bets({ type: "bet", stop: true });
+      assert.deepStrictEqual([find(cole).shielded, hand()], [true, [GEAR]], "he takes it");
+      ride(1, BIG, SMALL, TRICK, GEAR, GEAR);
+      turn(BIG);
+      turn(SMALL);
+      assert.deepStrictEqual([find(cole).shielded, hand(), match.bets.length], [true, [GEAR, GEAR], 0], "doubled");
+      ride(0, BIG, SMALL, TRICK, GEAR, GEAR);
+      turn(SMALL);
+      turn(TRICK);
+      assert.deepStrictEqual([find(cole).shielded, hand().length, said("bet").map((e) => e.type === "bet" && e.hits)], [false, 0, [0]], "nothing");
+      ride(1, BIG, SMALL, TRICK, GEAR, GEAR);
+      turn(TRICK);
+      assert.deepStrictEqual([find(cole).shielded, hand().length, match.bets.length], [false, 0, 0], "lost at once");
+      ride(0, BIG);
+      turn(BIG);
+      assert.deepStrictEqual([match.bets.length, hand()], [0, [BIG]], "no other card to double with");
     },
     "vitrix-victoria": () => {
       const victoria = put(0, "vitrix-victoria", DOCK), foes = [put(1, "cafe-m6", 0), put(1, "nocthra-m1", 0)];
@@ -740,11 +894,12 @@ describe("Neon Outlaws", () => {
     },
     "nocthra-gambler": () => {
       const foe = put(1, "cafe-m6", 0);
-      stack(0, WIN, LOSE);
-      play("nocthra-gambler");
-      assert.strictEqual(power(foe), 5);
-      play("nocthra-gambler");
-      assert.strictEqual(power(foe), 5);
+      for (const [card, left] of [[BIG, 4], ["cindra-m2", 2], [SMALL, 1], [TRICK, 1]] as const) {
+        stack(0, card, TRICK, GEAR);
+        play("nocthra-gambler");
+        turn(card);
+        assert.strictEqual(power(foe), left, card);
+      }
     },
     "nocthra-drifter": () => {
       const drifter = play("nocthra-drifter");
@@ -789,12 +944,18 @@ describe("Neon Outlaws", () => {
     },
     "nocthra-silas": () => {
       put(0, "nocthra-silas", DOCK);
-      const foes = [put(1, "cafe-m6", 0), put(1, "cafe-m3", DOCK)];
-      stack(0, WIN, LOSE, LOSE);
+      const foes = [put(1, "cafe-m6", 0), put(1, "cafe-m5", DOCK)];
+      const before = foes.map(power);
+      stack(0, TRICK, SMALL, SMALL);
       play("cindra-rain");
-      assert.deepStrictEqual(foes.map(power), [7, 3]);
+      turn(SMALL);
+      turn(TRICK);
+      assert.deepStrictEqual(foes.map(power), [before[0], before[1] - 2], "with the second card");
+      stack(0, TRICK, SMALL, SMALL);
       play("cindra-rain");
-      assert.deepStrictEqual(foes.map(power), [7, 3]);
+      turn(SMALL);
+      turn(SMALL);
+      assert.deepStrictEqual(foes.map(power), [before[0], before[1] - 2]);
     },
     "nocthra-wanted": () => {
       const small = put(1, "cindra-match", DOCK), big = put(1, "cafe-m6", DOCK);
@@ -806,17 +967,28 @@ describe("Neon Outlaws", () => {
     "nocthra-luckystar": () => {
       play("nocthra-luckystar");
       next();
-      stack(0, WIN, LOSE);
-      finishTurn(match);
-      const flipped = 12;
-      startTurn(match);
-      assert.strictEqual(match.sides[0].energy, flipped + 2);
-      stack(0, LOSE, LOSE);
+      const start = (...cards: string[]) => {
+        stack(0, TRICK, ...cards);
+        finishTurn(match);
+        startTurn(match);
+        assert.deepStrictEqual([waits(), hand().at(-1)], ["call", TRICK], "the turn's card is drawn first");
+      };
+      start(BIG, SMALL, SMALL);
+      call("high");
+      turn(BIG);
+      assert.strictEqual(match.sides[0].energy, 12 + 2);
       next();
-      stack(0, LOSE, LOSE);
-      finishTurn(match);
-      startTurn(match);
-      assert.strictEqual(match.sides[0].energy, flipped);
+      start(BIG, SMALL, SMALL);
+      call("high");
+      turn(SMALL);
+      assert.strictEqual(match.sides[0].energy, 12);
+      next();
+      start(BIG, SMALL, "cafe-m2");
+      refuse(whyNot(match, 0, { type: "bet", call: "gear" }) ?? "", /can't call/);
+      refuse(whyNot(match, 0, { type: "pick", card: match.bets[0].cards[0].id }) ?? "", /call first/);
+      call("low");
+      turn("cafe-m2");
+      assert.strictEqual(match.sides[0].energy, 12 + 2, "3 is low");
     },
     "nocthra-vincent": () => {
       const vincent = put(0, "nocthra-vincent", DOCK), foe = put(1, "nocthra-m1", DOCK), small = put(1, "nocthra-m1", DOCK, { bonus: -1 }), big = put(1, "cafe-m6", 0);
@@ -837,21 +1009,38 @@ describe("Neon Outlaws", () => {
     },
     "nocthra-deadman": () => {
       refuse(refused("nocthra-deadman"), /no enemies/);
-      const big = put(1, "cafe-m6", DOCK, { bonus: 1 }), small = put(1, "cafe-m3", DOCK);
-      stack(0, WIN, LOSE, WIN, WIN, LOSE, LOSE);
+      const big = put(1, "cafe-m6", DOCK, { bonus: 3 }), small = put(1, "cafe-m3", DOCK);
+      const swap = (...cards: string[]) => ({ type: "bet" as const, swap: cards.map((card) => match.bets[0].cards.find((c) => c.card === card).id) });
+      stack(0, BIG, BIG, SMALL, TRICK, "cafe-m3", BIG, GEAR);
       play("nocthra-deadman");
-      assert.deepStrictEqual(said("gamble").map((e) => e.type === "gamble" && e.won), [true, false, true, true, false]);
-      assert.deepStrictEqual([power(big), power(small)], [2, 4], "8, 6, 4, and then as strong as the other, but there first");
+      assert.deepStrictEqual([waits(), match.bets[0].cards.every((c) => c.turned), match.bets[0].cards.filter((c) => c.hit).map(({ card }) => card)], ["swap", true, [BIG, BIG]]);
+      refuse(whyNot(match, 0, swap(SMALL, TRICK, "cafe-m3")) ?? "", /only has 2 more/);
+      refuse(whyNot(match, 0, { type: "bet", swap: [match.bets[0].cards[0].id, match.bets[0].cards[0].id] }) ?? "", /isn't one/);
+      bets(swap(TRICK, "cafe-m3"));
+      // 7, 7, 7, and the two that cost 2
+      assert.deepStrictEqual([said("gamble").map((e) => e.type === "gamble" && e.won), match.sides[0].deck.length, match.bets.length], [[true, true, true, true, true], 7, 0]);
+      assert.deepStrictEqual([power(big), power(small)], [2, 2], "10, 8, 6, 4, and then as strong as the other, but there first: the last one is for the other");
     },
     "nocthra-velvet": () => {
       const velvet = put(0, "nocthra-velvet", DOCK), foe = put(1, "cafe-m6", 0);
-      stack(0, WIN, LOSE);
+      match.sides[0].looks = { [BIG]: ["9g/2"] };
+      stack(0, BIG, TRICK, GEAR);
       use(velvet);
-      assert.deepStrictEqual([hand(), power(foe), match.sides[0].deck], [[WIN], 7, [LOSE]]);
-      assert.deepStrictEqual(said("gamble"), [{ type: "gamble", seat: 0, card: WIN, look: "", least: 3, won: true, kept: true }]);
+      assert.strictEqual(waits(), "call");
+      call("monster");
+      turn(BIG);
+      assert.deepStrictEqual([hand(), match.sides[0].hand[0].look, power(foe), match.sides[0].deck.length], [[BIG], "9g/2", 7, 2]);
+      assert.ok(said("bet").every((e) => e.type === "bet" && e.kept));
       use(velvet);
-      assert.deepStrictEqual([hand(), power(foe)], [[WIN], 6]);
+      call("trick");
+      turn(GEAR);
+      assert.deepStrictEqual([hand(), power(foe)], [[BIG], 6], "the house wins");
       refuse(refuses(velvet), /Already used/);
+      find(velvet).acts = 0;
+      use(velvet);
+      call("gear");
+      turn(GEAR);
+      assert.deepStrictEqual([hand(), power(foe)], [[BIG, GEAR], 4], "a rarer one brings more");
     },
     "nocthra-lucian": () => {
       const powers: number[] = [];
@@ -872,7 +1061,7 @@ describe("Neon Outlaws", () => {
     },
     "cafe-express": () => {
       const express = put(0, "cafe-express", DOCK);
-      stack(0, WIN, LOSE, LOSE);
+      stack(0, BIG, SMALL, SMALL);
       put(1, "nocthra-m1", 0);
       match.sides[0].energy = 0;
       move(express);
@@ -880,7 +1069,7 @@ describe("Neon Outlaws", () => {
       const [first] = match.sides[0].looking;
       refuse(refused("cindra-spit"), /Pick a card/);
       act(match, 0, { type: "pick", card: first.id });
-      assert.deepStrictEqual([hand(), match.sides[0].deck], [[WIN], [LOSE, LOSE]]);
+      assert.deepStrictEqual([hand(), match.sides[0].deck], [[BIG], [SMALL, SMALL]]);
       fight();
       assert.strictEqual(find(express).zone, 0);
     },
@@ -999,7 +1188,7 @@ describe("Neon Outlaws", () => {
     });
 
     it("works for either of two in The Long Night", () => {
-      match.partner = { ...structuredClone(match.sides[0]), deck: [WIN, WIN], hand: [] };
+      match.partner = { ...structuredClone(match.sides[0]), deck: [BIG, BIG], hand: [] };
       const leon = put(0, "vitrix-leon", DOCK), attacker = put(0, "cindra-m1", DOCK), foe = put(1, "cafe-m3", 0, { bounty: 1 });
       act(match, 0, { type: "move", monster: attacker, to: 0 }, 0);
       const had = match.sides[0].energy, waiting = match.partner.energy;
@@ -1021,7 +1210,7 @@ describe("Neon Outlaws", () => {
     it("Vincent's debts end, however many small enemies there are", () => {
       put(0, "nocthra-vincent", DOCK);
       const first = put(1, "nocthra-m1", DOCK, { bounty: 1 });
-      stack(0, ...Array(12).fill(LOSE));
+      stack(0, ...Array(12).fill(SMALL));
       for (let i = 0; i < 7; i++) { put(1, "nocthra-m1", DOCK); }
       play("cindra-t2", { monster: first });
       assert.deepStrictEqual([match.monsters.filter((m) => m.owner === 1).length, hand().length], [0, 8]);
@@ -1069,15 +1258,16 @@ describe("Neon Outlaws", () => {
         table();
         match.sides[0].energy = 1;
         put(0, "vitrix-bartender", DOCK, { tired: true });
-        stack(0, onTop, ...Array(good - (onTop === WIN ? 1 : 0)).fill(WIN), ...Array(10 - good - (onTop === LOSE ? 1 : 0)).fill(LOSE));
+        stack(0, onTop, ...Array(good - (onTop === BIG ? 1 : 0)).fill(BIG), ...Array(10 - good - (onTop === TRICK ? 1 : 0)).fill(TRICK));
         return nextAction(match, 0, style, 3)?.type ?? "end";
       };
       for (const style of styles) {
-        assert.deepStrictEqual([wanted(9, WIN, style), wanted(9, LOSE, style)], ["activate", "activate"]);
+        assert.deepStrictEqual([wanted(9, BIG, style), wanted(9, TRICK, style)], ["activate", "activate"]);
       }
       table();
       match.sides[0].energy = 1;
       put(0, "vitrix-bartender", DOCK, { tired: true });
+      match.sides[0].deck.fill(TRICK);
       for (const style of styles) { assert.strictEqual(nextAction(match, 0, style, 3), null, "nothing in the deck can win"); }
     });
 
@@ -1155,6 +1345,13 @@ describe("Neon Outlaws", () => {
 
   /** Everything that seat could do. */
   function options(now: Match, seat: number): Action[] {
+    const [bet] = now.bets;
+    if (bet) {
+      const cards = bet.cards.map(({ id }) => id);
+      const all: Action[] = [...cards.map((card): Action => ({ type: "pick", card })), ...(GAMES[bet.source].calls ?? []).map((called): Action => ({ type: "bet", call: called })), { type: "bet", stop: true },
+        ...cards.map((_, n): Action => ({ type: "bet", swap: cards.slice(n) })), { type: "bet", swap: [] }];
+      return all.filter((action) => whyNot(now, seat, action) === null);
+    }
     const ids = now.monsters.map(({ id }) => id), side = now.sides[seat];
     const all: Action[] = side.looking.length ? side.looking.map(({ id }) => ({ type: "pick", card: id })) : [
       ...side.hand.flatMap(({ id }): Action[] => [{ type: "play", card: id }, ...ids.map((monster): Action => ({ type: "play", card: id, monster })), { type: "play", card: id, moon: 0 }, { type: "play", card: id, moon: 1 }]),
@@ -1189,7 +1386,7 @@ describe("Neon Outlaws", () => {
           whole(now);
           if (now.showdown?.done) { look(clash(now, now.showdown.moon)); continue; }
           const seat = activeSeat(now), can = options(now, seat), stop = random() < (now.showdown ? 0.35 : 0.12);
-          if (can.length > 0 && !stop) { look(act(now, seat, can[Math.floor(random() * can.length)])); continue; }
+          if (can.length > 0 && (!stop || now.bets.length > 0)) { look(act(now, seat, can[Math.floor(random() * can.length)])); continue; }
           if (!now.showdown) { break; }
           look(act(now, seat, { type: "pass" }));
         }
@@ -1236,11 +1433,24 @@ describe("Neon Outlaws", () => {
       const { turn } = match, enemy = other(turn);
       match.monsters.length = 0;
       for (const side of match.sides) { side.hand = []; side.energy = 9; side.pile = []; }
-      match.sides[turn].deck = [LOSE, LOSE, WIN];
+      match.sides[turn].deck = [TRICK, BIG, GEAR];
       const velvet = put(turn, "nocthra-velvet", DOCK), gunner = put(turn, "cindra-gunner", DOCK, { bonus: 5, quick: 1 }), wanted = put(enemy, "nocthra-m1", 0, { bounty: 2 });
       clients[turn].send("act", { type: "activate", monster: velvet });
-      await until("both saw the card", () => heard.every((all) => all.some((e) => e.type === "gamble")));
-      for (const all of heard) { assert.deepStrictEqual(all.find((e) => e.type === "gamble"), { type: "gamble", seat: turn, card: WIN, look: "", least: 3, won: true, kept: true }); }
+      await until("both see the cards", () => clients.every(({ state }) => state.bet.cards.length === 3 && state.bet.seat === turn));
+      const facedown = () => clients.flatMap(({ state }) => [...state.bet.cards].filter((c: any) => !c.turned));
+      assert.ok(facedown().every((c: any) => c.card === "" && c.look === "" && !c.hit), "nobody gets what's face down");
+      clients[turn].send("endTurn");
+      clients[enemy].send("act", { type: "bet", call: "gear" });
+      clients[turn].send("act", { type: "bet", call: "monster" });
+      await until("both see the call", () => clients.every(({ state }) => state.bet.call === "monster"));
+      assert.deepStrictEqual([match.turn, facedown().every((c: any) => c.card === "")], [turn, true], "the turn can't end meanwhile");
+      clients[turn].send("act", { type: "pick", card: match.bets[0].cards.find((c) => c.card === BIG).id });
+      await until("both saw the card", () => heard.every((all) => all.some((e) => e.type === "bet")));
+      for (const all of heard) {
+        assert.deepStrictEqual(all.find((e) => e.type === "gamble"), { type: "gamble", seat: turn, source: "nocthra-velvet", card: BIG, look: "", won: true });
+        assert.ok(all.some((e) => e.type === "bet" && e.kept && e.cards.every(({ card }) => card)), "then all of them");
+      }
+      await until("it's over", () => clients.every(({ state }) => state.bet.seat === -1 && state.bet.cards.length === 0));
       await until("both see the marks and the log", () => clients.every(({ state }) => state.monsters.get(String(wanted))?.bounty === 2 && state.monsters.get(String(gunner))?.quick === 1 && state.plays.at(-1)?.news === "won"));
       clients[turn].send("act", { type: "move", monster: gunner, to: 0 });
       clients[turn].send("act", { type: "pass" }); // Lady Velvet could Gamble once more
