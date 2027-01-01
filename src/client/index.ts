@@ -30,6 +30,7 @@ import { CASE_EDGE } from "./wear.js";
 import { createChat } from "./chat.js";
 import { createChoice } from "./choice.js";
 import { createCoach } from "./coach.js";
+import { moveCard, overTable, restoreOrder, slotAt } from "./handOrder.js";
 import { endpoint, inDiscord, markConnected } from "./endpoint.js";
 import { preload } from "./creatures.js";
 import { createDeckView } from "./deckView.js";
@@ -161,7 +162,12 @@ interface HandSprite { id: number; card: string; look?: string; sprite: CardView
 type PlayAction = Extract<Action, { type: "play" }>;
 /** `side` is how fast it flies sideways. Damage numbers do, and land with a pop. */
 interface Floater { text: Text; life: number; side: number; pop: number; }
-type Drag = { kind: "card"; card: HandSprite } | { kind: "monster"; id: number } | { kind: "gear"; id: number };
+/**
+ * A held card. `x` and `y` are where it was taken, in UI units, and `off` is how far its middle was from there, so it keeps its place until it's moved.
+ * `out` is over the table, not over the hand. `before` is the order the hand had.
+ */
+interface HeldCard { kind: "card"; card: HandSprite; x: number; y: number; off: number; out: boolean; before: HandSprite[]; }
+type Drag = HeldCard | { kind: "monster"; id: number } | { kind: "gear"; id: number };
 
 async function main() {
   await loading.step("Switching on the neon…", 0.5);
@@ -2409,7 +2415,7 @@ async function main() {
     if (!press || !match) { return; }
     const up = (press.y - pointer.y) / ui.scale.x, side = Math.abs(pointer.x - press.x) / ui.scale.x;
     if (hovered.card) {
-      if (up > 50) { press = null; return startDrag(); }
+      if (up > 50) { const from = press; press = null; return startDrag(from); }
       const next = side > up && cardUnder(pointer);
       if (next && next !== hovered.card) { hovered = { card: next }; press.copyFrom(pointer); }
     } else if ((hovered.monster !== undefined || hovered.gear !== undefined) && Math.hypot(up, side) > 24) {
@@ -2484,14 +2490,14 @@ async function main() {
     if (touch && (hovered.card || hovered.monster !== undefined || hovered.gear !== undefined)) { press = pointer.clone(); return; }
     if (hovered.card) { startDrag(); }
   });
-  function startDrag() {
+  /** `from` is where a finger came down, before it picked the card up. */
+  function startDrag(from = pointer) {
     if (watching) { return; }
     if (choosing()) { return refuse("Pick a card to keep first"); }
     if (hovered.card) {
-      if (!canAct()) { return refuse(waitReason()); }
-      const reason = whyNotCard(match, seat, hovered.card.card);
-      if (reason) { return refuse(reason); }
-      drag = { kind: "card", card: hovered.card };
+      // any card, at any time: it can also be put somewhere else in the hand
+      const { x, y } = ui.toLocal(from);
+      drag = { kind: "card", card: hovered.card, x, y, off: hovered.card.x - ui.toLocal(pointer).x, out: false, before: [...handSprites] };
       audio.play("cardDraw", { volume: 0.6 });
     } else if (hovered.monster !== undefined) {
       const m = match.monsters.find((m) => m.id === hovered.monster);
@@ -2513,6 +2519,7 @@ async function main() {
     : waits() ? (match.turn === seat ? `It's ${nameOf(seat)}'s turn` : "Wait for your turn") : "Wait for your turn";
   const drop = () => {
     if (!drag || !match) { return; }
+    carry();
     const dropped = drag;
     drag = null;
     hovered = {};
@@ -2529,11 +2536,16 @@ async function main() {
       if (g && target !== undefined) { send({ type: "equip", gear: g.id, monster: target }); }
       return;
     }
-    const action = aimAt(dropped.card);
-    if (action) { return send(action); }
-    if (ui.toLocal(pointer).y < size.height - 190) {
+    const problem = problemWith(dropped.card);
+    if (!dropped.out) { // sorted, or only clicked
+      const at = ui.toLocal(pointer);
+      if (problem && !touch && Math.hypot(at.x - dropped.x, at.y - dropped.y) < MOUSE_DRAG) { refuse(problem); }
+      return;
+    }
+    const action = aimAt(dropped);
+    if (action) { send(action); } else {
       const { aim } = CARDS[dropped.card.card];
-      refuse(problemWith(dropped.card) ?? (aim === "moon" ? "Drop it on a moon" : aim === "ally" ? "Drop it on one of your monsters" : aim === "enemyOnMoon" ? "Drop it on an enemy on a moon" : "Drop it on an enemy"));
+      refuse(problem ?? (aim === "moon" ? "Drop it on a moon" : aim === "ally" ? "Drop it on one of your monsters" : aim === "enemyOnMoon" ? "Drop it on an enemy on a moon" : "Drop it on an enemy"));
     }
   };
   const release = (e: { isPrimary: boolean }) => {
@@ -2614,7 +2626,7 @@ async function main() {
       let action: Action | null = null;
       if (drag?.kind === "card") {
         const type = CARDS[drag.card.card].type;
-        if (type !== "monster" || match.showdown) { action = aimAt(drag.card); }
+        if (type !== "monster" || match.showdown) { action = aimAt(drag); }
       } else {
         const uses: Action[] = drag?.kind === "gear" ? (findGear(match, drag.id) ? equipUsesOf(match, seat, findGear(match, drag.id)!) : []) : aimingTargets();
         const targetOf = (u: Action) => (u.type === "equip" ? u.monster : u.type === "activate" ? u.target : undefined);
@@ -2636,9 +2648,9 @@ async function main() {
   }
 
   /** What dropping the card here would do, or null. */
-  function aimAt(card: HandSprite): PlayAction | null {
+  function aimAt({ card, out }: HeldCard): PlayAction | null {
+    if (!out || !canAct()) { return null; }
     const options = targets(card);
-    if (ui.toLocal(pointer).y > size.height - 190) { return null; }
     const spec = CARDS[card.card];
     if (isEquipment(spec)) {
       const id = monsterUnder(pointer, (id) => options.some((o) => o.monster === id));
@@ -2807,7 +2819,8 @@ async function main() {
       if (whyNot(match, seat, { type: "move", monster: id, to: DOCK }) === null) { mark(scene.pointOnScreen(0, 0, 1.02), 200, over === DOCK); }
       return;
     }
-    const chosen = aimAt(drag.card);
+    if (!playable(drag.card)) { return; } // only being sorted
+    const chosen = aimAt(drag);
     const spec = CARDS[drag.card.card];
     if (spec.aim === "table") { return mark(scene.pointOnScreen(0, 0, 1.02), 230, chosen !== null); }
     for (const option of targets(drag.card)) {
@@ -2836,28 +2849,45 @@ async function main() {
     }
   }
 
-  function placeHand(dt: number) {
-    const ease = 1 - Math.exp(-14 * dt);
-    const visible = handSprites.filter((h) => !pendingCards.has(h.id));
+  const shownCards = () => handSprites.filter((h) => !pendingCards.has(h.id));
+  /** Where the middle of the hand is, and how far apart its cards are. */
+  function handRow(count: number): { center: number; gap: number } {
     const cardWidth = CARD_WIDTH * CARD_SCALE;
     // on an upright phone it starts beside the energy, or the cards would be slivers
     const narrow = size.width < 960, room = narrow ? size.width - 256 : Math.max(200, size.width - 500);
-    const gap = Math.min(cardWidth + 8, (room - cardWidth) / Math.max(1, visible.length - 1));
+    return { center: narrow ? 240 + room / 2 : size.width / 2, gap: Math.min(cardWidth + 8, (room - cardWidth) / Math.max(1, count - 1)) };
+  }
+
+  /** A card held over the hand takes the place it's at. Over the table, its old place waits for it. */
+  function carry() {
+    if (drag?.kind !== "card") { return; }
+    const at = ui.toLocal(pointer);
+    drag.out = overTable(at.y, size.height - 190, drag.y, drag.out);
+    if (drag.out) { return restoreOrder(handSprites, drag.before); }
+    const shown = shownCards(), { center, gap } = handRow(shown.length);
+    if (moveCard(handSprites, drag.card, slotAt(at.x + drag.off, center, gap, shown.length), shown)) { audio.play("cardHover"); }
+  }
+
+  function placeHand(dt: number) {
+    const ease = 1 - Math.exp(-14 * dt);
+    carry();
+    const visible = shownCards(), { center, gap } = handRow(visible.length);
     const hide = lastPhase === "finisher" || lastPhase === "over";
     for (const h of handSprites) {
       const i = visible.indexOf(h);
       h.sprite.visible = i !== -1;
       if (i === -1) { continue; }
       const middle = i - (visible.length - 1) / 2;
-      h.x = (narrow ? 240 + room / 2 : size.width / 2) + middle * gap;
+      h.x = center + middle * gap;
       h.y = size.height - 88 + Math.abs(middle) * 3 + (hide ? 260 : 0);
       h.scale = CARD_SCALE;
       let angle = middle * 0.02;
-      const held = drag?.kind === "card" && drag.card === h;
+      const held = drag?.kind === "card" && drag.card === h ? drag : null;
       if (held) {
         const at = ui.toLocal(pointer);
-        h.x = at.x;
-        h.scale = 0.34;
+        if (held.out) { held.off -= held.off * ease; } // over the table the pointer is in its middle
+        h.x = at.x + held.off;
+        h.scale = held.out ? 0.34 : CARD_SCALE;
         h.y = touch ? at.y - (CARD_HEIGHT * h.scale) / 2 - FINGER / 2 / ui.scale.x : at.y;
         angle = 0;
       } else if (hovered.card === h && !drag && touch) {
@@ -2873,7 +2903,7 @@ async function main() {
       h.sprite.y += (h.y - h.sprite.y) * speed;
       h.sprite.rotation += (angle - h.sprite.rotation) * ease;
       h.sprite.scale.set(h.sprite.scale.x + (h.scale - h.sprite.scale.x) * ease);
-      h.sprite.alpha = held ? 0.85 : 1;
+      h.sprite.alpha = held?.out ? 0.85 : 1;
     }
   }
   handLayer.sortableChildren = true;

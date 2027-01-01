@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [gears] [herder] [outlaws] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [gears] [hand] [herder] [outlaws] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -90,6 +90,21 @@ const drag = async (page, from, to) => {
   await page.mouse.move(...to, { steps: 4 });
   await page.mouse.up();
 };
+
+/** Finds the game's stage, as `seenStage` in the page, to read what's on the canvas. */
+const seeStage = (page) => page.evaluate(async () => {
+  if (!globalThis.seenStage) {
+    const url = performance.getEntriesByType("resource").map(({ name }) => name).find((name) => /\/pixi__js\.js/.test(name));
+    const { EventBoundary } = await import(url), map = EventBoundary.prototype.mapEvent;
+    EventBoundary.prototype.mapEvent = function (...args) { globalThis.seenStage ??= this.rootTarget; EventBoundary.prototype.mapEvent = map; return map.apply(this, args); };
+    const canvas = document.querySelector("canvas");
+    for (let i = 0; i < 40 && !globalThis.seenStage; i++) {
+      canvas.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", clientX: 2, clientY: 2 }));
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    if (!globalThis.seenStage) { throw new Error(`no stage from ${url}`); }
+  }
+});
 
 try {
   if (wants("cafe")) {
@@ -1166,6 +1181,109 @@ try {
     await shot(page, "herder-moons");
     await page.context().close();
   }
+  if (wants("hand")) {
+    // sorting the hand, with a mouse and with a finger, on your own turn and on theirs
+    const expect = (ok, what) => { console.log(ok ? "ok" : "WRONG", what); if (!ok) { problems.push(`hand: ${what}`); } };
+    const pages = [await open(5, ["cindra", "nocthra"]), await open(6, ["vitrix", "mosshara"], undefined, true)], [mouse, phone] = pages;
+    for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    room.pace = 0.1;
+    for (let i = 0; i < 200 && room.state.phase !== "playing"; i++) { await mouse.waitForTimeout(100); }
+    room.pace = 1;
+    room.nextStep?.clear();
+    room.schedule = () => {}; // nobody runs out of time
+    const { match } = room, named = (name) => Object.keys(CARDS).find((id) => CARDS[id].name === name);
+    const deal = (...names) => names.map((name) => ({ id: match.nextId++, card: named(name) }));
+    for (const side of match.sides) { side.hand = deal("Boba Wisp", "Storm Jelly", "Magma Hydra", "Oven Golem", "Ember Archer"); side.energy = 4; }
+    match.turn = 0;
+    room.publish([]);
+    await mouse.waitForTimeout(2500);
+    /** The cards in the hand from left to right: which one it was when they were dealt, and where it is, in CSS pixels. */
+    const cards = async (page) => {
+      await seeStage(page);
+      return page.evaluate(() => {
+        const layers = [], walk = (node) => { if (node.sortableChildren && node.children.length > 2 && node.children.every(({ show }) => show)) { layers.push(node); } for (const child of node.children ?? []) { walk(child); } };
+        walk(globalThis.seenStage);
+        const [layer] = layers, dealt = layer.children.map(({ uid }) => uid).sort((a, b) => a - b);
+        return layer.children.filter(({ visible }) => visible).map((card) => { const { x, y } = card.getGlobalPosition(); return { n: dealt.indexOf(card.uid), x, y }; }).sort((a, b) => a.x - b.x);
+      });
+    };
+    const order = async (page) => (await cards(page)).map(({ n }) => n).join("");
+    const settle = () => mouse.waitForTimeout(450);
+    expect(await order(mouse) === "01234" && await order(phone) === "01234", "dealt in order");
+
+    const row = await cards(mouse), low = HEIGHT - 60;
+    const carry = async (...way) => { const [[x, y], ...rest] = way; await mouse.mouse.move(x, low); await mouse.waitForTimeout(400); await mouse.mouse.move(x, y, { steps: 4 }); await mouse.mouse.down(); for (const to of rest) { await mouse.mouse.move(...to, { steps: 6 }); } await settle(); };
+    await carry([row[0].x, low], [row[2].x + 20, low]);
+    await shot(mouse, "hand-sorting");
+    await mouse.mouse.up();
+    await settle();
+    expect(await order(mouse) === "12034", `the first card goes to the middle: ${await order(mouse)}`);
+    await carry([row[4].x, HEIGHT - 300], [row[0].x, HEIGHT - 300]); // by the top of the enlarged card
+    await mouse.mouse.up();
+    await settle();
+    expect(await order(mouse) === "41203" && match.sides[0].hand.length === 5, `held at its top it's sorted and not played: ${await order(mouse)}`);
+    await carry([row[1].x, low], [row[3].x, low], [640, 20], [20, 300]);
+    await shot(mouse, "hand-over-table");
+    await mouse.mouse.move(row[3].x, low, { steps: 6 });
+    await mouse.mouse.move(row[1].x, low, { steps: 6 });
+    await mouse.mouse.up();
+    await settle();
+    expect(await order(mouse) === "41203", `carried out and back: ${await order(mouse)}`);
+    await carry([row[2].x, low], [row[2].x, HEIGHT * 0.6]); // Magma Hydra costs too much
+    await mouse.mouse.up();
+    await settle();
+    await shot(mouse, "hand-refused");
+    expect(await order(mouse) === "41203" && match.sides[0].hand.length === 5, `what can't be played goes back: ${await order(mouse)}`);
+    await carry([row[3].x, low], [row[3].x, HEIGHT * 0.6]); // the Boba Wisp
+    await mouse.mouse.up();
+    await settle();
+    expect(match.sides[0].hand.length === 4 && match.monsters.some(({ card }) => card === named("Boba Wisp")), "a card is still played on the table");
+    const { whyNot } = await server.ssrLoadModule("/src/shared/rules.ts"), [ally] = match.monsters;
+    for (const [aim, target, spot] of [["ally", { monster: ally?.id }, [640, 510]], ["moon", { moon: 1 }, [850, 335]]]) {
+      match.sides[0].energy = 9;
+      match.sides[0].energies.push("cindra", "vitrix", "mosshara", "nocthra");
+      if (aim === "moon") { ally.zone = 1; }
+      const one = { id: match.nextId++, card: "" };
+      match.sides[0].hand.push(one);
+      const fits = Object.keys(CARDS).find((id) => { one.card = id; return CARDS[id].type === "trick" && CARDS[id].aim === aim && whyNot(match, 0, { type: "play", card: one.id, ...target }) === null; });
+      if (!fits) { throw new Error(`hand: no Trick for ${aim}`); }
+      room.publish([]);
+      await settle();
+      const last = (await cards(mouse)).at(-1);
+      await carry([last.x, low], spot);
+      await mouse.mouse.up();
+      await settle();
+      expect(!match.sides[0].hand.includes(one), `${CARDS[one.card]?.name} is still played on ${aim === "ally" ? "a monster" : "a moon"}`);
+    }
+    match.sides[0].hand.push(...deal("Boba Wisp"));
+    room.publish([]);
+    await settle();
+    await shot(mouse, "hand-sorted");
+    await mouse.mouse.move(1140, 36);
+    await settle();
+    await shot(mouse, "hand-rules");
+
+    // the phone, on the enemy's turn
+    const cdp = await phone.context().newCDPSession(phone), touch = (type, ...at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y]) => ({ x, y })) });
+    const small = await cards(phone), step = small[1].x - small[0].x, from = [small[0].x - step / 2, small[0].y];
+    await touch("touchStart", from);
+    await settle();
+    for (let i = 1; i <= 6; i++) { await touch("touchMove", [from[0], from[1] - i * 7]); }
+    await settle();
+    expect(await order(phone) === "01234", `lifting a card leaves it where it is: ${await order(phone)}`);
+    for (let i = 1; i <= 8; i++) { await touch("touchMove", [from[0] + (i / 8) * step * 3, from[1] - 42]); }
+    await settle();
+    await shot(phone, "hand-phone-sorting");
+    await touch("touchEnd");
+    await settle();
+    expect(await order(phone) === "12304", `a finger sorts on their turn too: ${await order(phone)}`);
+    await shot(phone, "hand-phone-sorted");
+    await phone.touchscreen.tap(320, 18);
+    await settle();
+    await shot(phone, "hand-phone-rules");
+    for (const page of pages) { await page.context().close(); }
+  }
   if (wants("social")) {
     // café regulars, forecasts, table talk, the recap and friends
     const { nextAction } = await server.ssrLoadModule("/src/shared/bot.ts"), { activeSeat, at } = await server.ssrLoadModule("/src/shared/rules.ts");
@@ -1178,18 +1296,7 @@ try {
       putDeck(profile, { id: 2, name: "Moss and night", cards, energy: [] });
     };
     /** Where a text on the canvas is, in CSS pixels. */
-    const find = (page, text) => page.evaluate(async (text) => {
-      if (!globalThis.seenStage) {
-        const url = performance.getEntriesByType("resource").map(({ name }) => name).find((name) => /\/pixi__js\.js/.test(name));
-        const { EventBoundary } = await import(url), map = EventBoundary.prototype.mapEvent;
-        EventBoundary.prototype.mapEvent = function (...args) { globalThis.seenStage ??= this.rootTarget; EventBoundary.prototype.mapEvent = map; return map.apply(this, args); };
-        const canvas = document.querySelector("canvas");
-        for (let i = 0; i < 40 && !globalThis.seenStage; i++) {
-          canvas.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, isPrimary: true, pointerId: 1, pointerType: "mouse", clientX: 2, clientY: 2 }));
-          await new Promise((done) => setTimeout(done, 50));
-        }
-        if (!globalThis.seenStage) { throw new Error(`no stage from ${url}`); }
-      }
+    const find = async (page, text) => { await seeStage(page); return page.evaluate((text) => {
       const walk = (node) => {
         if (!node.visible) { return null; }
         if (typeof node.text === "string" && node.text.startsWith(text)) { return node; }
@@ -1198,7 +1305,7 @@ try {
       };
       const found = walk(globalThis.seenStage), box = found?.getBounds();
       return box ? [box.x + box.width / 2, box.y + box.height / 2] : null;
-    }, text);
+    }, text); };
     const press = async (page, text, wait = 900) => {
       const where = await find(page, text);
       expect(where, `nothing says "${text}"`);

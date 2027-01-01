@@ -62,6 +62,7 @@ const howTo = (goal: number, night: boolean) => [
   "Cards cost energy, the number in their top left corner. 2 more energy cards flip into planets each turn, and every planet gives 1 energy per turn.",
   "Colored planets under a card's cost are its Power cost: that many of your planets of that color go back to the bottom of your energy deck.",
   "Some monsters and Gear have an Action. Click the monster to use it, once per turn.",
+  "Drag a card sideways in your hand to put it where you like, also while it isn't your turn. With a finger, lift it first.",
   "Hover a card or monster, or hold a finger on it, to read it and what its keywords mean. Space ends your turn, or passes.",
 ].map((line) => `- ${line}`).join("\n");
 
