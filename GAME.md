@@ -219,10 +219,25 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 **Last point:** Holding a single moon can't take you past 7. The eighth must come from a capture (even if you step off a moon and retake it on a later turn) or from holding **both** moons at the start of your turn — a double hold can score past 7 up to the goal (so holding both moons wins from 7 or from 6). After round 15 the leader wins. A tie goes to more total Power on the moons, then to the next capture. (The Power tiebreak was added because 7-7 with a moon each is safe for both to sit on forever: about 30% of bot matches never ended.)
 
-**What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, with a line to the monster or moon it's about, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
+**What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, with lines to everyone it's about, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
 - That's each card they play, a Showdown Trick as it resolves (until then it's on the chain), and a monster whose effect goes off, with its trigger as the caption, like "On Attack". Keywords alone, like Grow, only show their name over the monster.
 - Up to 3 stack, the latest in front. In a showdown they never cover the moon being fought for. Spectators see both players' cards.
 - The chat stays visible if there's room below the cards, and hides behind them if not. While you write, they move beside it.
+
+**Who does what to whom**: a line begins at what does it, a card, a monster or a Gear, and ends in a ring around whoever it's about, in the color of who does it. A small sign on the ring says what happens there. It looks the same before, while and after it happens, for both players and for spectators, and there are no words for it.
+
+| Sign | What happens | Sign | What happens |
+|---|---|---|---|
+| Sword | damage | Cross | destroyed |
+| Arrow up | stronger | Arrow down | weaker, or a Bounty |
+| Shield | protected, healed, or the hit is blocked | Pin | held: pinned, dazed or tired |
+| Bent arrow | moved, or changes sides | Round arrow | ready again |
+
+- **Before:** pointing at a card you can play shows where it can go, or whom it touches if it picks them by itself. So does an open Action. While you carry or aim something, lines lead to everyone it would touch, also by On Play and On Attack.
+- **While the other player aims**, a line in their color leads from their hand, monster or Gear to the monster or moon they point at, live. Which card it is stays their secret, and a card without a target shows nothing until it's played. Bots show their aim for a moment before they act, which takes them no longer than before.
+- **After:** their cards lead to everyone they touched, and monsters and Gear of both sides have short lines to whom their effects hit.
+- **In a showdown** everyone the waiting Tricks will touch has a ring, and the next to happen has lines.
+- **It stays calm:** one sign for each monster, none where the forecast already has a number or the same cross, and nothing for keywords that only change their own monster, for cards drawn and for energy. Who a Gamble would hit isn't told.
 
 **Power and damage on the table**: the number over a monster is always its Power, which is what it deals in a clash and what the moon's label adds up. Damage doesn't lower it. Only who is damaged has a small bar below the number, with a piece for each Power, and beside it in small how much is left, so nobody has to count. What's left is pale yellow, the lost pieces are red. A small arrow beside the number says that it's more or less than on the card. **None of it needs colors:** lost pieces are only a thin line, and the arrow points up or down, so it also works for the colorblind. Keep it that way: a color never says something alone. Pointing at it says it in words. Everyone else has one number only, which keeps the table calm.
 

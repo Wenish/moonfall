@@ -289,7 +289,7 @@ describe("rules", () => {
     assert.ok(match.showdown);
     assert.strictEqual(find(match, first), undefined);
     assert.strictEqual(find(match, golem).damage, 0);
-    assert.deepStrictEqual(events.filter((e) => e.type === "trigger"), [{ type: "trigger", monster: golem, seat: 0, card: "cindra-m4", look: "", trigger: "attacking" }]);
+    assert.deepStrictEqual(events.filter((e) => e.type === "trigger"), [{ type: "trigger", monster: golem, seat: 0, card: "cindra-m4", look: "", trigger: "attacking", touched: [{ id: first, what: "destroyed" }] }]);
   });
 
   it("starts a showdown on attack, then gives the turn back", () => {

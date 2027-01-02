@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [gears] [hand] [herder] [outlaws] [gambles] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [aims] [gears] [hand] [herder] [outlaws] [gambles] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -1002,6 +1002,94 @@ try {
     await page.waitForTimeout(1200);
     await shot(page, "damaged-tall");
     await page.context().close();
+  }
+  if (wants("aims")) {
+    // whom effects hit, before, while and after: for who plays, for the enemy on a large screen and on a phone, and for who watches
+    const pages = [await open(2, ["vitrix", "cindra"]), await open(3, ["mosshara", "nocthra"])], viewer = await open(4, ["cindra", "vitrix"]);
+    for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
+    await Promise.all(pages.map((page) => page.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 })));
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 300 && room.state.phase !== "playing"; i++) { await viewer.waitForTimeout(100); }
+    room.nextStep?.clear();
+    room.schedule = () => {}; // nobody is passed for
+    const table = floor().room.state.tables.findIndex(({ watchable, players }) => watchable || players > 0), { TABLES } = await server.ssrLoadModule("/src/shared/lobby.ts"), spot = TABLES[Math.max(0, table)];
+    const walker = floor().room.clients.at(-1).sessionId;
+    for (const one of [floor().room.walkers.get(walker), floor().room.state.guests.get(walker)]) { Object.assign(one, { x: spot.x, z: spot.z + 1.1 }); }
+    await viewer.waitForTimeout(1500);
+    await shot(viewer, "aims-floor");
+    await viewer.mouse.click(640, 250);
+    const { match } = room, named = (name) => Object.keys(CARDS).find((id) => CARDS[id].name === name), me = room.seats.indexOf(room.clients[0].sessionId), [mine, theirs] = pages;
+    const put = (owner, name, zone, more) => {
+      const id = match.nextId++;
+      match.monsters.push({ id, owner, card: named(name), zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", bounty: 0, quick: 0, ...more });
+      return id;
+    };
+    const hold = (seat, ...names) => { match.sides[seat].hand = names.map((name) => ({ id: match.nextId++, card: named(name) })); room.state.seconds = 90; room.publish([]); return match.sides[seat].hand.map(({ id }) => id); };
+    const all = async (name) => { await Promise.all([shot(mine, `aims-${name}`), shot(theirs, `aims-${name}-enemy`), shot(viewer, `aims-${name}-watched`)]); };
+    match.turn = me;
+    const set = () => {
+      match.monsters = []; match.gears = []; match.showdown = null;
+      for (const side of match.sides) { side.energy = 12; side.energies = side.energies.map((_, i) => `${["cindra", "vitrix", "mosshara", "nocthra"][i % 4]}-e1`); side.pile = []; side.hand = []; }
+      const made = { hydra: put(1 - me, "Magma Hydra", 0), wisp: put(1 - me, "Boba Wisp", 0, { shielded: true }), jelly: put(1 - me, "Storm Jelly", -1), golem: put(me, "Oven Golem", -1), archer: put(me, "Ember Archer", -1), own: put(me, "Boba Wisp", 1) };
+      match.sides[1 - me].hand = [0, 1, 2].map(() => ({ id: match.nextId++, card: named("Flare Shot") }));
+      return made;
+    };
+    set();
+    for (const [name, card] of [["rain", "Ember Rain"], ["party", "Garden Party"], ["zero", "Absolute Zero"]]) {
+      hold(me, card);
+      await mine.waitForTimeout(700);
+      await mine.mouse.move(640, 655, { steps: 3 });
+      await mine.waitForTimeout(600);
+      await shot(mine, `aims-read-${name}`);
+      await mine.mouse.move(20, 400);
+    }
+    // aimed at one of them, then let go
+    hold(me, "Flare Shot");
+    await mine.waitForTimeout(700);
+    await mine.mouse.move(640, 660);
+    await mine.mouse.down();
+    await mine.mouse.move(600, 400, { steps: 4 });
+    await mine.mouse.move(400, 250, { steps: 4 });
+    await mine.waitForTimeout(700);
+    await all("shot");
+    await mine.mouse.up();
+    await mine.waitForTimeout(450);
+    await all("shot-done");
+    // everyone at once
+    await mine.waitForTimeout(3500);
+    set();
+    const [rain] = hold(me, "Ember Rain");
+    await mine.waitForTimeout(900);
+    room.perform(me, { type: "play", card: rain });
+    await mine.waitForTimeout(500);
+    await all("rain-done");
+    await theirs.setViewportSize({ width: 390, height: 844 });
+    await mine.waitForTimeout(3500);
+    // a monster is carried onto a moon, and its On Attack picks somebody
+    const made = set();
+    hold(me, "Flare Shot", "Rich Soil");
+    await mine.waitForTimeout(900);
+    const spotOf = [560, 470];
+    await mine.mouse.move(...spotOf);
+    await mine.mouse.down();
+    await mine.mouse.move(500, 380, { steps: 4 });
+    await mine.mouse.move(470, 330, { steps: 4 });
+    await mine.waitForTimeout(700);
+    await all("move");
+    await mine.mouse.move(...spotOf, { steps: 3 });
+    await mine.mouse.up();
+    room.perform(me, { type: "move", monster: made.golem, to: 0 });
+    await mine.waitForTimeout(500);
+    await all("attack");
+    // two cards wait, one on the other
+    const [flare] = match.sides[me].hand.map(({ id }) => id);
+    await mine.waitForTimeout(900);
+    room.perform(me, { type: "play", card: flare, monster: match.monsters.find(({ owner, zone }) => owner !== me && zone === 0).id });
+    const [soil] = hold(1 - me, "Bubble Wrap");
+    if (match.showdown) { room.perform(1 - me, { type: "play", card: soil, monster: match.monsters.find(({ owner, zone }) => owner !== me && zone === 0).id }); }
+    await mine.waitForTimeout(1500);
+    await all("chain");
+    for (const page of [...pages, viewer]) { await page.context().close(); }
   }
   if (wants("gears")) {
     // Gears in both docks, beside few and many monsters, in windows of all shapes

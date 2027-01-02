@@ -4,6 +4,7 @@ import { nextAction } from "../shared/bot.js";
 import { loadProfile, publicName, updateProfile } from "../profiles.js";
 import { askFriend, blocksChanged, bondsOf, bondChanged, keepingApart, onBondChange, related } from "../friends.js";
 import { TABLE_TALK, isTableTalk, type TableTalk } from "../shared/emotes.js";
+import { pointingOf, readPointing, type SeenPointing } from "../shared/pointing.js";
 import { RecapRecorder, writeRecap } from "../shared/recap.js";
 import { REGULARS, isRegular, pickRegular, type RegularId } from "../shared/regulars.js";
 import { settled, whatFailed } from "../storage.js";
@@ -20,6 +21,8 @@ import {
 
 /** A showdown never leaves less than this to finish the turn. */
 const MIN_SECONDS_AFTER = 10;
+/** A bot shows what it aims at after the first of these, and does it after the second. */
+const BOT_THINKS = 700, BOT_AIMS = 600;
 /** Players say one thing at the table this often. */
 const TALK_MS = 2500;
 /** What a regular answers to what a player says. */
@@ -218,6 +221,15 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       if (reason) { return client.send("refused", reason); }
       if (action.type !== "pass") { this.actions[seat]++; }
       this.perform(seat, action, crew);
+    },
+    /** What they aim at, for everyone else to follow. Nothing comes of it, so it's only passed on, and never with which card. Without anything they stopped. */
+    aim: (client: Client, data: any) => {
+      const seat = this.seatFor(client), crew = this.crewFor(client);
+      if (seat === -1 || !this.match) { return; }
+      const may = this.canAct(seat) && (crew === undefined || this.match.showdown !== null || crew === this.match.lead);
+      const pointing = data && may ? readPointing(data, this.match, seat) : null;
+      if (data && !pointing) { return; }
+      this.broadcast("aim", { seat, ...(crew !== undefined ? { crew } : {}), ...pointing } satisfies SeenPointing, { except: client });
     },
     endTurn: (client: Client) => {
       if (this.canAct(this.seatFor(client)) && !this.match.showdown && !this.match.bets.length) { this.resolveTurn(); }
@@ -607,9 +619,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     const { match, state } = this;
     const seat = activeSeat(match);
     if (state.sides[seat].bot) {
-      this.nextStep = this.wait(1300, () => {
-        const action = this.think(seat);
-        if (action) { this.perform(seat, action); } else { this.resolveTurn(); }
+      this.nextStep = this.wait(BOT_THINKS, () => {
+        const action = this.think(seat), pointing = action && pointingOf(action);
+        if (pointing) { this.broadcast("aim", { seat, ...pointing } satisfies SeenPointing); }
+        this.nextStep = this.wait(BOT_AIMS, () => {
+          if (pointing) { this.broadcast("aim", { seat } satisfies SeenPointing); }
+          if (action && whyNot(match, seat, action) !== null) { return this.schedule(); } // someone left meanwhile
+          if (action) { this.perform(seat, action); } else { this.resolveTurn(); }
+        });
       });
     } else if (match.showdown) {
       const idle = this.idle();

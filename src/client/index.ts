@@ -8,7 +8,7 @@ import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, isEquipment, recycled, 
 import { MOONS } from "../shared/constants.js";
 import {
   DOCK, at, movesLeft, powerOf, quickdrawOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, playsOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
-  type Action, type GameEvent, type Gear, type HandCard, type Match, type Monster, type Showdown, hidden,
+  type Action, type GameEvent, type Gear, type HandCard, type Match, type Touch, type Monster, type Showdown, hidden,
 } from "../shared/rules.js";
 import { CHARMS } from "../shared/charms.js";
 import { LANTERNS } from "../shared/lanterns.js";
@@ -64,7 +64,9 @@ import type { Target } from "./guests.js";
 import { createMenu } from "./menu.js";
 import { createGambles, type Gambler } from "./gambles.js";
 import type { Bet } from "../shared/gambles.js";
-import { createPlayedCards, type Spot } from "./played.js";
+import { createPlayedCards } from "./played.js";
+import { RING, createReach, type Place, type Touched, type XY } from "./reach.js";
+import { pointingOf, type Pointing, type SeenPointing } from "../shared/pointing.js";
 import { createPlayLog } from "./playLog.js";
 import { createEnemyHand } from "./enemyHand.js";
 import { createScene, HOLD_Y } from "./scene.js";
@@ -189,6 +191,8 @@ async function main() {
   const labels = new Container({ eventMode: "none" });
   const lines = new Graphics({ eventMode: "none" });
   const aim = new Graphics({ eventMode: "none" });
+  /** Lines, rings and signs for who does something to whom. */
+  const reach = createReach(aim, ({ monster, gear, moon }) => (monster !== undefined ? scene.pieceOnScreen(monster, 0.3) : gear !== undefined ? scene.gearOnScreen(gear, 0.1) : scene.moonOnScreen(moon)), () => ui.scale.x);
   const handLayer = new Container({ eventMode: "none" });
   const preview = new Container({ eventMode: "none", visible: false });
   const previewCard = art.view();
@@ -301,6 +305,12 @@ async function main() {
   let showdownEnd = -1;
   const pointer = new Point(-1, -1);
   const handSprites: HandSprite[] = [];
+  /** What letting go or clicking here would do, worked out every frame. */
+  let aimed: Action | null = null;
+  /** What the others aim at right now. */
+  let pointed: SeenPointing | null = null;
+  /** What was last told about the own aim, and when. */
+  let told = "", toldAt = 0;
   /** Cards and moves sent but not confirmed yet, so nothing snaps back while the server answers. */
   const pendingCards = new Map<number, number>();
   const pendingMoves = new Map<number, { to: number; from: number; until: number }>();
@@ -1277,7 +1287,11 @@ async function main() {
       const paid = coins + firstWin;
       hud.setReward(`${paid ? `+${paid} coins` : "No coins this time"}${firstWin ? `, ${firstWin} of them for today's first win` : ""}\n${booster ? "Stamp card full: a free booster!" : `Stamp ${stamps} of ${STAMPS} for a free booster`}${order ? `\n${order}` : ""}`, paid, booster ? STAMPS : stamps);
     });
-    joined.onMessage("events", (events: GameEvent[]) => { if (current()) { showSpells(events); showSevering(showDenial(showSwarm(events))).forEach(showEvent); showCauses(events); showClashResult(events); } });
+    joined.onMessage("events", (events: GameEvent[]) => { if (current()) { showSpells(events); showSevering(showDenial(showSwarm(events))).forEach(showEvent); showCauses(events); showTouched(events); showClashResult(events); } });
+    joined.onMessage("aim", (aim: SeenPointing) => {
+      if (!current()) { return; }
+      if (aim.target !== undefined || aim.moon !== undefined) { pointed = aim; } else if (pointed?.seat === aim.seat && pointed.crew === aim.crew) { pointed = null; }
+    });
     joined.onMessage("run", (view: RunView) => { if (current()) { night.set(view); preload(view.crew.flatMap(({ deck }) => deck)); dirty = true; } });
     joined.onMessage("eyes", ({ who, key }: { who: number; key: string }) => { if (current()) { night.eyes(who, key); } });
     joined.onMessage("paid", ({ rewards, orders, profile: next }: { rewards: NightReward[]; orders?: OrdersNews; profile: OwnProfile }) => {
@@ -1347,6 +1361,9 @@ async function main() {
     hud.clearResult();
     regulars.close();
     forecast.set(null, 0, -1);
+    reach.clear();
+    pointed = aimed = null;
+    told = "";
     recapText = "";
     recapNow = null;
     drag = null;
@@ -2062,16 +2079,17 @@ async function main() {
     }
   }
 
+  /** Whether somebody else did it, so it needs showing. */
+  const theirs = (who: number, crew?: number) => who !== seat || watching || (inPair() ? (crew !== undefined ? crew !== myCrew() : waits()) : false);
+
   /** Shows the enemy's cards behind these events: what they played, and monsters whose effect went off. */
   function showCauses(events: GameEvent[]) {
     if (!match) { return; }
     const actorName = (who: number, crew?: number) => who === 0 && inPair() ? (crew === undefined || crew === room.state.lead ? nameOf(0) : room.state.partner.name) : nameOf(who);
-    const theirs = (who: number, crew?: number) => who !== seat || watching || (inPair() ? (crew !== undefined ? crew !== myCrew() : waits()) : false);
-    const show = (event: { seat: number; card: string; look?: string; monster?: number; moon?: number }, caption: string) => {
-      const { monster, moon } = event;
-      const spot: Spot | null = monster === undefined && moon === undefined ? null
-        : { monster, moon, last: (monster !== undefined ? scene.pieceOnScreen(monster, 0.3) : scene.moonOnScreen(moon))?.clone() ?? null };
-      played.show({ card: event.card, look: event.look, caption, color: sideColor(event.seat === seat), spot });
+    const show = (event: { seat: number; card: string; look?: string; monster?: number; gear?: number; moon?: number }, caption: string, touched?: Touch[]) => {
+      const { monster, gear, moon } = event;
+      const spot = monster === undefined && gear === undefined && moon === undefined ? null : placeOf(monster !== undefined ? { monster } : gear !== undefined ? { gear } : { moon });
+      played.show({ card: event.card, look: event.look, caption, color: sideColor(event.seat === seat), spot, touched: touched && touchedAt(touched) });
     };
     const reacted = new Set<string>();
     for (const event of events) {
@@ -2085,15 +2103,45 @@ async function main() {
     for (const event of events) {
       if (event.type === "resolve" && theirs(event.seat, event.crew)) {
         const action = event.source !== -1 || (event.gear ?? -1) !== -1;
-        const monster = event.monster ?? (event.source !== -1 ? event.source : undefined);
-        show(action ? { ...event, monster } : event, event.fizzled ? "Lost its target" : `${actorName(event.seat, event.crew)}'s ${action ? "Action" : "Trick"}`);
+        // an Action leads to who uses it, and from there to whom it touches
+        const user: Omit<Place, "last"> = event.source !== -1 ? { monster: event.source, gear: undefined, moon: undefined } : { monster: undefined, gear: event.gear, moon: undefined };
+        show(action ? { ...event, ...user } : { ...event, gear: undefined }, event.fizzled ? "Lost its target" : `${actorName(event.seat, event.crew)}'s ${action ? "Action" : "Trick"}`, action ? undefined : event.touched);
       } else if (event.type === "activate" && theirs(event.seat, event.crew) && !event.waits) {
-        show({ ...event, monster: event.target ?? event.monster }, `${actorName(event.seat, event.crew)}'s Action`);
+        show(event, `${actorName(event.seat, event.crew)}'s Action`);
       } else if (event.type === "equip" && theirs(event.seat)) {
         show(event, `${nameOf(event.seat)} equips`);
       } else if (event.type === "play" && theirs(event.seat, event.crew) && !match.showdown) { // the chain shows the others
-        show(event, `${actorName(event.seat, event.crew)} plays`);
+        show(event, `${actorName(event.seat, event.crew)} plays`, event.touched);
       }
+    }
+  }
+
+  /** Where something on the table is, and where it was once it's gone. */
+  function placeOf(what: Omit<Place, "last">): Place {
+    const place: Place = { ...what, last: null };
+    reach.spot(place);
+    return place;
+  }
+  const touchedAt = (touched: Touch[]): Touched[] => touched.map(({ id, what }) => ({ what, at: placeOf({ monster: id }) }));
+
+  /** Lines from whoever did something to everyone it touched. What a card of theirs does comes from the card, in `showCauses`. */
+  function showTouched(events: GameEvent[]) {
+    if (!match) { return; }
+    for (const event of events) {
+      if (event.type === "draw") {
+        const shooter = match.monsters.find((m) => m.id === event.monster);
+        reach.trace(placeOf({ monster: event.monster }), touchedAt([{ id: event.target, what: "hurt" }]), sideColor(shooter?.owner === seat));
+      }
+      if (!("touched" in event) || !event.touched) { continue; }
+      let from: Omit<Place, "last"> | null = null;
+      if (event.type === "trigger") { from = event.gear !== undefined && (event.monster === undefined || findGear(match, event.gear)?.on === DOCK) ? { gear: event.gear } : { monster: event.monster }; }
+      else if (event.type === "activate") { from = event.monster !== undefined ? { monster: event.monster } : { gear: event.gear }; }
+      else if (event.type === "resolve" && event.source !== -1) { from = { monster: event.source }; }
+      else if (event.type === "resolve" && (event.gear ?? -1) !== -1) { from = { gear: event.gear }; }
+      else if (event.type === "bet" && (match.bets[0]?.monster ?? -1) !== -1) { from = { monster: match.bets[0].monster }; }
+      else if ((event.type === "charm" || event.type === "mark") && event.monster !== undefined) { from = { monster: event.monster }; }
+      else if ((event.type === "play" || event.type === "resolve") && theirs(event.seat, event.crew)) { continue; }
+      reach.trace(from && placeOf(from), touchedAt(event.touched), sideColor(event.seat === seat));
     }
   }
 
@@ -2621,9 +2669,11 @@ async function main() {
     const names: [string, string] = [inPair() ? (watching ? pairInfo()!.both : "You two") : watching ? nameOf(seat) : "You", nameOf(1 - seat)];
     const lines: { moon: number; text: string; color: number }[] = [];
     let outcome = match.showdown && !match.showdown.done ? forecast.clash() : null, changes = false;
+    aimed = null;
     const line = (o: ReturnType<typeof forecast.clash>) => { if (o && o.moon >= 0) { lines.push({ moon: o.moon, ...tellOf(o, seat, names, watching) }); } };
     if (drag?.kind === "monster" && canAct()) {
-      const over = scene.zoneAt(pointer, HOLD_Y);
+      const over = scene.zoneAt(pointer, HOLD_Y), { id } = drag;
+      if (over !== null && match.monsters.some((m) => m.id === id && m.zone !== over) && whyNot(match, seat, { type: "move", monster: id, to: over }) === null) { aimed = { type: "move", monster: id, to: over }; }
       for (let to = 0; to < MOONS; to++) {
         const m = match.monsters.find(({ id }) => id === (drag as { id: number }).id);
         if (!m || m.zone === to) { continue; }
@@ -2638,12 +2688,13 @@ async function main() {
       let action: Action | null = null;
       if (drag?.kind === "card") {
         const type = CARDS[drag.card.card].type;
-        if (type !== "monster" || match.showdown) { action = aimAt(drag); }
+        aimed = aimAt(drag);
+        if (type !== "monster" || match.showdown) { action = aimed; }
       } else {
         const uses: Action[] = drag?.kind === "gear" ? (findGear(match, drag.id) ? equipUsesOf(match, seat, findGear(match, drag.id)!) : []) : aimingTargets();
         const targetOf = (u: Action) => (u.type === "equip" ? u.monster : u.type === "activate" ? u.target : undefined);
         const over = monsterUnder(pointer, (id) => uses.some((u) => targetOf(u) === id));
-        action = over === undefined ? null : uses.find((u) => targetOf(u) === over) ?? null;
+        action = aimed = over === undefined ? null : uses.find((u) => targetOf(u) === over) ?? null;
       }
       const o = action && forecast.action(action);
       if (o) {
@@ -2735,35 +2786,64 @@ async function main() {
 
   // ---------------------------------------------------------------- every frame
 
-  /** Rings the moon being fought for, and what each waiting Trick is aimed at. */
+  const ownAim = () => match !== null && (drag !== null || !!acting?.aiming);
+
+  /** Rings the moon being fought for, and whom everything that waits will touch. What happens next has lines. */
   function drawShowdown() {
     if (!match?.showdown || lastPhase === "finisher" || lastPhase === "over") { return; }
-    const scale = ui.scale.x;
-    const ring = (p: Point | null, radius: number, color: number) => {
-      if (p) { aim.ellipse(p.x, p.y, radius * scale, radius * 0.66 * scale).stroke({ width: 4 * scale, color, alpha: 0.75 + 0.25 * Math.sin(time * 5) }); }
-    };
-    ring(scene.moonOnScreen(match.showdown.moon), 128, COLORS.lamp);
-    for (const { seat: owner, monster: target, moon, source } of match.showdown.chain) {
-      const monster = target >= 0 ? target : source;
-      ring(monster >= 0 ? scene.pieceOnScreen(monster, 0.3) : scene.moonOnScreen(moon >= 0 ? moon : match.showdown.moon), monster >= 0 ? 46 : 112, sideColor(owner === seat));
+    const { chain, moon: fought } = match.showdown, shine = 0.85 + 0.15 * Math.sin(time * 5), seen = new Set<number>(), will = forecast.chain();
+    reach.ring(scene.moonOnScreen(fought), 128, COLORS.lamp, shine);
+    for (let i = chain.length - 1; i >= 0; i--) {
+      const { id, seat: owner, monster: target, moon, source, gear = -1 } = chain[i], color = sideColor(owner === seat), next = i === chain.length - 1 && !ownAim();
+      const touched = (will.get(id) ?? []).filter((touch) => !seen.has(touch.id));
+      for (const touch of touched) { seen.add(touch.id); }
+      const user = source >= 0 ? placeOf({ monster: source }).last : gear >= 0 ? placeOf({ gear }).last : null, from = next ? user ?? panelFront() : null;
+      if (touched.length > 0) { reach.show(from, touchedAt(touched), color, { alpha: shine, tells: forecast.tells }); continue; }
+      // it does nothing to anyone, or can't any more: then only what it's aimed at
+      const at = target >= 0 ? { monster: target } : source >= 0 ? { monster: source } : gear >= 0 ? { gear } : { moon: moon >= 0 ? moon : fought };
+      if (at.monster === undefined || !seen.has(at.monster)) { reach.ring(placeOf(at).last, at.monster !== undefined ? RING.monster : at.gear !== undefined ? RING.gear : RING.moon, color, shine); }
     }
   }
+  function panelFront(): XY | null {
+    const front = showdownPanel.front();
+    return front && ui.toGlobal(front);
+  }
 
-  /** Leads from the enemy's card to what it's about. */
+  /** Leads from the enemy's card to everyone it's about. */
   function drawCause() {
     const front = played.front();
-    if (!front?.spot || deckView.isOpen()) { return; }
-    const { monster, moon, last } = front.spot;
-    const to = (monster !== undefined ? scene.pieceOnScreen(monster, 0.3) : scene.moonOnScreen(moon)) ?? last;
+    if (!front || deckView.isOpen()) { return; }
+    const from = ui.toGlobal({ x: front.x, y: front.y }), { color, alpha, spot } = front;
+    if (front.touched.length > 0) { return reach.show(from, front.touched, color, { alpha }); }
+    const to = spot && reach.spot(spot);
     if (!to) { return; }
-    const scale = ui.scale.x;
-    const from = ui.toGlobal({ x: front.x, y: front.y });
-    const radius = (monster !== undefined ? 46 : 112) * scale;
-    const bend = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 50 * scale };
-    const length = Math.hypot(to.x - bend.x, (to.y - bend.y) / 0.66);
-    const end = { x: to.x + ((bend.x - to.x) / length) * radius, y: to.y + ((bend.y - to.y) / length) * radius };
-    aim.moveTo(from.x, from.y).quadraticCurveTo(bend.x, bend.y, end.x, end.y).stroke({ width: 5 * scale, color: front.color, alpha: 0.8 * front.alpha, cap: "round" });
-    aim.ellipse(to.x, to.y, radius, radius * 0.66).stroke({ width: 4 * scale, color: front.color, alpha: front.alpha });
+    const radius = spot.monster !== undefined ? RING.monster : spot.gear !== undefined ? RING.gear : RING.moon;
+    reach.line(from, to, radius, color, 0.85 * alpha);
+    reach.ring(to, radius, color, alpha);
+  }
+
+  /** What somebody else aims at: from their hand, or what they use, to where they're pointing. */
+  function drawPointed() {
+    if (!pointed || !match) { return; }
+    const { seat: who, monster, gear, target, moon } = pointed;
+    if (activeSeat(match) !== who || room.state.phase !== "playing") { pointed = null; return; }
+    const to = placeOf(target !== undefined ? { monster: target } : { moon }).last, color = sideColor(who === seat);
+    const hand = who === seat ? { x: size.width / 2, y: size.height - 70 } : { x: enemyHand.root.x, y: enemyHand.root.y + 66 * enemyHand.root.scale.y };
+    const from = monster !== undefined ? placeOf({ monster }).last : gear !== undefined ? placeOf({ gear }).last : ui.toGlobal(hand);
+    if (!from || !to) { return; }
+    const radius = target !== undefined ? RING.monster : RING.moon;
+    reach.line(from, to, radius, color);
+    reach.ring(to, radius, color, 0.88 + 0.12 * Math.sin(time * 5));
+  }
+
+  /** Tells the others what this player aims at, when it changes and a few times each second at most. */
+  function pointOut() {
+    if (!room || watching) { return; }
+    const pointing: Pointing | null = aimed && ownAim() && canAct() ? pointingOf(aimed) : null, now = pointing ? JSON.stringify(pointing) : "";
+    if (now === told || (now !== "" && time - toldAt < 0.125)) { return; }
+    told = now;
+    toldAt = time;
+    room.send("aim", pointing);
   }
 
   /** In the lesson: dots run from what to take to where it goes, or a frame pulsates around the main button. */
@@ -2789,25 +2869,63 @@ async function main() {
       radius = action.monster === undefined ? 90 : 46;
     }
     if (!from || !to) { return; }
-    aim.ellipse(to.x, to.y, radius * scale, radius * 0.66 * scale).stroke({ width: 4 * scale, color: COLORS.teal, alpha: pulse });
-    const bend = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - 40 * scale };
-    for (let i = 0; i < 9; i++) {
-      const t = (i / 9 + time * 0.45) % 1, u = 1 - t;
-      aim.circle(u * u * from.x + 2 * u * t * bend.x + t * t * to.x, u * u * from.y + 2 * u * t * bend.y + t * t * to.y, (3.5 + t * 3) * scale).fill({ color: COLORS.teal, alpha: Math.sin(t * Math.PI) });
+    reach.ring(to, radius, COLORS.teal, pulse);
+    reach.dots(from, to, COLORS.teal, time);
+  }
+
+  const mark = (p: Point | null, radius: number, on: boolean) => reach.ring(p, radius, on ? COLORS.lamp : COLORS.text, on ? 1 : 0.45, on ? 5 : 3);
+
+  /** Whom what's aimed at here would touch, with lines from what does it. */
+  function drawReach() {
+    if (!match || !ownAim()) { return; }
+    const user = drag?.kind === "card" ? null : drag?.kind === "monster" ? placeOf({ monster: drag.id }).last : drag ? placeOf({ gear: drag.id }).last : acting.monster !== undefined ? placeOf({ monster: acting.monster }).last : acting.gear !== undefined ? placeOf({ gear: acting.gear }).last : null;
+    const from = { ...(user ?? { x: pointer.x, y: pointer.y }) };
+    if (!aimed) {
+      if (user && !drag && !touch) { reach.line(from, pointer, 4, COLORS.teal, 0.6); }
+      return;
+    }
+    const target = pointingOf(aimed)?.target, touched = forecast.reach(aimed);
+    if (target !== undefined && !touched.some(({ id }) => id === target)) { const at = placeOf({ monster: target }).last; if (at) { reach.line(from, at, RING.monster, COLORS.teal); } }
+    reach.show(from, touchedAt(touched), COLORS.teal, { tells: forecast.tells });
+  }
+
+  /** What a card of the hand or an Action would be about, while it's only being read: where it can go, or whom it touches. */
+  function drawRead() {
+    if (!match || drag || acting?.aiming || deckView.isOpen() || !canAct() || choosing()) { return; }
+    const row = acting ? actionPanel.reading() : null, card = !acting && !touch ? hovered.card : undefined;
+    let options: Action[] = [];
+    if (row && !row.problem) {
+      const gear = row.gearId !== null ? findGear(match, row.gearId) : undefined, m = match.monsters.find(({ id }) => id === acting.monster);
+      options = gear ? (row.kind === "equip" ? equipUsesOf(match, seat, gear) : gearUsesOf(match, seat, gear)) : m ? usesOf(match, seat, m) : [];
+    } else if (card && playable(card)) { options = targets(card); }
+    // what's read lies over the table: nothing is drawn on it
+    const covers = [card?.sprite, card && terms.visible ? terms : undefined, acting ? actionPanel.root : undefined].flatMap((node) => (node ? [node.getBounds()] : []));
+    const open = (p: XY | null): boolean => p !== null && !covers.some((box) => p.x > box.minX - 30 && p.x < box.maxX + 30 && p.y > box.minY - 24 && p.y < box.maxY + 24);
+    for (const option of options) {
+      const to = pointingOf(option), at = to && placeOf(to.target !== undefined ? { monster: to.target } : { moon: to.moon }).last;
+      if (to) { if (open(at)) { reach.ring(at, to.target !== undefined ? 42 : 118, COLORS.text, 0.45, 3); } continue; }
+      reach.show(null, touchedAt(forecast.reach(option)).filter((one) => open(one.at.last)), COLORS.teal, { alpha: 0.75 });
     }
   }
 
-  function drawAim() {
+  function drawAim(dt: number) {
     aim.clear();
-    if (tooltip.covers() || hud.talk.menu.visible || gambles.isOn()) { return; }
+    pointOut();
+    const hide = tooltip.covers() || hud.talk.menu.visible || gambles.isOn() || deckView.isOpen();
+    if (hide) { return reach.tick(dt, true); }
     drawShowdown();
     drawCause();
+    reach.tick(dt);
+    drawPointed();
     drawHint();
-    if (!match || (!drag && !acting?.aiming)) { return; }
-    const scale = ui.scale.x;
-    const mark = (p: Point | null, radius: number, on: boolean) => {
-      if (p) { aim.ellipse(p.x, p.y, radius * scale, radius * 0.66 * scale).stroke({ width: (on ? 5 : 3) * scale, color: on ? COLORS.lamp : COLORS.text, alpha: on ? 1 : 0.45 }); }
-    };
+    drawRead();
+    drawTargets();
+    drawReach();
+  }
+
+  /** Where what's held, or an Action, can go. */
+  function drawTargets() {
+    if (!match || !ownAim()) { return; }
     if (!drag) {
       const uses = aimingTargets();
       const targetOf = (u: Action) => (u.type === "equip" ? u.monster : u.type === "activate" ? u.target : undefined);
@@ -3138,7 +3256,7 @@ async function main() {
       gambles.tick(dt, size);
       playLog.tick(dt);
       enemyHand.tick(dt);
-      drawAim();
+      drawAim(dt);
     }
     deckView.tick(dt, grading.isOpen() || booster.isOpen() || account.isOpen() || sounds.isOpen());
     booster.tick(dt);

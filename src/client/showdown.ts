@@ -41,12 +41,14 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
     title: "Showdown",
     text: "Focus: you may play a Showdown Trick, or pass. Passing hands focus over.\nPriority: once a Trick is played, the other player may respond first. When both pass, the front Trick happens, then the next.\nWhen both pass with no Tricks waiting, the monsters clash.\nThe forecast plays out what waits now. A cross marks a monster that would fall.",
   }));
-  let drawn = "", height = 0;
+  let drawn = "", height = 0, front = 0;
 
   return {
     root,
     /** Its lower edge, 0 while it's hidden. */
     bottom: () => root.visible ? root.y + height : 0,
+    /** The edge towards the table of the card that happens next, or null. */
+    front: () => root.visible && cards.children.length > 0 ? { x: root.x + (WIDTH + CARD_WIDTH * SCALE) / 2 + 4, y: root.y + front } : null,
     show(showdown: Showdown | null, seat: number, me: string, opponent: string, passedBy = "", forecast: { who: string; power: string; color: number } | null = null) {
       root.visible = showdown !== null;
       if (!showdown) { return; }
@@ -95,6 +97,7 @@ export function createShowdownPanel(tooltip: Tooltip, art: CardArt) {
         }
         cards.addChild(card);
       });
+      front = top + (chain.length - 1) * STEP + CARD_HEIGHT * SCALE / 2;
       height = chain.length === 0 ? end : top + (chain.length - 1) * STEP + CARD_HEIGHT * SCALE + 16;
       frame(back.clear(), 0, 0, WIDTH, height, 24, { line: COLORS.lamp });
     },

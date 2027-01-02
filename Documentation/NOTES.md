@@ -96,6 +96,8 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `index.ts` joins the next floor before it leaves the old one. Messages and states of the old one can still come: its handlers check `current()`.
 - Text fields are HTML and always above the canvas. Close what has one before something else opens over it.
 - Forecasts are made from `trueMatch()`: `readMatch(..., waits)` swaps the two of a co-op run. Chain entries come with -1 where the rules have nothing, which `forecast.ts` takes out.
+- Lines, rings and signs on the table are `reach.ts`. New cards need nothing for them: `touchedBy()` and `credit()` in `rules.ts` compare the monsters before and after every effect and write `touched` into its event, and `forecastReach()` plays it out for the preview. An effect that runs outside of them shows nothing. They compare only what the effect sets itself, not Power that changes along with it, like Formation. Bots' trials (`match.trial`) skip it, for speed.
+- What somebody aims at is the message `aim` (`src/shared/pointing.ts`). Never put the card in it, or anything that tells which one it is.
 - `portraits.ts` draws avatars' faces for every screen, one per frame, and only destroys textures nobody shows.
 - Frames stop in a hidden tab, so `alertTurn()` reads the room's state itself.
 - After rendering into a texture with mipmaps, call `source.updateMipmaps()`, or it's blank.
@@ -141,6 +143,7 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.
 - `states.mjs <folder> rebuild` tries out and builds a floor and a wall while a guest watches, and fails if the guest sees too much or the coins are wrong. Its clicks are places on a 1280×720 screen, like those of `journey`.
 - `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys. The script opens the catalog at the counter with Space.
+- `states.mjs <folder> aims` shows whom effects hit, for who plays, the enemy and a spectator.
 - `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - Run one script of `scripts/art/gallery/` at a time: each starts Vite, and two at once get "504 Outdated Optimize Dep".

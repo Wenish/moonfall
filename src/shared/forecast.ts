@@ -1,6 +1,6 @@
 import {
-  DOCK, act, at, clash, drawFirst, findGear, finishTurn, powerOf, totalPower, whyNot,
-  type Action, type ChainItem, type GameEvent, type HandCard, type Match, type Side,
+  DOCK, TOUCHES, act, at, clash, drawFirst, findGear, finishTurn, powerOf, totalPower, whyNot,
+  type Action, type ChainItem, type GameEvent, type HandCard, type Match, type Side, type Touch,
 } from "./rules.js";
 
 /** A card the viewer may not see. */
@@ -173,6 +173,56 @@ export function forecastAction(match: Match, seat: number, action: Action, crew?
   } catch {
     return null;
   }
+}
+
+/** One thing for each monster that's there now: the most important. */
+function worst(before: Match, touched: Touch[]): Touch[] {
+  const all = new Map<number, Touch>();
+  for (const touch of touched) {
+    const known = all.get(touch.id);
+    if (before.monsters.some((m) => m.id === touch.id) && (!known || TOUCHES.indexOf(touch.what) < TOUCHES.indexOf(known.what))) { all.set(touch.id, touch); }
+  }
+  return [...all.values()];
+}
+
+/**
+ * Whom an action is about by itself: a card with its On Play, a move with that monster's On Attack. Not what others do because of it, and not
+ * the clash after it. In a showdown it's what this would do if it happened right away.
+ */
+export function forecastReach(match: Match, seat: number, action: Action, crew?: number): Touch[] {
+  try {
+    if (seat !== 0 && seat !== 1) { return []; }
+    const before = viewOf(match, seat, crew), after = viewOf(before, seat, crew);
+    if (whyNot(after, seat, action, crew) !== null) { return []; }
+    const waiting = after.showdown?.chain.length ?? 0, events = act(after, seat, action, crew);
+    const top = after.showdown?.chain.at(-1), first = events.find((e) => e.type === "play" || e.type === "activate");
+    let monster = action.type === "move" ? action.monster : undefined, gear = action.type === "equip" ? action.gear : undefined;
+    if (first?.type === "play") { gear = first.gear; if (gear === undefined) { monster = first.monster; } }
+    const played = first?.type === "play" && action.type === "play" && !before.monsters.some((m) => m.id === first.monster);
+    const own = events.filter((e) => e === first || e.type === "echo"
+      || (e.type === "trigger" && (gear !== undefined ? e.gear === gear : monster !== undefined && (action.type === "move" || played) && e.monster === monster)));
+    if (first && top && after.showdown.chain.length > waiting) {
+      own.push(...act(after, after.showdown.priority, { type: "pass" }).filter((e) => e.type === "resolve" || e.type === "echo"));
+    }
+    return worst(before, own.flatMap((e) => ("touched" in e && e.touched) || []));
+  } catch {
+    return [];
+  }
+}
+
+/** Whom each Trick or Action on the chain touches, by its id, if nobody does anything more. */
+export function forecastChain(match: Match, viewer: number): Map<number, Touch[]> {
+  const all = new Map<number, Touch[]>();
+  try {
+    const before = viewOf(match, viewer), after = viewOf(before, viewer);
+    for (let top = after.showdown?.chain.at(-1); top; top = after.showdown?.chain.at(-1)) {
+      const { id } = top, events: GameEvent[] = [];
+      for (let i = 0; i < 3 && after.showdown?.chain.some((item) => item.id === id); i++) { events.push(...act(after, after.showdown.priority, { type: "pass" })); }
+      if (after.showdown?.chain.some((item) => item.id === id)) { break; }
+      all.set(id, worst(before, events.flatMap((e) => ((e.type === "resolve" || e.type === "echo") && e.touched) || [])));
+    }
+  } catch { /* then it isn't shown */ }
+  return all;
 }
 
 /** The points `seat` gains by ending the turn now. */

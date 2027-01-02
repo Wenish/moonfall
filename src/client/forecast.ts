@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js";
-import { forecastAction, forecastClash, forecastEnd, type Outcome } from "../shared/forecast.js";
-import type { Action, Match } from "../shared/rules.js";
+import { forecastAction, forecastChain, forecastClash, forecastEnd, forecastReach, type Outcome } from "../shared/forecast.js";
+import type { Action, Match, Touch } from "../shared/rules.js";
 import { COLORS, label, sideColor } from "./theme.js";
 
 const STRONG = 0xa8f0a0;
@@ -36,11 +36,12 @@ export function createForecast() {
   /** Changes in Power only show while somebody aims, so they're in front of the card and the ring they aim with. */
   const front = new Container({ eventMode: "none" });
   let match: Match | null = null, key = "", seat = 0, viewer = -1, crew: number | undefined;
-  const known = new Map<string, Outcome | null | number>();
-  const moons = new Map<number, Container>(), pieces = new Map<number, Container>();
+  const known = new Map<string, unknown>();
+  const nobody: Touch[] = [], empty = new Map<number, Touch[]>();
+  const moons = new Map<number, Container>(), pieces = new Map<number, Container>(), numbers = new Set<number>();
   let drawn = "";
 
-  function once<T extends Outcome | null | number>(what: string, make: (match: Match) => T): T | null {
+  function once<T>(what: string, make: (match: Match) => T): T | null {
     if (!match) { return null; }
     if (!known.has(what)) { known.set(what, make(match)); }
     return known.get(what) as T;
@@ -49,6 +50,7 @@ export function createForecast() {
     for (const child of [...root.removeChildren(), ...front.removeChildren()]) { child.destroy({ children: true }); }
     moons.clear();
     pieces.clear();
+    numbers.clear();
     drawn = "";
   }
 
@@ -68,6 +70,12 @@ export function createForecast() {
     },
     clash: () => once("clash", (m) => forecastClash(m, viewer)),
     action: (action: Action) => (viewer < 0 ? null : once(JSON.stringify(action), (m) => forecastAction(m, seat, action, crew))) ?? null,
+    /** Whom an action is about by itself, without the clash after it. */
+    reach: (action: Action) => (viewer < 0 ? null : once(`reach ${JSON.stringify(action)}`, (m) => forecastReach(m, seat, action, crew))) ?? nobody,
+    /** The same for everything that waits in a showdown. */
+    chain: () => once("chain", (m) => forecastChain(m, viewer)) ?? empty,
+    /** Whether it already says with a cross or a number what this does to a monster. A cross can also be about the clash after it. */
+    tells: (id: number, what: Touch["what"]) => numbers.has(id) || (pieces.has(id) && what === "destroyed"),
     end: () => (viewer < 0 ? 0 : once("end", (m) => forecastEnd(m, seat)) ?? 0),
     /** Draws lines under the moons' labels, crosses on who falls, and changes in Power beside them. */
     show(lines: { moon: number; text: string; color: number }[], outcome: Outcome | null, changes: boolean, seatOf: (id: number) => number) {
@@ -83,6 +91,7 @@ export function createForecast() {
         const delta = by - damage, good = (delta > 0) === (seatOf(id) === seat);
         const node = mark(delta > 0 ? `+${delta}` : String(delta), good ? STRONG : COLORS.danger);
         pieces.set(id, node);
+        numbers.add(id);
         front.addChild(node);
       }
     },

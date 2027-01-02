@@ -12,13 +12,17 @@ export function createActionPanel(onUse: (row: ActionRow) => void) {
   const root = new Container({ visible: false, eventMode: "static" });
   // a press in here isn't one on the table
   root.on("pointerdown", (e) => e.stopPropagation());
-  let drawn = "", height = 0;
+  let drawn = "", height = 0, rows: ActionRow[] = [], over: ActionRow | null = null;
   return {
     root,
-    show(rows: ActionRow[]) {
-      const key = JSON.stringify(rows);
+    /** The row under the mouse, or the only one. */
+    reading: () => (root.visible ? over ?? (rows.length === 1 ? rows[0] : null) : null),
+    show(next: ActionRow[]) {
+      const key = JSON.stringify(next);
       if (key === drawn) { return; }
       drawn = key;
+      rows = next;
+      over = null;
       for (const node of root.removeChildren()) { node.destroy({ children: true }); }
       const back = new Graphics();
       root.addChild(back);
@@ -37,6 +41,8 @@ export function createActionPanel(onUse: (row: ActionRow) => void) {
         const button = new Button(caption, WIDTH - 32, 46, "quiet", () => onUse(row));
         button.set(caption, problem === null);
         button.position.set(16, y);
+        button.on("pointerover", () => { over = row; });
+        button.on("pointerout", () => { if (over === row) { over = null; } });
         y += 54;
         root.addChild(text, button);
         if (problem) {

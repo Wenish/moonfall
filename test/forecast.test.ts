@@ -1,7 +1,7 @@
 import assert from "assert";
 import { nextAction } from "../src/shared/bot.js";
 import { starterDeck } from "../src/shared/collection.js";
-import { forecastAction, forecastClash, forecastEnd, publicMatch } from "../src/shared/forecast.js";
+import { forecastAction, forecastChain, forecastClash, forecastEnd, forecastReach, publicMatch } from "../src/shared/forecast.js";
 import { RecapRecorder, readRecap, writeRecap } from "../src/shared/recap.js";
 import {
   DOCK, act, activeSeat, clash, createMatch, finishTurn, startTurn, whyNot,
@@ -163,6 +163,73 @@ describe("forecast", () => {
     assert.strictEqual(match.winner, -1);
   });
 
+  describe("whom effects touch", () => {
+    /** What the card itself did, without what others do because of it. */
+    const touched = (events: GameEvent[]) => events.flatMap((e) => (e.type === "play" && e.touched) || []);
+    const play = (match: Match, card: string, aim: { monster?: number; moon?: number } = {}): Action => ({ type: "play", card: give(match, 0, card), ...aim });
+
+    it("names everyone an effect is about, and what it does to them", () => {
+      const match = table();
+      const weak = put(match, 1, "nocthra-m1", 0), strong = put(match, 1, "mosshara-m4", 0), bubble = put(match, 1, "mosshara-m4", 0, { shielded: true });
+      const mine = put(match, 0, "cindra-m4", 1), docked = put(match, 1, "mosshara-m4", DOCK), tired = put(match, 0, "cindra-m4", DOCK, { tired: true });
+      match.sides[0].energies = match.sides[0].energies.map((_, i) => `${["cindra", "vitrix", "mosshara", "nocthra"][i % 4]}-e1`);
+      match.sides[0].pile = [];
+      const cases: [Action, { id: number; what: string }[]][] = [
+        [play(match, "cindra-t3", { moon: 0 }), [{ id: weak, what: "destroyed" }, { id: strong, what: "hurt" }, { id: bubble, what: "guarded" }]],
+        [play(match, "vitrix-t2", { monster: strong }), [{ id: strong, what: "moved" }]],
+        [play(match, "vitrix-zero"), [{ id: docked, what: "held" }]],
+        [play(match, "nocthra-dim", { monster: strong }), [{ id: strong, what: "weaker" }]],
+        [play(match, "mosshara-party"), [{ id: mine, what: "stronger" }, { id: tired, what: "stronger" }]],
+        [play(match, "vitrix-t3", { monster: tired }), [{ id: tired, what: "ready" }]],
+        [play(match, "vitrix-charts"), []],
+      ];
+      for (const [action, expected] of cases) {
+        const kept = copy(match), seen = forecastReach(asClient(match, 0), 0, action);
+        assert.deepStrictEqual(seen, expected, JSON.stringify(action));
+        assert.deepStrictEqual(match, kept);
+        assert.deepStrictEqual(touched(act(copy(match), 0, action)), expected);
+      }
+    });
+
+    it("leaves out who is in Stealth when the strongest enemy is hit, and what others do because of it", () => {
+      const match = table();
+      put(match, 1, "cindra-ninja", DOCK);
+      const open = put(match, 1, "nocthra-m1", DOCK), golem = put(match, 0, "cindra-m4", DOCK), there = put(match, 1, "mosshara-m4", 0);
+      const attack = forecastReach(match, 0, { type: "move", monster: golem, to: 0 });
+      assert.deepStrictEqual(attack, [{ id: there, what: "hurt" }], "its On Attack, not the clash");
+      assert.ok(!forecastReach(match, 0, play(match, "vitrix-zero")).some(({ id }) => id === golem || id === there));
+      assert.ok(forecastReach(match, 0, play(match, "vitrix-zero")).some(({ id }) => id === open));
+    });
+
+    it("tells in a showdown what each card on the chain will do", () => {
+      const match = table();
+      const mine = put(match, 0, "mosshara-m4", DOCK), theirs = put(match, 1, "mosshara-m4", 0);
+      act(match, 0, { type: "move", monster: mine, to: 0 });
+      const shot = play(match, "cindra-t2", { monster: theirs });
+      assert.deepStrictEqual(forecastReach(match, 0, shot), [{ id: theirs, what: "hurt" }], "only the Trick");
+      act(match, 0, shot);
+      const boost: Action = { type: "play", card: give(match, 1, "mosshara-t2"), monster: theirs };
+      act(match, 1, boost);
+      const [first, second] = match.showdown.chain;
+      for (const viewer of [0, 1, -1]) {
+        assert.deepStrictEqual([...forecastChain(asClient(match, viewer), viewer)], [[second.id, [{ id: theirs, what: "stronger" }]], [first.id, [{ id: theirs, what: "hurt" }]]]);
+      }
+      assert.deepStrictEqual(forecastReach(match, 0, { type: "play", card: 404 }), []);
+      assert.strictEqual(forecastChain(null, 0).size, 0);
+    });
+
+    it("doesn't tell how a Gamble goes", () => {
+      const match = table();
+      match.sides[0].deck = Array(9).fill("cindra-m1");
+      put(match, 1, "mosshara-m4", DOCK);
+      match.sides[0].energies = match.sides[0].energies.map(() => "nocthra-e1");
+      match.sides[0].pile = [];
+      const gamble = play(match, "nocthra-deadman"), sure = forecastReach(asClient(match, 0), 0, gamble), played = act(match, 0, gamble);
+      assert.strictEqual(match.bets.length, 1);
+      assert.deepStrictEqual(sure, touched(played), "only what's sure");
+    });
+  });
+
   it("returns nothing instead of failing", () => {
     const match = table();
     assert.strictEqual(forecastAction(match, 0, { type: "play", card: 404 }), null);
@@ -195,7 +262,10 @@ describe("forecast", () => {
       const seen = forecastAction(asClient(match, seat), seat, action);
       assert.ok(seen, JSON.stringify(action));
       if (match.showdown) { assert.ok(forecastClash(asClient(match, seat), seat)); }
-      act(match, seat, action);
+      const reach = forecastReach(asClient(match, seat), seat, action), there = match.monsters.map((m) => m.id), fights = match.showdown !== null;
+      const own = act(match, seat, action).find((e) => e.type === "play" || e.type === "activate");
+      // for what happens at once, it's what the rules then say
+      if (!fights && own && "touched" in own) { for (const { id } of own.touched ?? []) { assert.ok(!there.includes(id) || reach.some((touch) => touch.id === id), JSON.stringify(action)); } }
     }
     assert.notStrictEqual(match.winner, -1);
   });
