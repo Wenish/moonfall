@@ -140,7 +140,7 @@ describe("Neon Outlaws", () => {
         assert.strictEqual(cost, id === "nocthra-drifter" ? power - 1 : power, id);
         assert.ok(effect || action || abilities, `${id} is more than numbers`);
       }
-      assert.deepStrictEqual(Object.keys(recycle ?? {}), planet ? [planet] : [], id);
+      assert.ok(Object.keys(recycle ?? {}).every((color) => color === planet), id);
       assert.strictEqual(!!flavor, rarity === "super", `${id}: super rares have a title`);
     }
   });

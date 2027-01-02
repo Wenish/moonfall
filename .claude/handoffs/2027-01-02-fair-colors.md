@@ -2,7 +2,7 @@
 
 Status: active
 Created: 2027-01-02 · Updated: 2027-01-02
-Next step: WP-2, the runs before any card changes
+Next step: WP-4, then the runs of WP-5
 
 ## Goal
 
@@ -25,8 +25,8 @@ using, Mosshara and Vitrix stronger, the neutral cards more even. The four stron
 ## Work packages
 
 ### WP-1 Decks without a planet can't be played [x]
-### WP-2 Before: actions, decks, random decks, The Long Night, Dr. Mofu [ ]
-### WP-3 Power costs: 60% in each color. Commons 40%, uncommons 60%, rares and super rares as they are [ ]
+### WP-2 Before: actions, decks, random decks, The Long Night, Dr. Mofu [x]
+### WP-3 Power costs: 60% in each color. Commons 40%, uncommons 60%, rares and super rares as they are [x]
 ### WP-4 Cheaper Actions, then the neutral cards [ ]
 ### WP-5 After: the same runs [ ]
 Targets: Actions can be used in 65% of turns and are in 30% (25% in each color). Mosshara and Vitrix alone win 42% with their best deck.

@@ -78,7 +78,7 @@ describe("Echoes of Eternity", () => {
     for (const c of cards) {
       assert.ok(c.effect || c.action || Object.keys(c.abilities ?? {}).length, c.id);
       if (c.type === "monster") { assert.equal(c.cost, c.id === worm ? c.power + 1 : c.power, c.id); }
-      assert.deepEqual(Object.keys(c.recycle ?? {}), c.planet ? [c.planet] : []);
+      assert.ok(Object.keys(c.recycle ?? {}).every((color) => color === c.planet), c.id);
       for (const planet of PLANET_IDS) { assert.equal(boosterPool(planet, c.rarity).includes(c), !c.planet || c.planet === planet); }
     }
   });
@@ -296,7 +296,7 @@ describe("Echoes of Eternity", () => {
     },
     "vitrix-archive": () => {
       put("vitrix-archive", 0);
-      play("vitrix-compass");
+      play("vitrix-beacon");
       assert.deepEqual(hand(), [cat]);
     },
     "vitrix-vaelor": () => {

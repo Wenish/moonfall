@@ -354,26 +354,26 @@ second("mosshara", "bear", "monster", "rare", 6, 1, 4, "Great Grove Bear", { tri
 // Violet haunts: Weaken, and monsters worth more once they're gone
 second("nocthra", "moth", "monster", "common", 2, 0, 2, "Lampshade Moth", { trigger: "destroyed", effect: "Give the strongest enemy {weaken:2}." });
 second("nocthra", "cat", "monster", "common", 2, 0, 2, "Umbra Cat", { trigger: "mourning", effect: "Give this monster {boost:1}." });
-second("nocthra", "bat", "monster", "common", 4, 1, 4, "Juicebox Bat", { trigger: "attacking", effect: "Give all enemies there {weaken:1}." });
+second("nocthra", "bat", "monster", "common", 4, 0, 4, "Juicebox Bat", { trigger: "attacking", effect: "Give all enemies there {weaken:1}." });
 second("nocthra", "roast", "trick", "common", 1, 0, 0, "Dark Roast", { trigger: "played", aim: "ally", effect: "Destroy 1 of your monsters. Draw 3 cards." });
-second("nocthra", "dim", "trick", "common", 4, 1, 0, "Dim the Lights", { trigger: "played", aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:3}." });
+second("nocthra", "dim", "trick", "common", 4, 0, 0, "Dim the Lights", { trigger: "played", aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:3}." });
 second("nocthra", "echo", "trick", "uncommon", 1, 0, 0, "Night Echo", { trigger: "played", effect: "Return the last monster you lost to your hand. Draw 1 card." });
 second("nocthra", "angler", "monster", "uncommon", 5, 1, 5, "Abyss Angler", { trigger: "played", effect: "Give the weakest enemy {weaken:2}." });
 second("nocthra", "raccoon", "monster", "uncommon", 3, 0, 3, "Trashcan Raccoon", { trigger: "mourning", effect: "Gain 2 energy." });
 second("nocthra", "invite", "trick", "rare", 8, 1, 0, "Moonlit Invitation", { trigger: "played", aim: "enemy", effect: "Take 1 enemy with 4 Power or less into your dock." });
 second("nocthra", "ferry", "monster", "rare", 6, 1, 5, "Nebula Ferryman", { trigger: "played", effect: "Put the last monster you lost into your dock." });
 
-/** The 3rd century: ten more for each planet, stronger ones, that all cost Power of its color besides energy. */
+/** The 3rd century: ten more for each planet, stronger ones, and most cost Power of its color besides energy. */
 function third(planet: PlanetId, id: string, type: CardType, rarity: Rarity, cost: number, recycle: number, power: number, name: string, rest: Partial<Card>) {
   list.push({ id: `${planet}-${id}`, name, century: 3, planet, type, ...priced(planet, [cost, recycle]), power, rarity, aim: "table", effect: "", ...rest });
 }
 
 // Red destroys: damage as it attacks, and fires that set off the next one
-third("cindra", "ferret", "monster", "common", 3, 1, 3, "Fuse Weasel", { trigger: "attacking", effect: "Deal 2 damage to the weakest enemy there." });
+third("cindra", "ferret", "monster", "common", 3, 0, 3, "Fuse Weasel", { trigger: "attacking", effect: "Deal 2 damage to the weakest enemy there." });
 third("cindra", "mole", "monster", "common", 4, 1, 4, "Drill Mole", { trigger: "recycling", effect: "Give this monster {surge:2}." });
 third("cindra", "lynx", "monster", "common", 4, 1, 4, "Lava Lynx", { abilities: { ambush: 1 }, trigger: "killing", effect: "Give this monster {boost:2}." });
-third("cindra", "meteor", "trick", "common", 5, 1, 0, "Pocket Meteor", { trigger: "played", aim: "enemy", showdown: true, effect: "Deal 4 damage to 1 enemy." });
-third("cindra", "flash", "trick", "common", 4, 1, 0, "Flashover", { trigger: "played", aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {surge:2}." });
+third("cindra", "meteor", "trick", "common", 5, 0, 0, "Pocket Meteor", { trigger: "played", aim: "enemy", showdown: true, effect: "Deal 4 damage to 1 enemy." });
+third("cindra", "flash", "trick", "common", 4, 0, 0, "Flashover", { trigger: "played", aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {surge:2}." });
 third("cindra", "hyena", "monster", "uncommon", 2, 2, 4, "Salsa Hyena", { trigger: "recycling", effect: "Deal 2 damage to the weakest enemy." });
 third("cindra", "back", "trick", "uncommon", 2, 2, 0, "Backdraft", { trigger: "played", aim: "moon", showdown: true, effect: "Deal 4 damage to all monsters on 1 moon, yours too." });
 third("cindra", "newt", "monster", "uncommon", 6, 2, 7, "Siege Salamander", { trigger: "capturing", effect: "Deal 3 damage to all enemies on the other moon." });
@@ -385,33 +385,33 @@ third("cindra", "skull", "monster", "super", 6, 2, 5, "Deathskull in Space Wood"
 
 // Green spreads: Thornlings on the moons themselves, and a table that keeps growing
 third("mosshara", "bee", "monster", "common", 3, 1, 3, "Honeydipper Bee", { trigger: "moving", effect: "Give your strongest other monster {boost:1}." });
-third("mosshara", "badger", "monster", "common", 4, 1, 4, "Turnip Badger", { trigger: "capturing", effect: "Put 1 Thornling in your dock." });
-third("mosshara", "ram", "monster", "common", 4, 1, 4, "Topiary Ram", { abilities: { grow: 2, formation: 2 } });
+third("mosshara", "badger", "monster", "common", 4, 0, 4, "Turnip Badger", { trigger: "capturing", effect: "Put 1 Thornling in your dock." });
+third("mosshara", "ram", "monster", "common", 4, 0, 4, "Topiary Ram", { abilities: { grow: 2, formation: 2 } });
 third("mosshara", "regrow", "trick", "common", 2, 1, 0, "Regrowth", { trigger: "played", aim: "moon", friendly: true, showdown: true, effect: "Heal your monsters on 1 moon and give them {boost:1}." });
-third("mosshara", "path", "trick", "common", 2, 1, 0, "Garden Path", { trigger: "played", effect: "Put 1 Thornling on each moon where you have monsters." });
+third("mosshara", "path", "trick", "common", 2, 0, 0, "Garden Path", { trigger: "played", effect: "Put 1 Thornling on each moon where you have monsters." });
 third("mosshara", "keeper", "monster", "uncommon", 4, 2, 4, "Scarecrow Keeper", { trigger: "recycling", effect: "Put 1 Thornling in your dock." });
-third("mosshara", "crown", "gear", "uncommon", 1, 1, 1, "Flower Crown", { equip: { cost: 1 }, trigger: "worn", aim: "ally", abilities: { formation: 3 }, effect: "Gives +1 Power and {formation:3}." });
+third("mosshara", "crown", "gear", "uncommon", 1, 0, 1, "Flower Crown", { equip: { cost: 1 }, trigger: "worn", aim: "ally", abilities: { formation: 3 }, effect: "Gives +1 Power and {formation:3}." });
 third("mosshara", "elk", "monster", "uncommon", 5, 2, 5, "Lantern Elk", { trigger: "turnStart", effect: "Give all your monsters on moons {boost:1}." });
 third("mosshara", "oak", "monster", "rare", 6, 2, 5, "Grandmother Oak", { trigger: "played", effect: "Put a new copy of your strongest other monster in your dock." });
 third("mosshara", "bloom", "trick", "rare", 2, 3, 0, "Overbloom", { trigger: "played", aim: "ally", effect: "Double the Power of 1 of your monsters for as long as it lives." });
 
 // Blue decides who is where: Warp, sending away, and answers in showdowns
-third("vitrix", "minnow", "monster", "common", 3, 1, 3, "Snapshot Minnow", { abilities: { warp: 1 } });
+third("vitrix", "minnow", "monster", "common", 3, 0, 3, "Snapshot Minnow", { abilities: { warp: 1 } });
 third("vitrix", "turtle", "monster", "common", 3, 1, 3, "Prism Turtle", { trigger: "recycling", effect: "Give this monster {shield}." });
-third("vitrix", "squid", "monster", "common", 5, 1, 5, "Saucer Squid", { trigger: "played", effect: "Send the weakest enemy on a moon to its dock." });
-third("vitrix", "check", "trick", "common", 3, 1, 0, "Rain Check", { trigger: "played", showdown: true, effect: "Send all attackers in this showdown to their dock." });
+third("vitrix", "squid", "monster", "common", 5, 0, 5, "Saucer Squid", { trigger: "played", effect: "Send the weakest enemy on a moon to its dock." });
+third("vitrix", "check", "trick", "common", 3, 0, 0, "Rain Check", { trigger: "played", showdown: true, effect: "Send all attackers in this showdown to their dock." });
 third("vitrix", "charts", "trick", "common", 1, 1, 0, "Star Charts", { trigger: "played", effect: "Draw 2 cards." });
 third("vitrix", "belt", "gear", "uncommon", 4, 1, 2, "Portal Belt", { equip: { cost: 2, recycle: { vitrix: 1 } }, trigger: "worn", aim: "ally", abilities: { warp: 1 }, effect: "Gives +2 Power and {warp}." });
-third("vitrix", "ray", "monster", "uncommon", 4, 1, 4, "Umbrella Ray", { trigger: "attacking", effect: "Give all your monsters there {shield}." });
+third("vitrix", "ray", "monster", "uncommon", 4, 0, 4, "Umbrella Ray", { trigger: "attacking", effect: "Give all your monsters there {shield}." });
 third("vitrix", "tide", "trick", "uncommon", 2, 1, 0, "High Tide", { trigger: "played", aim: "moon", effect: "Send all enemies on 1 moon to their dock." });
 third("vitrix", "manta", "monster", "rare", 6, 3, 6, "Gravity Manta", { abilities: { warp: 1 }, trigger: "attacking", effect: "Send the strongest enemy there to its dock and {pin} it." });
 third("vitrix", "null", "trick", "rare", 1, 1, 0, "Null Signal", { trigger: "played", showdown: true, effect: "Stop the enemy Trick it answers and put that card in your hand." });
 
 // Violet drains: what the enemy loses is yours, and who falls comes back as something else
-third("nocthra", "slime", "monster", "common", 2, 1, 2, "Inkwell Slime", { trigger: "destroyed", effect: "Put 1 Shadeling in your dock." });
+third("nocthra", "slime", "monster", "common", 2, 0, 2, "Inkwell Slime", { trigger: "destroyed", effect: "Put 1 Shadeling in your dock." });
 third("nocthra", "hedgehog", "monster", "common", 4, 2, 4, "Quill Hedgehog", { trigger: "recycling", effect: "Give the strongest enemy {weaken:1}." });
-third("nocthra", "jackal", "monster", "common", 4, 1, 4, "Dusk Jackal", { abilities: { shell: 2 }, trigger: "killing", effect: "Draw 1 card." });
-third("nocthra", "bargain", "trick", "common", 3, 1, 0, "Dark Bargain", { trigger: "played", aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:2} and your weakest monster {boost:2}." });
+third("nocthra", "jackal", "monster", "common", 4, 0, 4, "Dusk Jackal", { abilities: { shell: 2 }, trigger: "killing", effect: "Draw 1 card." });
+third("nocthra", "bargain", "trick", "common", 3, 0, 0, "Dark Bargain", { trigger: "played", aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:2} and your weakest monster {boost:2}." });
 third("nocthra", "creep", "trick", "common", 4, 2, 0, "Creeping Dark", { trigger: "played", aim: "moon", showdown: true, effect: "Give all enemies on 1 moon {weaken:2}." });
 third("nocthra", "spider", "monster", "uncommon", 6, 2, 4, "Puppet Spider", { trigger: "played", effect: "Take the weakest enemy into your dock." });
 third("nocthra", "pact", "trick", "uncommon", 1, 1, 0, "Eclipse Pact", { trigger: "played", aim: "ally", effect: "Destroy 1 of your monsters. Gain energy equal to its Power and draw 2 cards." });
@@ -425,12 +425,12 @@ function fourth(planet: PlanetId | undefined, id: string, type: CardType, rarity
 }
 
 // Red burns what it has: damage on demand, and strength for the one turn that counts
-fourth("cindra", "gecko", "monster", "common", 2, 1, 2, "Lighter Gecko", { action: { cost: 1, aim: "enemy", effect: "Deal 1 damage to 1 enemy." } });
+fourth("cindra", "gecko", "monster", "common", 2, 0, 2, "Lighter Gecko", { action: { cost: 1, aim: "enemy", effect: "Deal 1 damage to 1 enemy." } });
 fourth("cindra", "wombat", "monster", "common", 3, 1, 3, "Bellows Wombat", { action: { cost: 2, aim: "table", showdown: true, effect: "Give this monster {surge:2}." } });
 fourth("cindra", "crab", "monster", "common", 3, 1, 3, "Mortar Crab", { action: { cost: 0, sacrifice: "self", aim: "enemy", showdown: true, effect: "Deal 4 damage to 1 enemy." } });
-fourth("cindra", "goat", "monster", "common", 4, 1, 4, "Candelabra Goat", { action: { cost: 0, recycle: { cindra: 1 }, aim: "table", effect: "{ready} this monster." } });
-fourth("cindra", "grinder", "gear", "common", 2, 1, 1, "Pepper Grinder", { equip: { cost: 1 }, action: { cost: 2, aim: "table", showdown: true, effect: "Deal 1 damage to all enemies there." } });
-fourth("cindra", "stoat", "monster", "uncommon", 4, 1, 4, "Ember Archer", { action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 2 damage to 1 enemy on a moon." } });
+fourth("cindra", "goat", "monster", "common", 4, 0, 4, "Candelabra Goat", { action: { cost: 0, recycle: { cindra: 1 }, aim: "table", effect: "{ready} this monster." } });
+fourth("cindra", "grinder", "gear", "common", 2, 0, 1, "Pepper Grinder", { equip: { cost: 1 }, action: { cost: 2, aim: "table", showdown: true, effect: "Deal 1 damage to all enemies there." } });
+fourth("cindra", "stoat", "monster", "uncommon", 4, 0, 4, "Ember Archer", { action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 2 damage to 1 enemy on a moon." } });
 fourth("cindra", "buffalo", "monster", "uncommon", 5, 1, 5, "Campfire Bison", { action: { cost: 3, aim: "table", showdown: true, effect: "Give all your monsters {surge:1}." } });
 fourth("cindra", "double", "trick", "uncommon", 1, 1, 0, "Double Shot", { trigger: "played", aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:2}. It can use its {action} again this turn." });
 fourth("cindra", "hydra", "monster", "rare", 6, 1, 6, "Magma Hydra", { action: { cost: 1, recycle: { cindra: 1 }, times: 3, aim: "enemy", effect: "Deal 2 damage to 1 enemy. Works 3 times each turn." } });
@@ -438,22 +438,22 @@ fourth("cindra", "skillet", "gear", "rare", 3, 2, 2, "Comet Skillet", { equip: {
 
 // Blue plans ahead: monsters where they're needed, Shields in time, and answers it can give again
 fourth("vitrix", "penguin", "monster", "common", 3, 1, 3, "Star Gondolier", { action: { cost: 2, aim: "ally", effect: "Move 1 of your monsters from its moon to the other one." } });
-fourth("vitrix", "walrus", "monster", "common", 4, 1, 4, "Walrus Warden", { action: { cost: 2, aim: "other", showdown: true, effect: "Give 1 of your other monsters {shield}." } });
+fourth("vitrix", "walrus", "monster", "common", 4, 0, 4, "Walrus Warden", { action: { cost: 2, aim: "other", showdown: true, effect: "Give 1 of your other monsters {shield}." } });
 fourth("vitrix", "dolphin", "monster", "common", 3, 1, 3, "Sonar Orca", { action: { cost: 1, exhaust: true, aim: "table", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." } });
 fourth("vitrix", "puffin", "monster", "common", 4, 1, 4, "Propeller Puffin", { action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Send 1 enemy with 3 Power or less from its moon to its dock." } });
 fourth("vitrix", "skates", "gear", "common", 2, 1, 1, "Ice Skates", { equip: { cost: 1 }, action: { cost: 2, aim: "table", effect: "Send this monster from its moon to your dock and {ready} it." } });
 fourth("vitrix", "hermit", "monster", "uncommon", 4, 1, 4, "Beacon Hermit", { action: { cost: 2, recycle: { vitrix: 1 }, aim: "enemyOnMoon", showdown: true, effect: "Send 1 enemy there to its dock." } });
-fourth("vitrix", "umbrella", "gear", "uncommon", 3, 1, 1, "Force Umbrella", { equip: { cost: 2 }, abilities: { shield: 1 }, action: { cost: 0, recycle: { vitrix: 1 }, aim: "table", showdown: true, effect: "Give this monster {shield}." } });
+fourth("vitrix", "umbrella", "gear", "uncommon", 3, 0, 1, "Force Umbrella", { equip: { cost: 2 }, abilities: { shield: 1 }, action: { cost: 0, recycle: { vitrix: 1 }, aim: "table", showdown: true, effect: "Give this monster {shield}." } });
 fourth("vitrix", "prints", "trick", "uncommon", 2, 1, 0, "Blueprints", { trigger: "played", effect: "Draw 1 card for each of your monsters with an {action}, up to 3." });
 fourth("vitrix", "octopus", "monster", "rare", 5, 1, 5, "Chronarch", { action: { cost: 0, recycle: { vitrix: 1 }, exhaust: true, aim: "table", effect: "{ready} all your other monsters." } });
 fourth("vitrix", "narwhal", "monster", "rare", 6, 2, 6, "Echo Narwhal", { action: { cost: 2, recycle: { vitrix: 1 }, aim: "table", showdown: true, effect: "Stop the enemy Trick or {action} it answers." } });
 
 // Green tends its garden: a little more every turn, for who waits for it
 fourth("mosshara", "wren", "monster", "common", 2, 1, 2, "Teacup Wren", { action: { cost: 1, exhaust: true, aim: "other", effect: "Give 1 of your other monsters {boost:1}." } });
-fourth("mosshara", "capybara", "monster", "common", 3, 1, 3, "Hot Spring Capybara", { action: { cost: 2, aim: "ally", showdown: true, effect: "Heal 1 of your monsters and give it {boost:1}." } });
+fourth("mosshara", "capybara", "monster", "common", 3, 0, 3, "Hot Spring Capybara", { action: { cost: 2, aim: "ally", showdown: true, effect: "Heal 1 of your monsters and give it {boost:1}." } });
 fourth("mosshara", "rabbit", "monster", "common", 3, 1, 3, "Cabbage Rabbit", { action: { cost: 3, aim: "table", effect: "Put 1 Thornling in your dock." } });
 fourth("mosshara", "goose", "monster", "common", 3, 1, 3, "Gardener Goose", { action: { cost: 0, recycle: { mosshara: 1 }, aim: "table", effect: "Give your other monsters on its moon {boost:1}." } });
-fourth("mosshara", "pot", "gear", "common", 1, 1, 1, "Flower Pot", { equip: { cost: 1 }, action: { cost: 1, exhaust: true, aim: "table", effect: "Give this monster {boost:2}." } });
+fourth("mosshara", "pot", "gear", "common", 1, 0, 1, "Flower Pot", { equip: { cost: 1 }, action: { cost: 1, exhaust: true, aim: "table", effect: "Give this monster {boost:2}." } });
 fourth("mosshara", "hive", "monster", "uncommon", 4, 2, 4, "Walking Hive", { action: { cost: 3, aim: "table", showdown: true, effect: "Put 1 Thornling on this monster's moon." } });
 fourth("mosshara", "yak", "monster", "uncommon", 5, 2, 5, "Haystack Yak", { abilities: { grow: 2 }, action: { cost: 2, aim: "table", showdown: true, effect: "Give this monster {surge:1} for each of your other monsters." } });
 fourth("mosshara", "feast", "trick", "uncommon", 3, 2, 0, "Harvest Feast", { trigger: "played", effect: "Give {boost:2} to all your monsters with an {action}." });
@@ -465,7 +465,7 @@ fourth("mosshara", "deny", "trick", "super", 1, 3, 0, "Deny", {
 });
 
 // Violet works at night: small prices for cards, Weaken and who comes back
-fourth("nocthra", "rat", "monster", "common", 2, 1, 2, "Candle Rat", { action: { cost: 2, aim: "table", effect: "Draw 1 card." } });
+fourth("nocthra", "rat", "monster", "common", 2, 0, 2, "Candle Rat", { action: { cost: 2, aim: "table", effect: "Draw 1 card." } });
 fourth("nocthra", "possum", "monster", "common", 3, 1, 3, "Pawnshop Possum", { action: { cost: 0, recycle: { nocthra: 1 }, aim: "table", effect: "Gain 3 energy and draw 1 card." } });
 fourth("nocthra", "hen", "monster", "common", 3, 1, 3, "Jinx Raven", { action: { cost: 1, exhaust: true, aim: "enemy", effect: "Give 1 enemy {weaken:1}." } });
 fourth("nocthra", "gopher", "monster", "common", 3, 1, 3, "Gravedigger Gopher", { action: { cost: 1, exhaust: true, aim: "table", effect: "Return the last monster you lost to your hand." } });
@@ -490,15 +490,15 @@ function fifthGear(planet: PlanetId, id: string, rarity: Rarity, cost: number, r
 }
 
 fifth("cindra", "drone", "common", 3, 1, 3, "Crystal Drone", { trigger: "destroyed", effect: "Deal 2 damage to the weakest enemy." });
-fifth("vitrix", "slime", "common", 2, 1, 2, "Cosmic Slime", { trigger: "destroyed", effect: "Draw 1 card." });
-fifth("vitrix", "drone", "uncommon", 3, 1, 3, "Nebula Drone", { abilities: { warp: 1 }, action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 1 damage to 1 enemy on a moon." } });
+fifth("vitrix", "slime", "common", 2, 0, 2, "Cosmic Slime", { trigger: "destroyed", effect: "Draw 1 card." });
+fifth("vitrix", "drone", "uncommon", 3, 0, 3, "Nebula Drone", { abilities: { warp: 1 }, action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 1 damage to 1 enemy on a moon." } });
 fifth(undefined, "scout", "uncommon", 2, 0, 2, "Void Scout", { abilities: { drift: 1 }, trigger: "played", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
 fifth(undefined, "turret", "uncommon", 3, 0, 3, "Tea Turret", { action: { cost: 2, aim: "enemyOnMoon", showdown: true, effect: "Deal 1 damage to 1 enemy there." } });
 fifth(undefined, "wraith", "rare", 5, 0, 4, "Astral Wraith", { abilities: { warp: 1 }, trigger: "attacking", effect: "Give the strongest enemy there {weaken:1}." });
 fifth(undefined, "golem", "rare", 7, 0, 6, "Astro Golem", { abilities: { shell: 2 }, action: { cost: 2, aim: "table", effect: "Give this monster {shield}." } });
 
 // Standalone Dock Gears of the 5th century: 3 per planet (common, uncommon, rare). They stay in your dock and cannot attach.
-fifthGear("cindra", "brazier", "common", 2, 1, "Ember Brazier", { trigger: "attacking", effect: "Give your attacking monster {surge:1}." });
+fifthGear("cindra", "brazier", "common", 2, 0, "Ember Brazier", { trigger: "attacking", effect: "Give your attacking monster {surge:1}." });
 fifthGear("cindra", "cannon", "uncommon", 3, 1, "Starlight Mortar", { action: { cost: 2, aim: "enemyOnMoon", effect: "Deal 1 damage to 1 enemy on a moon." } });
 fifthGear("cindra", "furnace", "rare", 4, 2, "Nova Furnace", { trigger: "recycling", effect: "Deal 1 damage to the strongest enemy and give your monsters on moons {surge:1}." });
 
@@ -506,12 +506,12 @@ fifthGear("vitrix", "astrolabe", "common", 2, 1, "Pocket Astrolabe", { action: {
 fifthGear("vitrix", "beacon", "uncommon", 3, 1, "Tide Beacon", { trigger: "docked", effect: "Your first Trick each turn costs 1 energy less, but at least 1." });
 fifthGear("vitrix", "orrery", "rare", 4, 2, "Lunar Orrery", { trigger: "reacting", effect: "Draw 1 card and give your weakest monster on that moon {shield}." });
 
-fifthGear("mosshara", "watering", "common", 2, 1, "Starlight Sprinkler", { trigger: "turnStart", effect: "Give your weakest monster {boost:1}." });
+fifthGear("mosshara", "watering", "common", 2, 0, "Starlight Sprinkler", { trigger: "turnStart", effect: "Give your weakest monster {boost:1}." });
 fifthGear("mosshara", "trellis", "uncommon", 3, 1, "Moonvine Trellis", { trigger: "docked", effect: "Your monsters on moons have +1 Power while you have 2 or more monsters there." });
 fifthGear("mosshara", "greenhouse", "rare", 5, 2, "Orbital Greenhouse", { trigger: "turnEnd", effect: "Put 1 Thornling in your dock and give it {armor:1}." });
 
-fifthGear("nocthra", "chime", "common", 3, 1, "Shadow Chime", { trigger: "mourning", effect: "Give the strongest enemy {weaken:2}." });
-fifthGear("nocthra", "censer", "uncommon", 2, 1, "Eclipse Censer", { action: { cost: 1, aim: "ally", effect: "Destroy 1 of your monsters. Gain 3 energy and draw 2 cards." } });
+fifthGear("nocthra", "chime", "common", 3, 0, "Shadow Chime", { trigger: "mourning", effect: "Give the strongest enemy {weaken:2}." });
+fifthGear("nocthra", "censer", "uncommon", 2, 0, "Eclipse Censer", { action: { cost: 1, aim: "ally", effect: "Destroy 1 of your monsters. Gain 3 energy and draw 2 cards." } });
 fifthGear("nocthra", "shrine", "rare", 4, 2, "Hollow Reliquary", { trigger: "docked", effect: "Enemies on moons have -1 Power, to a minimum of 1." });
 
 /** The 6th century: ten more for each planet and three of the café's. Most are Tricks, and most of those can answer in a showdown. */
@@ -524,21 +524,21 @@ function sixth(planet: PlanetId | undefined, id: string, type: CardType, rarity:
 
 // Red heats up: every Trick makes the next one hurt more
 sixth("cindra", "sauce", "trick", "common", 2, 1, "Hot Sauce", { aim: "enemy", effect: "Deal 2 damage to 1 enemy. {encore}: 4 instead." });
-sixth("cindra", "fry", "trick", "common", 2, 1, "Flash Fry", { aim: "enemy", effect: "Deal 1 damage to 1 enemy. Draw 1 card." });
-sixth("cindra", "fan", "trick", "common", 2, 1, "Fan the Flames", { aim: "ally", showdown: true, effect: "Give 1 of your attackers {surge:3}." });
+sixth("cindra", "fry", "trick", "common", 2, 0, "Flash Fry", { aim: "enemy", effect: "Deal 1 damage to 1 enemy. Draw 1 card." });
+sixth("cindra", "fan", "trick", "common", 2, 0, "Fan the Flames", { aim: "ally", showdown: true, effect: "Give 1 of your attackers {surge:3}." });
 sixth("cindra", "spit", "trick", "common", 2, 1, "Hot Oil", { showdown: true, effect: "Deal 1 damage to all enemies in this showdown. {encore}: 2 instead." });
-sixth("cindra", "grease", "trick", "common", 2, 1, "Grease Fire", { aim: "enemyOnMoon", showdown: true, effect: "Deal 3 damage to 1 attacker." });
-sixth("cindra", "call", "trick", "uncommon", 3, 1, "Last Call", { aim: "ally", effect: "{ready} 1 of your monsters. {encore}: Give it {surge:2} too." });
+sixth("cindra", "grease", "trick", "common", 2, 0, "Grease Fire", { aim: "enemyOnMoon", showdown: true, effect: "Deal 3 damage to 1 attacker." });
+sixth("cindra", "call", "trick", "uncommon", 3, 0, "Last Call", { aim: "ally", effect: "{ready} 1 of your monsters. {encore}: Give it {surge:2} too." });
 sixth("cindra", "tank", "trick", "uncommon", 1, 2, "Empty the Tank", { aim: "enemy", showdown: true, effect: "Use up to 5 of the energy you have left. Deal that much damage to 1 enemy." });
 sixth("cindra", "wand", "gear", "uncommon", 2, 1, "Sparkler", { equip: { cost: 2 }, power: 1, trigger: "casting", effect: "Give this monster {surge:1}.", action: { cost: 1, recycle: { cindra: 1 }, aim: "table", showdown: true, effect: "Double this monster's Surges." } });
 sixth("cindra", "popcorn", "monster", "rare", 4, 1, "Popcorn Golem", { power: 4, trigger: "casting", effect: "Deal 1 damage to the weakest enemy.", action: { cost: 1, aim: "table", showdown: true, effect: "Give this monster {surge:1} for each Trick you've played this turn." } });
 sixth("cindra", "finale", "trick", "rare", 3, 2, "Grand Finale", { showdown: true, effect: "Deal 2 damage to the weakest enemy, once for each Trick you've played this turn, up to 5 times." });
 
 // Blue is a step ahead: it prepares its answers, and makes the enemy's go wrong
-sixth("vitrix", "plane", "trick", "common", 2, 1, "Paper Plane", { aim: "ally", effect: "Move 1 of your monsters from its moon to the other one. Draw 1 card." });
+sixth("vitrix", "plane", "trick", "common", 2, 0, "Paper Plane", { aim: "ally", effect: "Move 1 of your monsters from its moon to the other one. Draw 1 card." });
 sixth("vitrix", "brew", "trick", "common", 1, 1, "Cold Brew", { effect: "Draw 1 card. Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1." });
-sixth("vitrix", "freeze", "trick", "common", 3, 1, "Brain Freeze", { aim: "enemyOnMoon", showdown: true, effect: "{daze} 1 enemy in this showdown." });
-sixth("vitrix", "order", "trick", "common", 1, 1, "Wrong Order", { showdown: true, effect: "Stop the enemy Trick or {action} it answers, if that costs 3 energy or less." });
+sixth("vitrix", "freeze", "trick", "common", 3, 0, "Brain Freeze", { aim: "enemyOnMoon", showdown: true, effect: "{daze} 1 enemy in this showdown." });
+sixth("vitrix", "order", "trick", "common", 1, 0, "Wrong Order", { showdown: true, effect: "Stop the enemy Trick or {action} it answers, if that costs 3 energy or less." });
 sixth("vitrix", "note", "trick", "common", 1, 1, "Note to Self", { showdown: true, effect: "Draw 1 card. {encore}: Draw 2 instead." });
 sixth("vitrix", "whiteout", "trick", "uncommon", 4, 2, "Whiteout", { showdown: true, effect: "{daze} all enemies in this showdown." });
 sixth("vitrix", "glass", "gear", "uncommon", 2, 1, "Hourglass", { equip: { cost: 2 }, power: 1, trigger: "worn", effect: "Your first Showdown Trick each turn costs 1 energy less, but at least 1.", action: { cost: 2, recycle: { vitrix: 1 }, aim: "enemyOnMoon", showdown: true, effect: "{daze} 1 enemy there." } });
@@ -547,13 +547,13 @@ sixth("vitrix", "sender", "trick", "rare", 2, 2, "Return to Sender", { aim: "ene
 sixth("vitrix", "echo", "trick", "rare", 2, 2, "Echo Chamber", { effect: "The next other Trick you play this turn happens twice." });
 
 // Green holds together: Armor in time, and nobody left behind
-sixth("mosshara", "walnut", "trick", "common", 1, 1, "Walnut Shell", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:3}." });
-sixth("mosshara", "hug", "trick", "common", 2, 1, "Group Hug", { aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {armor:2}." });
+sixth("mosshara", "walnut", "trick", "common", 1, 0, "Walnut Shell", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:3}." });
+sixth("mosshara", "hug", "trick", "common", 2, 0, "Group Hug", { aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {armor:2}." });
 sixth("mosshara", "compost", "trick", "common", 1, 1, "Compost", { effect: "Flip 1 extra energy card. Draw 1 card." });
 sixth("mosshara", "spurt", "trick", "common", 2, 1, "Growth Spurt", { aim: "ally", effect: "Give 1 of your monsters {boost:1}. {encore}: {boost:3} instead." });
-sixth("mosshara", "popup", "trick", "common", 2, 1, "Surprise Sprout", { aim: "moon", friendly: true, showdown: true, effect: "Put 1 Thornling on 1 moon where you have monsters." });
+sixth("mosshara", "popup", "trick", "common", 2, 0, "Surprise Sprout", { aim: "moon", friendly: true, showdown: true, effect: "Put 1 Thornling on 1 moon where you have monsters." });
 sixth("mosshara", "behind", "trick", "uncommon", 2, 1, "Stand Behind Me", { aim: "ally", showdown: true, effect: "Give 1 of your monsters on a moon {armor:3}. It takes damage before your others there." });
-sixth("mosshara", "potluck", "trick", "uncommon", 2, 1, "Potluck", { effect: "Draw 1 card for every 2 of your monsters, up to 3." });
+sixth("mosshara", "potluck", "trick", "uncommon", 2, 0, "Potluck", { effect: "Draw 1 card for every 2 of your monsters, up to 3." });
 sixth("mosshara", "cozy", "gear", "uncommon", 2, 1, "Tea Cozy", { equip: { cost: 2 }, power: 1, trigger: "worn", effect: "Has +2 Power while you have 2 energy or more left.", action: { cost: 1, aim: "table", showdown: true, effect: "Give this monster {armor:2}." } });
 sixth("mosshara", "elephant", "monster", "rare", 5, 2, "Watering Elephant", { power: 5, trigger: "casting", effect: "Give your weakest other monster {boost:1}.", action: { cost: 2, aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:2}." } });
 sixth("mosshara", "net", "trick", "rare", 3, 2, "Safety Net", { aim: "moon", friendly: true, showdown: true, effect: "Your monsters on 1 moon go to your dock and heal instead of being destroyed, once each until the end of this turn." });
@@ -561,11 +561,11 @@ sixth("mosshara", "net", "trick", "rare", 3, 2, "Safety Net", { aim: "moon", fri
 // Violet borrows: from tomorrow, from its planets, and from what's been played already
 sixth("nocthra", "leftovers", "trick", "common", 1, 1, "Leftovers", { effect: "Return the last other Trick you played to your hand, if it costs 3 energy or less." });
 sixth("nocthra", "borrow", "trick", "common", 1, 1, "Borrowed Time", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:3}. {encore}: Draw 1 card too." });
-sixth("nocthra", "fright", "trick", "common", 2, 1, "Stage Fright", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:1}. {encore}: {weaken:3} instead." });
+sixth("nocthra", "fright", "trick", "common", 2, 0, "Stage Fright", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:1}. {encore}: {weaken:3} instead." });
 sixth("nocthra", "loan", "trick", "common", 1, 1, "Loan Shark", { effect: "Gain 4 energy. Draw 1 card." });
-sixth("nocthra", "goat", "trick", "common", 3, 1, "Scapegoat", { showdown: true, effect: "{daze} the strongest enemy in this showdown and give it {weaken:1}." });
+sixth("nocthra", "goat", "trick", "common", 3, 0, "Scapegoat", { showdown: true, effect: "{daze} the strongest enemy in this showdown and give it {weaken:1}." });
 sixth("nocthra", "ticket", "trick", "uncommon", 1, 1, "Return Ticket", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:2}. If it's destroyed this turn, return it to your hand." });
-sixth("nocthra", "oil", "trick", "uncommon", 2, 1, "Midnight Oil", { effect: "Draw 2 cards. {encore}: Draw 3 instead." });
+sixth("nocthra", "oil", "trick", "uncommon", 2, 0, "Midnight Oil", { effect: "Draw 2 cards. {encore}: Draw 3 instead." });
 sixth("nocthra", "hat", "gear", "uncommon", 3, 1, "Witch Hat", { equip: { cost: 2 }, power: 1, trigger: "reacting", effect: "Give the strongest enemy there {weaken:1}.", action: { cost: 1, exhaust: true, aim: "table", effect: "Flip 1 extra energy card." } });
 sixth("nocthra", "worm", "monster", "rare", 4, 2, "Bookworm", { power: 4, trigger: "casting", effect: "Gain 1 energy.", action: { cost: 1, recycle: { nocthra: 1 }, aim: "table", effect: "Return the last Trick you played to your hand, if it costs 3 energy or less." } });
 sixth("nocthra", "shells", "trick", "rare", 3, 2, "Shell Game", { aim: "ally", showdown: true, effect: "Until the end of this turn, 1 of your monsters and the strongest enemy trade Power in this showdown." });
@@ -592,11 +592,11 @@ function alternate(id: string) {
 
 // Red draws first: all of it is about the moment of the attack
 seventh("cindra", "hamster", "monster", "common", 2, 1, "Dojo Hamster", { power: 3, trigger: "attacking", effect: "Give this monster {surge:2}." });
-seventh("cindra", "akita", "monster", "common", 3, 1, "Akita Ashigaru", { power: 3, abilities: { ambush: 1 }, trigger: "killing", effect: "Draw 1 card." });
-seventh("cindra", "macaque", "monster", "common", 3, 1, "Meteor Macaque", { power: 3, trigger: "mourning", effect: "Deal 1 damage to the strongest enemy." });
-seventh("cindra", "shuriken", "trick", "common", 2, 1, "Shuriken Storm", { aim: "enemyOnMoon", showdown: true, effect: "Deal 1 damage to 1 enemy on a moon for each of your monsters there." });
+seventh("cindra", "akita", "monster", "common", 3, 0, "Akita Ashigaru", { power: 3, abilities: { ambush: 1 }, trigger: "killing", effect: "Draw 1 card." });
+seventh("cindra", "macaque", "monster", "common", 3, 0, "Meteor Macaque", { power: 3, trigger: "mourning", effect: "Deal 1 damage to the strongest enemy." });
+seventh("cindra", "shuriken", "trick", "common", 2, 0, "Shuriken Storm", { aim: "enemyOnMoon", showdown: true, effect: "Deal 1 damage to 1 enemy on a moon for each of your monsters there." });
 seventh("cindra", "kiai", "trick", "common", 3, 2, "Kiai!", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:2}. Draw 1 card." });
-seventh("cindra", "ninja", "monster", "uncommon", 4, 1, "Soot Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "attacking", effect: "Deal 2 damage to the strongest enemy there." });
+seventh("cindra", "ninja", "monster", "uncommon", 4, 0, "Soot Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "attacking", effect: "Deal 2 damage to the strongest enemy there." });
 seventh("cindra", "oni", "monster", "uncommon", 5, 1, "Taiko Oni", { power: 5, trigger: "attacking", effect: "Give your other monsters there {surge:2}." });
 seventh("cindra", "naginata", "gear", "uncommon", 2, 2, "Flare Naginata", { equip: { cost: 2, recycle: { cindra: 1 } }, power: 1, trigger: "killing", effect: "{ready} this monster." });
 seventh("cindra", "duel", "trick", "rare", 4, 2, "Duel at Dawn", { aim: "enemy", effect: "Your strongest monster and 1 enemy deal damage equal to their Power to each other." });
@@ -604,25 +604,25 @@ seventh("cindra", "ronin", "monster", "rare", 9, 3, "Enkai, the Comet Ronin", { 
 alternate("cindra-ronin");
 
 // Blue has seen it coming: a step to the side, and the blow lands on nothing
-seventh("vitrix", "rabbit", "monster", "common", 3, 1, "Moon Rabbit Engineer", { power: 3, trigger: "played", effect: "Draw 1 card." });
-seventh("vitrix", "koi", "monster", "common", 3, 1, "Spirit Koi", { power: 3, trigger: "moving", effect: "Give this monster {armor:1}." });
-seventh("vitrix", "kappa", "monster", "common", 3, 1, "Kappa Tactician", { power: 3, trigger: "reacting", effect: "{daze} the strongest enemy in that showdown." });
+seventh("vitrix", "rabbit", "monster", "common", 3, 0, "Moon Rabbit Engineer", { power: 3, trigger: "played", effect: "Draw 1 card." });
+seventh("vitrix", "koi", "monster", "common", 3, 0, "Spirit Koi", { power: 3, trigger: "moving", effect: "Give this monster {armor:1}." });
+seventh("vitrix", "kappa", "monster", "common", 3, 0, "Kappa Tactician", { power: 3, trigger: "reacting", effect: "{daze} the strongest enemy in that showdown." });
 seventh("vitrix", "vanish", "trick", "common", 1, 1, "Vanishing Act", { aim: "ally", showdown: true, effect: "Send 1 of your monsters from its moon to your dock. Draw 1 card." });
 seventh("vitrix", "parry", "trick", "common", 1, 1, "Perfect Parry", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:2}. {encore}: Draw 1 card too." });
-seventh("vitrix", "ninja", "monster", "uncommon", 4, 1, "Ripple Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Draw 2 cards." });
-seventh("vitrix", "scarf", "gear", "uncommon", 2, 1, "Shinobi Scarf", { equip: { cost: 2 }, power: 2, abilities: { stealth: 1 }, trigger: "worn", effect: "Gives +2 Power and {stealth}." });
+seventh("vitrix", "ninja", "monster", "uncommon", 4, 0, "Ripple Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Draw 2 cards." });
+seventh("vitrix", "scarf", "gear", "uncommon", 2, 0, "Shinobi Scarf", { equip: { cost: 2 }, power: 2, abilities: { stealth: 1 }, trigger: "worn", effect: "Gives +2 Power and {stealth}." });
 seventh("vitrix", "torii", "trick", "uncommon", 5, 1, "Torii Gate", { aim: "moon", friendly: true, effect: "Move your monsters from 1 moon to the other one, as many as fit." });
 seventh("vitrix", "cranes", "trick", "rare", 3, 2, "Thousand Cranes", { effect: "Give your monsters on moons {shield}. Draw 1 card for each, up to 3." });
 seventh("vitrix", "kunoichi", "monster", "rare", 8, 3, "Tsurumi, Crane Kunoichi", { power: 8, abilities: { stealth: 1, drift: 1 }, trigger: "attacking", effect: "{daze} all enemies there." });
 alternate("vitrix-kunoichi");
 
 // Green keeps the garden of the temple: Armor and Boosts for who stands together
-seventh("mosshara", "panda", "monster", "common", 4, 1, "Sumo Panda", { power: 4, trigger: "played", effect: "Give this monster {armor:1}." });
-seventh("mosshara", "tanuki", "monster", "common", 3, 1, "Cosmic Tanuki", { power: 2, trigger: "played", effect: "Put 1 Thornling in your dock." });
+seventh("mosshara", "panda", "monster", "common", 4, 0, "Sumo Panda", { power: 4, trigger: "played", effect: "Give this monster {armor:1}." });
+seventh("mosshara", "tanuki", "monster", "common", 3, 0, "Cosmic Tanuki", { power: 2, trigger: "played", effect: "Put 1 Thornling in your dock." });
 seventh("mosshara", "kodama", "monster", "common", 2, 1, "Star Kodama", { power: 2, trigger: "turnEnd", effect: "Give your strongest other monster {armor:1}." });
-seventh("mosshara", "tea", "trick", "common", 2, 1, "Tea Ceremony", { showdown: true, effect: "Heal all your monsters and give them {armor:1}." });
+seventh("mosshara", "tea", "trick", "common", 2, 0, "Tea Ceremony", { showdown: true, effect: "Heal all your monsters and give them {armor:1}." });
 seventh("mosshara", "bamboo", "trick", "common", 2, 1, "Bamboo Guard", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {boost:1} and {armor:2}." });
-seventh("mosshara", "kitsune", "monster", "uncommon", 3, 1, "Astral Kitsune", { power: 3, abilities: { stealth: 1, grow: 4 } });
+seventh("mosshara", "kitsune", "monster", "uncommon", 3, 0, "Astral Kitsune", { power: 3, abilities: { stealth: 1, grow: 4 } });
 seventh("mosshara", "bonsai", "gear", "uncommon", 3, 1, "Bonsai Armor", { equip: { cost: 2 }, power: 1, trigger: "turnStart", effect: "Give this monster {boost:1}." });
 seventh("mosshara", "petals", "trick", "uncommon", 3, 1, "Petal Formation", { aim: "moon", friendly: true, effect: "Give your monsters on 1 moon {boost:1}. If there are 3 or more: {boost:2} instead." });
 seventh("mosshara", "doubles", "trick", "rare", 4, 2, "Seedling Doubles", { aim: "ally", effect: "Put 2 new copies of 1 of your monsters that costs 3 energy or less in your dock." });
@@ -631,11 +631,11 @@ alternate("mosshara-ryu");
 
 // Violet honors its dead, and makes sure the enemy has some too
 seventh("nocthra", "kitten", "monster", "common", 2, 1, "Ninja Kitten", { power: 3, abilities: { stealth: 1 }, trigger: "attacking", effect: "Give the weakest enemy there {weaken:1}." });
-seventh("nocthra", "yokai", "monster", "common", 3, 1, "Lantern Yokai", { power: 3, trigger: "destroyed", effect: "Flip 1 extra energy card." });
-seventh("nocthra", "tengu", "monster", "common", 4, 1, "Tengu Crow", { power: 4, trigger: "killing", effect: "Return the last monster you lost to your hand." });
-seventh("nocthra", "needle", "trick", "common", 1, 1, "Poison Needle", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:1} and {pin} it." });
+seventh("nocthra", "yokai", "monster", "common", 3, 0, "Lantern Yokai", { power: 3, trigger: "destroyed", effect: "Flip 1 extra energy card." });
+seventh("nocthra", "tengu", "monster", "common", 4, 0, "Tengu Crow", { power: 4, trigger: "killing", effect: "Return the last monster you lost to your hand." });
+seventh("nocthra", "needle", "trick", "common", 1, 0, "Poison Needle", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:1} and {pin} it." });
 seventh("nocthra", "honor", "trick", "common", 3, 1, "Honor the Fallen", { aim: "ally", effect: "Give 1 of your monsters Boosts equal to the Power of the last monster you lost, up to 4." });
-seventh("nocthra", "shinobi", "monster", "uncommon", 4, 1, "Dusk Shinobi", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Give the strongest enemy {weaken:3}." });
+seventh("nocthra", "shinobi", "monster", "uncommon", 4, 0, "Dusk Shinobi", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Give the strongest enemy {weaken:3}." });
 seventh("nocthra", "kabuto", "gear", "uncommon", 2, 1, "Cursed Kabuto", { equip: { cost: 2 }, power: 3, trigger: "killing", effect: "Give this monster {boost:1}." });
 seventh("nocthra", "parade", "trick", "uncommon", 4, 1, "Night Parade", { effect: "Put 2 Shadelings in your dock. {encore}: 3 instead." });
 seventh("nocthra", "bow", "trick", "rare", 2, 1, "Final Bow", { aim: "ally", showdown: true, effect: "Destroy 1 of your monsters, then the strongest enemy with as much Power or less. Draw 1 card." });
@@ -668,14 +668,14 @@ function eighth(planet: PlanetId | undefined, id: string, type: CardType, rarity
 }
 
 // Red shoots first: damage before the clash, and more for whoever wins it
-eighth("cindra", "gunner", "monster", "common", 3, 1, "Frontier Gunner", { power: 3, abilities: { quickdraw: 1 } });
-eighth("cindra", "raider", "monster", "common", 4, 1, "Dustborn Raider", { power: 4, trigger: "attacking", effect: "Deal 1 damage to all enemies there." });
+eighth("cindra", "gunner", "monster", "common", 3, 0, "Frontier Gunner", { power: 3, abilities: { quickdraw: 1 } });
+eighth("cindra", "raider", "monster", "common", 4, 0, "Dustborn Raider", { power: 4, trigger: "attacking", effect: "Deal 1 damage to all enemies there." });
 eighth("cindra", "mustang", "monster", "common", 2, 1, "Chrome Mustang", { power: 2, action: { cost: 2, exhaust: true, aim: "other", effect: "{ready} 1 of your other monsters." } });
 eighth("cindra", "reload", "trick", "common", 1, 1, "Quick Reload", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {quickdraw:2} until the end of this turn." });
 eighth("cindra", "draw", "trick", "common", 2, 1, "Draw!", { showdown: true, effect: "Deal 3 damage to the strongest enemy in this showdown. If it has more Power than your strongest there, deal 3 to yours too." });
 eighth("cindra", "pistol", "gear", "common", 1, 1, "Standard Plasma Pistol", { equip: { cost: 1 }, power: 1, abilities: { quickdraw: 1 }, trigger: "worn", effect: "Gives +1 Power and {quickdraw:1}." });
 eighth("cindra", "ruby", "monster", "uncommon", 4, 1, "Ruby Riot", { power: 4, trigger: "standing", effect: "Has +1 Power for each of your Gears, up to 3." });
-eighth("cindra", "amber", "monster", "uncommon", 3, 1, "Amber Fang", { power: 3, trigger: "attacking", effect: "Give this monster {surge:1} for each enemy there." });
+eighth("cindra", "amber", "monster", "uncommon", 3, 0, "Amber Fang", { power: 3, trigger: "attacking", effect: "Give this monster {surge:1} for each enemy there." });
 eighth("cindra", "ricochet", "trick", "uncommon", 4, 2, "Ricochet", { aim: "enemy", showdown: true, effect: "Deal 3 damage to 1 enemy, then 2 to the strongest other one, then 1 to the next strongest." });
 eighth("cindra", "sixshooter", "gear", "uncommon", 3, 1, "Six-Shooter Mk. IV", { equip: { cost: 2 }, power: 1, action: { cost: 2, times: 3, aim: "table", showdown: true, effect: "Deal 1 damage to the strongest enemy there. Works 3 times each turn." } });
 eighth("cindra", "cherry", "monster", "rare", 5, 2, "Cherry Dynamite", { power: 5, action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there." } });
@@ -686,11 +686,11 @@ eighth("cindra", "jax", "monster", "super", 8, 3, "Jax Hellborn", { power: 8, tr
 
 // Blue has backup: who fights is settled in the middle of the fight, and small bets are safe ones
 eighth("vitrix", "bartender", "monster", "common", 2, 1, "Saloon Bartender", { power: 2, action: { cost: 1, aim: "table", effect: "Give this monster {armor:1}, then {gamble} for a Monster. If you win, draw 1 card." } });
-eighth("vitrix", "deputy", "monster", "common", 2, 1, "Colony Deputy", { power: 2, trigger: "capturing", effect: "{pin} the strongest enemy in their dock." });
+eighth("vitrix", "deputy", "monster", "common", 2, 0, "Colony Deputy", { power: 2, trigger: "capturing", effect: "{pin} the strongest enemy in their dock." });
 eighth("vitrix", "courier", "monster", "common", 3, 1, "Neon Courier", { power: 3, trigger: "capturing", effect: "Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1." });
-eighth("vitrix", "warning", "trick", "common", 2, 1, "Warning Shot", { aim: "enemyOnMoon", showdown: true, effect: "Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card." });
-eighth("vitrix", "escape", "trick", "common", 1, 1, "Emergency Escape", { aim: "moon", friendly: true, showdown: true, effect: "Send your monsters on 1 moon to your dock and {ready} them." });
-eighth("vitrix", "cartridges", "gear", "common", 2, 1, "Energy Cartridges", { equip: { cost: 1 }, power: 1, trigger: "reacting", effect: "Give this monster {surge:2}." });
+eighth("vitrix", "warning", "trick", "common", 2, 0, "Warning Shot", { aim: "enemyOnMoon", showdown: true, effect: "Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card." });
+eighth("vitrix", "escape", "trick", "common", 1, 0, "Emergency Escape", { aim: "moon", friendly: true, showdown: true, effect: "Send your monsters on 1 moon to your dock and {ready} them." });
+eighth("vitrix", "cartridges", "gear", "common", 2, 0, "Energy Cartridges", { equip: { cost: 1 }, power: 1, trigger: "reacting", effect: "Give this monster {surge:2}." });
 eighth("vitrix", "leon", "monster", "uncommon", 4, 1, "Leon Sterling", { power: 4, action: { cost: 2, aim: "table", showdown: true, effect: "Move this monster from your dock into this showdown." } });
 eighth("vitrix", "marcus", "monster", "uncommon", 5, 1, "Marcus Hale", { power: 5, trigger: "standing", effect: "The enemy's Tricks and Actions can only pick this monster there." });
 eighth("vitrix", "duststorm", "trick", "uncommon", 2, 1, "Duststorm Ambush", { aim: "ally", showdown: true, effect: "Swap 1 of your monsters in this showdown with the strongest one in your dock." });
@@ -702,14 +702,14 @@ eighth("vitrix", "nyxara", "monster", "super", 6, 1, "Nyxara", { power: 6, abili
 eighth("vitrix", "seraphine", "monster", "super", 8, 2, "Seraphine Six", { power: 8, trigger: "turnEnd", effect: "Use up to 6 of the energy you have left. For every 2, {pin} the strongest enemy that isn't pinned yet.", flavor: "Angel of Death." });
 
 // Green hunts: every Bounty is a trail, and whoever follows it comes back bigger
-eighth("mosshara", "prospector", "monster", "common", 3, 1, "Asteroid Prospector", { power: 3, trigger: "capturing", effect: "Flip 1 extra energy card." });
+eighth("mosshara", "prospector", "monster", "common", 3, 0, "Asteroid Prospector", { power: 3, trigger: "capturing", effect: "Flip 1 extra energy card." });
 eighth("mosshara", "huntress", "monster", "common", 3, 1, "Desert Huntress", { power: 3, trigger: "played", effect: "Put {bounty:1} on the strongest enemy." });
-eighth("mosshara", "raptor", "monster", "common", 4, 1, "Frontier Raptor", { power: 4, trigger: "attacking", effect: "Give this monster {boost:1}." });
+eighth("mosshara", "raptor", "monster", "common", 4, 0, "Frontier Raptor", { power: 4, trigger: "attacking", effect: "Give this monster {boost:1}." });
 eighth("mosshara", "covering", "trick", "common", 2, 1, "Covering Fire", { aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {armor:1} and deal 1 damage to all enemies there." });
-eighth("mosshara", "sunset", "trick", "common", 2, 1, "Into the Sunset", { aim: "ally", showdown: true, effect: "Send 1 of your monsters from its moon to your dock and give it {boost:2}." });
+eighth("mosshara", "sunset", "trick", "common", 2, 0, "Into the Sunset", { aim: "ally", showdown: true, effect: "Send 1 of your monsters from its moon to your dock and give it {boost:2}." });
 eighth("mosshara", "holster", "gear", "common", 1, 1, "Reinforced Holster", { equip: { cost: 1 }, power: 1, trigger: "attacking", effect: "Give this monster {armor:2}." });
 eighth("mosshara", "ivy", "monster", "uncommon", 4, 1, "Ivy Thorn", { power: 4, action: { cost: 1, recycle: { mosshara: 1 }, aim: "other", effect: "Give 1 of your other monsters that costs 3 energy or less {boost:2}." } });
-eighth("mosshara", "kai", "monster", "uncommon", 4, 1, "Kai Redwood", { power: 4, abilities: { grow: 2 }, trigger: "collecting", effect: "Give this monster {boost:2}." });
+eighth("mosshara", "kai", "monster", "uncommon", 4, 0, "Kai Redwood", { power: 4, abilities: { grow: 2 }, trigger: "collecting", effect: "Give this monster {boost:2}." });
 eighth("mosshara", "stampede", "trick", "uncommon", 4, 2, "Neon Stampede", { aim: "moon", friendly: true, showdown: true, effect: "Give your monsters on 1 moon {surge:1} for each of them." });
 eighth("mosshara", "duster", "gear", "uncommon", 3, 1, "Outlaw's Duster", { equip: { cost: 2 }, power: 1, trigger: "turnStart", effect: "Give this monster {armor:3} if it has none." });
 eighth("mosshara", "jade", "monster", "rare", 5, 2, "Jade Wilder", { power: 5, trigger: "killing", effect: "Put a new copy of the last monster the enemy lost in your dock, if it costs 5 energy or less." });
@@ -719,15 +719,15 @@ eighth("mosshara", "cross", "monster", "super", 7, 2, "Alexander Cross", { power
 eighth("mosshara", "atlas", "monster", "super", 9, 2, "Atlas Kane", { power: 9, trigger: "capturing", effect: "Give all your monsters there {boost:2} and {armor:2}.", flavor: "Frontier Titan." });
 
 // Violet sets the prices: on heads, and on the next card
-eighth("nocthra", "enforcer", "monster", "common", 4, 1, "Railway Enforcer", { power: 4, trigger: "mourning", effect: "Give this monster {armor:2}." });
+eighth("nocthra", "enforcer", "monster", "common", 4, 0, "Railway Enforcer", { power: 4, trigger: "mourning", effect: "Give this monster {armor:2}." });
 eighth("nocthra", "gambler", "monster", "common", 2, 1, "Backstreet Gambler", { power: 2, trigger: "played", effect: "Give the strongest enemy {weaken:1}, then {gamble} for a Monster with 4 Power or more. If you win, give the strongest enemy {weaken:2}." });
-eighth("nocthra", "drifter", "monster", "common", 3, 1, "Wanted Drifter", { power: 4, trigger: "played", effect: "Put {bounty:1} on this monster." });
-eighth("nocthra", "collected", "trick", "common", 2, 1, "Bounty Collected", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:2}. If that destroys it, draw 2 cards." });
+eighth("nocthra", "drifter", "monster", "common", 3, 0, "Wanted Drifter", { power: 4, trigger: "played", effect: "Put {bounty:1} on this monster." });
+eighth("nocthra", "collected", "trick", "common", 2, 0, "Bounty Collected", { aim: "enemy", showdown: true, effect: "Give 1 enemy {weaken:2}. If that destroys it, draw 2 cards." });
 eighth("nocthra", "brawl", "trick", "common", 3, 1, "Saloon Brawl", { showdown: true, effect: "Give the strongest enemy in this showdown {weaken:1} for each other monster there, up to 4." });
-eighth("nocthra", "bandana", "gear", "common", 1, 1, "Outlaw's Bandana", { equip: { cost: 1 }, power: 1, trigger: "attacking", effect: "Give the strongest enemy there {weaken:1}." });
+eighth("nocthra", "bandana", "gear", "common", 1, 0, "Outlaw's Bandana", { equip: { cost: 1 }, power: 1, trigger: "attacking", effect: "Give the strongest enemy there {weaken:1}." });
 eighth("nocthra", "sierra", "monster", "uncommon", 4, 1, "Sierra Frost", { power: 4, action: { cost: 2, exhaust: true, aim: "enemyOnMoon", effect: "Give 1 enemy on a moon {weaken:1}, or {weaken:3} if it has a {bounty}." } });
 eighth("nocthra", "silas", "monster", "uncommon", 3, 1, "Silas Crow", { power: 3, trigger: "casting", effect: "Give the weakest enemy {weaken:1}, then {gamble} for a Trick. If you win, give the weakest enemy {weaken:2}." });
-eighth("nocthra", "wanted", "trick", "uncommon", 1, 1, "Wanted Dead or Alive", { aim: "enemy", showdown: true, effect: "Put {bounty:2} on 1 enemy and give it {weaken:1}." });
+eighth("nocthra", "wanted", "trick", "uncommon", 1, 0, "Wanted Dead or Alive", { aim: "enemy", showdown: true, effect: "Put {bounty:2} on 1 enemy and give it {weaken:1}." });
 eighth("nocthra", "luckystar", "gear", "uncommon", 2, 1, "Lucky Star", { aim: "table", trigger: "turnStart", effect: "Gain 1 energy, then {gamble}: does your top card cost 3 energy or less, or 4 or more? If you're right, gain 1 more." });
 eighth("nocthra", "vincent", "monster", "rare", 5, 2, "Vincent Noir", { power: 5, trigger: "collecting", effect: "Give the strongest enemy {weaken:2} and put {bounty:1} on it.", action: { cost: 1, recycle: { nocthra: 1 }, aim: "enemy", effect: "Put {bounty:1} on 1 enemy." } });
 eighth("nocthra", "raven", "monster", "rare", 5, 2, "Raven Lux", { power: 5, abilities: { stealth: 1 }, trigger: "attacking", effect: "Destroy the weakest enemy there if it has 4 Power or less." });
@@ -749,16 +749,16 @@ function ninth(planet: PlanetId | undefined, id: string, type: CardType, rarity:
 }
 
 // Cindra takes a second front while its guns still cover the first.
-ninth("cindra", "legionnaire", "monster", "common", 2, 1, "Dominion Legionnaire", { abilities: { resonance: 2 } });
-ninth("cindra", "standard", "monster", "common", 3, 1, "Solar Standard Bearer", { trigger: "attacking", effect: "Give your other monsters there {surge:2} each." });
+ninth("cindra", "legionnaire", "monster", "common", 2, 0, "Dominion Legionnaire", { abilities: { resonance: 2 } });
+ninth("cindra", "standard", "monster", "common", 3, 0, "Solar Standard Bearer", { trigger: "attacking", effect: "Give your other monsters there {surge:2} each." });
 ninth("cindra", "infantry", "monster", "common", 3, 1, "Obsidian Infantry", { abilities: { quickdraw: 1 }, trigger: "destroyed", effect: "Deal 1 damage to the strongest enemy on its moon." });
 ninth("cindra", "excavator", "monster", "common", 4, 1, "Molten Excavator", { action: { cost: 1, exhaust: true, aim: "enemyOnMoon", effect: "Deal 2 damage to 1 enemy on a moon." } });
 ninth("cindra", "storm", "trick", "common", 2, 1, "Crystal Storm", { aim: "moon", showdown: true, effect: "Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon." });
-ninth("cindra", "decree", "trick", "common", 2, 1, "Imperial Decree", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:2}." });
+ninth("cindra", "decree", "trick", "common", 2, 0, "Imperial Decree", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:2}." });
 ninth("cindra", "stormglass", "monster", "uncommon", 3, 1, "Stormglass Huntress", { trigger: "moving", effect: "When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon." });
 ninth("cindra", "executioner", "monster", "uncommon", 5, 1, "Furnaceborn Executioner", { trigger: "attacking", effect: "Deal 2 damage to the weakest enemy there. If it has no Power left, give this monster {surge:2}." });
 ninth("cindra", "interceptor", "monster", "uncommon", 3, 2, "Solar Lance Interceptor", { abilities: { ambush: 1, resonance: 2 } });
-ninth("cindra", "resonance", "gear", "uncommon", 2, 1, "Resonance Blade", { equip: { cost: 1 }, power: 1, abilities: { resonance: 3 }, trigger: "worn", effect: "Gives +1 Power and {resonance:3}." });
+ninth("cindra", "resonance", "gear", "uncommon", 2, 0, "Resonance Blade", { equip: { cost: 1 }, power: 1, abilities: { resonance: 3 }, trigger: "worn", effect: "Gives +1 Power and {resonance:3}." });
 ninth("cindra", "seraphon", "monster", "rare", 4, 1, "Seraphon", { abilities: { quickdraw: 2 }, trigger: "killing", effect: "Give this monster {boost:1} and {armor:1}.", flavor: "Blade of the Dynasty." });
 ninth("cindra", "mordek", "monster", "rare", 5, 2, "General Mordek", { action: { cost: 2, aim: "enemy", showdown: true, effect: "Deal 2 damage to 1 enemy, then 1 more if it has Gear." }, flavor: "The Iron Heir." });
 ninth("cindra", "coronation", "trick", "rare", 3, 2, "The Sunless Coronation", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {quickdraw:2} this turn. Give it {surge:1} for each of your other monsters." });
@@ -768,13 +768,13 @@ ninth("cindra", "cathedral", "monster", "super", 7, 2, "The Cathedral of Falling
 // Vitrix links the moons and makes a retreat into an opening.
 ninth("vitrix", "attendant", "monster", "common", 2, 1, "Palace Attendant", { trigger: "played", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
 ninth("vitrix", "meditation", "trick", "common", 1, 1, "Silent Meditation", { effect: "Draw 1 card. Draw 1 more if you have a monster on each moon." });
-ninth("vitrix", "navigator", "monster", "common", 3, 1, "Thalassian Navigator", { abilities: { warp: 1, resonance: 1 } });
-ninth("vitrix", "lantern", "monster", "common", 2, 1, "Lantern Drifter", { abilities: { drift: 1 }, trigger: "moving", effect: "When it moves back to your dock, draw 1 card." });
+ninth("vitrix", "navigator", "monster", "common", 3, 0, "Thalassian Navigator", { abilities: { warp: 1, resonance: 1 } });
+ninth("vitrix", "lantern", "monster", "common", 2, 0, "Lantern Drifter", { abilities: { drift: 1 }, trigger: "moving", effect: "When it moves back to your dock, draw 1 card." });
 ninth("vitrix", "withdrawal", "trick", "common", 1, 1, "Tactical Withdrawal", { aim: "ally", showdown: true, effect: "Send 1 of your monsters on a moon back to your dock. Heal it and draw 1 card." });
-ninth("vitrix", "compass", "gear", "common", 1, 1, "Resonance Compass", { equip: { cost: 1 }, power: 1, abilities: { warp: 1 }, trigger: "worn", effect: "Gives +1 Power and {warp}." });
+ninth("vitrix", "compass", "gear", "common", 1, 0, "Resonance Compass", { equip: { cost: 1 }, power: 1, abilities: { warp: 1 }, trigger: "worn", effect: "Gives +1 Power and {warp}." });
 ninth("vitrix", "weaver", "monster", "uncommon", 4, 1, "Gravity Weaver", { action: { cost: 1, exhaust: true, aim: "other", effect: "Move 1 of your other monsters to the opposite moon." } });
 ninth("vitrix", "ambassador", "monster", "uncommon", 3, 1, "Ambassador of the Deep", { trigger: "reacting", effect: "Give the strongest enemy in this showdown {daze} if it has 4 Power or less." });
-ninth("vitrix", "skimmer", "monster", "uncommon", 4, 1, "Glasswing Skimmer", { abilities: { drift: 1, resonance: 2 } });
+ninth("vitrix", "skimmer", "monster", "uncommon", 4, 0, "Glasswing Skimmer", { abilities: { drift: 1, resonance: 2 } });
 ninth("vitrix", "archive", "monster", "uncommon", 5, 1, "Celestial Archive Vessel", { trigger: "recycling", effect: "If this monster is on a moon, draw 1 card." });
 ninth("vitrix", "vaelor", "monster", "rare", 4, 1, "Prince Vaelor", { abilities: { warp: 1 }, trigger: "casting", effect: "{ready} this monster and give it {surge:1}.", flavor: "Master of Tides." });
 ninth("vitrix", "leviathan", "monster", "rare", 6, 1, "Leviathan-Class Worldship", { trigger: "moving", effect: "When it moves onto a moon, bring your strongest unpinned monster from your dock if there's room." });
@@ -787,11 +787,11 @@ ninth("vitrix", "moonworm", "monster", "super", 8, 2, "Moon-Worm", { power: 7, t
 // Mosshara can travel in herds or grow a network across both moons.
 ninth("mosshara", "pathfinder", "monster", "common", 2, 1, "Kharuun Pathfinder", { trigger: "capturing", effect: "Flip 1 extra energy card if you have a monster on the other moon." });
 ninth("mosshara", "beastkeeper", "monster", "common", 3, 1, "Nomadic Beastkeeper", { trigger: "turnEnd", effect: "On a moon, give your weakest other monster there {armor:1}." });
-ninth("mosshara", "glasshorn", "monster", "common", 2, 1, "Glasshorn Grazer", { abilities: { grow: 2, legacy: 2 } });
-ninth("mosshara", "reef", "monster", "common", 4, 1, "Reef Guardian", { abilities: { formation: 2, legacy: 2 } });
-ninth("mosshara", "transport", "monster", "common", 3, 1, "Frontier Transport", { abilities: { resonance: 1 }, trigger: "capturing", effect: "Give your weakest monster on the other moon {boost:1}." });
+ninth("mosshara", "glasshorn", "monster", "common", 2, 0, "Glasshorn Grazer", { abilities: { grow: 2, legacy: 2 } });
+ninth("mosshara", "reef", "monster", "common", 4, 0, "Reef Guardian", { abilities: { formation: 2, legacy: 2 } });
+ninth("mosshara", "transport", "monster", "common", 3, 0, "Frontier Transport", { abilities: { resonance: 1 }, trigger: "capturing", effect: "Give your weakest monster on the other moon {boost:1}." });
 ninth("mosshara", "carapace", "gear", "common", 1, 1, "Mineral Carapace", { equip: { cost: 1 }, power: 1, abilities: { legacy: 2 }, trigger: "worn", effect: "Gives +1 Power and {legacy:2}." });
-ninth("mosshara", "sunwarden", "monster", "uncommon", 4, 1, "Imperial Sunwarden", { abilities: { shield: 1, legacy: 2 } });
+ninth("mosshara", "sunwarden", "monster", "uncommon", 4, 0, "Imperial Sunwarden", { abilities: { shield: 1, legacy: 2 } });
 ninth("mosshara", "shepherd", "monster", "uncommon", 3, 1, "Crystalback Shepherd", { action: { cost: 1, exhaust: true, aim: "other", effect: "Give 1 of your other monsters {boost:1} and {armor:1}." } });
 ninth("mosshara", "harvest", "trick", "uncommon", 2, 1, "Planetary Harvest", { effect: "Draw 1 card. Flip 1 extra energy card per moon you occupy. Gain its energy now." });
 ninth("mosshara", "mantle", "gear", "uncommon", 2, 1, "Mantle of Shifting Gravity", { equip: { cost: 1 }, power: 1, abilities: { resonance: 2 }, trigger: "capturing", effect: "Give the wearer {armor:2}." });
@@ -802,14 +802,14 @@ ninth("mosshara", "rhakar", "monster", "super", 6, 2, "Rhakar", { abilities: { f
 ninth("mosshara", "horizon", "monster", "super", 7, 2, "Kharuun's Living Horizon", { abilities: { legacy: 4 }, trigger: "turnStart", effect: "On a moon, give each of your monsters there {boost:1} and {armor:1}." });
 
 // Nocthra remembers losses and wears down an invading force.
-ninth("nocthra", "hive", "monster", "common", 2, 1, "Hive of Singing Stones", { abilities: { stealth: 1, legacy: 1 } });
-ninth("nocthra", "initiate", "monster", "common", 3, 1, "Foundry Initiate", { trigger: "mourning", effect: "Give this monster {armor:2}." });
-ninth("nocthra", "acolyte", "monster", "common", 2, 1, "Memory Acolyte", { trigger: "destroyed", effect: "Give the strongest enemy on its moon {weaken:1}." });
-ninth("nocthra", "drone", "monster", "common", 3, 1, "Architect Drone", { abilities: { shell: 1, legacy: 2 } });
+ninth("nocthra", "hive", "monster", "common", 2, 0, "Hive of Singing Stones", { abilities: { stealth: 1, legacy: 1 } });
+ninth("nocthra", "initiate", "monster", "common", 3, 0, "Foundry Initiate", { trigger: "mourning", effect: "Give this monster {armor:2}." });
+ninth("nocthra", "acolyte", "monster", "common", 2, 0, "Memory Acolyte", { trigger: "destroyed", effect: "Give the strongest enemy on its moon {weaken:1}." });
+ninth("nocthra", "drone", "monster", "common", 3, 0, "Architect Drone", { abilities: { shell: 1, legacy: 2 } });
 ninth("nocthra", "orbital", "monster", "common", 4, 1, "Orbital Courier", { trigger: "capturing", effect: "Draw 1 card if you've lost a monster you can bring back." });
 ninth("nocthra", "fallen", "trick", "common", 1, 1, "Echo of the Fallen", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:1} for each Power printed on your last lost monster, up to 5." });
-ninth("nocthra", "bloodline", "monster", "uncommon", 3, 1, "Keeper of the Ninth Bloodline", { trigger: "mourning", effect: "Give your weakest monster on a moon {boost:1}." });
-ninth("nocthra", "sentinel", "monster", "uncommon", 4, 1, "Vault Sentinel", { abilities: { shell: 2 }, trigger: "destroyed", effect: "{pin} the strongest enemy on its moon." });
+ninth("nocthra", "bloodline", "monster", "uncommon", 3, 0, "Keeper of the Ninth Bloodline", { trigger: "mourning", effect: "Give your weakest monster on a moon {boost:1}." });
+ninth("nocthra", "sentinel", "monster", "uncommon", 4, 0, "Vault Sentinel", { abilities: { shell: 2 }, trigger: "destroyed", effect: "{pin} the strongest enemy on its moon." });
 ninth("nocthra", "carrier", "monster", "uncommon", 5, 1, "Forge-Class Troop Carrier", { trigger: "played", effect: "Return your last lost monster to your hand if it costs 3 energy or less." });
 ninth("nocthra", "treaty", "trick", "uncommon", 2, 1, "The Broken Treaty", { aim: "enemyOnMoon", showdown: true, effect: "Give 1 enemy on a moon {weaken:2}. If it's alone there on its side, {pin} it." });
 ninth("nocthra", "elyssara", "monster", "rare", 4, 1, "Elyssara", { abilities: { legacy: 3 }, action: { cost: 2, exhaust: true, aim: "table", effect: "Return your last lost monster to your hand." }, flavor: "Keeper of Lost Memories." });
