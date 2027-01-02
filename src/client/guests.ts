@@ -73,8 +73,10 @@ function previewParts({ hands, moons, pieces }: Preview): Part[] {
       parts.push(["box", CHAIR_COLORS[chair], [side * (0.415 - Math.abs(middle) * 0.012), 0.47 + i * 0.006, middle * 0.055 - 0.03], [0.07, 0.006, 0.04], [0, side * -middle * 0.16, 0], 0.6]);
     }
   });
+  const along = (moon: number) => [-0.17, 0.17, 0][moon];
+  if (moons.length > 2) { parts.push(["ball", 0x8a4dff, [0, 0.465, 0], [0.1, 0.05, 0.1], undefined, 1.2]); } // Dr. Mofu's, seen from across the room
   moons.forEach((chair, i) => {
-    if (chair !== -1) { parts.push(["ring", CHAIR_COLORS[chair], [0, 0.47, i ? 0.17 : -0.17], [0.22, 0.3, 0.22], undefined, 1.5]); }
+    if (chair !== -1) { parts.push(["ring", CHAIR_COLORS[chair], [0, 0.47, along(i)], i === 2 ? [0.16, 0.3, 0.16] : [0.22, 0.3, 0.22], undefined, 1.5]); }
   });
   const taken: Record<string, number> = {};
   for (const { chair, zone, planet, cost } of pieces) {
@@ -83,7 +85,7 @@ function previewParts({ hands, moons, pieces }: Preview): Part[] {
     taken[`${chair}/${zone}`]++;
     const side = chair ? 1 : -1, size = 0.066 + cost * 0.004, color = PLANETS[PLANET_IDS[planet]]?.color ?? COLORS.lamp;
     const x = zone === -1 ? 0.3 : 0.14 + (slot >> 1) * 0.085;
-    const z = zone === -1 ? slot * 0.085 - 0.2 : (zone ? 0.17 : -0.17) + (slot % 2 ? 0.045 : -0.045);
+    const z = zone === -1 ? slot * 0.085 - 0.2 : along(zone) + (slot % 2 ? 0.045 : -0.045);
     parts.push(["cone", color, [side * x, 0.455 + size * 0.7, z], [size * 1.2, size * 1.4, size * 1.2]]);
     parts.push(["ball", color, [side * x, 0.455 + size * 1.5, z], [size, size, size], undefined, 0.5]);
   }

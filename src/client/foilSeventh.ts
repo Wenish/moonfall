@@ -658,6 +658,111 @@ ${FLUFFY}vec3 front() {
 }
 `,
 
+  // Dr. Mofu: his throne of broken moon rock stands in the eye of a storm. Behind it the black moon has come up, out of the portal at his feet
+  "nocthra-doctor": `
+#define SUPER
+/** What hides the painted sky, and how much: a pale moon is painted there, and his is black. */
+vec4 cover = vec4(0.0);
+#define ALIVE 0.92 + (cover.rgb - painted) * cover.a
+const vec3 TRIM = vec3(0.94, 0.78, 0.62);
+const vec2 DARK = vec2(0.0, -0.78);
+${SHINE}
+/** How bright bolt n is right now. It comes up and dies down softly, and rests most of the time. */
+float strike(float n) { float t = uTime * 0.17 + n * 0.37, beat = fract(t); return ramp(0.0, 0.07, beat) * ramp(0.42, 0.07, beat) * step(0.30, hash(vec2(floor(t), n * 7.0))); }
+/** Distance to a bolt that runs along x from 0 to 1, with two branches. */
+float bolt(vec2 p, float seed) {
+  float y = p.y + (noise(vec2(p.x * 5.0, seed)) - 0.5) * 0.42 + (noise(vec2(p.x * 17.0, seed + 3.0)) - 0.5) * 0.13;
+  float d = abs(y) + 9.0 * max(max(-p.x, p.x - 1.0), 0.0);
+  float a = abs(y - (p.x - 0.30) * 0.75 + (noise(vec2(p.x * 21.0, seed + 7.0)) - 0.5) * 0.06) + 9.0 * max(max(0.30 - p.x, p.x - 0.62), 0.0);
+  float b = abs(y + (p.x - 0.55) * 0.90 + (noise(vec2(p.x * 21.0, seed + 9.0)) - 0.5) * 0.06) + 9.0 * max(max(0.55 - p.x, p.x - 0.84), 0.0);
+  return min(d, min(a, b) + 0.006);
+}
+vec3 scene() {
+  vec2 m = (at(2.6) - DARK) / 0.85; float r = length(m), way = atan(m.y, m.x);
+  // the sky in the eye is clear
+  vec3 sky = mix(vec3(0.15, 0.06, 0.30), vec3(0.04, 0.02, 0.11), ramp(0.5, 1.7, r)), c = vec3(0.92, 0.86, 1.0) * (motes(at(5.6), 7.0, vec2(0), 0.10) + motes(at(5.0) + 5.0, 12.0, vec2(0), 0.11) * 0.6) * step(0.74, r);
+  // the black moon: craters you can only guess, and light that comes around its edge
+  float inside = ramp(0.735, 0.720, r), sun = 0.5 + 0.5 * sin(way * 1.0 + 0.9 + uTime * 0.05), crater = noise(m * 5.5 + 3.0) * 0.6 + noise(m * 13.0) * 0.4;
+  sky = mix(sky, vec3(0.035, 0.015, 0.075) + vec3(0.10, 0.05, 0.20) * ramp(0.45, 0.75, crater) * ramp(0.1, 0.75, r), inside);
+  float rays = 0.72 + 0.28 * noise(vec2(way * 5.0, uTime * 0.16)) * (0.5 + noise(vec2(way * 13.0, r * 1.5 - uTime * 0.2)));
+  float crack = min(abs(noise(m * 3.1 + 1.7) - 0.5), abs(noise(turn(1.1) * m * 4.3 + 8.0) - 0.5) + 0.02), heat = (0.65 + 0.35 * sin(uTime * 0.5 + m.x * 3.0)) * inside * ramp(0.74, 0.45, r * 0.9);
+  c += (vec3(0.62, 0.22, 1.0) * ramp(0.075, 0.0, crack) * 0.55 + vec3(0.98, 0.72, 1.0) * ramp(0.018, 0.0, crack) * 0.9) * heat;
+  c += (vec3(0.56, 0.20, 1.0) * exp(-max(r - 0.72, 0.0) * 2.6) * 1.25 + vec3(1.0, 0.62, 0.96) * exp(-max(r - 0.72, 0.0) * 9.0) * 1.1) * rays * (1.0 - inside) * (0.80 + 0.5 * sun);
+  c += vec3(1.0, 0.90, 1.0) * ramp(0.028 + 0.030 * sun, 0.0, abs(r - 0.724)) * (0.95 + 0.5 * sun);
+  cover = vec4(sky, 0.96);
+  // clouds turn around it, wall before wall, and lightning runs along them
+  vec3 bolts = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float n = float(i); vec2 q = (at(2.7 - n * 0.65) - DARK) / 0.88; float s = length(q * vec2(1.0, 0.92)), spin = 1.5 * log(s + 0.12) - uTime * (0.030 + 0.012 * n) + n * 2.1;
+    vec2 w = turn(spin) * q; float mass = fbm(w * (1.9 + n * 0.25) + n * 7.3), thick = ramp(0.40, 0.62, mass + 0.42 * ramp(0.75 + n * 0.16, 1.75 + n * 0.12, s) - 0.42 * ramp(1.12 + n * 0.10, 0.80 + n * 0.10, s));
+    float lit = ramp(0.02, 0.17, mass - fbm(turn(spin) * (q * 0.93) * (1.9 + n * 0.25) + n * 7.3) + 0.06);
+    float a = n * 2.3 + 0.6 + 2.0 * floor(uTime * 0.17 + n * 0.37), on = strike(n); vec2 from = vec2(cos(a), sin(a)) * (0.86 + 0.10 * n), to = turn(-a - 1.15) * (q - from);
+    float d = bolt(to / 1.15, n + floor(uTime * 0.17 + n * 0.37) * 3.7) * 1.15, near = exp(-length(q - from) * 1.5) * on;
+    vec3 cloud = mix(vec3(0.10, 0.045, 0.23), vec3(0.50, 0.23, 0.80), ramp(0.38, 0.70, mass)) * (1.15 - n * 0.24) + vec3(0.72, 0.34, 0.92) * lit * ramp(1.9, 0.6, s) * 0.85 + vec3(0.62, 0.46, 1.0) * near * (0.35 + 0.65 * mass) * 1.3;
+    c *= 1.0 - thick * 0.94; cover.rgb = mix(cover.rgb, cloud, thick * 0.96);
+    bolts = bolts * (1.0 - thick * 0.45) + (vec3(0.94, 0.88, 1.0) * ramp(0.022, 0.0, d) * 1.3 + vec3(0.60, 0.34, 1.0) * exp(-d * 11.0) * 0.8) * on;
+  }
+  c += bolts;
+  // the throne: slabs of a moon that was there before, lit from behind
+  vec2 t = at(1.25); float x = abs(t.x), col = floor((x - 0.06) * 5.2), h = hash(vec2(col, step(0.0, t.x) + 4.0)), f = fract((x - 0.06) * 5.2);
+  float top = -0.98 + col * 0.27 + (h - 0.5) * 0.16 + abs(f - 0.35 - 0.3 * h) * (0.20 + 0.22 * h), up = t.y - top, seam = min(f, 1.0 - f);
+  float rock = ramp(-0.006, 0.006, up) * step(0.0, col), face = step(0.35 + 0.3 * h, f);
+  vec3 stone = mix(vec3(0.16, 0.09, 0.32), vec3(0.36, 0.23, 0.58), face * 0.7 + 0.3 * h) * (0.75 + 0.5 * noise(t * vec2(7.0, 5.0) + col * 3.0)) * ramp(1.5, 0.0, up) + vec3(0.16, 0.10, 0.34) * max(max(strike(0.0), strike(1.0)), strike(2.0)) * 0.5;
+  stone *= 0.45 + 0.55 * ramp(0.0, 0.07, seam); stone += vec3(0.72, 0.40, 1.0) * exp(-max(up, 0.0) * 34.0) * 0.75 + vec3(0.30, 0.55, 0.85) * ramp(0.05, 0.0, abs(f - 0.35 - 0.3 * h)) * 0.16;
+  c *= 1.0 - rock; cover = mix(cover, vec4(stone, 1.0), rock);
+  // the ground it broke out of, and the portal in it that turns under his feet
+  vec2 g = at(0.9); float low = g.y - 0.24 - 0.08 * noise(vec2(g.x * 6.0, 2.0)), floor_ = ramp(-0.02, 0.05, low);
+  cover = mix(cover, vec4(mix(vec3(0.21, 0.11, 0.38), vec3(0.06, 0.03, 0.13), ramp(0.0, 0.6, low)), 1.0), floor_ * 0.94); c *= 1.0 - floor_;
+  vec2 v = (g - vec2(0.0, 0.40)) * vec2(1.0, 3.3); float o = length(v), swirl = atan(v.y, v.x) + 3.2 * log(o + 0.08) + uTime * 0.45, arms = pow(0.5 + 0.5 * sin(swirl * 3.0 + noise(v * 4.0) * 1.6), 2.5);
+  c += (vec3(0.66, 0.24, 1.0) * (arms * ramp(0.10, 0.45, o) * 1.5 + 0.40) * ramp(0.86, 0.70, o) + mix(vec3(0.66, 0.26, 1.0), vec3(1.0, 0.80, 1.0), 0.5) * ramp(0.06, 0.0, abs(o - 0.84 - 0.04 * noise(v * 7.0 + uTime * 0.4))) * 1.7 + vec3(0.50, 0.16, 0.95) * exp(-abs(o - 0.84) * 5.0) * 0.6);
+  return c;
+}
+vec3 foil(vec2 p) {
+  // an orrery: three moons on their orbits, engraved like an instrument. The third is the one he adds
+  vec3 c = vec3(0.0); vec2 q = p - vec2(0.0, -0.20); float r = length(q), a = atan(q.y, q.x); vec3 colors = prism(r * 0.5 + a / TAU);
+  for (int i = 0; i < 3; i++) {
+    float n = float(i), R = 0.62 + n * 0.31, go = n * 2.3 + 0.5 + uTime * (0.11 - n * 0.03) + dot(uTilt, vec2(0.9, 0.6)) * (1.0 - n * 0.55);
+    float lit = pow(0.5 + 0.5 * cos(a - go), 6.0), ticks = ramp(0.16, 0.05, abs(fract(a / TAU * (36.0 + n * 24.0)) - 0.5)) * ramp(0.030, 0.022, abs(r - R - 0.030)); vec2 moon = q - R * vec2(cos(go), sin(go)); float d = length(moon), size = 0.060 + 0.022 * n;
+    float dark = max(d - size, size * 0.94 - length(moon - size * 0.42 * vec2(-cos(go), -sin(go))));
+    c += mix(vec3(0.84, 0.62, 1.0), colors, 0.45) * ((ramp(0.008, 0.0, abs(r - R)) + ramp(0.005, 0.0, abs(r - R - 0.052)) * 0.6 + ticks * 0.45) * (0.14 + lit * 0.95) + (ramp(0.006, -0.006, dark) + ramp(0.007, 0.0, abs(d - size)) * 0.6) * 1.5);
+  }
+  // lightning that forks over the card as it leans: each bolt has its own angle
+  for (int i = 0; i < 4; i++) {
+    float n = float(i); vec2 s = vec2(i < 2 ? -1.0 : 1.0, mod(n, 2.0) < 0.5 ? -1.0 : 1.0), b = turn(-atan(-s.y, -s.x * (0.28 + 0.10 * n))) * (p - s * vec2(0.96, 1.36));
+    float d = bolt(b / 1.9, n * 5.0 + 1.0) * 1.9, lit = pow(0.5 + 0.5 * sin(n * 1.7 + dot(uTilt, vec2(5.2, 4.4)) + uTime * 0.35), 9.0);
+    c += (mix(vec3(0.92, 0.82, 1.0), prism(n * 0.2 + p.y * 0.2), 0.35) * ramp(0.016, 0.0, d) * 1.3 + vec3(0.56, 0.30, 1.0) * exp(-d * 12.0) * 0.5) * (0.05 + lit);
+  }
+  return c + mix(vec3(0.95, 0.88, 1.0), colors, 0.4) * (sweep(p, vec2(0.6, -0.65), 5.5) * 0.24 + glitter(p, 23.0) * 0.8 + sparks(p, 3.5) * 1.1);
+}
+vec3 goldLines(vec3 c, float edge, float smoothing) {
+  // two gold lines, and between them a moon that grows, is full, and goes again. In the corners it's a crescent
+  vec2 q = abs(vP), corner = vec2(1.0, 1.38667) - 0.19 - q; bool side = q.x > q.y - 0.38667;
+  float along = side ? vP.y : vP.x, count = side ? 4.62 : 4.9, id = floor(along * count + 0.5), phase = 1.0 - abs(id) / (side ? 6.4 : 4.4); vec2 f = vec2((along * count - id) / count, edge + 0.060);
+  float body = length(f) - 0.025, line = min(abs(edge + 0.024) - 0.007, abs(edge + 0.096) - 0.004);
+  line = min(line, max(body, 0.025 - length(f - vec2((id < 0.0 ? 1.0 : -1.0) * 0.052 * phase, 0.0))) - 0.001);
+  if (vP.x > 0.0 || vP.y > 0.0) { float horn = max(length(corner) - 0.100, 0.086 - length(corner - 0.030)); line = min(line, horn); }
+  float run = atan(vP.y, vP.x) / TAU + dot(uTilt, vec2(0.16, 0.12)), gleam = pow(0.5 + 0.5 * sin(run * TAU * 3.0 - uTime * 0.7), 5.0);
+  vec3 gold = mix(TRIM * 0.70, vec3(1.0, 0.95, 0.84), gleam) + (rainbow(run * 3.0) - 0.4) * 0.15;
+  c *= 1.0 - 0.6 * ramp(-0.12, -0.07, edge);
+  c += mix(TRIM, vec3(0.66, 0.36, 1.0), 0.6) * exp(-max(line, 0.0) * 42.0) * (0.13 + gleam * 0.42);
+  return mix(c, gold, ramp(smoothing, -smoothing * 0.5, line));
+}
+vec3 polish(vec2 p, vec3 color) {
+  // polished stone: hard bands that jump from plate to plate. The pale mask stays calm
+  float light = dot(color, vec3(0.35, 0.45, 0.2)), band = pow(0.5 + 0.5 * sin(dot(p, vec2(4.6, 3.6)) + light * 7.0 + dot(uTilt, vec2(5.0, 4.0)) - uTime * 0.55), 4.0);
+  float storm = max(strike(0.0), max(strike(1.0), strike(2.0)));
+  // what burns in the mask is the brightest thing on the card, so the mask itself steps back
+  float mask = ramp(1.15, 0.85, length((p - vec2(0.035, -0.87)) / vec2(0.22, 0.27))), gaze = ramp(0.14, 0.34, color.b - color.g) * ramp(0.40, 0.60, light) * mask, pale = ramp(0.30, 0.85, light) * (1.0 - gaze) * mask;
+  vec3 sheen = mix(vec3(0.80, 0.62, 1.0), rainbow(light * 1.4 + dot(p, vec2(0.6, 0.8)) + dot(uTilt, vec2(0.7, 0.5))), 0.5);
+  return (sheen * color * (0.08 + band * 0.62) + vec3(0.50, 0.40, 0.90) * color * storm * 0.5) * ramp(0.85, 0.45, light) - color * vec3(0.34, 0.40, 0.22) * pale + vec3(0.14, -0.22, 0.26) * gaze;
+}
+vec3 front() {
+  // shreds of the storm along the sides, and dust of the old moon
+  vec2 q = at(-0.55); float shred = fbm(vec2(q.x * 1.5 - uTime * 0.13, q.y * 2.4 + uTime * 0.06));
+  return vec3(0.46, 0.26, 0.80) * ramp(0.50, 0.86, shred) * ramp(0.50, 1.05, abs(q.x)) * 0.42 + vec3(0.88, 0.72, 1.0) * (motes(at(-0.40), 3.0, vec2(0.30, -0.12), 0.07) + motes(at(-0.85) + 4.0, 1.8, vec2(0.38, -0.10), 0.05));
+}
+`,
+
   // Chubei, the Mofu Herder: his flock comes home over the hills, one color for each planet, under a moon like the one on his crook
   "cafe-herder": `
 #define SUPER

@@ -1,7 +1,7 @@
-import { CARDS, CHEAPEST_RESPONSE, PLANETS, baseOf, isDockGear, isEquipment, isMofu, recycled, type Ability, type Aim, type Card, type CardAction, type Cost, type PlanetId, type Trigger } from "./cards.js";
+import { CARDS, CHEAPEST_RESPONSE, PLANETS, baseOf, isDockGear, isDoctor, isEquipment, isMofu, recycled, type Ability, type Aim, type Card, type CardAction, type Cost, type PlanetId, type Trigger } from "./cards.js";
 import { CHARMS, type Moment } from "./charms.js";
 import { chance, shuffled } from "./chance.js";
-import { CHANNEL, LAST_ROUND, LOOK_CARDS, MOONS, MOON_SLOTS, OPENING_HAND, PLANET_PILE, WIN_SCORE } from "./constants.js";
+import { CHANNEL, DARK_MOON, LAST_ROUND, LOOK_CARDS, MOONS, MOON_SLOTS, OPENING_HAND, PLANET_PILE, WIN_SCORE } from "./constants.js";
 import { BORROWED, ENGRAVINGS, HUNGRY, MARK_LIGHT, hasMark, markOf } from "./engravings.js";
 import { asksFor, endingFor, gameOf, matching, turnsFor, type Bet, type BetCard, type Call, type Ending } from "./gambles.js";
 
@@ -110,6 +110,8 @@ export interface Moon {
   heldAtStart: number;
   /** Bit per seat with Long Shadow here. */
   shadow: number;
+  /** How many turns in a row Dr. Mofu has held it. Always 0 on the two that every match has. */
+  reign: number;
 }
 
 /** A Trick or an Action waiting on the chain. The last one added resolves first. */
@@ -157,7 +159,7 @@ export interface Match {
   /** Tied on points and on moon Power after the last round: the next capture wins. */
   sudden: boolean;
   winner: number;
-  /** Moon that gave the winning capture, or -1 (including double-hold or round-limit wins). */
+  /** Moon that gave the winning capture, or that Dr. Mofu held for long enough, or -1 (including double-hold or round-limit wins). */
   winMoon: number;
   sides: Side[];
   /**
@@ -256,6 +258,12 @@ export type GameEvent =
   | { type: "standoff"; moon: number }
   | { type: "capture"; seat: number; moon: number }
   | { type: "hold"; seat: number; moon: number }
+  /** Dr. Mofu raised the dark moon and landed on it. */
+  | { type: "moonrise"; seat: number; moon: number; monster: number }
+  /** He held it for one more turn: the `count`th in a row, and with `of` it's won. */
+  | { type: "reign"; seat: number; moon: number; count: number; of: number }
+  /** No Dr. Mofu was left on it, so it fell. */
+  | { type: "moonfall"; moon: number }
   /** A charm did something, on its own or to this monster. */
   | ({ type: "charm"; seat: number; charm: string; monster?: number } & Done)
   /** What's engraved on a card did something, on its own or to this monster. */
@@ -426,7 +434,7 @@ export function createMatch(planets: PlanetId[][], decks: string[][], first: num
       energies: places[seat].map((i) => shuffled[seat][i]),
       pile: shuffled[seat].map((_, i) => places[seat].indexOf(i)).slice(seat === first ? 0 : 1), // going second is worth one more
     })),
-    moons: Array.from({ length: MOONS }, () => ({ holder: -1, heldAtStart: -1, shadow: 0 })),
+    moons: Array.from({ length: MOONS }, () => ({ holder: -1, heldAtStart: -1, shadow: 0, reign: 0 })),
   };
   for (const seat of [0, 1]) {
     for (let i = 0; i < OPENING_HAND; i++) { draw(match, seat); }
@@ -452,8 +460,19 @@ export const quickdrawOf = (match: Match, m: Monster) =>
   gearsOn(match, m).reduce((sum, g) => sum + (CARDS[g.card].abilities?.quickdraw ?? 0), (CARDS[m.card].abilities?.quickdraw ?? 0) + m.quick);
 
 export const hasCharm = (side: Side, charm: string) => side.charms.includes(charm);
-/** Holding a single moon can't take a side past this; holding both moons at turn start can reach `side.goal`. */
+/** Holding a single moon can't take a side past this; holding two at turn start can reach `side.goal`. */
 export const holdCap = (side: Side) => side.goal - 1;
+
+/** How many moons a side holds. */
+export const heldBy = (match: Match, seat: number) => match.moons.filter(({ holder }) => holder === seat).length;
+/** Dr. Mofu, where he holds the dark moon right now: whose he is, how many turns he has and how many he needs. Null without him there. */
+export function reignOf(match: Match): { seat: number; count: number; of: number } | null {
+  const moon = match.moons[DARK_MOON];
+  const doctor = moon && match.monsters.find((m) => m.zone === DARK_MOON && m.owner === moon.holder && isDoctor(m.card));
+  return doctor ? { seat: moon.holder, count: moon.reign, of: CARDS[doctor.card].reign } : null;
+}
+/** Whether the match was won by holding the dark moon long enough. */
+export const wonByReign = (match: Match) => match.winner !== -1 && match.winMoon === DARK_MOON && !!reignOf(match) && reignOf(match).count >= reignOf(match).of;
 
 /** From this Power on Old Oak helps. */
 const OAK = 7;
@@ -847,7 +866,7 @@ const NEEDS: Record<string, (match: Match, seat: number, target: Monster, moon?:
   "cindra-duel": (match, seat) => allOf(match, seat).length > 0 ? null : "You have no monsters",
   "vitrix-vanish": (_match, _seat, target) => target.zone === DOCK ? "Pick one on a moon" : null,
   "vitrix-torii": (match, seat, _target, moon) => !at(match, moon, seat).some((m) => !m.pinned) ? "None of them can move"
-    : at(match, 1 - moon, seat).length >= MOON_SLOTS ? "The other moon is full" : null,
+    : at(match, across(match, moon, seat), seat).length >= MOON_SLOTS ? "The other moon is full" : null,
   "vitrix-cranes": (match, seat) => match.monsters.some((m) => m.owner === seat && m.zone !== DOCK) ? null : "You have no monsters on a moon",
   "mosshara-tea": (match, seat) => allOf(match, seat).length > 0 ? null : "You have no monsters",
   "mosshara-doubles": (match, seat, target) => CARDS[target.card].cost > DOUBLED ? `It costs more than ${DOUBLED} energy`
@@ -877,7 +896,7 @@ const outmatched = (match: Match, seat: number, power: number): Monster | undefi
 type Need = (match: Match, seat: number, self: Monster, target: Monster) => string | null;
 /** Why this monster can't go straight from its moon to the other one. */
 const crossing = (match: Match, seat: number, target: Monster) => target.zone === DOCK ? "Pick one on a moon" : target.pinned ? "It's pinned"
-  : at(match, 1 - target.zone, seat).length >= MOON_SLOTS ? "The other moon is full" : null;
+  : at(match, across(match, target.zone, seat), seat).length >= MOON_SLOTS ? "The other moon is full" : null;
 const enemiesThere: Need = (match, seat, self) => self.zone !== DOCK && at(match, self.zone, other(seat)).length > 0 ? null : "There are no enemies with it on a moon";
 const somethingToDraw: Need = (match, seat) => match.sides[seat].deck.length > 0 ? null : "Your deck is empty";
 const unshielded: Need = (_match, _seat, self, target) => (target ?? self).shielded ? "It already has a Shield" : null;
@@ -1092,6 +1111,10 @@ function take(match: Match, target: Monster, seat: number) {
 
 /** How many moons a side occupies, including showdowns. Holding them isn't required. */
 const occupied = (match: Match, seat: number) => match.moons.filter((_, i) => match.monsters.some((m) => m.zone === i && m.owner === seat)).length;
+/** A side's monsters on all moons but this one, which cards call "the other moon". */
+const elsewhere = (match: Match, moon: number, seat: number) => match.moons.flatMap((_, i) => (i === moon ? [] : at(match, i, seat)));
+/** The moon on the other side of the table. From the dark one in the middle it's the one where this side has more room. */
+const across = (match: Match, moon: number, seat: number) => moon !== DARK_MOON ? 1 - moon : at(match, 1, seat).length < at(match, 0, seat).length ? 1 : 0;
 const weakestAt = (match: Match, zone: number, seat: number, except?: Monster) =>
   byPower(match, at(match, zone, seat).filter((m) => m !== except && standing(match, m))).at(-1);
 
@@ -1267,7 +1290,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return true;
   },
   "cindra-newt": (match, self, events) => {
-    const enemies = at(match, 1 - self.zone, other(self.owner));
+    const enemies = elsewhere(match, self.zone, other(self.owner));
     for (const m of enemies) { hit(m, 3, events); }
     return enemies.length > 0;
   },
@@ -1449,6 +1472,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
   "cindra-mofu": (_match, self) => { boost(self, 2); return true; },
   "vitrix-mofu": (_match, self) => { armor(self, 1); return true; },
   "mosshara-mofu": (match, self, events) => sprout(match, self.owner, events, self.card),
+  "nocthra-doctor": raiseMoon,
   "nocthra-mofu": (match, self) => {
     const enemies = self.zone === DOCK ? [] : at(match, self.zone, other(self.owner));
     for (const m of enemies) { weaken(m, 1); }
@@ -1474,7 +1498,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
   "cindra-dante": (_match, self) => { ready(self); return true; },
   "cindra-peacemaker": (match, self) => draw(match, self.owner),
   "cindra-scarlett": (match, self, events) => {
-    const [target] = self.zone === DOCK ? [] : byPower(match, at(match, 1 - self.zone, other(self.owner)));
+    const [target] = self.zone === DOCK ? [] : byPower(match, elsewhere(match, self.zone, other(self.owner)));
     if (!target) { return false; }
     hit(target, 3, events);
     return true;
@@ -1570,7 +1594,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
   },
   "cindra-infantry": (match, self, events) => onOne(facing(match, self), (m) => hit(m, 1, events)),
   "cindra-stormglass": (match, self, events) => self.zone !== DOCK
-    && onOne(byPower(match, at(match, 1 - self.zone, other(self.owner)))[0], (m) => hit(m, 2, events)),
+    && onOne(byPower(match, elsewhere(match, self.zone, other(self.owner)))[0], (m) => hit(m, 2, events)),
   "cindra-executioner": (match, self, events) => onOne(weakestAt(match, self.zone, other(self.owner)), (m) => {
     hit(m, 2, events);
     if (!standing(match, m)) { surge(self, 2); }
@@ -1619,9 +1643,9 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return !!enemy && powerOf(match, enemy) <= 4 && onOne(enemy, (m) => sendTo(match, m, DOCK));
   },
 
-  "mosshara-pathfinder": (match, self) => occupied(match, self.owner) === 2 && flip(match.sides[self.owner], 1) > 0,
+  "mosshara-pathfinder": (match, self) => occupied(match, self.owner) >= 2 && flip(match.sides[self.owner], 1) > 0,
   "mosshara-beastkeeper": (match, self) => self.zone !== DOCK && onOne(weakestAt(match, self.zone, self.owner, self), (m) => armor(m, 1)),
-  "mosshara-transport": (match, self) => onOne(weakestAt(match, 1 - self.zone, self.owner), (m) => boost(m, 1)),
+  "mosshara-transport": (match, self) => onOne(byPower(match, elsewhere(match, self.zone, self.owner).filter((m) => standing(match, m))).at(-1), (m) => boost(m, 1)),
   "mosshara-mantle": (_match, self) => { armor(self, 2); return true; },
   "mosshara-maeryn": (match, self) => self.zone !== DOCK && onOne(weakestAt(match, self.zone, self.owner, self), (m) => boost(m, 1)),
   "mosshara-monastery": (match, self) => {
@@ -1988,6 +2012,26 @@ function cleanup(match: Match, events: GameEvent[]) {
   match.moons.forEach((moon, i) => {
     if (moon.holder !== -1 && at(match, i, moon.holder).length === 0) { moon.holder = -1; }
   });
+  if (match.moons[DARK_MOON] && !reignOf(match)) { match.moons[DARK_MOON].reign = 0; }
+}
+
+/** Dr. Mofu's moon rises with him on it, unless there's one already. */
+function raiseMoon(match: Match, self: Monster, events: GameEvent[]): boolean {
+  if (match.moons[DARK_MOON]) { return false; }
+  match.moons.push({ holder: -1, heldAtStart: -1, shadow: 0, reign: 0 });
+  sendTo(match, self, DARK_MOON);
+  events.push({ type: "moonrise", seat: self.owner, moon: DARK_MOON, monster: self.id });
+  return true;
+}
+
+/** Without a Dr. Mofu on it the dark moon falls, and who's left there is back in the dock. A showdown there ends first. */
+function dropMoon(match: Match, events: GameEvent[]) {
+  const there = match.monsters.filter((m) => m.zone === DARK_MOON);
+  if (!match.moons[DARK_MOON] || match.showdown?.moon === DARK_MOON || there.some((m) => isDoctor(m.card))) { return; }
+  for (const m of there.sort((a, b) => a.order - b.order)) { sendTo(match, m, DOCK); }
+  match.moons.pop();
+  events.push({ type: "moonfall", moon: DARK_MOON });
+  cleanup(match, events); // Power that only counted on a moon may have been all that kept one going
 }
 
 function sendTo(match: Match, m: Monster, zone: number) {
@@ -2050,7 +2094,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
   "vitrix-zero": (match, seat) => { for (const m of at(match, DOCK, other(seat))) { pin(m); } },
   "vitrix-swap": (match) => {
     for (const m of match.monsters) {
-      if (m.zone !== DOCK) { m.zone = 1 - m.zone; }
+      if (m.zone !== DOCK && m.zone !== DARK_MOON) { m.zone = 1 - m.zone; } // the dark moon crosses no orbit
     }
   },
   "mosshara-party": (match, seat) => { for (const m of allOf(match, seat)) { boost(m, 1); } },
@@ -2159,7 +2203,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
   },
   "vitrix-plane": (match, seat, target, _moon, events) => {
     draw(match, seat);
-    travel(match, target, 1 - target.zone, events);
+    travel(match, target, across(match, target.zone, target.owner), events);
   },
   "vitrix-brew": (match, seat) => {
     draw(match, seat);
@@ -2252,8 +2296,9 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     if (encore(match, seat)) { draw(match, seat); }
   },
   "vitrix-torii": (match, seat, _target, moon, events) => {
+    const to = across(match, moon, seat);
     for (const m of at(match, moon, seat)) {
-      if (!m.pinned && at(match, 1 - moon, seat).length < MOON_SLOTS) { travel(match, m, 1 - moon, events); }
+      if (!m.pinned && at(match, to, seat).length < MOON_SLOTS) { travel(match, m, to, events); }
     }
   },
   "vitrix-cranes": (match, seat) => {
@@ -2359,7 +2404,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     weaken(target, 1);
   },
   "cindra-storm": (match, seat, _target, moon, events) => {
-    const damage = at(match, 1 - moon, seat).length ? 2 : 1;
+    const damage = elsewhere(match, moon, seat).length ? 2 : 1;
     for (const m of at(match, moon, other(seat))) { hit(m, damage, events); }
   },
   "cindra-decree": (_match, _seat, target) => { ready(target); surge(target, 2); },
@@ -2369,7 +2414,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
   },
   "vitrix-meditation": (match, seat) => {
     draw(match, seat);
-    if (occupied(match, seat) === 2) { draw(match, seat); }
+    if (occupied(match, seat) >= 2) { draw(match, seat); }
   },
   "vitrix-withdrawal": (match, seat, target) => {
     sendTo(match, target, DOCK);
@@ -2419,7 +2464,7 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
     hit(target, 2, events);
     if (gearsOn(match, target).length) { hit(target, 1, events); }
   },
-  "vitrix-weaver": (match, _self, target, events) => travel(match, target, 1 - target.zone, events),
+  "vitrix-weaver": (match, _self, target, events) => travel(match, target, across(match, target.zone, target.owner), events),
   "vitrix-caelion": (match, self) => { match.sides[self.owner].echo = true; },
   "mosshara-shepherd": (_match, _self, target) => { boost(target, 1); armor(target, 1); },
   "nocthra-elyssara": (match, self) => returnLost(match, match.sides[self.owner]),
@@ -2434,7 +2479,7 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
   "cindra-hydra": (_match, _self, target, events) => hit(target, 2, events),
   "cindra-skillet": (match, self, target, events) => hit(target, powerOf(match, self), events),
 
-  "vitrix-penguin": (match, _self, target, events) => travel(match, target, 1 - target.zone, events),
+  "vitrix-penguin": (match, _self, target, events) => travel(match, target, across(match, target.zone, target.owner), events),
   "vitrix-walrus": (_match, _self, target) => { target.shielded = true; },
   "vitrix-dolphin": (match, self) => { look(match, self.owner, 2); },
   "vitrix-puffin": (match, _self, target) => sendTo(match, target, DOCK),
@@ -2647,7 +2692,7 @@ function resolveTop(match: Match, events: GameEvent[]) {
     }
     const { aim } = CARDS[card];
     const gone = aim !== "moon" && aim !== "table" && (!target || (aim === "enemyOnMoon" && target.zone === DOCK) || hidden(match, target, seat) || !!guardOf(match, target, seat));
-    const fizzled = gone || !!NEEDS[card]?.(match, seat, target, moon);
+    const fizzled = gone || (aim === "moon" && !match.moons[moon]) || !!NEEDS[card]?.(match, seat, target, moon);
     const event: GameEvent = { type: "resolve", seat, card, look, fizzled, monster, moon, source, gear, ...(crew !== undefined ? { crew } : {}) };
     events.push(event);
     if (!fizzled) { perform(match, seat, card, target, moon, twice, event, events); }
@@ -2797,6 +2842,7 @@ function settle(match: Match, events: GameEvent[]) {
   deal(match, events);
   const { showdown } = match;
   if (showdown && showdown.chain.length === 0 && !isContested(match, showdown.moon)) { match.showdown = null; }
+  dropMoon(match, events);
 }
 
 function takeHits(match: Match, monsters: Monster[], total: number, events: GameEvent[]) {
@@ -2851,6 +2897,7 @@ export function clash(match: Match, moon: number): GameEvent[] {
     cleanup(match, events); // Power that only counted on the moon may have been all that kept one going
   }
   match.showdown = null;
+  dropMoon(match, events);
   return events;
 }
 
@@ -2863,6 +2910,7 @@ export function finishTurn(match: Match): GameEvent[] {
   if (side.looking.length > 0) { pick(side, side.looking[0].id); } // time ran out before they picked
   match.moons.forEach((moon, i) => {
     if (match.winner !== -1 || at(match, i, seat).length === 0) { return; }
+    if (moon.holder !== seat) { moon.reign = 0; }
     moon.holder = seat;
     if (moon.heldAtStart === seat) { return; }
     side.score++;
@@ -2891,6 +2939,7 @@ export function finishTurn(match: Match): GameEvent[] {
     if (m.owner === seat) { m.pinned = false; }
   }
   cleanup(match, events); // a Surge may have been all that kept a weakened monster going
+  dropMoon(match, events);
   if (match.winner === -1 && !match.dark && match.round >= LAST_ROUND && seat !== match.first) {
     // A 7-7 standoff with a moon each is safe for both to sit on forever, so Power on the moons breaks ties.
     const strength = (s: number) => match.moons.reduce((sum, _, i) => sum + totalPower(match, i, s), 0);
@@ -2960,7 +3009,7 @@ export function startTurn(match: Match): GameEvent[] {
     for (const id of FOR_BOTH) { if (hasCharm(match.sides[0], id)) { CHARM_EFFECTS[id](match, 0, events); } }
     changePlaces(match);
   }
-  const cap = match.moons.every((moon) => moon.holder === seat) ? side.goal : holdCap(side);
+  const cap = heldBy(match, seat) >= 2 ? side.goal : holdCap(side);
   match.moons.forEach((moon, i) => {
     moon.heldAtStart = moon.holder;
     moon.shadow &= ~(1 << seat);
@@ -2969,6 +3018,12 @@ export function startTurn(match: Match): GameEvent[] {
       events.push({ type: "hold", seat, moon: i });
     }
   });
+  const reign = reignOf(match);
+  if (reign?.seat === seat) {
+    const count = ++match.moons[DARK_MOON].reign;
+    events.push({ type: "reign", seat, moon: DARK_MOON, count, of: reign.of });
+    if (count >= reign.of) { match.winner = seat; match.winMoon = DARK_MOON; return events; }
+  }
   if (side.score >= side.goal) { match.winner = seat; return events; }
   flip(side, CHANNEL);
   side.energy = flippedOf(side).length;
@@ -2989,6 +3044,7 @@ export function startTurn(match: Match): GameEvent[] {
   }
   fireCharms(match, seat, "turnStart", events);
   cleanup(match, events); // the same for Shell and Long Shadow
+  dropMoon(match, events);
   deal(match, events);
   return events;
 }

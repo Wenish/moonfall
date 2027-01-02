@@ -4,7 +4,7 @@ import {
 import { BloomEffect } from "@pixi/3d/extras";
 import { Application, Assets, Point, type Texture } from "pixi.js";
 import { CARDS, PLANETS, baseOf, colorOf, totalCost, type Card, type Rarity } from "../shared/cards.js";
-import { MOONS, PLANET_PILE } from "../shared/constants.js";
+import { DARK_MOON, MOONS, PLANET_PILE } from "../shared/constants.js";
 import { DOCK, at, dockGears, flippedOf, gearsOn, glowing, hidden, other, planetAt, type Gear, type Match, type Monster } from "../shared/rules.js";
 import { createAmbience } from "./ambience.js";
 import { bubble, dissolving, halo, mote, planetSkin, starsBit, veiled } from "./artDirection.js";
@@ -29,10 +29,14 @@ import { audio } from "./sound.js";
 import { dockRow } from "./dockRow.js";
 import { createSwarm } from "./swarm.js";
 import { createThunder } from "./thunder.js";
+import { createStorm } from "./storm.js";
 import { COLORS, sideColor } from "./theme.js";
 
 const TABLE = { width: 4, depth: 2.6 };
-const MOON_X = [-0.95, 0.95];
+/** The last one is Dr. Mofu's, which is there only for a while: `storm.ts`. */
+const MOON_X = [-0.95, 0.95, 0];
+/** How far from the middle a place on the table is already on the dark moon. */
+const DARK_REACH = 0.42;
 /** Height above the table at which dragged monsters and dock Gear float. */
 export const HOLD_Y = 0.22;
 /** Monsters that cost more stand taller. */
@@ -180,21 +184,25 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     for (const each of [lobby, home]) { each.root.visible = each.labels.visible = mode === "lobby" && each === floor(); }
   }
 
-  light(world, MATCH);
+  const lamps = light(world, MATCH);
 
-  const mugs = buildRoom(world, baked);
-  const { planet, dome } = buildSky(view.root, baked);
+  const { mugs, arena } = buildRoom(world, baked);
+  const { planet, dome, sky } = buildSky(view.root, baked);
+  const storm = createStorm(view, world, { lamps, arena, sky, planet }, burst, (force) => quake(force), (pan) => audio.play("storm", { volume: 0.5 + 0.5 * Math.random(), pan: [pan, pan], delay: 0.25 }), MOTION < 1);
   const ships = createShips(view);
   const ambience = createAmbience(audio.seconds);
   /** Seconds until the camera has come to rest, after going to a table or back. */
   let settling = 0;
 
   // --- table pieces that change ---
-  const moons = MOON_X.map((x) => {
-    const moon = new Container3D(), stone = buildModel("prop-moon");
-    stone.scale.set(0.6, 0.6, 0.6);
-    stone.position.y = 0.03;
-    moon.addChild(stone);
+  const moons = MOON_X.map((x, i) => {
+    const moon = new Container3D();
+    if (i === DARK_MOON) { moon.addChild(storm.moon); } else {
+      const stone = buildModel("prop-moon");
+      stone.scale.set(0.6, 0.6, 0.6);
+      stone.position.y = 0.03;
+      moon.addChild(stone);
+    }
     moon.position.set(x, 0, 0);
     const ring = shine(gleam(0x6a5a92, 0.6, 1), 1.15, x, 0.03), pool = shine(gleam(0x6a5a92, 0.25, 0), 1.7, x, 0.026);
     world.addChild(moon, ring, pool);
@@ -298,6 +306,12 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
         landed.forEach((m, i) =>
           goTo(m.id, MOON_X[moon] + (i - (landed.length - 1) / 2) * (landed.length > 3 ? 0.38 : 0.46), near(seat) * 0.47));
       }
+      // between the other two there's room for two next to each other: more stand behind them
+      const risen = at(match, DARK_MOON, seat);
+      risen.forEach((m, i) => {
+        const row = Math.floor(i / 2), wide = Math.min(2, risen.length - row * 2);
+        goTo(m.id, MOON_X[DARK_MOON] + (i % 2 - (wide - 1) / 2) * 0.4, near(seat) * (0.6 + row * 0.24));
+      });
     }
   }
 
@@ -571,6 +585,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       showFloor();
       finisher = null;
       for (const { moon } of moons) { moon.visible = true; }
+      if (next === "lobby") { storm.set(false, true); }
     },
 
     clear() {
@@ -589,11 +604,16 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       gearFrom.clear();
       lastMatch = null;
       dying.length = 0;
+      storm.set(false, true);
     },
 
     /** Matches the table to the state. */
     sync(match: Match, seat: number, movable: (m: Monster) => boolean, gearReady: (g: Gear) => boolean = () => false) {
       mySeat = seat;
+      const dark = match.moons[DARK_MOON];
+      if (lastMatch && !dark && storm.up()) { audio.play("moonfall"); }
+      storm.set(!!dark, !lastMatch);
+      storm.hold(!dark || dark.holder === -1 ? null : sideColor(dark.holder === seat));
       lastMatch = match;
       const alive = new Set(match.monsters.map((m) => m.id));
       for (const [id, piece] of pieces) {
@@ -639,7 +659,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
           if (called !== -1) {
             awaited.splice(called, 1);
             const id = m.id;
-            piece.actor = entrances.start(m.card, colorOf(CARDS[m.card]), { near: near(m.owner), tall: height * 0.88 }, () => model.children.length > 0, () => (pieces.has(id) ? pieces.get(id).node.position : null));
+            piece.actor = entrances.start(m.card, colorOf(CARDS[m.card]), { near: near(m.owner), tall: height * 0.88, dark: m.zone === DARK_MOON }, () => model.children.length > 0, () => (pieces.has(id) ? pieces.get(id).node.position : null));
           }
         }
         piece.monster = m;
@@ -801,6 +821,13 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       if (piece) { piece.cheer = DEATH_SECONDS + CHEER_SECONDS; }
     },
 
+    /** Dr. Mofu is a turn closer: the storm answers. */
+    reign() {
+      audio.play("reign");
+      storm.strike(true);
+      quake(0.5);
+    },
+
     celebrate(moon: number, color: number) {
       burst(new Vector3(MOON_X[moon], 0.3, 0), color, 16, 1.5);
     },
@@ -868,6 +895,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       const gp = gearPieces.get(id);
       return gp ? view.worldToScreen(scratch.copyFrom(gp.node.position).add({ x: 0, y: up, z: 0 }), screen) : null;
     },
+    labelOnScreen: (moon: number) => view.worldToScreen(scratch.set(MOON_X[moon], 0.3, 0), screen),
     moonOnScreen: (moon: number) => view.worldToScreen(scratch.set(MOON_X[moon], 0.1, 0), screen),
     pointOnScreen: (x: number, y: number, z: number) => view.worldToScreen(scratch.set(x, y, z), screen),
 
@@ -881,7 +909,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       const z = ray.origin.z + ray.direction.z * t;
       if (Math.abs(x) > TABLE.width / 2 + 0.3 || Math.abs(z) > 2) { return null; }
       if (z > 0.75) { return DOCK; }
-      return z > -0.85 ? (x < 0 ? 0 : 1) : null;
+      return z <= -0.85 ? null : lastMatch?.moons.length > DARK_MOON && Math.abs(x) < DARK_REACH ? DARK_MOON : x < 0 ? 0 : 1;
     },
 
     /** Holds a monster under the pointer until the next frame without this call. */
@@ -961,14 +989,18 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
         mesh.scale.set(width * 1.4, width * 1.4, 1);
         material.alpha = life;
       }
+      storm.warmUp();
+      if (mode !== "lobby") { storm.update(dt); }
       moons.forEach((entry, i) => {
-        const { moon, ring } = entry;
+        const { moon, ring, pool } = entry;
         entry.jolt = Math.max(0, entry.jolt - dt * 2.2);
         const wobble = Math.sin(time * 38) * entry.jolt ** 2 * MOTION;
         moon.rotation.y = time * 0.08 * (i ? -1 : 1);
         moon.rotation.z = wobble * 0.12;
         moon.scale.set(1 + wobble * 0.05, 1 - wobble * 0.12, 1 + wobble * 0.05);
-        ring.scale.set(1.15 + entry.jolt ** 2 * 0.16, 1.15 + entry.jolt ** 2 * 0.16, 1);
+        const wide = 1.15 + entry.jolt ** 2 * 0.16;
+        ring.scale.set(wide, wide, 1);
+        pool.visible = ring.visible = i !== DARK_MOON; // the hole under that one burns in the color instead
       });
       orbs.forEach((pile) => pile.forEach((orb, i) => {
         orb.glow += ((orb.lit ? 1 : 0) - orb.glow) * ease(7);
@@ -1018,8 +1050,10 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       if (finisher) {
         finisher.time += dt;
         const { focus } = finisher;
-        cameraGoal.set(focus.x + (focus.x > 0 ? -0.55 : 0.55), 0.3, focus.z + 1.35);
-        lookGoal.set(focus.x, 0.24, focus.z);
+        // Dr. Mofu is tall, and his moon and the hole under it belong in the picture
+        const dark = finisher.moon === DARK_MOON;
+        cameraGoal.set(focus.x + (focus.x > 0 ? -0.55 : 0.55) * (dark ? 1.3 : 1), dark ? 0.62 : 0.3, focus.z + (dark ? 2.15 : 1.35));
+        lookGoal.set(focus.x, dark ? 0.44 : 0.24, focus.z);
         if (finisher.time > 1.7 && !finisher.burst) {
           finisher.burst = true;
           audio.play("hit");
@@ -1055,17 +1089,19 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
 }
 
 /** The arena, with its light baked in by `scripts/art/arena.py`, and the mugs, which rattle. */
-function buildRoom(world: Container3D, { arena, color, glow }: Baked) {
-  const model = new Model3D({ source: arena, parent: world });
-  model.materials = () => new Material3D({ baseColorTexture: color, roughness: 0.62, emissive: { color: 0xffffff, strength: 1.55, texture: glow } });
+function buildRoom(world: Container3D, { arena: source, color, glow }: Baked) {
+  const model = new Model3D({ source, parent: world });
+  const arena = new Material3D({ baseColorTexture: color, roughness: 0.62, emissive: { color: 0xffffff, strength: 1.55, texture: glow } });
+  model.materials = () => arena;
   model.traverse((node) => { if (node instanceof Mesh3D) { node.castShadow = false; } });
-  return [["prop-mug-pink", -1.72, 0.3], ["prop-mug-teal", 1.72, -0.35]].map(([id, x, z]) => {
+  const mugs = [["prop-mug-pink", -1.72, 0.3], ["prop-mug-teal", 1.72, -0.35]].map(([id, x, z]) => {
     const mug = buildModel(id as string);
     mug.position.set(x as number, 0, z as number);
     mug.scale.set(0.23, 0.25, 0.23);
     world.addChild(mug);
     return mug;
   });
+  return { mugs, arena };
 }
 
 /** Where ships pass, outside the café's window and behind the arena. Rooms have an `outlook()` of their own. */
@@ -1076,9 +1112,8 @@ const OUTLOOK: Record<"lobby" | "match", Outlook> = {
 
 /** The nebula and the orbited planet, around the arena and outside the café's window. */
 function buildSky(sky: Container3D, { sky: texture, rings }: Baked) {
-  const dome = new Mesh3D({
-    geometry: new SphereGeometry({ radius: 30, widthSegments: 48, heightSegments: 24 }), material: new FlatMaterial({ baseColorTexture: texture, doubleSided: true, extraBits: [starsBit] }), castShadow: false, parent: sky,
-  });
+  const painted = new FlatMaterial({ baseColorTexture: texture, doubleSided: true, extraBits: [starsBit] });
+  const dome = new Mesh3D({ geometry: new SphereGeometry({ radius: 30, widthSegments: 48, heightSegments: 24 }), material: painted, castShadow: false, parent: sky });
   dome.rotation.y = 2.3;
   const planet = new Container3D({ parent: sky }), ball = new Mesh3D({ geometry: WORLD, material: planetSkin(0x7a4fd8, 0), castShadow: false, parent: planet });
   ball.scale.set(4.6, 4.6, 4.6);
@@ -1086,5 +1121,5 @@ function buildSky(sky: Container3D, { sky: texture, rings }: Baked) {
   ring.rotation.set(-Math.PI / 2 + 0.3, 0.25, 0);
   ring.scale.set(9.6, 9.6, 1);
   planet.position.set(-1.9, -1.0, -8);
-  return { planet, dome };
+  return { planet, dome, sky: painted };
 }

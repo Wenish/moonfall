@@ -22,7 +22,11 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `match.seed` shuffles the cards of a Gamble. Never send it, nor a card that's face down: `showBet()` in `CafeRoom.ts` leaves them out. Bots only go by the odds of
   the whole pile: never let them look at `pile[0]` or at a face-down card in `bet.cards`.
 
+- There are two moons or three: Dr. Mofu's comes and goes as `match.moons[DARK_MOON]`. So never write `1 - zone` or loop to `MOONS`: use `match.moons.length`, `elsewhere()`, `across()` and `heldBy()` in `rules.ts`. It falls in `dropMoon()`, which has to be called after everything that can take a monster off a moon outside a showdown.
+
 ## Balance
+- `npx tsx scripts/doctor.ts <games> [turns/energy/Power/Power cost ...]` is Dr. Mofu's own swarm: how often his moon wins by itself, what stops him and what two copies are worth, for three kinds of bot. 4000 games for each setting take about 15 seconds on all cores. `like <card ids>` compares him with other cards.
+- `WITHOUT=<id,id>` before `scripts/balance.ts` leaves cards out, to see what they change for everyone.
 - `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes. Don't run it at the same time as the tests: together they can run out of memory, and test files stop without a message.
 - Bots play Gear with Actions, sacrifices and extra energy badly, so check those cards with real players.
 - Monsters cost energy = Power. To balance one, change its Power cost first, then its effect, and only then add 1 energy: then it goes in the list in `test/rules.test.ts`.
@@ -125,6 +129,10 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - `scene.announce()` has to hear about a played card before the match shows its monster: the entrance starts as that appears. Whoever joins later sees no entrance.
 - `matchMedia` is read as `artDirection.ts` loads, so a test that imports drawing code has to define it first: see `test/entrances.test.ts`.
 
+- The darkness and storm of the Dark Moon are `storm.ts`: one number from 0 to 1 takes the light from the lamps (`light()` returns them), the arena, the sky and the planet, and gives it back. What changes one of those in a match has to go through it, or the two fight over it. Look at it with `dark=1` in the art review room, and in a real match with `node scripts/art/gallery/states.mjs <folder> doctor`. `FRAMES=1` in front of it prints how smoothly it runs as he arrives.
+- Shaders that are first needed in the middle of a match are drawn once while the game loads, tiny and out of sight (`warm` in `storm.ts` and `spellStage.ts`), or the page freezes for seconds in Chrome on Windows. It has to be on a shape with the same attributes as where it's used: the same material on another one is another shader, and nothing is won. A shader without the lamps (`FlatMaterial`) is made about three times as fast.
+- `buildModel()` gives an empty container for everything in `creatureList.ts`, also props like `prop-moon`: change its material only after `ready`.
+
 ## Sound
 - `bake.py` makes all sounds equally loud. Set volumes only in `soundConfig.ts`.
 - Chimes are in C major, like most of the music.
@@ -152,7 +160,7 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - Run one script of `scripts/art/gallery/` at a time: each starts Vite, and two at once get "504 Outdated Optimize Dep".
 - itch.io takes 1000 files and folders at most, and `npm run smoke` fails above that. So the build puts the short sounds and the three layers of each rare card together (`packs()` in `vite.config.ts`, read by `src/client/pack.ts`). `public/assets/` and `npm run dev` have them one by one. The next to put together would be what guests wear, or creatures by set.
-- `public/assets/` has a limit of 36 MB, which a test checks. On 2026-12-31 only about 20 KB of it were left. A piece of furniture takes about 5 KB of `models.bin`.
+- `public/assets/` has a limit of 36.5 MB, which a test checks. It went up from 36 for Dr. Mofu, so that no older art had to get worse. A piece of furniture takes about 5 KB of `models.bin`.
 - The store is much larger than a room: its light and shadows follow the camera (`followLight()` in `lights.ts`), far pieces are hidden, and its floor is drawn by `storeHall.ts`. `PieceState` keeps `x` and `z` as `int8`, so no layout can be wider than 127 tiles. Its planet hangs behind its back wall (`sky()` in `home.ts`), and `scene.ts` makes the sky's dome and the camera's `far` larger while you're there.
 - Barriers are drawn by `buildPiece()` from the same parts as the store's walls (`src/client/furniture/barriers.ts`), so both look alike. A barrier gate's moving top and panel (`flapParts()`) aren't baked: `buildPiece()` adds them.
 - On furniture, an `INK` ball that's taller than wide is taken for an eye and doesn't show. Use a box for eyes.

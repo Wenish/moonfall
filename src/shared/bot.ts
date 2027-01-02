@@ -1,9 +1,9 @@
 import { CARDS, isDockGear, totalCost } from "./cards.js";
-import { CHANNEL, MOONS } from "./constants.js";
+import { CHANNEL } from "./constants.js";
 import { asksFor, bestCall, worthSwapping, type Bet } from "./gambles.js";
 import {
   DOCK, act, activeSeat, at, clash, equipUsesOf, finishTurn, flippedOf, gearUsesOf, movesLeft, other, abilityOf, passThrough, powerOf, quickdrawOf, usesOf, whyNot, whyNotCard, holdCap,
-  type Action, type HandCard, type Match, type Monster, type Trial,
+  type Action, type HandCard, type Match, type Monster, type Trial, heldBy, reignOf,
 } from "./rules.js";
 
 /** A card the bot may draw but not see. */
@@ -52,6 +52,13 @@ const keywordsWorth = (match: Match, m: Monster) => {
   return quickdrawOf(match, m) * QUICK + (heir ? legacy * 0.5 : 0) - Math.min(m.bounty, match.sides[other(m.owner)].deck.length) * PRICE;
 };
 
+/** What it's worth that Dr. Mofu is one turn short of winning. Two turns short is half of that, and so on. */
+const DOOM = 18;
+const reignWorth = (match: Match, seat: number) => {
+  const reign = reignOf(match);
+  return reign ? (reign.seat === seat ? 1 : -1) * DOOM / Math.max(1, reign.of - reign.count) : 0;
+};
+
 /** How good the table looks for `seat` once this turn ends, whoever's it is. */
 function judge(before: Match, seat: number, style?: BotStyle): number {
   const match = copy(before, seat);
@@ -61,8 +68,9 @@ function judge(before: Match, seat: number, style?: BotStyle): number {
   const darkKills = match.dark > 0 && match.turn === 0 && match.round >= match.dark
     && match.sides[1].score + (match.round - match.dark + 1) >= match.sides[1].goal;
   if (darkKills) { return seat === 1 ? 9_500 : -9_500; }
-  if (!match.sudden && match.moons.every((moon) => moon.holder === match.turn)
-    && match.sides[match.turn].score >= match.sides[match.turn].goal - MOONS) {
+  const reign = reignOf(match), held = heldBy(match, match.turn);
+  if ((reign?.seat === match.turn && reign.count + 1 >= reign.of)
+    || (!match.sudden && held >= 2 && match.sides[match.turn].score >= match.sides[match.turn].goal - held)) {
     return match.turn === seat ? 9_000 : -9_000;
   }
   if (style) { return styled(match, seat, style); }
@@ -72,11 +80,11 @@ function judge(before: Match, seat: number, style?: BotStyle): number {
   for (const s of [0, 1]) {
     const sign = s === seat ? 1 : -1;
     const side = match.sides[s];
-    const both = match.moons.every((moon) => moon.holder === s);
+    const held = heldBy(match, s);
     value += sign * (side.score * 9 + flippedOf(side).length * planet);
     match.moons.forEach((moon, i) => {
       if (moon.holder === s) {
-        value += sign * (both && side.score >= side.goal - MOONS ? 12 : side.score >= holdCap(side) ? 4 : 8);
+        value += sign * (held >= 2 && side.score >= side.goal - held ? 12 : side.score >= holdCap(side) ? 4 : 8);
       } else if (s === seat && side.score >= holdCap(side) && at(match, i, other(s)).length === 0) {
         value += 6; // a free moon to capture for the last point
       }
@@ -92,7 +100,7 @@ function judge(before: Match, seat: number, style?: BotStyle): number {
     }
   }
   for (const { card } of match.sides[seat].hand) { value += 0.6 + (CARDS[card] ? totalCost(CARDS[card]) : 5) * 0.25; } // unknown cards count as average
-  return value - match.trial.paid[other(seat)] * PAID; // theirs aren't seen, so what a Bounty brought them is counted here
+  return value + reignWorth(match, seat) - match.trial.paid[other(seat)] * PAID; // theirs aren't seen, so what a Bounty brought them is counted here
 }
 
 /** The same as the end of `judge`, for a table whose turn is over, weighed by a style. */
@@ -102,11 +110,11 @@ function styled(match: Match, seat: number, style: BotStyle): number {
   for (const s of [0, 1]) {
     const sign = s === seat ? 1 : -1;
     const side = match.sides[s];
-    const both = match.moons.every((moon) => moon.holder === s);
+    const held = heldBy(match, s);
     value += sign * (side.score * 9 * style.moons + flippedOf(side).length * planet * style.energy);
     match.moons.forEach((moon, i) => {
       if (moon.holder === s) {
-        value += sign * (both && side.score >= side.goal - MOONS ? 12 : side.score >= holdCap(side) ? 4 : 8) * style.moons;
+        value += sign * (held >= 2 && side.score >= side.goal - held ? 12 : side.score >= holdCap(side) ? 4 : 8) * style.moons;
       } else if (s === seat && side.score >= holdCap(side) && at(match, i, other(s)).length === 0) {
         value += 6 * style.moons;
       }
@@ -122,7 +130,7 @@ function styled(match: Match, seat: number, style: BotStyle): number {
     }
   }
   for (const { card } of match.sides[seat].hand) { value += (0.6 + (CARDS[card] ? totalCost(CARDS[card]) : 5) * 0.25) * style.hand; }
-  return value - match.trial.paid[other(seat)] * PAID * style.hand;
+  return value + reignWorth(match, seat) * style.moons - match.trial.paid[other(seat)] * PAID * style.hand;
 }
 
 /** Every plan worth weighing: one card, one move, or several monsters going to one moon together. */
@@ -136,7 +144,7 @@ function plans(match: Match, seat: number): Action[][] {
     if (aim === "table") {
       result.push([{ type: "play", card: id }]);
     } else if (aim === "moon") {
-      for (let moon = 0; moon < MOONS; moon++) { result.push([{ type: "play", card: id, moon }]); }
+      for (let moon = 0; moon < match.moons.length; moon++) { result.push([{ type: "play", card: id, moon }]); }
     } else {
       for (const m of match.monsters) { result.push([{ type: "play", card: id, monster: m.id }]); }
     }
@@ -149,10 +157,12 @@ function plans(match: Match, seat: number): Action[][] {
   const movable = match.monsters.filter((m) => m.owner === seat && movesLeft(match, m) > 0);
   for (const m of movable) {
     if (m.zone !== DOCK) { result.push([{ type: "move", monster: m.id, to: DOCK }]); }
-    if (m.zone !== DOCK && abilityOf(match, m, "warp")) { result.push([{ type: "move", monster: m.id, to: 1 - m.zone }]); }
+    if (m.zone !== DOCK && abilityOf(match, m, "warp")) {
+      match.moons.forEach((_, to) => { if (to !== m.zone) { result.push([{ type: "move", monster: m.id, to }]); } });
+    }
   }
   const ready = movable.filter((m) => m.zone === DOCK).sort((a, b) => powerOf(match, b) - powerOf(match, a));
-  for (let moon = 0; moon < MOONS; moon++) {
+  for (let moon = 0; moon < match.moons.length; moon++) {
     for (const m of ready) { result.push([{ type: "move", monster: m.id, to: moon }]); }
     for (let n = 2; n <= ready.length; n++) {
       result.push(ready.slice(0, n).map((m) => ({ type: "move", monster: m.id, to: moon })));
@@ -164,7 +174,7 @@ function plans(match: Match, seat: number): Action[][] {
     const { effect } = CARDS[cardId].action;
     if (effect.includes("{ready}")) {
       for (const friend of match.monsters.filter((o) => o.owner === seat)) {
-        for (let to = 0; to < MOONS; to++) { result.push([use, { type: "move", monster: friend.id, to }]); }
+        for (let to = 0; to < match.moons.length; to++) { result.push([use, { type: "move", monster: friend.id, to }]); }
       }
     } else if (cardId === "vitrix-caelion") {
       // Echo is spent on the next Trick. Compare it with playing that same Trick just once.
@@ -184,7 +194,7 @@ function plans(match: Match, seat: number): Action[][] {
   if (decree && !match.showdown) {
     for (const m of match.monsters) {
       if (m.owner !== seat || m.pinned) { continue; }
-      for (let to = 0; to < MOONS; to++) {
+      for (let to = 0; to < match.moons.length; to++) {
         result.push([{ type: "play", card: decree.id, monster: m.id }, { type: "move", monster: m.id, to }]);
       }
     }
@@ -192,7 +202,7 @@ function plans(match: Match, seat: number): Action[][] {
   const star = match.sides[seat].hand.find(({ card }) => card === "vitrix-star");
   if (star && ready.length > 0) {
     // clear the moons, then take them with who's waiting in the dock
-    result.push([{ type: "play", card: star.id }, ...ready.slice(0, MOONS).map((m, moon): Action => ({ type: "move", monster: m.id, to: moon }))]);
+    result.push([{ type: "play", card: star.id }, ...ready.slice(0, match.moons.length).map((m, moon): Action => ({ type: "move", monster: m.id, to: moon }))]);
   }
   return result;
 }

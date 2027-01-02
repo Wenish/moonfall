@@ -7,7 +7,7 @@ import { FlatMaterial, Material3D, type ShaderBit } from "@pixi/3d";
 import type { Texture } from "pixi.js";
 import { mixColor, FINISHES, grade, type MaterialKind } from "./style.js";
 
-const HEADER = /* glsl */ `
+export const HEADER = /* glsl */ `
 float brushHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float brushNoise(vec3 p) {
   vec3 i = floor(p), f = fract(p);
@@ -324,6 +324,35 @@ const creatureBit: ShaderBit = {
   },
 };
 export const creatureSkin = (paint: Texture, detail: Texture) => new Material3D({ baseColor: 0xffffff, roughness: 0.5, emissive: { color: 0, strength: 0 }, extraBits: [creatureBit], textures: { paint, detail } as any });
+
+/**
+ * The stone of Dr. Mofu's moon: the painting of the other moons gone nearly black, with violet fire in cracks that run through it. Without the
+ * lamps, as Direct3D needs four times as long for a shader with them: the page would freeze as the moon comes up.
+ */
+const darkBit: ShaderBit = {
+  name: "cosmicDark",
+  attributes: { aColor1: "float32x4" },
+  textures: ["paint"],
+  bindings: { material: { heat: "vec4<f32>" } },
+  interStage: { vPlace: "vec3<f32>", vFace: "vec3<f32>", vInk: "f32" },
+  gl: {
+    header: HEADER,
+    vertex: { beforeTransform: "vPlace = position.xyz; vFace = mat3(modelMatrix) * normal; vInk = aColor1.w > 1.5 / 255.0 && aColor1.w < 2.5 / 255.0 ? 1.0 : 0.0;" },
+    fragment: { material: `{
+      // seen from the match's camera, and lit from above
+      vec3 face = normalize(vFace); float facing = clamp(dot(face, vec3(0.0, 0.766, 0.643)), 0.0, 1.0), light = dot(samplePaint(paintUV).rgb, vec3(0.3, 0.55, 0.15));
+      vec3 q = vPlace * 3.3; q += (brushNoise(q * 1.7) - 0.5) * vec3(1.1, -0.9, 0.7);
+      float vein = abs(brushNoise(q) * 2.0 - 1.0), fine = abs(brushNoise(q * 2.3 + 11.0) * 2.0 - 1.0), glow = 0.78 + 0.22 * sin(material.heat.x * 1.3 + vPlace.x * 9.0 + vPlace.y * 7.0);
+      float crack = clamp(1.0 - smoothstep(0.03, 0.10, vein) + 0.45 * (1.0 - smoothstep(0.02, 0.08, fine)), 0.0, 1.0) * glow;
+      vec3 stone = mix(vec3(0.010, 0.006, 0.026), vec3(0.085, 0.055, 0.160), smoothstep(0.30, 1.0, light)) * (0.35 + 0.80 * max(face.y, 0.0));
+      stone += vec3(0.34, 0.09, 0.72) * (1.0 - smoothstep(0.04, 0.34, vein)) * 0.24 * glow;
+      albedo = mix(stone, mix(vec3(0.62, 0.20, 1.0), vec3(1.0, 0.90, 1.0), crack * crack * crack), crack) + vec3(0.46, 0.22, 0.95) * pow(1.0 - facing, 2.6) * 0.42;
+      albedo *= 1.0 - vInk;
+    }` },
+  },
+};
+/** `data.heat` is the time, for the fire in its cracks. */
+export const darkStone = (skin: Material3D) => new FlatMaterial({ extraBits: [darkBit], textures: { paint: (skin.textures as any).paint } as any });
 
 /** A creature in Stealth: its colors sink into blue shadow that drifts up through it, and only its edges catch light. */
 const veilBit: ShaderBit = {

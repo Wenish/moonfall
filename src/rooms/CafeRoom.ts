@@ -711,6 +711,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     state.dark = match.dark;
     match.sides.forEach((side, seat) => showSide(state.sides[seat], side));
     if (match.partner) { showSide(state.partner, match.partner); }
+    while (state.moons.length > match.moons.length) { state.moons.pop(); } // Dr. Mofu's comes and goes
+    while (state.moons.length < match.moons.length) { state.moons.push(new MoonState()); }
     match.moons.forEach((moon, i) => Object.assign(state.moons[i], moon));
     const alive = new Set(match.monsters.map((m) => String(m.id)));
     for (const id of [...state.monsters.keys()]) {

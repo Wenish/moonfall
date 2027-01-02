@@ -27,7 +27,7 @@ while args:
     else: only.append(a)
 LINES = [line.split() for line in open(f"{WORK}/cards.txt")]; CARDS = {c: r for c, r, *_ in LINES}
 STEP = {c: int(step) for c, _, step, *_ in LINES}
-TURNS = {"cafe-herder": -0.45, "vitrix-heron": -0.85, "nocthra-m6": 0.34, "nocthra-t2": 0.12, "vitrix-slip": 0.2, "nocthra-loan": 0.75, "cafe-sword": 0.10, "cindra-shuriken": 0.18, "cindra-kiai": -0.22, "cafe-thunder": 0.14, "cindra-duel": 0.10, "cindra-naginata": 0.15, "vitrix-parry": 0.18, "vitrix-torii": 0.26, "vitrix-kunoichi-alt": 0.14, "mosshara-petals": 0.14, "nocthra-bow": 0.12, "nocthra-shogun-alt": 0.20, "mosshara-ryu-alt": 0.95}  # who has a best side. Otherwise it's chance
+TURNS = {"cafe-herder": -0.45, "nocthra-doctor": 0.16, "vitrix-heron": -0.85, "nocthra-m6": 0.34, "nocthra-t2": 0.12, "vitrix-slip": 0.2, "nocthra-loan": 0.75, "cafe-sword": 0.10, "cindra-shuriken": 0.18, "cindra-kiai": -0.22, "cafe-thunder": 0.14, "cindra-duel": 0.10, "cindra-naginata": 0.15, "vitrix-parry": 0.18, "vitrix-torii": 0.26, "vitrix-kunoichi-alt": 0.14, "mosshara-petals": 0.14, "nocthra-bow": 0.12, "nocthra-shogun-alt": 0.20, "mosshara-ryu-alt": 0.95}  # who has a best side. Otherwise it's chance
 """Rares that hold something up where the card has its badges: how much of the picture the figure takes, and how far it goes right and down."""
 FRAMES = {"cafe-herder": (0.87, 0.055, 0.045)}
 

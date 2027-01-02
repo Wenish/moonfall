@@ -305,6 +305,16 @@ SOUNDS = {
     # the hole opens with a deep swell, the blade rings at 0.4, and everything falls in at 0.9
     "sever": lambda: mix((level(pad([28, 35, 40, 47], 1.5, 600)), 0, 0.9), (level(air(0.6, 140, 900, 0.8)), 0, 0.5), (level(air(0.26, 700, 3600, 0.3)), 0.36, 0.55),
                          (level(chimes([88, 95, 91, 100], 0.02, 0.9, [0.8, 0.6, 0.5, 0.35])), 0.41, 0.45), (level(mallet(31, 1.1)), 0.5, 1), (level(chimes([79, 72, 67, 60], 0.06, 0.6)), 0.9, 0.3)),
+    # Dr. Mofu: thunder far off in the storm around the table, his moon that breaks apart, and a bell for each turn he holds it
+    "storm-1": lambda: mix((level(rumble(2.3, 34, 230, 2.6)), 0.08, 0.9), (level(rumble(1.2, 50, 420, 4)), 0, 0.4), (level(rumble(1.3, 30, 140, 3)), 0.75, 0.55)),
+    "storm-2": lambda: mix((level(rumble(1.9, 30, 170, 2.2)), 0.25, 0.9), (level(rumble(0.9, 40, 300, 5)), 0, 0.45), (level(rumble(1.5, 30, 120, 3)), 1.0, 0.6)),
+    "moonfall": lambda: mix((level(shot(30, 0.6)), 0, 0.6), (level(rumble(1.5, 36, 320, 3)), 0.02, 0.8), *[(level(shot(38 - i * 2, 0.22)), at, 0.3) for i, at in enumerate((0.2, 0.34, 0.5, 0.7))],
+                            (level(pad([46, 41, 34, 29], 1.5, 600)), 0.05, 0.5), (level(chimes([82, 77, 70, 65, 58], 0.1, 0.6, [0.7, 0.6, 0.5, 0.45, 0.4])), 0.15, 0.25)),
+    "reign": lambda: mix((level(mallet(34, 1.5)), 0, 0.9), (level(mallet(46, 1.2)), 0.01, 0.5), (level(mallet(53, 1.0)), 0.16, 0.4), (level(mallet(58, 1.1)), 0.32, 0.45), (level(pad([34, 41, 46, 49], 1.5, 620)), 0, 0.5)),
+    # the ground shakes as the moon comes up, lightning strikes it at 1.3, and he stands there: three low notes as he lifts his hand at 1.75
+    "enter-doctor": lambda: mix((level(rumble(1.25, 32, 210, 0.6) * np.linspace(0.25, 1, len(rumble(1.25, 32, 210, 0.6)))), 0, 0.7), (level(pad([22, 29, 34, 41], 3.0, 460)), 0, 0.75), *[(level(shot(34 + i * 3, 0.25)), at, 0.3 + i * 0.05) for i, at in enumerate((0.14, 0.38, 0.62, 0.86))],
+                                (level(air(0.6, 200, 1700, 0.92)), 0.72, 0.35), (level(zap(0.4)), 1.3, 0.6), (level(shot(26, 0.9)), 1.3, 0.9), (level(rumble(1.5, 34, 380, 3)), 1.34, 0.6),
+                                (level(mallet(34, 1.2)), 1.75, 0.6), (level(mallet(41, 1.1)), 1.95, 0.55), (level(mallet(46, 1.2)), 2.15, 0.6), (level(pad([46, 49, 53, 58], 1.1, 900)), 2.1, 0.4)),
     # The entrances of the super rares of Neon Outlaws. The seconds are those of their scenes in src/client/entrances/scenes.ts
     # she whirls in, the rounds fly up at 0.5, and from 1.02 on eight shots, each on its own note
     "enter-scarlett": lambda: mix((level(whirl(0.65, 6, 13)), 0.08, 0.6), (level(chimes([84, 88, 91, 86], 0.03, 0.4)), 0.52, 0.25), *[(level(shot(38 + i % 2 * 3, 0.3, n)), 1.02 + i * 0.066, 0.5) for i, n in enumerate((69, 73, 76, 81, 78, 83, 85, 88))],

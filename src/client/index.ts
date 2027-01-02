@@ -5,7 +5,7 @@ import type { CafeState, SideState } from "../rooms/schema/CafeState.js";
 import type { HomeState } from "../rooms/schema/HomeState.js";
 import type { LobbyState } from "../rooms/schema/LobbyState.js";
 import { CARDS, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, isEquipment, recycled, type Card, type Cost, type PlanetId } from "../shared/cards.js";
-import { MOONS } from "../shared/constants.js";
+import { DARK_MOON, MOONS } from "../shared/constants.js";
 import {
   DOCK, at, movesLeft, powerOf, quickdrawOf, totalPower, activeSeat, actionOf, usesOf, gearUsesOf, equipUsesOf, playsOf, gearsOn, findGear, whyNot, whyNotCard, whyNotUse, whyNotUseGear, whyNotEquip, costOf, priceOf,
   type Action, type GameEvent, type Gear, type HandCard, type Match, type Touch, type Monster, type Showdown, hidden,
@@ -149,7 +149,7 @@ function readMatch(state: CafeState, seat: number, hand: HandCard[], looking: Ha
       energies: [...side.energies], pile: [...side.pile], energy: side.energy, score: side.score, lost: side.lost, spent: side.spent, tricks: side.tricks, brewed: side.brewed, echo: side.echo, looks: {},
       goal: side.goal, charms: [...side.charms], polished: [...side.polished], marks: [...side.marks], fired: [...(side as SideState).fired ?? []],
     })),
-    moons: [...state.moons].map(({ holder, heldAtStart, shadow }) => ({ holder, heldAtStart, shadow })),
+    moons: [...state.moons].map(({ holder, heldAtStart, shadow, reign }) => ({ holder, heldAtStart, shadow, reign })),
     monsters: [...state.monsters.values()].map((m) => m.toJSON() as Monster),
     gears: [...state.gears.values()].map((g) => g.toJSON() as Gear),
     showdown: state.showdown.moon === -1 ? null : state.showdown.toJSON() as Showdown,
@@ -324,7 +324,7 @@ async function main() {
   const unhurt = (id: number) => struck.has(id) || coming.has(id);
   /** What's shown in so many seconds, as its effect sets out or arrives. */
   let later: { wait: number; run: () => void }[] = [];
-  const moonLabels = Array.from({ length: MOONS }, () => {
+  const moonLabels = Array.from({ length: MOONS + 1 }, () => {
     const root = new Container({ visible: false });
     const back = new Graphics();
     const text = label("", 19, { fontWeight: "900" });
@@ -2115,6 +2115,12 @@ async function main() {
       float("Captured +1", scene.moonOnScreen(event.moon), sideColor(event.seat === seat));
     } else if (event.type === "hold") {
       float("Held +1", scene.moonOnScreen(event.moon), sideColor(event.seat === seat), 28);
+    } else if (event.type === "moonrise") {
+      hud.say("A Dark Moon rises", COLORS.violet);
+    } else if (event.type === "reign") {
+      scene.reign(); // nothing is written over him as he wins: the result says it
+    } else if (event.type === "moonfall") {
+      hud.say("The Dark Moon falls", COLORS.violet);
     } else if (event.type === "charm") {
       hud.jolt(event.seat === seat, event.charm);
       if (event.monster !== undefined) { float(CHARMS[event.charm].name, scene.pieceOnScreen(event.monster, 1.6), sideColor(event.seat === seat), 22); }
@@ -2357,6 +2363,7 @@ async function main() {
     for (const [id, bolt] of gearBolts) {
       if (!dockedGearIds.has(id)) { bolt.destroy({ children: true }); gearBolts.delete(id); }
     }
+    moonLabels[DARK_MOON].root.visible = false; // it's there only for a while
     match.moons.forEach((moon, i) => {
       const { root, back, text } = moonLabels[i];
       const mine = totalPower(match, i, seat), theirs = totalPower(match, i, 1 - seat);
@@ -2697,7 +2704,7 @@ async function main() {
     if (drag?.kind === "monster" && canAct()) {
       const over = scene.zoneAt(pointer, HOLD_Y), { id } = drag;
       if (over !== null && match.monsters.some((m) => m.id === id && m.zone !== over) && whyNot(match, seat, { type: "move", monster: id, to: over }) === null) { aimed = { type: "move", monster: id, to: over }; }
-      for (let to = 0; to < MOONS; to++) {
+      for (let to = 0; to < match.moons.length; to++) {
         const m = match.monsters.find(({ id }) => id === (drag as { id: number }).id);
         if (!m || m.zone === to) { continue; }
         const o = forecast.action({ type: "move", monster: m.id, to });
@@ -3227,7 +3234,7 @@ async function main() {
         if (p) { ui.toLocal(p, undefined, bolt.position); }
       }
       moonLabels.forEach((entry, i) => {
-        ui.toLocal(scene.pointOnScreen(i ? 0.95 : -0.95, 0.3, 0), undefined, entry.root.position);
+        ui.toLocal(scene.labelOnScreen(i), undefined, entry.root.position);
         jump(entry, dt);
       });
       placeForecast();

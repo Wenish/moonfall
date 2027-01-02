@@ -1,3 +1,5 @@
+import { REIGN } from "./constants.js";
+
 export type PlanetId = "cindra" | "vitrix" | "mosshara" | "nocthra";
 /** Keywords a monster has, by itself or from its Gear. */
 export type Ability = "ambush" | "drift" | "grow" | "shell" | "formation" | "shield" | "warp" | "stealth" | "quickdraw" | "resonance" | "legacy";
@@ -63,6 +65,8 @@ export interface Card extends Cost {
   showdown?: boolean;
   /** With `aim: "moon"`: for a moon where you have monsters, instead of enemies. */
   friendly?: boolean;
+  /** Dr. Mofu: how many of its player's turns in a row it has to hold its moon to win. */
+  reign?: number;
   /** Only on monsters and Gear. */
   action?: CardAction;
   /** On attachable Gear (Equipment): what it costs to attach it from your dock to 1 of your monsters. Omitted on standalone Dock Gear. */
@@ -202,6 +206,9 @@ const ENERGY_TERMS = (name: string): Term[] => [
 /** Said on cards that name Mofus, because they come without anyone having seen their card. */
 const mofuTerm = (): Term => ({ name: "Mofu", meaning: `A small monster, one kind per planet: ${PLANET_IDS.map((id) => `${CARDS[`${id}-mofu`].name.split(",")[0]} (${PLANETS[id].name})`).join(", ")}. You get one for each color of your energy deck, or two of the same with only one color.` });
 
+/** Said on cards that raise a third moon: what the card itself has no room for. */
+const darkMoonTerm = (reign: number): Term => ({ name: "Dark Moon", meaning: `A third moon that gives points like the others. Each time your turn starts while Dr. Mofu holds it, he's 1 turn closer, and with ${reign} you win. It falls when no Dr. Mofu is on it, and who's left there goes back to the dock. Cards about "the other moon" mean all others.` });
+
 /** What its Power cost and each keyword and trigger on a card mean. */
 export const explain = (card: Card): Term[] => card.type === "energy" ? ENERGY_TERMS(PLANETS[card.planet].name) : [
   ...recycled(card).map(([planet, count]) => ({
@@ -211,6 +218,7 @@ export const explain = (card: Card): Term[] => card.type === "energy" ? ENERGY_T
   ...keywordsOn(card).map(([keyword, value]) => keywordTerm(keyword, value)),
   ...(card.trigger ? [TRIGGERS[card.trigger]] : []),
   ...(/\bMofus?\b/.test(`${card.effect} ${card.action?.effect ?? ""}`) ? [mofuTerm()] : []),
+  ...(card.reign ? [darkMoonTerm(card.reign)] : []),
   ...(card.type === "gear" && card.equip && !card.trigger ? [{ name: "Equipment", meaning: `Gives +${card.power} Power to the monster wearing it.` }] : []),
   ...(card.type === "gear" && !card.equip && !card.trigger ? [{ name: "Gear", meaning: "Stands in your dock and is ready on the turn you play it." }] : []),
 ];
@@ -643,6 +651,8 @@ seventh("cindra", "mofu", "monster", "super", 2, 0, "Hinoko, the Ember Mofu", { 
 seventh("vitrix", "mofu", "monster", "super", 2, 0, "Koyuki, the Frost Mofu", { power: 2, trigger: "casting", effect: "Give this monster {armor:1}." });
 seventh("mosshara", "mofu", "monster", "super", 2, 0, "Wakaba, the Meadow Mofu", { power: 1, trigger: "capturing", effect: "Put 1 new copy of this monster in your dock." });
 seventh("nocthra", "mofu", "monster", "super", 2, 0, "Kage, the Dusk Mofu", { power: 2, trigger: "destroyed", effect: "Give all enemies on its moon {weaken:1}." });
+// The boss: he turns the match around with a moon of his own. The numbers are from "scripts/doctor.ts"
+seventh("nocthra", "doctor", "monster", "super", 7, 4, "Dr. Mofu", { power: 8, trigger: "played", reign: REIGN, effect: `Raise a Dark Moon and land on it, if there is none. Hold it for ${REIGN} turns to win.` });
 // and who looks after them. Which Mofus come is up to the energy deck: see "flock" in rules.ts
 seventh(undefined, "herder", "monster", "super", 5, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
 
@@ -836,6 +846,8 @@ export const baseOf = (id: string) => CARDS[id].altOf ?? id;
 
 /** One of the four Mofus. Their herder isn't one. */
 export const isMofu = (id: string) => baseOf(id).endsWith("-mofu");
+/** Whoever can raise the dark moon and keeps it up. He isn't one of the small ones above. */
+export const isDoctor = (id: string) => CARDS[id].reign !== undefined;
 
 /** Less energy than this, and no Trick can be played in a showdown. */
 export const CHEAPEST_RESPONSE = Math.min(...list.filter((card) => card.showdown).map((card) => card.cost));

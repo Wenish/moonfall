@@ -142,6 +142,12 @@ export const SOUNDS = {
   deny: { files: ["deny"], channel: "sfx", volume: 0.6, duck: { to: 0.45, seconds: 1.7 } },
   /** Thunder Bolt: a drum roll as light runs together, a breath, the lightning lands after 0.8 seconds, strikes twice more, and it rolls away. */
   thunder: { files: ["thunder"], channel: "sfx", volume: 0.65, duck: { to: 0.35, seconds: 2.4 } },
+  /** Dr. Mofu's storm: a flash far off in the clouds. */
+  storm: { files: ["storm-1", "storm-2"], channel: "sfx", volume: 0.4, vary: 0.08, gap: 1 },
+  /** His moon breaks through the table, and later falls back into it. His own entrance, `enterDoctor`, has the first in it. */
+  moonfall: { files: ["moonfall"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.4, seconds: 1.6 } },
+  /** His count goes up by one. */
+  reign: { files: ["reign"], channel: "sfx", volume: 0.55, gap: 0.3, duck: { to: 0.5, seconds: 1.3 } },
   /** Horizon's Edge strikes: a black hole opens, the cut goes through after 0.4 seconds and the hole falls in after 0.9. */
   sever: { files: ["sever"], channel: "sfx", volume: 0.65, duck: { to: 0.4, seconds: 1.7 } },
   // Echoes of Eternity
@@ -200,6 +206,7 @@ export const SOUNDS = {
   enterWorm: { files: ["enter-worm"], channel: "sfx", volume: 0.5, gap: 0.5, duck: { to: 0.35, seconds: 1.7 } },
   enterGasha: { files: ["enter-gasha"], channel: "sfx", volume: 0.5, gap: 0.5, duck: { to: 0.35, seconds: 2.4 } },
   enterKage: { files: ["enter-kage"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.35, seconds: 2.3 } },
+  enterDoctor: { files: ["enter-doctor"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.3, seconds: 2.9 } },
   // the café
   enterBarista: { files: ["enter-barista"], channel: "sfx", volume: 0.6, gap: 0.5, duck: { to: 0.45, seconds: 1.6 } },
   enterGolem: { files: ["enter-golem"], channel: "sfx", volume: 0.65, gap: 0.5, duck: { to: 0.4, seconds: 1.8 } },

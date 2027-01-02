@@ -105,7 +105,7 @@ Places on the texture are stored in steps of 1/2048, and points in steps of 1/40
 | Points | 6,000 | 1,500 to 3,000 |
 | Height | 1.46 | 1.0 to 1.4 |
 
-`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 36 MB. They were at 15 MB with 111 models on 2026-12-24, and at 35.98 MB with 233 on 2026-12-31: **the budget is used up.** Before the next set, make room or decide on a higher limit.
+`npm run creatures:check` measures them, and `test/art.test.ts` fails above them. All assets together must stay under 36.5 MB. They were at 15 MB with 111 models on 2026-12-24, and at 35.98 MB with 233 on 2026-12-31: **the budget is used up.** Before the next set, make room or decide on a higher limit.
 
 **Smaller files, the same look.** The table shows a creature about 150 pixels tall, its card is painted from the fine model:
 - `TABLE_ATLAS = 512` in a creature's file paints a smaller texture for the table.

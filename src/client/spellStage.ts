@@ -146,9 +146,9 @@ export function createStage({ world, quake }: Table) {
     return material;
   }
 
-  // drawn once, tiny and under the table, so the first card played doesn't wait for its shaders
+  // drawn once, tiny and under the table, so the first card played doesn't wait for its shaders: on the shape each is used on, as another one makes another shader
   const warm: Running = { root: new Container3D({ parent: world, position: { x: 0, y: -0.3, z: 0 }, scale: 0.0001 }), acts: [], cues: [], used: [], time: 0, end: 0, follow: null };
-  for (const kind of ["paint", "veil", "dusk", "plate"] as const) { new Mesh3D({ geometry: geometryOf("star"), material: take(kind, 0xffffff, warm), castShadow: false, parent: warm.root }); }
+  for (const kind of ["paint", "veil", "dusk", "plate"] as const) { new Mesh3D({ geometry: kind === "paint" || kind === "veil" ? geometryOf("star") : SQUARE, material: take(kind, 0xffffff, warm), castShadow: false, parent: warm.root }); }
 
   function end(show: Running) {
     show.root.destroy({ children: true });

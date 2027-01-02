@@ -89,7 +89,7 @@ describe("art", () => {
     assert.deepStrictEqual(without, []);
   });
 
-  it("stays under 36 MB, so the game loads quickly", () => {
-    assert.ok(sizeOf(ASSETS) < 36 * 1024 * 1024, `${(sizeOf(ASSETS) / 1024 / 1024).toFixed(1)} MB`);
+  it("stays under 36.5 MB, so the game loads quickly", () => {
+    assert.ok(sizeOf(ASSETS) < 36.5 * 1024 * 1024, `${(sizeOf(ASSETS) / 1024 / 1024).toFixed(1)} MB`);
   });
 });

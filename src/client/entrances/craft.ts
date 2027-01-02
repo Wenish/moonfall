@@ -13,6 +13,8 @@ export interface Place {
   near: number;
   /** How tall it is. */
   tall: number;
+  /** Dr. Mofu, on the moon he raised: it comes up in front of him, and he steps down from it. */
+  dark?: boolean;
   quake: (force: number) => void;
 }
 export interface Entrance { seconds: number; sound: SoundId; stage: (s: Show, p: Place) => void; stance: (t: number, s: Stance, p: Place) => void; }

@@ -71,8 +71,8 @@ describe("7th century", () => {
     rich();
   };
 
-  it("is 51 cards: 40 with a planet, a second picture of each planet's flagship, a Mofu for each and their herder, and a sword and a bolt for everyone", () => {
-    assert.strictEqual(SET.length, 51);
+  it("is 52 cards: 40 with a planet, a second picture of each planet's flagship, a Mofu for each, their herder and the doctor, and a sword and a bolt for everyone", () => {
+    assert.strictEqual(SET.length, 52);
     assert.deepStrictEqual(SET.filter(({ planet }) => !planet).map(({ id, type, rarity }) => [id, type, rarity]), [["cafe-sword", "gear", "super"], ["cafe-thunder", "trick", "super"], ["cafe-herder", "monster", "super"]]);
     for (const planet of PLANET_IDS) {
       const cards = SET.filter((card) => card.planet === planet && !card.altOf && card.rarity !== "super");

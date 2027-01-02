@@ -2,7 +2,12 @@ export const WIN_SCORE = 8;
 /** Holding a single moon can't take a player past this: the last point takes a capture or holding both moons. */
 export const HOLD_CAP = WIN_SCORE - 1;
 export const LAST_ROUND = 15;
+/** The moons every match begins with. Dr. Mofu can raise one more: ask `match.moons` how many there are. */
 export const MOONS = 2;
+/** The place of Dr. Mofu's moon in `match.moons`, between the other two on the table. */
+export const DARK_MOON = MOONS;
+/** How many turns in a row Dr. Mofu has to hold his moon to win. Found out by bots: `scripts/doctor.ts`. */
+export const REIGN = 2;
 /** How many can watch one match: the whole café but its two players. */
 export const SPECTATORS = 22;
 export const MOON_SLOTS = 4;

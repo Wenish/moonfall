@@ -1,5 +1,5 @@
 // Takes pictures of the real game in its important states, for looking at them side by side with the ones in
-// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [damaged] [aims] [gears] [hand] [herder] [outlaws] [gambles] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
+// Documentation/ArtDirection/images: node scripts/art/gallery/states.mjs <folder> [cafe] [decks] [pulled] [trade] [grade] [home] [match] [doctor] [damaged] [aims] [gears] [hand] [herder] [outlaws] [gambles] [echoes] [entrances] [together] [avatars] [wardrobe] [journey] [parcels] [rebuild] [night] [pair] [social]
 // Two browsers play on a server of their own, whose database is in memory, with coins and cards to look at.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -949,6 +949,72 @@ try {
     await pages[1].setViewportSize({ width: 390, height: 844 });
     await pages[1].waitForTimeout(1200);
     await shot(pages[1], "match-tall");
+  }
+  if (wants("doctor")) {
+    // Dr. Mofu raises his moon, holds it and wins: for who plays him, for the enemy, who also reloads and has a phone, and for who watches
+    const pages = [await open(2, ["nocthra", "cindra"]), await open(3, ["mosshara", "vitrix"])], viewer = await open(4, ["cindra", "vitrix"]);
+    for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
+    await Promise.all(pages.map((page) => page.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 })));
+    const room = matchMaker.getLocalRoomById([...matchMaker.driver.rooms].find(({ name }) => name === "cafe")?.roomId);
+    for (let i = 0; i < 300 && room.state.phase !== "playing"; i++) { await viewer.waitForTimeout(100); }
+    const { TABLES } = await server.ssrLoadModule("/src/shared/lobby.ts"), walker = floor().room.clients.at(-1).sessionId, spot = TABLES[[...floor().room.state.guests].find(([id, { table }]) => id !== walker && table >= 0)[1].table];
+    for (const one of [floor().room.walkers.get(walker), floor().room.state.guests.get(walker)]) { Object.assign(one, { x: spot.x, z: spot.z + 1.1 }); }
+    const { match } = room, me = room.seats.indexOf(room.clients[0].sessionId), [mine, theirs] = pages;
+    const put = (owner, card, zone) => {
+      const id = match.nextId++;
+      match.monsters.push({ id, owner, card, zone, order: id, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, look: "", bounty: 0, quick: 0 });
+      return id;
+    };
+    const all = (name) => Promise.all([shot(mine, `doctor-${name}`), shot(theirs, `doctor-${name}-enemy`), shot(viewer, `doctor-${name}-watched`)]);
+    const pass = async () => { for (let i = 0; i < 100 && room.state.phase !== "playing"; i++) { await mine.waitForTimeout(100); } const { turn } = match; room.resolveTurn(); for (let i = 0; i < 100 && match.turn === turn && match.winner === -1; i++) { await mine.waitForTimeout(50); } };
+    match.turn = me;
+    match.monsters = []; match.gears = []; match.showdown = null;
+    for (const side of match.sides) { side.energy = 12; side.energies = side.energies.map((_, i) => `${i % 3 ? "nocthra" : "cindra"}-e1`); side.pile = []; side.hand = []; }
+    put(me, "nocthra-m4", 0); put(1 - me, "mosshara-m4", 1); put(1 - me, "cindra-m1", -1); const second = put(me, "vitrix-heron", -1);
+    const card = match.nextId++;
+    match.sides[me].hand = [{ id: card, card: "nocthra-doctor" }, { id: match.nextId++, card: "nocthra-m1" }]; match.sides[1 - me].hand = [{ id: match.nextId++, card: "nocthra-doctor" }];
+    room.state.seconds = 90; room.publish([]);
+    await viewer.waitForTimeout(1500);
+    await shot(viewer, "doctor-floor");
+    await viewer.mouse.click(640, 250);
+    await mine.mouse.move(600, 660, { steps: 3 });
+    await mine.waitForTimeout(1500);
+    await shot(mine, "doctor-read");
+    await mine.mouse.move(20, 400);
+    // how smoothly it runs, before and as the storm comes: the first time its shaders are made
+    const frames = (ms) => mine.evaluate((ms) => new Promise((done) => { const all = []; let last = performance.now(); const from = last; const tick = (now) => { all.push(now - last); last = now; if (now - from < ms) { requestAnimationFrame(tick); } else { all.sort((a, b) => a - b); done(`${(1000 * all.length / (now - from)).toFixed(0)} a second, the longest ${all.at(-1).toFixed(0)} ms, half within ${all[all.length >> 1].toFixed(0)} ms`); } }; requestAnimationFrame(tick); }), ms);
+    await mine.bringToFront();
+    console.log("Frames before:", await frames(2000));
+    const rising = frames(3000);
+    room.perform(me, { type: "play", card });
+    if (process.env.FRAMES) { console.log("Frames as it comes:", await rising); console.log("Frames in the storm:", await frames(3000)); }
+    for (const [wait, name] of [[500, "opens"], [600, "strikes"], [500, "stands"], [1900, "there"]]) { await mine.waitForTimeout(wait); await all(name); }
+    room.perform(me, { type: "move", monster: second, to: 2 }); // not yet allowed or joins him: both are fine to look at
+    await mine.waitForTimeout(1200);
+    await pass();
+    await mine.waitForTimeout(2500);
+    await all("captured");
+    await theirs.reload();
+    await theirs.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 });
+    await theirs.waitForTimeout(2500);
+    await shot(theirs, "doctor-reloaded");
+    await theirs.setViewportSize({ width: 390, height: 844 });
+    await pass();
+    await mine.waitForTimeout(900);
+    await all("counts");
+    await mine.waitForTimeout(2200);
+    await all("one-left");
+    await pass();
+    await pass();
+    await mine.waitForTimeout(1500);
+    await all("wins");
+    await mine.waitForTimeout(4500);
+    await all("over");
+    await mine.mouse.click(289, 536);
+    await mine.waitForTimeout(2500);
+    await shot(mine, "doctor-cafe"); // as bright as ever
+    if (match.winner !== me || match.winMoon !== 2) { problems.push("doctor: he didn't win it"); }
+    for (const page of [...pages, viewer]) { await page.context().close(); }
   }
   if (wants("damaged")) {
     // damaged monsters of all sizes, pointed at, aimed at, in a showdown and on a phone
