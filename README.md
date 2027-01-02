@@ -29,7 +29,7 @@ There's no database to set up: a Postgres in memory comes with it, and starts em
 | `src/rooms/` | the server, with [Colyseus](https://colyseus.io) |
 | `src/client/` | the browser, drawn with [PixiJS](https://pixijs.com) and `@pixi/3d` |
 | `test/` | the tests |
-| `scripts/` | makes the art and sounds, and measures the balance |
+| `scripts/` | makes the art and sounds, measures the balance and [looks for the best decks](scripts/decks/README.md) |
 | `public/assets/` | finished models, pictures and sounds |
 
 ## Host
