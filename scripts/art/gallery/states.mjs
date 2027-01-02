@@ -1104,7 +1104,7 @@ try {
     put(1, "vitrix-deputy", 1, { bounty: 1 });
     if (part === "gambles") {
       const TRICK = "cindra-t2", GEAR = "vitrix-g", BIG = "cafe-m6", SMALL = "cindra-m1";
-      const bet = () => match.bets[0], find = (card) => bet().cards.find((c) => c.card === card && !c.turned).id;
+      const bet = () => match.bets[0];
       const deck = (...cards) => { match.sides[0].deck = [...Array(6).fill("cafe-m3"), ...cards.reverse()]; match.sides[0].hand = []; match.sides[0].energy = 12; };
       const go = (action, seat = 0) => {
         const bets = match.bets.length, stage = JSON.stringify(bet() ?? null);
@@ -1122,18 +1122,16 @@ try {
       await each("bartender-over"); await one.waitForTimeout(2600);
       const velvet = await ready("nocthra-velvet");
       deck(TRICK, BIG, GEAR); go({ type: "activate", monster: velvet }); await one.waitForTimeout(900); await each("velvet");
-      go({ type: "bet", call: "trick" }); await one.waitForTimeout(700); await each("velvet-called");
-      go({ type: "pick", card: find(TRICK) }); await one.waitForTimeout(1300); await each("velvet-over"); await one.waitForTimeout(2600);
-      deck(BIG, SMALL, TRICK); go({ type: "move", monster: await ready("vitrix-cole"), to: 0 }); await one.waitForTimeout(700);
-      go({ type: "pick", card: find(BIG) }); await one.waitForTimeout(1000); await each("cole-double");
-      go({ type: "pick", card: find(SMALL) }); await one.waitForTimeout(1300); await each("cole-over"); await one.waitForTimeout(2600);
+      go({ type: "bet", call: "trick" }); await one.waitForTimeout(1300); await each("velvet-over"); await one.waitForTimeout(2600);
+      deck(BIG, SMALL, TRICK); go({ type: "move", monster: await ready("vitrix-cole"), to: 0 }); await one.waitForTimeout(900); await each("cole");
+      go({ type: "bet", call: "two" }); await one.waitForTimeout(1300); await each("cole-over"); await one.waitForTimeout(2600);
       match.showdown = null; match.monsters = []; put(1, "cafe-m6", 0, { bonus: 20 });
       const play = async (card) => { const id = match.nextId++; match.sides[0].hand = [{ id, card }]; match.sides[0].energies = match.sides[0].energies.map(() => "nocthra-e1"); match.sides[0].pile = []; room.publish([]); await one.waitForTimeout(700); go({ type: "play", card: id }); };
       deck(BIG, BIG, TRICK, SMALL, "cafe-m3", BIG, GEAR); await play("nocthra-deadman"); await one.waitForTimeout(1600); await each("hand");
       // phones: the same hand upright and sideways, then back
       for (const [name, width, height] of [["tall", 390, 844], ["flat", 844, 390]]) { await one.setViewportSize({ width, height }); await one.waitForTimeout(1300); await shot(one, `gambles-hand-${name}`); }
       await one.setViewportSize({ width: WIDTH, height: HEIGHT }); await one.waitForTimeout(900);
-      go({ type: "bet", swap: bet().cards.filter((c) => !c.hit).slice(0, 2).map((c) => c.id) }); await one.waitForTimeout(1600); await each("hand-over"); await one.waitForTimeout(2600);
+      go({ type: "pick", card: bet().cards.find((c) => !c.hit).id }); await one.waitForTimeout(1600); await each("hand-over"); await one.waitForTimeout(2600);
       match.gears.push({ id: match.nextId++, owner: 0, card: "nocthra-luckystar", on: -1, acts: 0 });
       // the other player gambles, and the first one watches
       match.turn = 1; deck(BIG, SMALL, TRICK, GEAR); room.resolveTurn(); await one.waitForTimeout(3500); await each("star");
@@ -1183,7 +1181,6 @@ try {
     const velvet = match.monsters.find((m) => m.card === "nocthra-velvet").id;
     room.perform(0, { type: "activate", monster: velvet });
     room.perform(0, { type: "bet", call: "monster" });
-    room.perform(0, { type: "pick", card: match.bets[0].cards[0].id });
     await one.waitForTimeout(700);
     await each("gamble");
     await one.waitForTimeout(2500);

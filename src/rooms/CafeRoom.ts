@@ -57,8 +57,7 @@ function readAction(data: any): Action | null {
   if (data?.type === "pick" && isId(data.card)) { return { type: "pick", card: data.card }; }
   if (data?.type === "bet") {
     if (CALLS.includes(data.call)) { return { type: "bet", call: data.call }; }
-    if (data.stop === true) { return { type: "bet", stop: true }; }
-    if (Array.isArray(data.swap) && data.swap.length <= 5 && data.swap.every(isId)) { return { type: "bet", swap: [...data.swap] }; }
+    if (data.keep === true) { return { type: "bet", keep: true }; }
   }
   if (data?.type === "equip" && isId(data.gear) && isId(data.monster)) {
     return { type: "equip", gear: data.gear, monster: data.monster };
@@ -94,11 +93,11 @@ function showSide(state: SideState, side: Side) {
 /** What's face down goes to nobody. */
 function showBet(state: BetState, bet: Bet | undefined) {
   if (!bet) {
-    if (state.seat !== -1) { state.cards.clear(); Object.assign(state, { seat: -1, call: "" }); }
+    if (state.seat !== -1) { state.cards.clear(); state.seat = -1; }
     return;
   }
-  const { id, seat, crew = -1, source, look = "", monster, call, cards } = bet;
-  Object.assign(state, { id, seat, crew, source, look, monster, call });
+  const { id, seat, crew = -1, source, look = "", monster, cards } = bet;
+  Object.assign(state, { id, seat, crew, source, look, monster });
   if (state.cards.map((c) => c.id).join() !== cards.map((c) => c.id).join()) {
     state.cards.clear();
     for (const c of cards) { state.cards.push(new BetCardState({ id: c.id })); }

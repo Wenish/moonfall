@@ -491,7 +491,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Saloon Bartender, common | Monster | 2 | 1 | 2 | Action, 1 energy: Gamble for a Monster. If you win, draw 1 card. |
+| Saloon Bartender, common | Monster | 2 | 1 | 2 | Action, 1 energy: Give this monster Armor 1, then Gamble for a Monster. If you win, draw 1 card. |
 | Colony Deputy, common | Monster | 2 | 1 | 2 | On Capture: Pin the strongest enemy in their dock. |
 | Neon Courier, common | Monster | 3 | 1 | 3 | On Capture: Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1. |
 | Warning Shot, common | Showdown Trick | 2 | 1 |  | Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card. |
@@ -501,7 +501,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Marcus Hale, uncommon | Monster | 5 | 1 | 5 | On a Moon: The enemy's Tricks and Actions can only pick this monster there. |
 | Duststorm Ambush, uncommon | Showdown Trick | 2 | 1 |  | Swap 1 of your monsters in this showdown with the strongest one in your dock. |
 | Plasma Lasso, uncommon | Gear | 3 | 1 | +1 | Showdown Action, 1 energy + 1 Vitrix Power: Pull 1 enemy from its dock into this showdown. |
-| Cole Maverick, rare | Monster | 5 | 2 | 5 | Warp. On Move: Gamble for a Monster. If you win, draw 1 card and give this monster Shield. Double or nothing: turn over another, and draw 2 cards if it's a Monster too. |
+| Cole Maverick, rare | Monster | 5 | 2 | 5 | Warp. On Move: Give this monster Shield, then Gamble on your top 1 or 2 cards. If all of them are Monsters, draw that many cards. |
 | Victoria Steele, rare | Monster | 6 | 2 | 6 | On Reaction: Send the weakest enemy in that showdown to its dock. |
 | Phantom Spurs, rare | Gear | 2 | 2 | +1 | Drift and Warp. On Move: Give this monster Armor 1. |
 | Nyxara, super rare | Monster | 6 | 1 | 6 | Warp. Showdown Action, 1 energy: Move 1 of your other monsters from your dock to this monster's moon. |
@@ -532,19 +532,19 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Railway Enforcer, common | Monster | 4 | 1 | 4 | On Loss: Give this monster Armor 2. |
-| Backstreet Gambler, common | Monster | 2 | 1 | 2 | On Play: Gamble for a Monster. If you win, give the strongest enemy Weaken by half its Power, rounded up, up to 3. |
+| Backstreet Gambler, common | Monster | 2 | 1 | 2 | On Play: Give the strongest enemy Weaken 1, then Gamble for a Monster with 4 Power or more. If you win, give the strongest enemy Weaken 2. |
 | Wanted Drifter, common | Monster | 3 | 1 | 4 | On Play: Put Bounty 1 on this monster. |
 | Bounty Collected, common | Showdown Trick | 2 | 1 |  | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards. |
 | Saloon Brawl, common | Showdown Trick | 3 | 1 |  | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4. |
 | Outlaw's Bandana, common | Gear | 1 | 1 | +1 | On Attack: Give the strongest enemy there Weaken 1. |
 | Sierra Frost, uncommon | Monster | 4 | 1 | 4 | Action, 2 energy, Exhaust: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty. |
-| Silas Crow, uncommon | Monster | 3 | 1 | 3 | On Trick: Gamble for a Trick, with 2 tries. If you win, give the weakest enemy Weaken 2. |
+| Silas Crow, uncommon | Monster | 3 | 1 | 3 | On Trick: Give the weakest enemy Weaken 1, then Gamble for a Trick. If you win, give the weakest enemy Weaken 2. |
 | Wanted Dead or Alive, uncommon | Showdown Trick | 1 | 1 |  | Put Bounty 2 on 1 enemy and give it Weaken 1. |
-| Lucky Star, uncommon | Gear | 2 | 1 |  | Start of Turn: Call 3 energy or less, or 4 or more, and Gamble for it. If you win, gain 2 energy. |
+| Lucky Star, uncommon | Gear | 2 | 1 |  | Start of Turn: Gain 1 energy, then Gamble: does your top card cost 3 energy or less, or 4 or more? If you're right, gain 1 more. |
 | Vincent Noir, rare | Monster | 5 | 2 | 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action, 1 energy + 1 Nocthra Power: Put Bounty 1 on 1 enemy. |
 | Raven Lux, rare | Monster | 5 | 2 | 5 | Stealth. On Attack: Destroy the weakest enemy there if it has 4 Power or less. |
-| Dead Man's Hand, rare | Trick | 3 | 2 |  | Gamble with your top 5 cards, face up. Swap any of them once. For each that costs as much energy as another, give the strongest enemy Weaken 2. |
-| Lady Velvet, super rare | Monster | 6 | 2 | 6 | Action, 1 energy: Call Monster, Trick or Gear, and Gamble for it. If you win, put it in your hand, and give the strongest enemy Weaken 2 if it's no Monster. If not, give it Weaken 1. Works twice each turn. |
+| Dead Man's Hand, rare | Trick | 3 | 2 |  | Give the strongest enemy Weaken 2, then Gamble with your top 5 cards, face up. You can swap 1. Give Weaken 2 again for each that costs as much energy as another. |
+| Lady Velvet, super rare | Monster | 6 | 2 | 6 | Action, 1 energy: Give the strongest enemy Weaken 1, then Gamble: is your top card a Monster, Trick or Gear? If you're right, put it in your hand, and if it's no Monster give Weaken 2. Works twice each turn. |
 | Lucian Graves, super rare | Monster | 6 | 2 | 6 | On Death: Put this monster back in your dock with 2 Power less, as long as it has any left. |
 
 *Café*
@@ -557,9 +557,9 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 - **Quickdraw X** (red) is for clashes: right before one it's in, a monster deals X damage to the strongest enemy there. Both sides draw at the same moment, so who falls to it still draws, but deals no damage in the clash. It comes after both players passed, so nobody can answer it any more: its number stands beside the monster's Power for all to see, and the forecast counts it. Shield and Armor stop it, and a dazed monster doesn't draw.
 - **Bounty X** (green and violet) is a price on a monster's head. When it's destroyed, however that happens, the other player draws X cards. Bounties add up, to 9, and are gone if the monster changes owner. **On Bounty** is each time you collect one.
-- **Gamble** (violet and blue) always asks its player something, and stays luck. Your top 3 cards are laid out face down, you turn 1 over, then both see the others too, and all go to the bottom. What wins is on the card, and each of the seven plays its own way: Saloon Bartender looks for a Monster, Backstreet Gambler for one with much Power, Silas Crow throws twice for a Trick, Cole Maverick goes double or nothing, Lucky Star is a call on energy, Lady Velvet a call on the kind of card, and Dead Man's Hand is a poker hand of 5 with one swap.
-  - Nobody sees a card that's face down, also not in the browser of whoever picks. Bots go by the odds of what's left in the deck.
-  - It waits for its player: nothing else can be done. Between two people they have 8 seconds for each decision while the clock of the turn stands still. Then the game turns a card over for them, Cole takes what he won, and a poker hand stays as it is.
+- **Gamble** (violet and blue) is luck to plan with. Something is sure and happens first, then its player does one thing, and if they win there's more. Never more than one thing: a Gamble stays quick. Each of the seven plays its own way. Three pick 1 of their top 3 cards, face down: Saloon Bartender looks for a Monster, Backstreet Gambler for a strong one, Silas Crow for a Trick. Three call what comes before it's turned over: Lucky Star how much energy it costs, Lady Velvet which kind of card it is, Cole Maverick whether he bets on 1 or 2 Monsters. Dead Man's Hand is a poker hand of 5, face up, and 1 of them can be swapped.
+  - Nobody sees a card that's face down, also not in the browser of whoever picks. Once it's over both see all that lay there, and it goes to the bottom of the deck. Bots go by the odds of what's left in the deck.
+  - It waits for its player: nothing else can be done. Between two people they have 8 seconds while the clock of the turn stands still. Then the game makes the first call or turns a card over for them, and a poker hand stays as it is.
   - What it wins happens once the effect that set it off is done. In a showdown that's before the enemy may answer. Several Gambles play one after the other.
 - **In the match** a Bounty is a golden star beside the monster's Power, and Quickdraw a red sight, both with their number. A Gamble shows its cards over the table, large for who plays it and smaller for the enemy and who watches, lit when they won.
 - **Colors:** Cindra shoots first and burns what energy is left. Vitrix brings reinforcements into showdowns and moves others out of them. Mosshara hunts, and grows with every catch. Nocthra puts prices on heads and gambles.
@@ -1015,7 +1015,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Shield | Blocks the next damage, all of it, then it's used up; no help against Destroy or Weaken | Snow Globe Seal, Bubble Helmet, Bubble Wrap |
 | Bounty X | When it's destroyed, the other player draws X cards; adds up, gone if it changes owner | Desert Huntress, Hunter Knox, Wanted Dead or Alive |
 | Quickdraw X | Deals X damage to the strongest enemy there right before a clash, both sides at once; not while dazed | Frontier Gunner, The Peacemaker |
-| Gamble | Your top 3 cards are laid out face down, and you turn 1 over: the card says what wins. Then they go to the bottom of your deck | Saloon Bartender, Lady Velvet |
+| Gamble | Pick 1 of your top 3 cards, face down, or make the call the card asks for. Then it's turned over, and goes to the bottom of your deck. What you get without luck comes first | Saloon Bartender, Lady Velvet |
 | Stealth | The enemy can't target it while it's in its dock, its owner can | Ninja Kitten, Astral Kitsune, Shinobi Scarf |
 | Boost X | +X Power for as long as the monster lives; adds up | Fern Stag, Rich Soil |
 | Surge X | +X Power until the end of the turn; adds up | Matchbox Mimic, Overheat |

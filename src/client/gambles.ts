@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, type Texture } from "pixi.js";
-import { CALL_NAMES, gameOf, prizeOf, waitsFor, type Bet, type BetCard, type Call } from "../shared/gambles.js";
+import { CALL_NAMES, asksFor, gameOf, prizeOf, type Bet, type BetCard } from "../shared/gambles.js";
 import { readLook } from "../shared/grading.js";
 import type { Action, GameEvent } from "../shared/rules.js";
 import { cardBack } from "./booster.js";
@@ -31,13 +31,12 @@ interface Shown {
   wait: number;
   turned: number;
   hovered: boolean;
-  out: boolean;
 }
 type Ended = Extract<GameEvent, { type: "bet" }>;
 /** Whose Gamble it is: what to call them, their color, whether this player plays it, and how many cards are left to swap for. */
 export interface Gambler { who: string; color: number; mine: boolean; left: number; }
 
-/** The Gamble that's being played, over the table for everyone to see. Whoever plays it clicks the cards, calls and decides here. */
+/** The Gamble that's being played, over the table for everyone to see. Whoever plays it clicks a card or makes their call here: one thing, then it's over. */
 export function createGambles(art: CardArt, act: (action: Extract<Action, { type: "pick" | "bet" }>) => void) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const root = new Container({ visible: false }), dim = new Graphics({ eventMode: "none", visible: false }), row = new Container(), buttons = new Container();
@@ -50,7 +49,7 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
   /** The one after it, until this one's cards were seen. */
   let next: { bet: Bet; by: Gambler } | null = null;
   const over = new Set<number>();
-  let sent = 0, flipped = -1, time = 0, shownButtons = "", keep: Button | null = null;
+  let sent = 0, flipped = -1, time = 0;
 
   const backOf = (color: number) => {
     if (!backs.has(color)) { backs.set(color, art.photo(cardBack(color), CARD_WIDTH, CARD_HEIGHT, 1)); }
@@ -61,29 +60,22 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
     sent = PATIENCE;
     act(action);
   };
-  const waits = () => (bet && !ended ? waitsFor(bet) : null);
+  const asks = () => (bet && !ended && by.mine ? asksFor(bet.source) : null);
 
   function addCard(card: BetCard): Shown {
     const node = new Container({ eventMode: "static", cursor: "pointer" });
     const glow = new Graphics(), back = new Sprite({ texture: backOf(by.color), anchor: 0.5 }), word = new Container();
     node.addChild(glow, back, word);
     row.addChild(node);
-    const shown: Shown = { id: card.id, root: node, glow, back, front: null, word, card: { ...card, turned: false }, wait: 0, turned: 0, hovered: false, out: false };
-    node.on("pointerover", () => { shown.hovered = true; if (playable(shown)) { audio.play("cardHover"); } });
+    const shown: Shown = { id: card.id, root: node, glow, back, front: null, word, card: { ...card, turned: false }, wait: 0, turned: 0, hovered: false };
+    node.on("pointerover", () => { shown.hovered = true; if (playable()) { audio.play("cardHover"); } });
     node.on("pointerout", () => { shown.hovered = false; });
     node.on("pointerdown", (e) => e.stopPropagation());
-    node.on("pointertap", () => {
-      if (!by?.mine || ended) { return; }
-      if (waits() === "swap") {
-        if (!shown.out && cards.filter((c) => c.out).length >= by.left) { return; }
-        shown.out = !shown.out;
-        audio.play("cardHover");
-        showButtons();
-      } else if (!shown.card.turned) { say({ type: "pick", card: shown.id }); }
-    });
+    node.on("pointertap", () => { if (playable()) { say({ type: "pick", card: shown.id }); } });
     return shown;
   }
-  const playable = (c: Shown) => !!by?.mine && !ended && (waits() === "swap" || (!c.card.turned && waits() !== "call"));
+  /** Whether the cards can be clicked. */
+  const playable = () => asks() === "pick" || (asks() === "swap" && by.left > 0);
 
   function turnOver(shown: Shown, card: BetCard, wait = 0) {
     if (shown.front) { shown.card = { ...card }; return; }
@@ -115,9 +107,7 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
   function clear() {
     clearCards();
     bet = ended = by = null;
-    shownButtons = "";
-    for (const child of buttons.removeChildren()) { child.destroy({ children: true }); }
-    keep = null;
+    showButtons();
     root.visible = dim.visible = false;
   }
 
@@ -133,43 +123,29 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
   }
 
   function tell() {
-    const game = gameOf(bet.source), { mine, who, color } = by, call = bet.call ? CALL_NAMES[bet.call as Call] : "";
+    const game = gameOf(bet.source), { mine, who, color } = by;
     if (ended) {
-      const won = ended.hits > 0, best = ended.cards.filter((c) => c.turned && c.hit).at(-1);
-      title.text = game.poker ? (won ? `${ended.hits} cards match` : "No match") : won ? (game.double && ended.hits > 1 ? "Doubled!" : "Won!") : "Lost";
-      note.text = prizeOf(bet.source, ended.hits, ended.call, best?.card);
-      title.style.fill = won ? COLORS.lamp : COLORS.muted;
+      const won = ended.hits > 0, prize = prizeOf(bet.source, ended.hits, ended.call);
+      title.text = game.poker ? (won ? `${ended.hits} cards match` : "No match") : won ? "Won!" : "No luck";
+      // something is sure, also without luck
+      note.text = ended.call ? `${game.row > 1 ? "Bet on" : "Called"} ${CALL_NAMES[ended.call]}: ${prize}` : prize;
+      title.style.fill = won ? COLORS.lamp : COLORS.text;
       return;
     }
-    const state = waits();
-    if (mine) {
-      title.text = state === "double" ? "Won! Double or nothing?" : state === "turn" && call ? `Find it: ${call}` : state === "turn" && cards.some((c) => c.card.turned) ? "One more try" : game.title;
-      note.text = state === "double" ? "Take it, or turn over another: a Monster doubles it, anything else loses it all"
-        : state === "swap" && by.left < 5 ? (by.left ? `Same energy cost counts. Your deck has ${by.left} more to swap for` : "Same energy cost counts. Your deck is empty") : state === "turn" ? "Turn over a card" : game.note;
-    } else {
-      title.text = `${who} gambles`;
-      note.text = call ? `Called: ${call}` : game.poker ? "Same energy cost counts" : game.calls ? "Making a call" : game.title;
-    }
+    title.text = mine ? game.title : `${who} gambles`;
+    note.text = mine ? (game.poker && by.left === 0 ? "Same energy cost counts. Your deck is empty" : game.note) : game.poker ? "Same energy cost counts" : game.calls ? "Making a call" : game.title;
     title.style.fill = mine ? COLORS.text : color;
   }
 
   function showButtons() {
-    const state = by?.mine ? waits() : null, out = cards.filter((c) => c.out).length;
-    if (state === "swap" && keep && shownButtons === `${bet.id} swap`) { keep.set(out ? `Swap ${out}` : "Keep all"); return; }
-    const key = state ? `${bet.id} ${state}` : "";
-    if (key === shownButtons) { return; }
-    shownButtons = key;
     for (const child of buttons.removeChildren()) { child.destroy({ children: true }); }
-    keep = null;
-    const add = (text: string, action: () => Extract<Action, { type: "bet" }>) => {
-      const button = new Button(text, BUTTON.width, BUTTON.height, "primary", () => say(action()));
+    const add = (text: string, action: Extract<Action, { type: "bet" }>) => {
+      const button = new Button(text, BUTTON.width, BUTTON.height, "primary", () => say(action));
       button.x = buttons.children.length * (BUTTON.width + BUTTON.gap);
       buttons.addChild(button);
-      return button;
     };
-    if (state === "call") { for (const call of gameOf(bet.source).calls) { add(CALL_NAMES[call], () => ({ type: "bet", call })); } }
-    if (state === "double") { add("Take it", () => ({ type: "bet", stop: true })); }
-    if (state === "swap") { keep = add("Keep all", () => ({ type: "bet", swap: cards.filter((c) => c.out).map(({ id }) => id) })); }
+    if (asks() === "call") { for (const call of gameOf(bet.source).calls) { add(CALL_NAMES[call], { type: "bet", call }); } }
+    if (asks() === "swap") { add("Keep all", { type: "bet", keep: true }); }
   }
 
   return {
@@ -187,7 +163,8 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
         return;
       }
       if (over.has(now.id) || now.cards.length === 0) { return; }
-      sent = bet?.id === now.id && JSON.stringify([now.call, now.cards]) === JSON.stringify([bet.call, bet.cards]) ? sent : 0;
+      if (bet?.id === now.id && !ended && by.mine === whose.mine) { return; }
+      sent = 0;
       if (ended) { next = { bet: now, by: whose }; life = Math.min(life, HURRY); return; }
       start(now, whose);
     },
@@ -199,7 +176,6 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
       next = null;
       sent = 0;
       life = STAY;
-      for (const c of cards) { c.out = false; }
       put(event.cards, (card, i) => (gameOf(event.source).poker ? i * 0.09 : card.turned ? 0 : BEAT));
       tell();
       showButtons();
@@ -233,11 +209,10 @@ export function createGambles(art: CardArt, act: (action: Extract<Action, { type
             c.turned = calm ? 1 : Math.min(1, c.turned + dt / TURN);
           }
         }
-        const lift = playable(c) && c.hovered ? 1.07 : 1, { hit, turned } = c.card, faded = ended !== null && c.turned === 1 && !hit;
-        c.root.cursor = playable(c) ? "pointer" : "default";
-        c.root.position.set(width / 2 + (i - line * columns - (inLine - 1) / 2) * w, y - whole / 2 + (h - GAP) / 2 + line * h + (c.out ? 16 : 0));
+        const lift = playable() && c.hovered ? 1.07 : 1, { hit, turned } = c.card, faded = ended !== null && c.turned === 1 && !hit;
+        c.root.cursor = playable() ? "pointer" : "default";
+        c.root.position.set(width / 2 + (i - line * columns - (inLine - 1) / 2) * w, y - whole / 2 + (h - GAP) / 2 + line * h);
         c.root.scale.set(scale * lift);
-        c.root.alpha = c.out ? 0.55 : 1;
         c.root.tint = faded ? (turned ? 0xa79fb8 : 0x6d6680) : 0xffffff;
         c.back.visible = c.turned < 0.5;
         if (c.front) { c.front.visible = c.turned >= 0.5; c.front.scale.x = Math.max(0.02, Math.abs(1 - c.turned * 2)); }

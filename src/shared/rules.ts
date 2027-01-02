@@ -3,7 +3,7 @@ import { CHARMS, type Moment } from "./charms.js";
 import { chance, shuffled } from "./chance.js";
 import { CHANNEL, LAST_ROUND, LOOK_CARDS, MOONS, MOON_SLOTS, OPENING_HAND, PLANET_PILE, WIN_SCORE } from "./constants.js";
 import { BORROWED, ENGRAVINGS, HUNGRY, MARK_LIGHT, hasMark, markOf } from "./engravings.js";
-import { dice, endingFor, gameOf, matching, waitsFor, type Bet, type BetCard, type Call, type Ending } from "./gambles.js";
+import { asksFor, endingFor, gameOf, matching, turnsFor, type Bet, type BetCard, type Call, type Ending } from "./gambles.js";
 
 export type Seat = 0 | 1;
 /** Where a monster stands: its owner's dock, or a moon's index (0 is the left one). */
@@ -199,10 +199,10 @@ export interface Trial {
 export type Action =
   | { type: "play"; card: number; monster?: number; moon?: number }
   | { type: "move"; monster: number; to: number }
-  /** Keeps one of the cards being looked at, or turns over a card of a Gamble. */
+  /** Keeps one of the cards being looked at. In a Gamble it turns this card over, or swaps it in a poker hand. */
   | { type: "pick"; card: number }
-  /** Calls a card of a Gamble, stops instead of going for double, or swaps cards of a poker hand: none to keep them all. */
-  | { type: "bet"; call?: Call; stop?: true; swap?: number[] }
+  /** Makes the call of a Gamble, or keeps a poker hand as it is. */
+  | { type: "bet"; call?: Call; keep?: true }
   /** Uses the Action of a monster (pass `monster`), or of a Gear (pass `gear` id, whether attached or in dock). */
   | { type: "activate"; monster?: number; gear?: number; target?: number }
   /** Pays an unattached Equipment's `equip` cost to attach it to 1 of your monsters. */
@@ -263,13 +263,14 @@ function toBottom(side: Side, { card, look }: HandCard) {
 
 /**
  * Starts a Gamble of this card, used by `self` if it's a monster. Its player has to answer first, so what it wins happens in `PRIZES`, once
- * what set it off is done. Bots that only try something are told at once how it goes by the odds, and a forecast knows neither.
+ * what set it off is done. What's sure comes before it, in the card's own effect. With an empty deck there's nothing to win. Bots that only try something are told at once how it goes by the odds, and a forecast knows neither.
  */
 function gamble(match: Match, seat: number, source: string, self?: Monster) {
   const side = match.sides[seat], top = side.deck.at(-1);
-  if (top === undefined || CARDS[top]) {
+  if (top === undefined) { return; }
+  if (CARDS[top]) {
     match.bets.push({
-      id: match.nextId++, seat, ...(seat === 0 && match.partner ? { crew: match.lead } : {}), source, look: self?.look ?? "", monster: self?.id ?? -1, call: "", cards: [],
+      id: match.nextId++, seat, ...(seat === 0 && match.partner ? { crew: match.lead } : {}), source, look: self?.look ?? "", monster: self?.id ?? -1, cards: [],
     });
     return;
   }
@@ -279,32 +280,27 @@ function gamble(match: Match, seat: number, source: string, self?: Monster) {
   const { ending, luck } = endingFor(source, pool, trial.luck);
   trial.luck = luck;
   if (ending.hits > 0 && gameOf(source).keep) { side.hand.push(offDeck(match, side, side.deck.pop())); }
-  PRIZES[baseOf(source)](match, seat, self, ending);
+  if (ending.hits > 0) { PRIZES[baseOf(source)](match, seat, ending); }
 }
 
-/** What Gambles win, or don't. `card` is the one that won, "" in a poker hand or if none did. */
-const PRIZES: Record<string, (match: Match, seat: number, self: Monster | undefined, ending: Ending) => void> = {
-  "vitrix-bartender": (match, seat, _self, { hits }) => { if (hits) { draw(match, seat); } },
-  "vitrix-cole": (match, seat, self, { hits }) => {
-    for (let i = 0; i < hits; i++) { draw(match, seat); }
-    if (hits && self) { self.shielded = true; }
-  },
-  "nocthra-gambler": (match, seat, _self, { hits, card }) => { if (hits) { onOne(toughest(match, seat), (m) => weaken(m, dice(CARDS[card].power))); } },
-  "nocthra-silas": (match, seat, _self, { hits }) => { if (hits) { onOne(byPower(match, foes(match, seat)).at(-1), (m) => weaken(m, 2)); } },
-  "nocthra-luckystar": (match, seat, _self, { hits }) => { if (hits) { match.sides[seat].energy += 2; } },
-  "nocthra-deadman": (match, seat, _self, { hits }) => { for (let i = 0; i < hits; i++) { onOne(toughest(match, seat), (m) => weaken(m, 2)); } },
-  "nocthra-velvet": (match, seat, _self, { hits, call }) => {
-    if (!hits) { onOne(toughest(match, seat), (m) => weaken(m, 1)); } else if (call !== "monster") { onOne(toughest(match, seat), (m) => weaken(m, 2)); }
-  },
+/** What Gambles win, on top of what's sure. */
+const PRIZES: Record<string, (match: Match, seat: number, ending: Ending) => void> = {
+  "vitrix-bartender": (match, seat) => { draw(match, seat); },
+  "vitrix-cole": (match, seat, { hits }) => { for (let i = 0; i < hits; i++) { draw(match, seat); } },
+  "nocthra-gambler": (match, seat) => { onOne(toughest(match, seat), (m) => weaken(m, 2)); },
+  "nocthra-silas": (match, seat) => { onOne(byPower(match, foes(match, seat)).at(-1), (m) => weaken(m, 2)); },
+  "nocthra-luckystar": (match, seat) => { match.sides[seat].energy += 1; },
+  "nocthra-deadman": (match, seat, { hits }) => { for (let i = 0; i < hits; i++) { onOne(toughest(match, seat), (m) => weaken(m, 2)); } },
+  "nocthra-velvet": (match, seat, { call }) => { if (call !== "monster") { onOne(toughest(match, seat), (m) => weaken(m, 2)); } },
 };
 
 /** Mixes the cards of a Gamble, always in the same way for the same match. */
 const mixed = <T>(match: Match, cards: T[]) => shuffled(cards, chance(match.seed, `gamble ${match.nextId}`));
 
-/** Lays out the cards of the next Gamble, if it isn't being played yet. With an empty deck it's lost. */
+/** Lays out the cards of the next Gamble, if they aren't yet. One that finds the deck empty is dropped: the one before it took the last card. */
 function deal(match: Match, events: GameEvent[]) {
-  for (let bet; (bet = match.bets[0]) && bet.cards.length === 0;) {
-    const { seat, source, crew } = bet;
+  while (match.bets[0]?.cards.length === 0) {
+    const [bet] = match.bets, { seat, source, crew } = bet;
     asCrew(match, seat, crew, () => {
       const side = match.sides[seat], { row, poker = false } = gameOf(source), cards: BetCard[] = [];
       for (const { card, look } of mixed(match, side.deck.slice(-row).map(() => offDeck(match, side, side.deck.pop())))) {
@@ -312,7 +308,7 @@ function deal(match: Match, events: GameEvent[]) {
       }
       bet.cards = cards;
       if (poker) { markHand(bet); }
-      if (cards.length === 0) { finishBet(match, bet, events); cleanup(match, events); }
+      if (cards.length === 0) { match.bets.shift(); }
     });
   }
 }
@@ -324,66 +320,52 @@ function markHand(bet: Bet) {
 /** Why this can't be done in the Gamble that's being played, or null when it can. */
 function whyNotBet(match: Match, bet: Bet, action: Action, crew?: number): string | null {
   if (crew !== undefined && bet.crew !== undefined && crew !== bet.crew) { return "Wait for them to Gamble"; }
-  const waits = waitsFor(bet);
-  if (action.type === "pick" && (waits === "turn" || waits === "double")) { return bet.cards.some((c) => c.id === action.card && !c.turned) ? null : "That isn't one of the cards"; }
-  if (action.type === "bet") {
-    if (waits === "call" && action.call) { return gameOf(bet.source).calls.includes(action.call) ? null : "You can't call that"; }
-    if (waits === "double" && action.stop) { return null; }
-    if (waits === "swap" && action.swap) {
-      if (new Set(action.swap).size !== action.swap.length || !action.swap.every((id) => bet.cards.some((c) => c.id === id))) { return "That isn't one of the cards"; }
-      const left = asCrew(match, bet.seat, bet.crew, () => match.sides[bet.seat].deck.length);
-      return action.swap.length <= left ? null : left === 0 ? "Your deck is empty" : `Your deck only has ${left} more`;
+  const asks = asksFor(bet.source);
+  if (action.type === "pick" && asks !== "call") {
+    if (!bet.cards.some((c) => c.id === action.card)) { return "That isn't one of the cards"; }
+    return asks === "pick" || asCrew(match, bet.seat, bet.crew, () => match.sides[bet.seat].deck.length) > 0 ? null : "Your deck is empty";
+  }
+  if (action.type === "bet" && asks === "call" && action.call) { return gameOf(bet.source).calls.includes(action.call) ? null : "You can't call that"; }
+  if (action.type === "bet" && asks === "swap" && action.keep) { return null; }
+  return asks === "call" ? "Make your call first" : asks === "swap" ? "Swap a card or keep them first" : "Turn over a card first";
+}
+
+/** Plays a Gamble: whatever its player does, it's over then. Its cards go back, and it pays. */
+function playBet(match: Match, bet: Bet, action: Extract<Action, { type: "pick" | "bet" }>, events: GameEvent[]) {
+  const { id, seat, source } = bet, side = match.sides[seat], game = gameOf(source), call = action.type === "bet" ? action.call ?? "" : "";
+  if (game.poker) {
+    const out = action.type === "pick" && bet.cards.find((c) => c.id === action.card);
+    if (out) {
+      bet.cards = bet.cards.map((c) => (c === out ? { ...offDeck(match, side, side.deck.pop()), turned: true, hit: false } : c));
+      toBottom(side, out);
+      markHand(bet);
+    }
+  } else {
+    for (const c of action.type === "pick" ? bet.cards.filter((c) => c.id === action.card) : bet.cards.slice(0, turnsFor(call))) {
+      c.turned = true;
+      c.hit = game.hits(CARDS[c.card], call);
     }
   }
-  return waits === "call" ? "Make your call first" : waits === "swap" ? "Swap cards or keep them first" : "Turn over a card first";
-}
-
-/** Plays on in a Gamble. */
-function playBet(match: Match, bet: Bet, action: Extract<Action, { type: "pick" | "bet" }>, events: GameEvent[]) {
-  const { seat, source } = bet, game = gameOf(source);
-  const show = ({ card, look }: BetCard, won: boolean) => events.push({ type: "gamble", seat, source, card, look, won });
-  if (action.type === "pick") {
-    const card = bet.cards.find((c) => c.id === action.card);
-    card.turned = true;
-    card.hit = game.hits(CARDS[card.card], bet.call);
-    show(card, card.hit);
-  } else if (action.call) {
-    bet.call = action.call;
-  } else if (action.swap) {
-    const side = match.sides[seat], out = bet.cards.filter((c) => action.swap.includes(c.id));
-    bet.cards = bet.cards.map((c) => out.includes(c) ? { ...offDeck(match, side, side.deck.pop()), turned: true, hit: false } : c);
-    for (const c of mixed(match, out)) { toBottom(side, c); }
-    markHand(bet);
-    for (const c of bet.cards) { show(c, c.hit); }
-  }
-  if (waitsFor(bet) === null || (action.type === "bet" && (action.stop || action.swap))) { finishBet(match, bet, events); }
-}
-
-/** A Gamble is over: its cards go back, and it pays. */
-function finishBet(match: Match, bet: Bet, events: GameEvent[]) {
-  const { id, seat, source, call, cards, monster } = bet, side = match.sides[seat], game = gameOf(source);
-  const turned = cards.filter((c) => c.turned), best = game.poker ? undefined : turned.findLast((c) => c.hit);
-  // going for double loses it all
-  const hits = game.double && turned.some((c) => !c.hit) ? 0 : turned.filter((c) => c.hit).length;
-  const kept = game.keep && hits > 0 ? best : undefined;
+  const { cards } = bet, turned = cards.filter((c) => c.turned), good = turned.filter((c) => c.hit);
+  const hits = game.poker || good.length === turned.length ? good.length : 0;
+  const kept = game.keep && hits > 0 ? good[0] : undefined;
+  for (const { card, look, hit } of turned) { events.push({ type: "gamble", seat, source, card, look, won: hit }); }
   match.bets.shift();
   for (const c of mixed(match, cards.filter((c) => c !== kept))) { toBottom(side, c); }
   if (kept) { side.hand.push({ id: match.nextId++, card: kept.card, look: kept.look }); }
-  if (cards.length > 0) { events.push({ type: "bet", id, seat, source, call, hits, cards, ...(kept ? { kept: true } : {}) }); }
-  PRIZES[baseOf(source)](match, seat, match.monsters.find((m) => m.id === monster), { hits, call, card: hits && best ? best.card : "" });
+  events.push({ type: "bet", id, seat, source, call, hits, cards, ...(kept ? { kept: true } : {}) });
+  if (hits > 0) { PRIZES[baseOf(source)](match, seat, { hits, call }); }
 }
 
-/** What happens in a Gamble when nobody decides: the first call, the first card, no double and no swap. */
-function anyBet(bet: Bet): Extract<Action, { type: "pick" | "bet" }> {
-  const waits = waitsFor(bet);
-  return waits === "call" ? { type: "bet", call: gameOf(bet.source).calls[0] } : waits === "double" ? { type: "bet", stop: true } : waits === "swap" ? { type: "bet", swap: [] }
-    : { type: "pick", card: bet.cards.find((c) => !c.turned).id };
+/** What happens in a Gamble when nobody decides: the first call or card, and a poker hand stays. */
+function anyBet({ source, cards }: Bet): Extract<Action, { type: "pick" | "bet" }> {
+  const asks = asksFor(source);
+  return asks === "call" ? { type: "bet", call: gameOf(source).calls[0] } : asks === "swap" ? { type: "bet", keep: true } : { type: "pick", card: cards[0].id };
 }
-/** Plays the first Gamble to its end for whoever took too long. */
+/** Plays the first Gamble for whoever took too long. */
 export function rushBet(match: Match): GameEvent[] {
-  const [bet] = match.bets, events: GameEvent[] = [];
-  while (bet && match.bets[0] === bet) { events.push(...act(match, bet.seat, anyBet(bet), bet.crew)); }
-  return events;
+  const [bet] = match.bets;
+  return bet ? act(match, bet.seat, anyBet(bet), bet.crew) : [];
 }
 
 /** Puts the last monster a side lost in its hand. */
@@ -929,7 +911,6 @@ const ACTION_NEEDS: Record<string, Need> = {
 
   "cindra-mustang": (match, _seat, _self, target) => target.pinned ? "It's pinned" : movesLeft(match, target) > 0 ? "It can move already" : null,
   "cindra-sixshooter": enemiesThere,
-  "vitrix-bartender": somethingToDraw,
   "vitrix-leon": (match, seat, self) => inShowdown(match) ?? joining(match, seat, self, match.showdown.moon),
   "vitrix-lasso": (match, seat, _self, target) => inShowdown(match) ?? (target.zone !== DOCK ? "Pick one in their dock"
     : at(match, match.showdown.moon, other(seat)).length >= MOON_SLOTS ? "Their side of that moon is full" : null),
@@ -1052,9 +1033,9 @@ const occupied = (match: Match, seat: number) => match.moons.filter((_, i) => ma
 const weakestAt = (match: Match, zone: number, seat: number, except?: Monster) =>
   byPower(match, at(match, zone, seat).filter((m) => m !== except && standing(match, m))).at(-1);
 
-/** For monsters that Gamble by themselves. */
-function wager(match: Match, self: Monster): boolean {
-  if (match.sides[self.owner].deck.length === 0) { return false; }
+/** For monsters that Gamble by themselves: what's sure, then the rest. */
+function wager(match: Match, self: Monster, sure: boolean): boolean {
+  if (!sure && match.sides[self.owner].deck.length === 0) { return false; }
   gamble(match, self.owner, self.card, self);
   return true;
 }
@@ -1451,7 +1432,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
   },
   "vitrix-courier": (match, self) => { match.sides[self.owner].brewed += 2; return true; },
   "vitrix-cartridges": (_match, self) => { surge(self, 2); return true; },
-  "vitrix-cole": wager,
+  "vitrix-cole": (match, self) => { self.shielded = true; return wager(match, self, true); },
   "vitrix-victoria": (match, self) => {
     const target = byPower(match, at(match, match.showdown.moon, other(self.owner))).at(-1);
     if (!target) { return false; }
@@ -1496,10 +1477,10 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return true;
   },
   "nocthra-enforcer": (_match, self) => { armor(self, 2); return true; },
-  "nocthra-gambler": wager,
+  "nocthra-gambler": (match, self) => wager(match, self, onOne(toughest(match, self.owner), (m) => weaken(m, 1))),
   "nocthra-drifter": (_match, self) => { mark(self, 1); return true; },
   "nocthra-bandana": (match, self) => onOne(facing(match, self), (m) => weaken(m, 1)),
-  "nocthra-silas": wager,
+  "nocthra-silas": (match, self) => wager(match, self, onOne(byPower(match, foes(match, self.owner)).at(-1), (m) => weaken(m, 1))),
   "nocthra-vincent": (match, self) => onOne(toughest(match, self.owner), (m) => {
     weaken(m, 2);
     mark(m, 1);
@@ -1759,7 +1740,7 @@ const DOCK_GEAR_EFFECTS: Record<string, (match: Match, seat: number, events: Gam
   },
   "nocthra-chime": (match, seat) => onOne(byPower(match, foes(match, seat))[0], (m) => weaken(m, 2)),
   "nocthra-luckystar": (match, seat) => {
-    if (match.sides[seat].deck.length === 0) { return false; }
+    match.sides[seat].energy += 1;
     gamble(match, seat, "nocthra-luckystar");
     return true;
   },
@@ -2344,7 +2325,10 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     const amount = match.sides[seat].lost ? 2 : 1;
     for (const m of allOf(match, other(seat))) { if (m.zone !== DOCK) { weaken(m, amount); } }
   },
-  "nocthra-deadman": (match, seat) => gamble(match, seat, "nocthra-deadman"),
+  "nocthra-deadman": (match, seat) => {
+    onOne(toughest(match, seat), (m) => weaken(m, 2));
+    gamble(match, seat, "nocthra-deadman");
+  },
 };
 
 /** A Trick happens, or happens twice. The second time only if it still could be played like that. */
@@ -2479,7 +2463,10 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
     hit(target, 3, events);
     for (const m of others) { hit(m, 1, events); }
   },
-  "vitrix-bartender": (match, self) => gamble(match, self.owner, self.card, self),
+  "vitrix-bartender": (match, self) => {
+    armor(self, 1);
+    gamble(match, self.owner, self.card, self);
+  },
   // Moved into a fight, or to a moon, without On Move and On Attack: they come through the back door
   "vitrix-leon": (match, self) => sendTo(match, self, match.showdown.moon),
   "vitrix-lasso": (match, _self, target) => sendTo(match, target, match.showdown.moon),
@@ -2488,7 +2475,10 @@ const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: 
   "mosshara-cross": (_match, _self, target) => mark(target, 1),
   "nocthra-sierra": (_match, _self, target) => weaken(target, target.bounty > 0 ? 3 : 1),
   "nocthra-vincent": (_match, _self, target) => mark(target, 1),
-  "nocthra-velvet": (match, self) => gamble(match, self.owner, self.card, self),
+  "nocthra-velvet": (match, self) => {
+    onOne(toughest(match, self.owner), (m) => weaken(m, 1));
+    gamble(match, self.owner, self.card, self);
+  },
   "cafe-whiskey": (_match, _self, target) => {
     target.damage = 0;
     surge(target, 1);

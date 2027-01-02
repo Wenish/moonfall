@@ -49,26 +49,31 @@ balance run changes a number, change it here too and say why under "Changes afte
 
 ### Gamble
 
-*Your top 3 cards are laid out face down, and you turn 1 over for both players to see. The card says what wins. Then they all go to the bottom of your deck.*
+*Pick 1 of your top 3 cards, face down, or make the call the card asks for. Then it's turned over for both players to see. What was laid out goes to the bottom of your deck.*
 
-- Every Gamble asks its player something, also those that start by themselves. Each card has its own game, in `src/shared/gambles.ts`:
+Three rules for every card that gambles:
+1. **Something is sure.** It's the first half of the text, happens before the cards are laid out, and the forecast shows it. So it can be planned with.
+2. **One thing to do**, never more: pick a card, make a call, or swap a card.
+3. **Winning gives more**, on top of what's sure.
 
-| Card | Looks for | Its player decides | Wins |
-|---|---|---|---|
-| Saloon Bartender | a Monster | which 1 of 3 | 1 card |
-| Backstreet Gambler | a Monster with much Power | which 1 of 3 | Weaken by half its Power, rounded up, up to 3 |
-| Silas Crow | a Trick | which, up to 2 of 3 | Weaken 2 |
-| Cole Maverick | a Monster | which, then take it or go for double | 1 card and Shield, doubled 2 cards and Shield |
-| Lucky Star | energy | 3 or less, or 4 or more, then which | 2 energy |
-| Dead Man's Hand | the same energy twice | which of 5 open cards to swap, once | Weaken 2 for each card that matches another |
-| Lady Velvet | Monster, Trick or Gear | which of the three, then which card | the card, and Weaken 2 if it's no Monster. Wrong: Weaken 1 |
+Each card has its own game, in `GAMES` in `src/shared/gambles.ts`. The chances are for random decks: 76% Monsters, 17% Tricks, 7% Gear.
+
+| Card | Sure | Its player | Wins | Chance |
+|---|---|---|---|---|
+| Saloon Bartender | Armor 1 | picks 1 of 3, for a Monster | 1 card | 76% |
+| Backstreet Gambler | Weaken 1 | picks 1 of 3, for a Monster with 4 Power or more | Weaken 2 | 52% |
+| Silas Crow | Weaken 1 | picks 1 of 3, for a Trick | Weaken 2 | 17%, more in a deck of Tricks |
+| Cole Maverick | Shield | bets on 1 or 2 Monsters | that many cards | 76 or 58% |
+| Lucky Star | 1 energy | calls 3 or less, or 4 or more | 1 energy | 57% and up |
+| Lady Velvet | Weaken 1 | calls Monster, Trick or Gear | the card, and Weaken 2 if it's no Monster | 76, 17 or 7% |
+| Dead Man's Hand | Weaken 2 | swaps 1 of 5 open cards, or keeps all | Weaken 2 for each card that costs as much as another | 2.7 cards, none in 9% |
 
 - What's printed on a card counts, without discounts.
 - Once it's over, both players see all cards. What's still face down nobody knows: the room only sends its back.
-- The row is shuffled with the match's secret `seed`, because players have seen in which order cards went to the bottom.
-- With fewer cards in the deck fewer are laid out. With an empty deck you lose, and aren't asked.
-- What it wins happens once the effect that set it off is done: Silas weakens after an ordinary Trick. Several wait in a queue.
-- 8 seconds for each decision, only between two people. Too late: a card is turned over for them, Cole takes what he has, the poker hand stays.
+- The cards are shuffled with the match's secret `seed`, because players have seen in which order cards went to the bottom.
+- With fewer cards in the deck fewer are laid out. With an empty deck there's only what's sure.
+- What it wins happens once the effect that set it off is done. Several wait in a queue.
+- 8 seconds, only between two people. Too late: the first call or card is taken, the poker hand stays.
 - Bots judge a Gamble by the odds of what's left in their deck. They never look at a card that's face down.
 
 ### New trigger: On Bounty
@@ -103,7 +108,7 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 
 | Id | Card | Rarity | Price, Power | Text | Why |
 |---|---|---|---|---|---|
-| `vitrix-bartender` | Saloon Bartender | C | 2+1, 2 | Action [1]: Gamble for a Monster. If you win, draw 1 card | Teaches Gamble |
+| `vitrix-bartender` | Saloon Bartender | C | 2+1, 2 | Action [1]: Give this monster Armor 1, then Gamble for a Monster. If you win, draw 1 card | Teaches Gamble |
 | `vitrix-deputy` | Colony Deputy | C | 2+1, 2 | On Capture: Pin the strongest enemy in their dock | Small, and buys time |
 | `vitrix-courier` | Neon Courier | C | 3+1, 3 | On Capture: Until your next turn, your next Showdown Trick costs 2 energy less, but at least 1 | Delivers an answer for the enemy's turn |
 | `vitrix-warning` | Warning Shot | C Trick SD | 2+1 | Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card | Weaker than Cold Gust against big ones, but it replaces itself |
@@ -113,7 +118,7 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `vitrix-marcus` | Marcus Hale | U | 5+1, 5 | On a Moon: The enemy's Tricks and Actions can only pick this monster there | A riot shield. Effects that pick for themselves still get past |
 | `vitrix-duststorm` | Duststorm Ambush | U Trick SD | 2+1 | Swap 1 of your monsters in this showdown with the strongest one in your dock | Whoever steps out of the storm is bigger |
 | `vitrix-lasso` | Plasma Lasso | U Gear | 3+1, +1, equip 2 | Action [1+1, SD]: Pull 1 enemy from its dock into this showdown | Catches those who hide. Its Power joins the enemy's side |
-| `vitrix-cole` | Cole Maverick | R | 5+2, 5 | Warp. On Move: Gamble for a Monster. If you win, draw 1 card and give this monster Shield. Double or nothing: turn over another, and draw 2 cards if it's a Monster too | Wants to move all the time |
+| `vitrix-cole` | Cole Maverick | R | 5+2, 5 | Warp. On Move: Give this monster Shield, then Gamble on your top 1 or 2 cards. If all of them are Monsters, draw that many cards | Wants to move all the time |
 | `vitrix-victoria` | Victoria Steele | R | 6+2, 6 | On Reaction: Send the weakest enemy in that showdown to its dock | Every answer clears the street |
 | `vitrix-spurs` | Phantom Spurs | R Gear | 2+2, +1, equip 1 | Drift and Warp. On Move: Give this monster Armor 1 | For everything with On Move |
 | `vitrix-nyxara` | Nyxara | S | 6+1, 6 | Warp. Action [1, SD]: Move 1 of your other monsters from your dock to this monster's moon | Opens a rift for the others. 4 places on a moon are the limit |
@@ -144,19 +149,19 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | Id | Card | Rarity | Price, Power | Text | Why |
 |---|---|---|---|---|---|
 | `nocthra-enforcer` | Railway Enforcer | C | 4+1, 4 | On Loss: Give this monster Armor 2 | Harder to move with every loss |
-| `nocthra-gambler` | Backstreet Gambler | C | 2+1, 2 | On Play: Gamble for a Monster. If you win, give the strongest enemy Weaken by half its Power, rounded up, up to 3 | A small bet with a small body |
+| `nocthra-gambler` | Backstreet Gambler | C | 2+1, 2 | On Play: Give the strongest enemy Weaken 1, then Gamble for a Monster with 4 Power or more. If you win, give the strongest enemy Weaken 2 | A small bet with a small body |
 | `nocthra-drifter` | Wanted Drifter | C | 3+1, 4 | On Play: Put Bounty 1 on this monster | More Power than he costs, and there's a price on his head |
 | `nocthra-collected` | Bounty Collected | C Trick SD | 2+1 | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards | Finishes the job |
 | `nocthra-brawl` | Saloon Brawl | C Trick SD | 3+1 | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4 | The more, the merrier |
 | `nocthra-bandana` | Outlaw's Bandana | C Gear | 1+1, +1, equip 1 | On Attack: Give the strongest enemy there Weaken 1 | A scary face |
 | `nocthra-sierra` | Sierra Frost | U | 4+1, 4 | Action [2, exhaust]: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty | Shoots from afar, and prefers a price |
-| `nocthra-silas` | Silas Crow | U | 3+1, 3 | On Trick: Gamble for a Trick, with 2 tries. If you win, give the weakest enemy Weaken 2 | Throws a card with every Trick |
+| `nocthra-silas` | Silas Crow | U | 3+1, 3 | On Trick: Give the weakest enemy Weaken 1, then Gamble for a Trick. If you win, give the weakest enemy Weaken 2 | Throws a card with every Trick |
 | `nocthra-wanted` | Wanted Dead or Alive | U Trick SD | 1+1 | Put Bounty 2 on 1 enemy and give it Weaken 1 | Two cards, if you get it |
-| `nocthra-luckystar` | Lucky Star | U Gear, dock | 2+1 | Start of Turn: Call 3 energy or less, or 4 or more, and Gamble for it. If you win, gain 2 energy | Luck that pays now and then |
+| `nocthra-luckystar` | Lucky Star | U Gear, dock | 2+1 | Start of Turn: Gain 1 energy, then Gamble: does your top card cost 3 energy or less, or 4 or more? If you're right, gain 1 more | Luck that pays now and then |
 | `nocthra-vincent` | Vincent Noir | R | 5+2, 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action [1+1]: Put Bounty 1 on 1 enemy | One debt leads to the next. Ends when an enemy survives |
 | `nocthra-raven` | Raven Lux | R | 5+2, 5 | Stealth. On Attack: Destroy the weakest enemy there if it has 4 Power or less | Finds the weak spot |
-| `nocthra-deadman` | Dead Man's Hand | R Trick | 3+2 | Gamble with your top 5 cards, face up. Swap any of them once. For each that costs as much energy as another, give the strongest enemy Weaken 2 | Five cards on the table. Decks with few different costs win more |
-| `nocthra-velvet` | Lady Velvet | S | 6+2, 6 | Action [1, twice]: Call Monster, Trick or Gear, and Gamble for it. If you win, put it in your hand, and give the strongest enemy Weaken 2 if it's no Monster. If not, give it Weaken 1. Works twice each turn | The house always wins something |
+| `nocthra-deadman` | Dead Man's Hand | R Trick | 3+2 | Give the strongest enemy Weaken 2, then Gamble with your top 5 cards, face up. You can swap 1. Give Weaken 2 again for each that costs as much energy as another | Five cards on the table. Decks with few different costs win more |
+| `nocthra-velvet` | Lady Velvet | S | 6+2, 6 | Action [1, twice]: Give the strongest enemy Weaken 1, then Gamble: is your top card a Monster, Trick or Gear? If you're right, put it in your hand, and if it's no Monster give Weaken 2. Works twice each turn | The house always wins something |
 | `nocthra-lucian` | Lucian Graves | S | 6+2, 6 | On Death: Put this monster back in your dock with 2 Power less, as long as it has any left | 6, 4, 2, gone. Weaken shortens it, Boosts lengthen it |
 
 ### Café
@@ -204,17 +209,18 @@ centuries are between -1 and -13. The runs and their limits are in `QA.md`.
 | Seraphine Six | Power cost 3 to 2 | -15.7 | -10.6 |
 | Atlas Kane | Power cost 3 to 2 | -16.1 | -9.7 |
 
-**When each Gamble got its own game**, the seven cards were measured again: how often a deck of bots wins with two copies, old rules against new, about 2,700 games
-each. The error of a difference is about 1.4 points, so none of them got clearly stronger or weaker.
+**When each Gamble got its own game**, and then something sure and only one thing to do, the seven cards were measured again: how often a deck of bots wins with
+two copies, 900 games each for the last column and about 2,700 for the others. The error of the last column is about 1.7 points.
 
-| Card | Old | New |
-|---|---|---|
-| Saloon Bartender | 44.0 | 42.0 |
-| Backstreet Gambler | 48.0 | 49.8 |
-| Silas Crow | 46.2 | 46.1 |
-| Cole Maverick | 44.6 | 45.6 |
-| Lucky Star | 45.0 | 45.4 |
-| Dead Man's Hand | 49.2 | 48.7 |
-| Lady Velvet | 46.2 | 47.6 |
+| Card | Turn over the top card | Games of their own | Something sure, 1 thing to do |
+|---|---|---|---|
+| Saloon Bartender | 44.0 | 42.0 | 42.8 (2,700 games) |
+| Backstreet Gambler | 48.0 | 49.8 | 51.8 |
+| Silas Crow | 46.2 | 46.1 | 47.8 |
+| Cole Maverick | 44.6 | 45.6 | 49.1 |
+| Lucky Star | 45.0 | 45.4 | 50.0 |
+| Dead Man's Hand | 49.2 | 48.7 | 56.1 |
+| Lady Velvet | 46.2 | 47.6 | 50.6 |
 
-Cole's first win has the Shield too: with it only for doubling, going on was always right, and there was nothing to decide.
+Others of the set are between 43 (Colony Deputy) and 56 (Sierra Frost). With Armor 2 the Bartender wins about 2.5 points more, but bots play Actions badly: for people a
+card for 1 energy on most turns is a lot already.

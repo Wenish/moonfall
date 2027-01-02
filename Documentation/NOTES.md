@@ -16,8 +16,9 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 
 - Whatever destroys monsters goes through the same path in `rules.ts`: On Death, Gear off, Bounty paid, On Bounty, On Loss, in that order. Don't take a monster off the table past it, or its Bounty is never paid.
 - A Gamble waits for its player, so an effect can't go on after it: `gamble()` in `rules.ts` only puts it in the queue `match.bets`, and what it wins goes in `PRIZES`.
-  How it plays is in `GAMES` in `src/shared/gambles.ts`, for rules, bots and client. A new card that gambles needs a line in both. While `match.bets` has one,
-  `activeSeat()` is its player, and everything but `pick` and `bet` is refused.
+  How it plays is in `GAMES` in `src/shared/gambles.ts`, for rules, bots and client. A new card that gambles needs a line in both. Give something sure first, in the
+  card's own effect before `gamble()`, and ask for one thing only: whatever its player does ends it (`playBet()`). While `match.bets` has one, `activeSeat()` is its
+  player, and everything but `pick` and `bet` is refused.
 - `match.seed` shuffles the cards of a Gamble. Never send it, nor a card that's face down: `showBet()` in `CafeRoom.ts` leaves them out. Bots only go by the odds of
   the whole pile: never let them look at `pile[0]` or at a face-down card in `bet.cards`.
 

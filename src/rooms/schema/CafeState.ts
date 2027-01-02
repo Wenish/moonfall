@@ -115,7 +115,6 @@ export const BetState = schema({
   source: t.string().default(""),
   look: t.string().default(""),
   monster: t.int32().default(-1),
-  call: t.string().default(""),
   cards: t.array(BetCardState),
 }, "BetState");
 export type BetState = SchemaType<typeof BetState>;

@@ -1,6 +1,6 @@
 import { CARDS, isDockGear, totalCost } from "./cards.js";
 import { CHANNEL, MOONS } from "./constants.js";
-import { bestCall, goesOn, waitsFor, worthSwapping, type Bet } from "./gambles.js";
+import { asksFor, bestCall, worthSwapping, type Bet } from "./gambles.js";
 import {
   DOCK, act, activeSeat, at, clash, equipUsesOf, finishTurn, flippedOf, gearUsesOf, movesLeft, other, abilityOf, passThrough, powerOf, quickdrawOf, usesOf, whyNot, whyNotCard, holdCap,
   type Action, type HandCard, type Match, type Monster, type Trial,
@@ -201,11 +201,10 @@ function plans(match: Match, seat: number): Action[][] {
 function wager(match: Match, bet: Bet): Action {
   const { deck } = bet.crew === undefined || bet.crew === match.lead ? match.sides[bet.seat] : match.partner, { source, cards } = bet;
   const pool = [...deck, ...cards.filter((c) => !c.turned).map(({ card }) => card)].sort();
-  const waits = waitsFor(bet);
-  if (waits === "call") { return { type: "bet", call: bestCall(source, pool) }; }
-  if (waits === "swap") { return { type: "bet", swap: worthSwapping(cards, pool).slice(0, deck.length).map(({ id }) => id) }; }
-  if (waits === "double" && !goesOn(source, pool)) { return { type: "bet", stop: true }; }
-  return { type: "pick", card: cards.find((c) => !c.turned).id };
+  const asks = asksFor(source);
+  if (asks === "call") { return { type: "bet", call: bestCall(source, pool) }; }
+  const swap = asks === "swap" ? worthSwapping(cards, pool) : cards[0];
+  return swap ? { type: "pick", card: swap.id } : { type: "bet", keep: true };
 }
 
 /** The bot's next action, a pass in a showdown, or null to end the turn. Ask again after each action. */
