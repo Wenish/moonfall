@@ -293,11 +293,13 @@ describe("NightRoom", () => {
     assert.strictEqual(got.paid[0].profile.coins, 200 + 15);
     assert.strictEqual(joined.state.seconds, seconds, "nobody is in a hurry");
     await until("the map is back", () => joined.state.phase === "travelling" && got.run.task?.kind === "cards");
-    const [, card] = (got.run.task as unknown as { cards: string[] }).cards;
+    const [, card] = (got.run.task as unknown as { cards: string[] }).cards, had = got.run.crew[0].deck.length;
     joined.send("decide", { pick: 1 });
-    await until("the card is theirs", () => got.run.crew[0].deck.at(-1) === card);
+    // by how many they have: it can be the same card as the last one in their deck
+    await until("the card is theirs", () => got.run.crew[0].deck.length === had + 1);
+    assert.strictEqual(got.run.crew[0].deck.at(-1), card);
     assert.ok(got.run.roads.length);
-    await until("it's saved", async () => (await loadNight(player, "")).crew[0].deck.at(-1) === card);
+    await until("it's saved", async () => (await loadNight(player, "")).crew[0].deck.length === had + 1);
     assert.ok(got.all.every((text) => !text.includes(`${room.run.seed}`) && !text.includes(player)), "neither the seed nor who they are");
 
     await joined.leave();
@@ -391,7 +393,7 @@ describe("NightRoom", () => {
     watcher.joined.send("decide", { pick: 0 });
     watcher.joined.send("travel", { lane: 0 });
     joined.send("decide", { pick: 1 });
-    await until("the charm is taken", () => watcher.got.run.charms.length === 1);
+    await until("the charm is taken", () => [watcher, { got }].every((each) => each.got.run.charms.length === 1));
     assert.deepStrictEqual(watcher.got.run.charms, got.run.charms);
     watcher.joined.send("travel", { lane: got.run.roads[0] });
     joined.send("travel", { lane: got.run.roads.at(-1) });
@@ -417,7 +419,7 @@ describe("NightRoom", () => {
     assert.deepStrictEqual([ana.got.run.task.kind, ben.got.run.task], ["charm", null]);
     ben.joined.send("decide", { pick: 0 });
     ana.joined.send("decide", { pick: 0 });
-    await until("the charm is there", () => ben.got.run.charms.length === 1 && ben.got.refused.length === 1);
+    await until("the charm is there", () => [ana, ben].every(({ got }) => got.run.charms.length === 1) && ben.got.refused.length === 1);
     const lanes = ana.got.run.roads;
     assert.ok(lanes.length > 1);
     ana.joined.send("travel", { lane: lanes[0] });

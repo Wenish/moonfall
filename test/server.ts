@@ -19,8 +19,9 @@ before(async function () {
 });
 after(async () => colyseus.shutdown());
 
+/** Gives up after 10 seconds, before mocha does after 15: then the message says what never came. */
 export async function until(what: string, check: () => unknown) {
-  for (let i = 0; i < 1000; i++) {
+  for (const end = Date.now() + 10_000; Date.now() < end;) {
     if (await check()) { return; }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }

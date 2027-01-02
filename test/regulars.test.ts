@@ -209,6 +209,8 @@ describe("café regulars at the table", () => {
     return { room, client, heard };
   }
   async function win(room: CafeRoom, heard: { type: string; data: any }[]) {
+    // a bot in the middle of its turn would go on after the end, and the match would never be over
+    await until("it's the player's move", () => room.state.phase === "playing" && activeSeat(room.match) === 0 && !room.match.showdown);
     const before = heard.filter(({ type }) => type === "reward").length;
     (room as any).actions = [50, 50];
     room.match.winner = 0;
