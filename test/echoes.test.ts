@@ -558,7 +558,7 @@ describe("Echoes of Eternity", () => {
     "cafe-cartographer": () => {
       match.sides[0].deck = [cat, hound, ram, cat];
       play("cafe-cartographer");
-      assert.equal(match.sides[0].looking.length, 4);
+      assert.equal(match.sides[0].looking.length, 3);
       doIt({ type: "pick", card: match.sides[0].looking[1].id });
       assert.deepEqual(hand(), [ram]);
       assert.equal(match.sides[0].deck.length, 3);

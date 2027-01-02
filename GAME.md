@@ -490,7 +490,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | The Interstellar Caravan, rare | Monster | 4 |  | 4 | Action, Exhaust: Gain 2 energy if this monster is on a moon. |
-| The Last Cartographer, rare | Monster | 5 |  | 5 | On Play: Look at your top 4 cards. Keep 1, the others go to the bottom. |
+| The Last Cartographer, rare | Monster | 5 |  | 5 | On Play: Look at your top 3 cards. Keep 1, the others go to the bottom. |
 | Aeternum, super rare | Monster | 8 |  | 8 | On Attack: Each side sends all but its strongest monster here back to its dock. |
 
 - **Resonance X** (red and blue): +X Power on a moon while you have a monster on the other moon. It's gone the moment that one falls, also in the middle of a clash.
@@ -702,7 +702,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 |---|---|---|---|---|---|
 | Horizon's Edge, super rare | Gear | 9 |  | +4 | On Attack: Destroy all enemies there. |
 | Thunder Bolt, super rare | Showdown Trick | 5 |  |  | Destroy 1 enemy. |
-| Chubei, the Mofu Herder, super rare | Monster | 5 |  | 2 | On Play: Put 2 Mofus of your planets in your dock. Action, 2 energy: Ready all your Mofus and give them Surge 1. |
+| Chubei, the Mofu Herder, super rare | Monster | 6 |  | 2 | On Play: Put 2 Mofus of your planets in your dock. Action, 2 energy: Ready all your Mofus and give them Surge 1. |
 
 - **Stealth** is the set's new keyword: while a monster with it is in its dock, the enemy can't target it. Not with Tricks or Actions, and "the strongest enemy" skips it for the next one. Whoever owns it always can, and so can everyone once it's on a moon. "All enemies" still means all, for nothing is picked. 6 monsters and Shinobi Scarf have it. The rule is `hidden()` in `rules.ts`: new cards that pick an enemy by themselves use `foes()`, not `allOf()`.
 - **In the match** a monster in Stealth is a shadow you can see through, the enemy's a little more than your own, with a masked face beside its Power. It steps out of it as it leaves the dock. Pointing at it explains it, and aiming at it anyway says why that doesn't work.
@@ -714,7 +714,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Horizon's Edge** (super rare Equipment, 9 energy, Equip 4, no Power, any deck): +4 Power, and On Attack it destroys all enemies there, before the clash and whatever Shield or Armor they have. Every attack takes the moon. You give up a turn for it, and when its wearer falls it detaches to your dock until you pay Equip 4 to hand it to someone else. Bots don't see what it's for. One taught to equip it and attack at once won 67% of the 360 games in which it played it, and about as many with two copies in its deck as with two Kettle Hounds. With only the strongest enemy destroyed it was no better than any big card.
 - **Thunder Bolt** (super rare Showdown Trick, 5 energy, no Power, any deck): destroy 1 enemy, whatever Shield or Armor it has. On a moon it finds anyone, in its dock Stealth protects. It says what it does and does it for a fair price: with two copies a bot won about as often as with two Kettle Hounds (54.7% and 54.0% of 432 games). For 6 or 7 energy it was a little behind them.
 - **Mofus** (one super rare for exactly 2 energy per planet) are small, round and fluffy, from Japanese "mofu mofu", and the cute side of the super rares. Each does in small what its planet does, costs no Power, and is playable on the first turn. Won with two copies in the deck, bot against bot, 108 games each: Hinoko 62%, Koyuki 55%, Wakaba 61%, Kage 58%, next to 56% for two Kettle Hounds. That's good for its cost but no must, about ±9 of it is chance. Bots never have them.
-- **Chubei, the Mofu Herder** (super rare monster, 5 energy, no Power, any deck) brings the Mofus together. A deck has room for two kinds at most, so he brings his own: one for each color of the energy deck, or two of the same if it has only one. In The Long Night it's 2 as well, however many planets there are.
+- **Chubei, the Mofu Herder** (super rare monster, 6 energy, no Power, any deck) brings the Mofus together. A deck has room for two kinds at most, so he brings his own: one for each color of the energy deck, or two of the same if it has only one. In The Long Night it's 2 as well, however many planets there are.
   - **His whistle** readies all your Mofus and gives them Surge 1, once a turn and not in showdowns. For 7 energy he comes, whistles, and both go to a moon in the same turn. Later a Mofu that has moved already moves again. Pinned ones stay, and he isn't a Mofu himself.
   - **He's frail on purpose:** 2 Power for 5 energy, because he never comes alone. Who wants to stop the flock goes for him first.
   - **Balance:** with two copies a bot won 57.3%, with two Kettle Hounds 53.9% (3,456 games each). With 3 Power it was 62.4%, for 6 energy with 3 Power 54.8%. What the whistle costs hardly matters to bots, because they don't plan turns around it. Watch him with real players who have Mofus of their own.
@@ -795,9 +795,9 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Serving Tray, uncommon | Showdown Trick | 2 |  |  | Give 1 of your monsters Armor 2. Draw 1 card. |
+| Serving Tray, uncommon | Showdown Trick | 2 |  |  | Give 1 of your monsters Armor 3. Draw 1 card. |
 | Fortune Cookie, uncommon | Trick | 1 |  |  | Look at your top 2 cards. Keep 1, the other goes to the bottom. Encore: Draw 1 card too. |
-| Revolving Door, rare | Showdown Trick | 3 |  |  | Move 1 of your monsters from your dock into this showdown, or out of it to your dock. |
+| Revolving Door, rare | Showdown Trick | 2 |  |  | Move 1 of your monsters from your dock into this showdown, or out of it to your dock. |
 
 - **When a Trick can be played:** a Trick is for your own turn outside showdowns; a Showdown Trick works there too, on either player's turn. Every Trick shows which it is in its top right corner: a bright bolt for a Showdown Trick, a quiet clock for the others (`drawTiming` in `theme.ts`). Its explanation says the same in words.
 - **Sorting the hand:** a card that's dragged along the hand takes the place it's at, and the others make room. It works at any time, also on the enemy's turn and with cards that can't be played. New cards come in on the right. A card that's carried over the table and not played goes back to its old place. The order is only on the player's own screen (`handOrder.ts`): the server knows cards by their id, so nobody else sees it, and a reload forgets it.
@@ -818,7 +818,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Crystal Drone, common | Monster | Cindra | 3 | 1 | 3 | On Death: Deal 2 damage to the weakest enemy. |
 | Cosmic Slime, common | Monster | Vitrix | 2 |  | 2 | On Death: Draw 1 card. |
 | Nebula Drone, uncommon | Monster | Vitrix | 3 |  | 3 | Warp. Action, exhaust: Deal 1 damage to 1 enemy on a moon. |
-| Void Scout, uncommon | Monster | Café | 2 |  | 2 | Drift. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Void Scout, uncommon | Monster | Café | 2 |  | 2 | Drift. On Capture: Draw 1 card. |
 | Tea Turret, uncommon | Monster | Café | 3 |  | 3 | Showdown Action, 1 energy: Deal 1 damage to 1 enemy there. |
 | Astral Wraith, rare | Monster | Café | 5 |  | 4 | Warp. On Attack: Weaken 1 for the strongest enemy there. |
 | Astro Golem, rare | Monster | Café | 7 |  | 6 | Shell 2. Action, 2 energy: Give this monster Shield. |
@@ -901,7 +901,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Travel Mug, uncommon | Gear | 3 |  | +1 | Action, 1 energy + exhaust: Draw 1 card. |
+| Travel Mug, uncommon | Gear | 2 |  | +1 | Action, 1 energy + exhaust: Draw 1 card. |
 | Red Panda Ronin, rare | Monster | 6 |  | 5 | Action, 1 energy + exhaust: Ready 1 of your other monsters. It can use its Action again this turn. |
 
 - **Colors:** Cindra pays for damage and one big turn, Vitrix for where monsters are and for Shields and answers, Mosshara for growth that takes several turns, Nocthra with its planets, and now and then with a monster of its own. The café's two go with anything and need no Power.
@@ -1119,7 +1119,7 @@ Effect wording: start with a verb (Deal, Destroy, Draw, Give, Pin, Ready, Send, 
   - Croissant Ram (6, 6): On Attack: Surge 2 for itself.
   - Torte Colossus (7, 7): On Death: Boost 1 for all of yours, a slice for everyone.
 - **Stacked Coffee** (rare Trick, cost 1, the lowest cost there is): look at the top 3 cards of your deck, keep 1, the others go to the bottom. Only you see them. Nothing else can be done until you pick; if time runs out you keep the top one.
-- **Dark Space Lotus** (super rare Trick, cost 2): flip 2 extra energy cards. Their energy comes from your next turn on, unlike Moonbloom's. Bots never have it.
+- **Dark Space Lotus** (super rare Trick, cost 3): flip 2 extra energy cards. Their energy comes from your next turn on, unlike Moonbloom's. Bots never have it.
 - **Horizon's Edge** (super rare Gear, cost 9) and **Thunder Bolt** (super rare Showdown Trick, cost 5), both 7th century: see there. Bots never have them.
 - **Dose of Insanity** (super rare Showdown Trick, cost 3, 4th century): Surge 4 and Weaken 1 for 1 of your monsters, Ready it, draw 1 card. One wild turn and a hangover: a monster with 1 Power doesn't survive it. It lets a monster attack on the turn it's played, or again after a won clash, and replaces itself, so it's never a dead card in any deck. Bots never have it.
 

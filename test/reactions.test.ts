@@ -384,6 +384,8 @@ describe("6th century", () => {
     while (activeSeat(match) !== 0) { pass(); }
     play("cafe-tray", { monster: fighter });
     assert.strictEqual(find(foe).bonus, -1);
+    settle();
+    assert.strictEqual(find(fighter).armor, 5, "1 from before, 1 more from the crane and 3 from the tray");
   });
 
   it("does something with every Trick a bot can play, and always ends", () => {

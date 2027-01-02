@@ -1274,7 +1274,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     hit(target, 2, events);
     return true;
   },
-  "cafe-scout": (match, self) => look(match, self.owner, 2),
+  "cafe-scout": (match, self) => draw(match, self.owner),
   "cafe-wraith": (match, self) => {
     const [target] = byPower(match, at(match, self.zone, other(self.owner)));
     if (!target) { return false; }
@@ -1686,7 +1686,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return fired;
   },
 
-  "cafe-cartographer": (match, self) => look(match, self.owner, 4),
+  "cafe-cartographer": (match, self) => look(match, self.owner, 3),
   "cafe-aeternum": (match, self) => {
     // Select both survivors before anyone leaves. Leaving can change the Power of others.
     const retreat = [0, 1].flatMap((seat) => byPower(match, at(match, self.zone, seat)).slice(1));
@@ -2267,7 +2267,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     surge(enemy, -more);
   },
   "cafe-tray": (match, seat, target) => {
-    armor(target, 2);
+    armor(target, 3);
     draw(match, seat);
   },
   "cafe-cookie": (match, seat) => {

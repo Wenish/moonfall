@@ -137,7 +137,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | Id | Card | Costs | Text | What for |
 |---|---|---|---|---|
 | `cafe-caravan` | The Interstellar Caravan, rare | 4 | Power 4. Action, Exhaust: Gain 2 energy if this monster is on a moon. | Pays for itself on a moon in two turns, but doesn't move then |
-| `cafe-cartographer` | The Last Cartographer, rare | 5 | Power 5. On Play: Look at your top 4 cards. Keep 1, the others go to the bottom. | Finds the card a plan is missing, in any deck |
+| `cafe-cartographer` | The Last Cartographer, rare | 5 | Power 5. On Play: Look at your top 3 cards. Keep 1, the others go to the bottom. | Finds the card a plan is missing, in any deck |
 | `cafe-aeternum` | Aeternum, super rare | 8 | Power 8. On Attack: Each side sends all but its strongest monster here back to its dock. | Reduces every fight to one against one |
 
 ## Names

@@ -120,7 +120,7 @@ describe("rules", () => {
   it("costs as much energy as a monster has Power, but for those that keep paying off or don't come alone", () => {
     const more: Record<string, number> = {
       "cindra-match": 1, "cindra-phoenix": 1, "cindra-skull": 1, "vitrix-shrimp": 1, "mosshara-cub": 1, "mosshara-newt": 1, "mosshara-ladybug": 1, "mosshara-tanuki": 1, "mosshara-oak": 1, "mosshara-sloth": 1, "mosshara-mofu": 1,
-      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "vitrix-moonworm": 1, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 3,
+      "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "vitrix-moonworm": 1, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 4,
       "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1, "nocthra-drifter": -1, "nocthra-doctor": -1,
     };
     for (const { id, name, type, cost, power } of Object.values(CARDS)) {
@@ -1025,14 +1025,19 @@ describe("rules", () => {
     play(match, "nocthra-roast", { monster: lone });
     assert.deepStrictEqual([find(match, small).damage, find(match, big).damage], [2, 0], "it bursts at the weakest enemy");
 
-    match.sides[0].deck = ["cindra-m1", "cindra-m2", "cindra-m4"];
-    play(match, "cafe-scout");
-    assert.strictEqual(match.sides[0].looking.length, 2);
-    act(match, 0, { type: "pick", card: match.sides[0].looking[0].id });
-
     const drone = put(match, 0, "vitrix-drone", 0);
     use(match, drone, big);
     assert.deepStrictEqual([find(match, big).damage, movesLeft(match, find(match, drone))], [1, 0]);
+
+    match = rich("cindra");
+    match.sides[0].deck = ["cindra-m1", "cindra-m2"];
+    play(match, "cafe-scout");
+    const scout = match.monsters.at(-1);
+    assert.strictEqual(match.sides[0].deck.length, 2, "it has to get there first");
+    scout.tired = false;
+    act(match, 0, { type: "move", monster: scout.id, to: 0 });
+    finishTurn(match);
+    assert.strictEqual(match.sides[0].deck.length, 1, "it draws as it captures the moon");
 
     match = rich("cindra");
     const turret = put(match, 0, "cafe-turret", 0), near = put(match, 1, "nocthra-m6", 0), far = put(match, 1, "nocthra-m6", 1);

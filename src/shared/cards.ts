@@ -296,7 +296,7 @@ list.push({
 });
 
 list.push({
-  id: "cafe-lotus", name: "Dark Space Lotus", century: 1, type: "trick", cost: 2, power: 0, rarity: "super", aim: "table",
+  id: "cafe-lotus", name: "Dark Space Lotus", century: 1, type: "trick", cost: 3, power: 0, rarity: "super", aim: "table",
   trigger: "played", effect: "Flip 2 extra energy cards. They give energy from your next turn.",
 });
 
@@ -477,7 +477,7 @@ fourth("nocthra", "magpie", "monster", "rare", 4, 2, 4, "Magpie Baron", { action
 fourth("nocthra", "mask", "gear", "rare", 3, 2, 2, "Eclipse Mask", { equip: { cost: 2, recycle: { nocthra: 1 } }, action: { cost: 2, aim: "table", showdown: true, effect: "Give all enemies there {weaken:2}." } });
 
 // The café's: for any deck, without Power
-fourth(undefined, "mug", "gear", "uncommon", 3, 0, 1, "Travel Mug", { equip: { cost: 2 }, action: { cost: 1, exhaust: true, aim: "table", effect: "Draw 1 card." } });
+fourth(undefined, "mug", "gear", "uncommon", 2, 0, 1, "Travel Mug", { equip: { cost: 2 }, action: { cost: 1, exhaust: true, aim: "table", effect: "Draw 1 card." } });
 fourth(undefined, "barista", "monster", "rare", 6, 0, 5, "Red Panda Ronin", { action: { cost: 1, exhaust: true, aim: "other", effect: "{ready} 1 of your other monsters. It can use its {action} again this turn." } });
 fourth(undefined, "dose", "trick", "super", 3, 0, 0, "Dose of Insanity", { trigger: "played", aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:4} and {weaken:1}, and {ready} it. Draw 1 card." });
 
@@ -492,7 +492,7 @@ function fifthGear(planet: PlanetId, id: string, rarity: Rarity, cost: number, r
 fifth("cindra", "drone", "common", 3, 1, 3, "Crystal Drone", { trigger: "destroyed", effect: "Deal 2 damage to the weakest enemy." });
 fifth("vitrix", "slime", "common", 2, 0, 2, "Cosmic Slime", { trigger: "destroyed", effect: "Draw 1 card." });
 fifth("vitrix", "drone", "uncommon", 3, 0, 3, "Nebula Drone", { abilities: { warp: 1 }, action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 1 damage to 1 enemy on a moon." } });
-fifth(undefined, "scout", "uncommon", 2, 0, 2, "Void Scout", { abilities: { drift: 1 }, trigger: "played", effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom." });
+fifth(undefined, "scout", "uncommon", 2, 0, 2, "Void Scout", { abilities: { drift: 1 }, trigger: "capturing", effect: "Draw 1 card." });
 fifth(undefined, "turret", "uncommon", 3, 0, 3, "Tea Turret", { action: { cost: 1, aim: "enemyOnMoon", showdown: true, effect: "Deal 1 damage to 1 enemy there." } });
 fifth(undefined, "wraith", "rare", 5, 0, 4, "Astral Wraith", { abilities: { warp: 1 }, trigger: "attacking", effect: "Give the strongest enemy there {weaken:1}." });
 fifth(undefined, "golem", "rare", 7, 0, 6, "Astro Golem", { abilities: { shell: 2 }, action: { cost: 2, aim: "table", effect: "Give this monster {shield}." } });
@@ -571,9 +571,9 @@ sixth("nocthra", "worm", "monster", "rare", 4, 2, "Bookworm", { power: 4, trigge
 sixth("nocthra", "shells", "trick", "rare", 3, 2, "Shell Game", { aim: "ally", showdown: true, effect: "Until the end of this turn, 1 of your monsters and the strongest enemy trade Power in this showdown." });
 
 // The café's: help for any deck, without Power
-sixth(undefined, "tray", "trick", "uncommon", 2, 0, "Serving Tray", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:2}. Draw 1 card." });
+sixth(undefined, "tray", "trick", "uncommon", 2, 0, "Serving Tray", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:3}. Draw 1 card." });
 sixth(undefined, "cookie", "trick", "uncommon", 1, 0, "Fortune Cookie", { effect: "Look at your top 2 cards. Keep 1, the other goes to the bottom. {encore}: Draw 1 card too." });
-sixth(undefined, "door", "trick", "rare", 3, 0, "Revolving Door", { aim: "ally", showdown: true, effect: "Move 1 of your monsters from your dock into this showdown, or out of it to your dock." });
+sixth(undefined, "door", "trick", "rare", 2, 0, "Revolving Door", { aim: "ally", showdown: true, effect: "Move 1 of your monsters from your dock into this showdown, or out of it to your dock." });
 
 /**
  * The 7th century: space ninjas and samurai. Ten more for each planet, the café's sword, and a second picture for each
@@ -654,7 +654,7 @@ seventh("nocthra", "mofu", "monster", "super", 2, 0, "Kage, the Dusk Mofu", { po
 // The boss: he turns the match around with a moon of his own. The numbers are from "scripts/doctor.ts"
 seventh("nocthra", "doctor", "monster", "super", 7, 4, "Dr. Mofu", { power: 8, trigger: "played", reign: REIGN, effect: `Raise a Dark Moon and land on it, if there is none. Hold it for ${REIGN} turns to win.` });
 // and who looks after them. Which Mofus come is up to the energy deck: see "flock" in rules.ts
-seventh(undefined, "herder", "monster", "super", 5, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
+seventh(undefined, "herder", "monster", "super", 6, 0, "Chubei, the Mofu Herder", { power: 2, trigger: "played", effect: "Put 2 Mofus of your planets in your dock.", action: { cost: 2, aim: "table", effect: "{ready} all your Mofus and give them {surge:1}." } });
 
 /**
  * The 8th century, Neon Outlaws: gunslingers, marshals and gamblers of the space frontier. 15 for each planet, 2 of them super rares, and
@@ -820,7 +820,7 @@ ninth("nocthra", "architect", "monster", "super", 7, 2, "The Eighth Architect", 
 
 // Travelers pay only energy. None can clear an occupied moon on arrival.
 ninth(undefined, "caravan", "monster", "rare", 4, 0, "The Interstellar Caravan", { action: { cost: 0, exhaust: true, aim: "table", effect: "Gain 2 energy if this monster is on a moon." } });
-ninth(undefined, "cartographer", "monster", "rare", 5, 0, "The Last Cartographer", { trigger: "played", effect: "Look at your top 4 cards. Keep 1, the others go to the bottom." });
+ninth(undefined, "cartographer", "monster", "rare", 5, 0, "The Last Cartographer", { trigger: "played", effect: "Look at your top 3 cards. Keep 1, the others go to the bottom." });
 ninth(undefined, "aeternum", "monster", "super", 8, 0, "Aeternum", { trigger: "attacking", effect: "Each side sends all but its strongest monster here back to its dock.", flavor: "The Wandering World." });
 
 /**
