@@ -38,3 +38,5 @@ No pair wins more than 65%. Random decks 47 to 53% for each planet. The Long Nig
 
 - 2027-01-02: 60% was the user's choice, for all four colors
 - 2027-01-02: champions don't count for "House Champion", or the title would get easier
+- 2027-01-02: cheaper Actions hardly change what bots do (fits 27 to 30% of turns, used 19%): they never weigh the price and spend everything on cards first. So the 65% and 30% of WP-5 can't be met by prices. Letting a monster pay Exhaust on the turn it arrives would help most, but that changes a rule: ask the user
+- 2027-01-02: Void Scout draws a card on capture instead of looking at two, because a turn is over by then and nobody can pick

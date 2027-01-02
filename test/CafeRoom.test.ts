@@ -160,7 +160,7 @@ describe("CafeRoom", () => {
     clients[1 - turn].send("act", { type: "activate", monster: 902 });
     await until("it resolved", () => match.monsters.find((m) => m.id === 902)?.surge === 2);
     await until("the clash is over", () => clients[turn].state.showdown.moon === -1 && clients[turn].state.phase === "playing");
-    assert.strictEqual(match.sides[1 - turn].energy, 0);
+    assert.strictEqual(match.sides[1 - turn].energy, 1);
   });
 
   it("syncs Gear objects across dock, Equip, and Dock Gear Actions", async () => {

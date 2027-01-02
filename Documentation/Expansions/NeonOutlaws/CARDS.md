@@ -90,15 +90,15 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 |---|---|---|---|---|---|
 | `cindra-gunner` | Frontier Gunner | C | 3, 3 | Quickdraw 1 | Teaches the keyword |
 | `cindra-raider` | Dustborn Raider | C | 4, 4 | On Attack: Deal 1 damage to all enemies there | A shotgun: good against many small ones |
-| `cindra-mustang` | Chrome Mustang | C | 2+1, 2 | Action [2, exhaust]: Ready 1 of your other monsters | A ride for someone who just arrived. It can't ride itself |
+| `cindra-mustang` | Chrome Mustang | C | 2+1, 2 | Action [1, exhaust]: Ready 1 of your other monsters | A ride for someone who just arrived. It can't ride itself |
 | `cindra-reload` | Quick Reload | C Trick SD | 1+1 | Give 1 of your monsters Quickdraw 2 until the end of this turn | Cheap, small, and the enemy can still answer |
 | `cindra-draw` | Draw! | C Trick SD | 2+1 | Deal 3 damage to the strongest enemy in this showdown. If it has more Power than your strongest there, deal 3 to yours too | A duel you win if you're bigger |
 | `cindra-pistol` | Standard Plasma Pistol | C Gear | 1+1, +1, equip 1 | Gives +1 Power and Quickdraw 1 | The keyword for any monster |
 | `cindra-ruby` | Ruby Riot | U | 4+1, 4 | On a Moon: Has +1 Power for each of your Gears, up to 3 | A home for Gear from every set |
 | `cindra-amber` | Amber Fang | U | 3, 3 | On Attack: Give this monster Surge 1 for each enemy there | Best when outnumbered |
 | `cindra-ricochet` | Ricochet | U Trick SD | 4+2 | Deal 3 damage to 1 enemy, then 2 to the strongest other one, then 1 to the next strongest | Damage that wants a full table |
-| `cindra-sixshooter` | Six-Shooter Mk. IV | U Gear | 3+1, +1, equip 2 | Action [2, SD, 3 times]: Deal 1 damage to the strongest enemy there. Works 3 times each turn | Turns leftover energy into shots |
-| `cindra-cherry` | Cherry Dynamite | R | 5+2, 5 | Action [2, exhaust]: Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there | Fights from the dock, but then she stays there |
+| `cindra-sixshooter` | Six-Shooter Mk. IV | U Gear | 3+1, +1, equip 2 | Action [1, SD, 3 times]: Deal 1 damage to the strongest enemy there. Works 3 times each turn | Turns leftover energy into shots |
+| `cindra-cherry` | Cherry Dynamite | R | 5+2, 5 | Action [1, exhaust]: Deal 3 damage to 1 enemy on a moon and 1 to all other enemies there | Fights from the dock, but then she stays there |
 | `cindra-dante` | Dante Wildfire | R | 6+2, 6 | Warp. On Kill: Ready this monster | Rides from one moon to the other. His wounds stay |
 | `cindra-peacemaker` | The Peacemaker | R Gear | 3+2, +2, equip 2 | Quickdraw 2. On Kill: Draw 1 card | The best gun in the set |
 | `cindra-scarlett` | Scarlett Vayne | S | 6+2, 6 | Quickdraw 3. On Kill: Deal 3 damage to the strongest enemy on the other moon | One won fight decides two moons. Shields, Armor and Daze stop her |
@@ -114,10 +114,10 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `vitrix-warning` | Warning Shot | C Trick SD | 2 | Send 1 enemy with 4 Power or less from its moon to its dock. Draw 1 card | Weaker than Cold Gust against big ones, but it replaces itself |
 | `vitrix-escape` | Emergency Escape | C Trick SD | 1 | Send your monsters on 1 moon to your dock and Ready them | Leaves a lost fight |
 | `vitrix-cartridges` | Energy Cartridges | C Gear | 2, +1, equip 1 | On Reaction: Give this monster Surge 2 | For decks full of Showdown Tricks |
-| `vitrix-leon` | Leon Sterling | U | 4+1, 4 | Action [2, SD]: Move this monster from your dock into this showdown | Backup, also when you defend. The open energy gives him away |
+| `vitrix-leon` | Leon Sterling | U | 4+1, 4 | Action [1, SD]: Move this monster from your dock into this showdown | Backup, also when you defend. The open energy gives him away |
 | `vitrix-marcus` | Marcus Hale | U | 5+1, 5 | On a Moon: The enemy's Tricks and Actions can only pick this monster there | A riot shield. Effects that pick for themselves still get past |
 | `vitrix-duststorm` | Duststorm Ambush | U Trick SD | 2+1 | Swap 1 of your monsters in this showdown with the strongest one in your dock | Whoever steps out of the storm is bigger |
-| `vitrix-lasso` | Plasma Lasso | U Gear | 3+1, +1, equip 2 | Action [1+1, SD]: Pull 1 enemy from its dock into this showdown | Catches those who hide. Its Power joins the enemy's side |
+| `vitrix-lasso` | Plasma Lasso | U Gear | 3+1, +1, equip 2 | Action [1, SD]: Pull 1 enemy from its dock into this showdown | Catches those who hide. Its Power joins the enemy's side |
 | `vitrix-cole` | Cole Maverick | R | 5+2, 5 | Warp. On Move: Give this monster Shield, then Gamble on your top 1 or 2 cards. If all of them are Monsters, draw that many cards | Wants to move all the time |
 | `vitrix-victoria` | Victoria Steele | R | 6+2, 6 | On Reaction: Send the weakest enemy in that showdown to its dock | Every answer clears the street |
 | `vitrix-spurs` | Phantom Spurs | R Gear | 2+2, +1, equip 1 | Drift and Warp. On Move: Give this monster Armor 1 | For everything with On Move |
@@ -134,7 +134,7 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `mosshara-covering` | Covering Fire | C Trick SD | 2+1 | Give your monsters on 1 moon Armor 1 and deal 1 damage to all enemies there | A little of both |
 | `mosshara-sunset` | Into the Sunset | C Trick SD | 2 | Send 1 of your monsters from its moon to your dock and give it Boost 2 | Leaves, and comes back stronger |
 | `mosshara-holster` | Reinforced Holster | C Gear | 1+1, +1, equip 1 | On Attack: Give this monster Armor 2 | Makes attacking safer |
-| `mosshara-ivy` | Ivy Thorn | U | 4+1, 4 | Action [1+1]: Give 1 of your other monsters that costs 3 energy or less Boost 2 | For Thornlings, Mofus and all small ones |
+| `mosshara-ivy` | Ivy Thorn | U | 4+1, 4 | Action [1]: Give 1 of your other monsters that costs 3 energy or less Boost 2 | For Thornlings, Mofus and all small ones |
 | `mosshara-kai` | Kai Redwood | U | 4, 4 | Grow 2. On Bounty: Give this monster Boost 2 | Fine alone, big with a hunt |
 | `mosshara-stampede` | Neon Stampede | U Trick SD | 4+2 | Give your monsters on 1 moon Surge 1 for each of them | 1, 4, 9 or 16 Power: needs a herd |
 | `mosshara-duster` | Outlaw's Duster | U Gear | 3+1, +1, equip 2 | Start of Turn: Give this monster Armor 3 if it has none | Comes back, but doesn't pile up |
@@ -154,11 +154,11 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | `nocthra-collected` | Bounty Collected | C Trick SD | 2 | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards | Finishes the job |
 | `nocthra-brawl` | Saloon Brawl | C Trick SD | 3+1 | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4 | The more, the merrier |
 | `nocthra-bandana` | Outlaw's Bandana | C Gear | 1, +1, equip 1 | On Attack: Give the strongest enemy there Weaken 1 | A scary face |
-| `nocthra-sierra` | Sierra Frost | U | 4+1, 4 | Action [2, exhaust]: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty | Shoots from afar, and prefers a price |
+| `nocthra-sierra` | Sierra Frost | U | 4+1, 4 | Action [1, exhaust]: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty | Shoots from afar, and prefers a price |
 | `nocthra-silas` | Silas Crow | U | 3+1, 3 | On Trick: Give the weakest enemy Weaken 1, then Gamble for a Trick. If you win, give the weakest enemy Weaken 2 | Throws a card with every Trick |
 | `nocthra-wanted` | Wanted Dead or Alive | U Trick SD | 1 | Put Bounty 2 on 1 enemy and give it Weaken 1 | Two cards, if you get it |
 | `nocthra-luckystar` | Lucky Star | U Gear, dock | 2+1 | Start of Turn: Gain 1 energy, then Gamble: does your top card cost 3 energy or less, or 4 or more? If you're right, gain 1 more | Luck that pays now and then |
-| `nocthra-vincent` | Vincent Noir | R | 5+2, 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action [1+1]: Put Bounty 1 on 1 enemy | One debt leads to the next. Ends when an enemy survives |
+| `nocthra-vincent` | Vincent Noir | R | 5+2, 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action [2]: Put Bounty 1 on 1 enemy | One debt leads to the next. Ends when an enemy survives |
 | `nocthra-raven` | Raven Lux | R | 5+2, 5 | Stealth. On Attack: Destroy the weakest enemy there if it has 4 Power or less | Finds the weak spot |
 | `nocthra-deadman` | Dead Man's Hand | R Trick | 3+2 | Give the strongest enemy Weaken 2, then Gamble with your top 5 cards, face up. You can swap 1. Give Weaken 2 again for each that costs as much energy as another | Five cards on the table. Decks with few different costs win more |
 | `nocthra-velvet` | Lady Velvet | S | 6+2, 6 | Action [1, twice]: Give the strongest enemy Weaken 1, then Gamble: is your top card a Monster, Trick or Gear? If you're right, put it in your hand, and if it's no Monster give Weaken 2. Works twice each turn | The house always wins something |

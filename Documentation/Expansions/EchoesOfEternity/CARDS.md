@@ -58,7 +58,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | `cindra-legionnaire` | Dominion Legionnaire, common | 2 | Power 2. Resonance 2. | The keyword at its plainest. Worth 4 Power as soon as a second front stands |
 | `cindra-standard` | Solar Standard Bearer, common | 3 | Power 3. On Attack: Give your other monsters there Surge 2 each. | Makes a small attack large. Goes with a full moon, not with a lone scout |
 | `cindra-infantry` | Obsidian Infantry, common | 3 + 1 | Power 3. Quickdraw 1. On Death: Deal 1 damage to the strongest enemy on its moon. | Trades up by itself: one damage before the clash, one after it |
-| `cindra-excavator` | Molten Excavator, common | 4 + 1 | Power 4. Action, 1 energy, Exhaust: Deal 2 damage to 1 enemy on a moon. | Digs out Armor and small defenders, and gives up its own move for it |
+| `cindra-excavator` | Molten Excavator, common | 4 + 1 | Power 4. Action, Exhaust: Deal 2 damage to 1 enemy on a moon. | Digs out Armor and small defenders, and gives up its own move for it |
 | `cindra-storm` | Crystal Storm, common | 2 + 1 | Showdown Trick. Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon. | Better on two fronts, still fine on one |
 | `cindra-decree` | Imperial Decree, common | 2 | Trick. Ready 1 of your monsters and give it Surge 2. | A second attack, or one on the turn a monster arrives |
 | `cindra-stormglass` | Stormglass Huntress, uncommon | 3 + 1 | Power 3. On Move: When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon. | Shoots at the moon she isn't on. Every move is a choice between ground and target |
@@ -81,14 +81,14 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | `vitrix-lantern` | Lantern Drifter, common | 2 | Power 2. Drift. On Move: When it moves back to your dock, draw 1 card. | Draws for every way home. Weak in any fight |
 | `vitrix-withdrawal` | Tactical Withdrawal, common | 1 + 1 | Showdown Trick. Send 1 of your monsters on a moon back to your dock. Heal it and draw 1 card. | Saves a monster from a lost clash and replaces itself |
 | `vitrix-compass` | Resonance Compass, common | 1 | Gear. Equip 1. While Worn: Gives +1 Power and Warp. | Cheap way across. Small on purpose |
-| `vitrix-weaver` | Gravity Weaver, uncommon | 4 + 1 | Power 4. Action, 1 energy, Exhaust: Move 1 of your other monsters to the opposite moon. | Moves others to where they count |
+| `vitrix-weaver` | Gravity Weaver, uncommon | 4 + 1 | Power 4. Action, Exhaust: Move 1 of your other monsters to the opposite moon. | Moves others to where they count |
 | `vitrix-ambassador` | Ambassador of the Deep, uncommon | 3 + 1 | Power 3. On Reaction: Give the strongest enemy in this showdown Daze if it has 4 Power or less. | Every answer in a showdown takes a small enemy out of it |
 | `vitrix-skimmer` | Glasswing Skimmer, uncommon | 4 | Power 4. Drift, Resonance 2. | Scouts one moon and comes back to the other |
 | `vitrix-archive` | Celestial Archive Vessel, uncommon | 5 + 1 | Power 5. On Recycle: If this monster is on a moon, draw 1 card. | Turns what colored cards cost into cards |
 | `vitrix-vaelor` | Prince Vaelor, rare | 4 + 1 | Power 4. Warp. On Trick: Ready this monster and give it Surge 1. | With Tricks he moves again and again |
 | `vitrix-leviathan` | Leviathan-Class Worldship, rare | 6 + 1 | Power 6. On Move: When it moves onto a moon, bring your strongest unpinned monster from your dock if there's room. | Brings the strongest from the dock along, tired or not |
 | `vitrix-ancestral` | Crown of Ancestral Echoes, rare | 3 + 1 | Gear. Equip 2. On Reaction: Draw 1 card and give the wearer Surge 2. | Pays for every answer in a showdown |
-| `vitrix-caelion` | Caelion, super rare | 5 + 2 | Power 5. Action, 2 energy, Exhaust: Your next Trick this turn happens twice. | One Trick twice, for 2 energy and his own move |
+| `vitrix-caelion` | Caelion, super rare | 5 + 2 | Power 5. Action, 1 energy, Exhaust: Your next Trick this turn happens twice. | One Trick twice, for 1 energy and his own move |
 | `vitrix-nymara` | Nymara, super rare | 6 + 2 | Power 6. Resonance 3. On Attack: Send the weakest enemy there to its dock if it has 4 Power or less. | Sends the weakest home and is 9 Power with a second front |
 | `vitrix-moonworm` | Moon-Worm, super rare | 8 + 2 | Power 7. On Showdown: Move this monster to that moon if there's room. | Fights on both moons without using up its move, and leaves one empty for the other |
 
@@ -103,7 +103,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | `mosshara-transport` | Frontier Transport, common | 3 | Power 3. Resonance 1. On Capture: Give your weakest monster on the other moon Boost 1. | Takes one moon and strengthens the other |
 | `mosshara-carapace` | Mineral Carapace, common | 1 + 1 | Gear. Equip 1. While Worn: Gives +1 Power and Legacy 2. | Makes any loss smaller |
 | `mosshara-sunwarden` | Imperial Sunwarden, uncommon | 4 | Power 4. Shield, Legacy 2. | Two lives: the Shield first, then the Legacy |
-| `mosshara-shepherd` | Crystalback Shepherd, uncommon | 3 + 1 | Power 3. Action, 1 energy, Exhaust: Give 1 of your other monsters Boost 1 and Armor 1. | Stays back and makes others grow |
+| `mosshara-shepherd` | Crystalback Shepherd, uncommon | 3 + 1 | Power 3. Action, Exhaust: Give 1 of your other monsters Boost 1 and Armor 1. | Stays back and makes others grow |
 | `mosshara-harvest` | Planetary Harvest, uncommon | 2 + 1 | Trick. Draw 1 card. Flip 1 extra energy card per moon you occupy. Gain its energy now. | Late energy early, for those already on the moons |
 | `mosshara-mantle` | Mantle of Shifting Gravity, uncommon | 2 + 1 | Gear. Resonance 2. Equip 1. On Capture: Give the wearer Armor 2. | Armor for taking ground, Power for keeping both |
 | `mosshara-maeryn` | Maeryn, rare | 4 + 1 | Power 4. Legacy 3. On Move: When it moves onto a moon, give your weakest other monster there Boost 1. | Strengthens whoever waits where she goes |
@@ -126,7 +126,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | `nocthra-sentinel` | Vault Sentinel, uncommon | 4 | Power 4. Shell 2. On Death: Pin the strongest enemy on its moon. | Holds its moon even after it's gone |
 | `nocthra-carrier` | Forge-Class Troop Carrier, uncommon | 5 + 1 | Power 5. On Play: Return your last lost monster to your hand if it costs 3 energy or less. | Brings back something small and fights itself |
 | `nocthra-treaty` | The Broken Treaty, uncommon | 2 + 1 | Showdown Trick. Give 1 enemy on a moon Weaken 2. If it's alone there on its side, Pin it. | Strong against a lone defender |
-| `nocthra-elyssara` | Elyssara, rare | 4 + 1 | Power 4. Legacy 3. Action, 2 energy, Exhaust: Return your last lost monster to your hand. | Brings the last loss back, and is a gift herself |
+| `nocthra-elyssara` | Elyssara, rare | 4 + 1 | Power 4. Legacy 3. Action, 1 energy, Exhaust: Return your last lost monster to your hand. | Brings the last loss back, and is a gift herself |
 | `nocthra-pilgrim` | The Hollow Pilgrim, rare | 5 + 1 | Power 5. Stealth. On Attack: Give the strongest enemy there Weaken 2 if you have a monster to bring back. | Weakens the strongest once something has been lost, and can't be aimed at in the dock |
 | `nocthra-awakening` | Awakening of the Vault, rare | 4 + 2 | Trick. Give all enemies on moons Weaken 1. Give them Weaken 2 instead if you have a monster to bring back. | Better the turn after a lost clash |
 | `nocthra-veyra` | Veyra, super rare | 5 + 2 | Power 5. Legacy 2. On Loss: Give the strongest enemy Weaken 1. Give this monster Boost 1. | Every one that falls makes her stronger and them weaker |

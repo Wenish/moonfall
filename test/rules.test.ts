@@ -994,6 +994,16 @@ describe("rules", () => {
     }
   });
 
+  it("has Actions worth their price: Exhaust is a price itself, and only the strongest ask for Power", () => {
+    const actions = Object.values(CARDS).filter(({ action, altOf }) => action && !altOf);
+    const withPower = actions.filter(({ action }) => action.recycle);
+    for (const { name, action } of actions) {
+      assert.ok(action.cost <= (action.exhaust ? 1 : 2) || action.recycle || name === "Magpie Baron", name); // it takes a monster for good
+      if (/\{ready\}/.test(action.effect)) { assert.ok(action.cost > 0 || action.recycle, `${name} could go on forever`); }
+    }
+    for (const planet of PLANET_IDS) { assert.ok(withPower.filter((card) => card.planet === planet).length <= 2, planet); }
+  });
+
   it("5th century: travellers that look ahead, warp in, leave something behind, and Dock Gears", () => {
     const fresh = Object.values(CARDS).filter(({ century }) => century === 5);
     assert.strictEqual(fresh.filter(({ type }) => type === "monster").length, 7);
@@ -1135,7 +1145,7 @@ describe("rules", () => {
     assert.match(whyNot(match, 1, { type: "play", card: give(match, 1, "vitrix-null") }), /answer an enemy Trick/);
     use(match, narwhal);
     act(match, 0, { type: "pass" });
-    assert.deepStrictEqual([match.showdown.chain.length, power(match, attacker), match.sides[0].energy], [0, 3, 18], "stopped, but paid for");
+    assert.deepStrictEqual([match.showdown.chain.length, power(match, attacker), match.sides[0].energy], [0, 3, 19], "stopped, but paid for");
     use(match, hermit, attacker);
     act(match, 0, { type: "pass" });
     assert.deepStrictEqual([find(match, attacker).zone, match.showdown], [DOCK, null]);

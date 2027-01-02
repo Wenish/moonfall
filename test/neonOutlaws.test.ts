@@ -1219,7 +1219,7 @@ describe("Neon Outlaws", () => {
       assert.strictEqual(whyNot(match, 0, { type: "activate", monster: leon }, 1), null);
       act(match, 0, { type: "activate", monster: leon }, 1);
       act(match, 1, { type: "pass" });
-      assert.deepStrictEqual([find(leon).zone, match.sides[0].energy, match.partner.energy, match.lead], [0, had, waiting - 2, 0], "whoever used it pays");
+      assert.deepStrictEqual([find(leon).zone, match.sides[0].energy, match.partner.energy, match.lead], [0, had, waiting - 1, 0], "whoever used it pays");
       while (match.showdown && !match.showdown.done) {
         if (activeSeat(match) === 1) { act(match, 1, { type: "pass" }); } else { for (const crew of [0, 1]) { act(match, 0, { type: "pass" }, crew); } }
       }
