@@ -201,6 +201,7 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
   // --- messages ---
   const banner = label("", 58, { fontWeight: "900", stroke: { color: COLORS.space, width: 10 } });
   banner.anchor.set(0.5);
+  banner.eventMode = "none"; // also once it has faded, or it would block what you pick a card in
   let bannerTime = 0;
   const refusal = label("", 21, { fill: COLORS.danger, stroke: { color: COLORS.space, width: 7 } });
   refusal.anchor.set(0.5);

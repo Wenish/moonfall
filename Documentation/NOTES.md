@@ -89,6 +89,8 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - What has to be there on first sight belongs in `arrived()` in `index.ts`: the loading screen waits for it.
 - While spectating (`watching`), `seat` is only who's shown at the bottom. Check it for new texts and inputs.
 - Put cards on screen with `art.view(id)`.
+- What only shows something and lies over what can be clicked needs `eventMode: "none"`. Everything on the stage is hit otherwise, also texts nobody made clickable and what has faded to `alpha` 0.
+- On a click, repaint what's there instead of drawing the page anew. New nodes can't be hit until they were rendered once, and what's destroyed between press and release never gets its click: see `nightBook.ts`.
 - On rares the set's symbol is printed in white, only as a mask: `emblem()` in `foil.ts` gives it its color. Where it is, for both, is `SIGN` in `setSymbol.ts`.
 - `index.ts` joins the next floor before it leaves the old one. Messages and states of the old one can still come: its handlers check `current()`.
 - Text fields are HTML and always above the canvas. Close what has one before something else opens over it.

@@ -51,7 +51,8 @@ const STOPS = ["First stop", "Second stop", "The Far Moon"];
 export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoice | undefined, actions: GateActions) {
   const sheet = createSheet(() => { tooltip.hide(); page = "start"; }), pages = { start: new Container(), cards: new Container(), watch: new Container(), two: new Container(), book: new Container() }, { start, cards, watch, two, book } = pages, tabs = new Container();
   sheet.box.addChild(start, cards, watch, two, book, tabs);
-  const pagesOfBook = createNightBook(art, () => draw());
+  const pagesOfBook = createNightBook(art);
+  book.addChild(pagesOfBook.root);
   let page: keyof typeof pages = "start", TOP = 66, underway: Underway[] = [], seekers: Seeker[] = [], cameFrom: "start" | "two" = "start", news: NightNews | null = null, profile: OwnProfile | null = null, main: Button | null = null, begin = () => {}, turned = 0, pickedTab = false;
   const choice: NightChoice = saved && saved.planet in PLANETS ? { ...saved } : { planet: PLANET_IDS[Math.floor(Math.random() * PLANET_IDS.length)], level: 0 };
   /** Which run is about to be given up, and for how long that button asks again. */
@@ -158,9 +159,10 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     sheet.title("The Long Night");
   }
   function drawBook() {
-    const width = sheet.shape() === "tall" ? COLUMN : COLUMN * 2 + GAP, page = new Container({ x: EDGE, y: TOP });
-    book.addChild(page);
-    const height = profile ? pagesOfBook.draw(page, profile.night, width) : 400;
+    const width = sheet.shape() === "tall" ? COLUMN : COLUMN * 2 + GAP, { root } = pagesOfBook;
+    root.position.set(EDGE, TOP);
+    root.visible = !!profile;
+    const height = profile ? pagesOfBook.show(profile.night, width) : 400;
     sheet.resize(EDGE * 2 + width, TOP + height + 20);
     sheet.title("The Long Night");
   }
@@ -412,7 +414,7 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     if (!sheet.isOpen()) { return; }
     tooltip.hide();
     main = null;
-    for (const [id, each] of Object.entries(pages)) { each.visible = id === page; empty(each); }
+    for (const [id, each] of Object.entries(pages)) { each.visible = id === page; if (each !== book) { empty(each); } } // the book keeps its pages
     drawTabs();
     ({ start: drawStart, cards: drawCards, watch: drawWatch, two: drawTwo, book: drawBook })[page]();
   }
@@ -445,6 +447,6 @@ export function createNightGate(art: CardArt, tooltip: Tooltip, saved: NightChoi
     /** Back from the cards, or away. */
     escape() { if (page === "cards") { page = cameFrom; draw(); } else { sheet.close(); } },
     layout(w: number, h: number, scale: number) { const before = sheet.shape(); sheet.layout(w, h, scale); if (before !== sheet.shape()) { draw(); } },
-    tick(dt: number) { if (armed && (waits -= dt) <= 0) { armed = ""; draw(); } },
+    tick(dt: number) { if (page === "book" && sheet.isOpen()) { pagesOfBook.tick(); } if (armed && (waits -= dt) <= 0) { armed = ""; draw(); } },
   };
 }

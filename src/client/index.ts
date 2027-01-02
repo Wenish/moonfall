@@ -1882,6 +1882,7 @@ async function main() {
   };
   const notice = label("", 22, { stroke: { color: COLORS.space, width: 6 } });
   notice.anchor.set(0.5);
+  notice.eventMode = "none"; // it lies over every panel, also once it has faded
   let noticeTime = 0;
   over.addChild(notice);
 
