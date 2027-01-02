@@ -1,5 +1,6 @@
 import { CARDS, PLANET_IDS } from "./cards.js";
 import { isCard, type Pull } from "./collection.js";
+import { MOONS } from "./constants.js";
 import { lookOf, readLook, type Copy } from "./grading.js";
 import { REGULAR_NAMES } from "./regulars.js";
 import type { Match } from "./rules.js";
@@ -136,30 +137,33 @@ export const chairSpot = (table: number, chair: number): Spot =>
 export interface Preview {
   /** Cards in hand, by chair. */
   hands: number[];
-  /** The chair holding each moon, or -1. */
+  /** The chair holding each moon, or -1. There's a third one while Dr. Mofu's is up. */
   moons: number[];
   /** `zone` is a moon, or -1 for the dock. `planet` is one past the last for café monsters. */
   pieces: { chair: number; zone: number; planet: number; cost: number }[];
 }
 
-/** Packs a preview in a few characters: 2 for hands, 2 for moons and 3 per monster. */
+/** Where a monster can stand in a preview: the dock, either moon, and Dr. Mofu's between them. */
+const ZONES = 2 + MOONS;
+
+/** Packs a preview in a few characters: 2 for hands, 3 for moons (9 for one that isn't there) and 3 per monster. */
 export function writePreview({ sides, moons, monsters }: Match, chairOf: (seat: number) => number): string {
   const hands = [0, 1].map((chair) => Math.min(9, sides[chairOf(0) === chair ? 0 : 1].hand.length));
   return [
     ...hands,
-    ...moons.map(({ holder }) => holder === -1 ? 0 : chairOf(holder) + 1),
-    ...monsters.flatMap((m) => [chairOf(m.owner) * 3 + m.zone + 1, CARDS[m.card].planet ? PLANET_IDS.indexOf(CARDS[m.card].planet) : PLANET_IDS.length, CARDS[m.card].cost]),
+    ...Array.from({ length: ZONES - 1 }, (_, i) => !moons[i] ? 9 : moons[i].holder === -1 ? 0 : chairOf(moons[i].holder) + 1),
+    ...monsters.flatMap((m) => [chairOf(m.owner) * ZONES + m.zone + 1, CARDS[m.card].planet ? PLANET_IDS.indexOf(CARDS[m.card].planet) : PLANET_IDS.length, CARDS[m.card].cost]),
   ].join("");
 }
 
 export function readPreview(text: string): Preview | null {
   if (!text) { return null; }
-  const [a, b, left, right, ...rest] = [...text].map(Number);
+  const [a, b, left, right, dark, ...rest] = [...text].map(Number);
   const pieces: Preview["pieces"] = [];
   for (let i = 0; i < rest.length; i += 3) {
-    pieces.push({ chair: Math.floor(rest[i] / 3), zone: (rest[i] % 3) - 1, planet: rest[i + 1], cost: rest[i + 2] });
+    pieces.push({ chair: Math.floor(rest[i] / ZONES), zone: (rest[i] % ZONES) - 1, planet: rest[i + 1], cost: rest[i + 2] });
   }
-  return { hands: [a, b], moons: [left - 1, right - 1], pieces };
+  return { hands: [a, b], moons: [left, right, ...(dark === 9 ? [] : [dark])].map((chair) => chair - 1), pieces };
 }
 
 /** Walks for `dt` seconds, around tables rather than into them. */

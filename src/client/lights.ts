@@ -80,9 +80,11 @@ export function followLight(root: Container3D) {
   };
 }
 
+/** Returns the lamps it put there, for whoever takes light away for a while. */
 export function light(root: Container3D, { key, sun, front, neon }: LightPreset) {
+  let lamp: SpotLight | undefined, face: DirectionalLight | undefined;
   if (key) {
-    const lamp = new SpotLight({ color: key.color, intensity: key.intensity, range: key.range, coneAngle: key.cone, penumbra: 0.7, castShadow: true });
+    lamp = new SpotLight({ color: key.color, intensity: key.intensity, range: key.range, coneAngle: key.cone, penumbra: 0.7, castShadow: true });
     lamp.position.set(key.from.x, key.from.y, key.from.z);
     lamp.lookAt({ x: 0, y: 0, z: 0 });
     root.addChild(lamp);
@@ -93,7 +95,7 @@ export function light(root: Container3D, { key, sun, front, neon }: LightPreset)
     root.addChild(day);
   }
   if (front) {
-    const face = new DirectionalLight({ color: front.color, intensity: front.intensity });
+    face = new DirectionalLight({ color: front.color, intensity: front.intensity });
     face.rotation.set(front.pitch, front.yaw, 0);
     root.addChild(face);
   }
@@ -105,4 +107,5 @@ export function light(root: Container3D, { key, sun, front, neon }: LightPreset)
     return side;
   });
   if (more.length) { root.addChild(...more); }
+  return { key: lamp, front: face, neon: more };
 }

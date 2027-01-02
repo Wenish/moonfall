@@ -133,6 +133,7 @@ export const CREATURES: ReadonlySet<string> = new Set([
   "nocthra-bloodline",
   "nocthra-carrier",
   "nocthra-cat",
+  "nocthra-doctor",
   "nocthra-drifter",
   "nocthra-drone",
   "nocthra-elyssara",

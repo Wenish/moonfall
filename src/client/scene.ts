@@ -4,7 +4,7 @@ import {
 import { BloomEffect } from "@pixi/3d/extras";
 import { Application, Assets, Point, type Texture } from "pixi.js";
 import { CARDS, PLANETS, baseOf, colorOf, totalCost, type Card, type Rarity } from "../shared/cards.js";
-import { MOONS, PLANET_PILE } from "../shared/constants.js";
+import { DARK_MOON, MOONS, PLANET_PILE } from "../shared/constants.js";
 import { DOCK, at, dockGears, flippedOf, gearsOn, glowing, hidden, other, planetAt, type Gear, type Match, type Monster } from "../shared/rules.js";
 import { createAmbience } from "./ambience.js";
 import { bubble, dissolving, halo, mote, planetSkin, starsBit, veiled } from "./artDirection.js";
@@ -22,15 +22,21 @@ import { createSevering } from "./severing.js";
 import { createShips, type Outlook } from "./ships.js";
 import { OBJECTS, type Cast, type Look } from "./spellLooks.js";
 import { shapeMesh } from "./spellStage.js";
+import type { Flight } from "./effectPlan.js";
+import { createEffects, type Reaction } from "./effects.js";
 import { createSpells } from "./spells.js";
 import { audio } from "./sound.js";
 import { dockRow } from "./dockRow.js";
 import { createSwarm } from "./swarm.js";
 import { createThunder } from "./thunder.js";
+import { createStorm } from "./storm.js";
 import { COLORS, sideColor } from "./theme.js";
 
 const TABLE = { width: 4, depth: 2.6 };
-const MOON_X = [-0.95, 0.95];
+/** The last one is Dr. Mofu's, which is there only for a while: `storm.ts`. */
+const MOON_X = [-0.95, 0.95, 0];
+/** How far from the middle a place on the table is already on the dark moon. */
+const DARK_REACH = 0.42;
 /** Height above the table at which dragged monsters and dock Gear float. */
 export const HOLD_Y = 0.22;
 /** Monsters that cost more stand taller. */
@@ -74,6 +80,9 @@ interface Piece {
   ash: Material3D | null;
   /** Its entrance, while that plays. */
   actor: Actor | null;
+  /** How it takes the last effect, and for how long already. */
+  reaction: Reaction | null;
+  reacting: number;
 }
 
 interface Spark { mesh: Mesh3D; velocity: Vector3; life: number; size: number; }
@@ -95,6 +104,8 @@ interface Ripple { mesh: Mesh3D; material: FlatMaterial; life: number; size: num
 const DEATH_SECONDS = 0.42;
 const DISSOLVE_SECONDS = 0.85, EMERALD = 0x2dff94;
 const CHEER_SECONDS = 0.5;
+/** How long a monster takes to react to an effect. */
+const REACTIONS: Record<Reaction, number> = { hop: 0.5, spin: 0.55, sag: 0.75, reel: 1.1, jerk: 0.45, brace: 0.5, cast: 0.35 };
 /** An attack: lean back, dash, and touch the enemy just as the server's damage arrives, 0.5 seconds in. */
 const DASH = 0.36, CONTACT = 0.48, RETURN = 0.64, LUNGE_END = 0.95;
 /** For people who asked their system for less motion. */
@@ -173,21 +184,25 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     for (const each of [lobby, home]) { each.root.visible = each.labels.visible = mode === "lobby" && each === floor(); }
   }
 
-  light(world, MATCH);
+  const lamps = light(world, MATCH);
 
-  const mugs = buildRoom(world, baked);
-  const { planet, dome } = buildSky(view.root, baked);
+  const { mugs, arena } = buildRoom(world, baked);
+  const { planet, dome, sky } = buildSky(view.root, baked);
+  const storm = createStorm(view, world, { lamps, arena, sky, planet }, burst, (force) => quake(force), (pan) => audio.play("storm", { volume: 0.5 + 0.5 * Math.random(), pan: [pan, pan], delay: 0.25 }), MOTION < 1);
   const ships = createShips(view);
   const ambience = createAmbience(audio.seconds);
   /** Seconds until the camera has come to rest, after going to a table or back. */
   let settling = 0;
 
   // --- table pieces that change ---
-  const moons = MOON_X.map((x) => {
-    const moon = new Container3D(), stone = buildModel("prop-moon");
-    stone.scale.set(0.6, 0.6, 0.6);
-    stone.position.y = 0.03;
-    moon.addChild(stone);
+  const moons = MOON_X.map((x, i) => {
+    const moon = new Container3D();
+    if (i === DARK_MOON) { moon.addChild(storm.moon); } else {
+      const stone = buildModel("prop-moon");
+      stone.scale.set(0.6, 0.6, 0.6);
+      stone.position.y = 0.03;
+      moon.addChild(stone);
+    }
     moon.position.set(x, 0, 0);
     const ring = shine(gleam(0x6a5a92, 0.6, 1), 1.15, x, 0.03), pool = shine(gleam(0x6a5a92, 0.25, 0), 1.7, x, 0.026);
     world.addChild(moon, ring, pool);
@@ -275,16 +290,28 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
 
   const near = (owner: number) => (owner === mySeat ? 1 : -1);
 
+  /** Who is moved by an effect waits until it arrives. */
+  function goTo(id: number, x: number, z: number) {
+    const piece = pieces.get(id);
+    if (piece && (piece.born === 0 || !effects.due(id))) { piece.target.set(x, 0, z); }
+  }
+
   function layout(match: Match) {
     for (const seat of [0, 1]) {
       const docked = at(match, DOCK, seat), gears = dockGears(match, seat), row = dockRow(docked.length, gears.length, near(seat));
-      docked.forEach((m, i) => pieces.get(m.id)?.target.set(row.monsters[i].x, 0, near(seat) * 1.02));
+      docked.forEach((m, i) => goTo(m.id, row.monsters[i].x, near(seat) * 1.02));
       gears.forEach((g, i) => gearPieces.get(g.id)?.target.set(row.gears[i].x, 0, near(seat) * 1.02 + row.gears[i].off));
       for (let moon = 0; moon < MOONS; moon++) {
         const landed = at(match, moon, seat);
         landed.forEach((m, i) =>
-          pieces.get(m.id)?.target.set(MOON_X[moon] + (i - (landed.length - 1) / 2) * (landed.length > 3 ? 0.38 : 0.46), 0, near(seat) * 0.47));
+          goTo(m.id, MOON_X[moon] + (i - (landed.length - 1) / 2) * (landed.length > 3 ? 0.38 : 0.46), near(seat) * 0.47));
       }
+      // between the other two there's room for two next to each other: more stand behind them
+      const risen = at(match, DARK_MOON, seat);
+      risen.forEach((m, i) => {
+        const row = Math.floor(i / 2), wide = Math.min(2, risen.length - row * 2);
+        goTo(m.id, MOON_X[DARK_MOON] + (i % 2 - (wide - 1) / 2) * 0.4, near(seat) * (0.6 + row * 0.24));
+      });
     }
   }
 
@@ -327,6 +354,24 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     moons: MOON_X.map((x) => new Vector3(x, 0, 0)), dock: (near) => new Vector3(0, 0, near * 1.02), deck: (near) => new Vector3(near * 1.35, 0, near * 0.95), energy: (near) => new Vector3(near * -1.7, 0, near * 1.02),
   }, MOTION < 1);
   const entrances = createEntrances(spells.open, quake, heard, MOTION < 1);
+  /** Where the card is that does something, which isn't on the table. */
+  const cardsAt = new WeakMap<object, () => Point | null>();
+  const effects = createEffects(spells.open, {
+    at(spot) {
+      if ("monster" in spot) { return chestOf(spot.monster); }
+      if ("gear" in spot) { const gp = gearPieces.get(spot.gear); return gp ? new Vector3().copyFrom(gp.node.position).add({ x: 0, y: 0.2, z: 0 }) : null; }
+      if ("card" in spot) { const at = cardsAt.get(spot)?.(); return at && onPlane(at, 0.6); }
+      if ("deck" in spot) { return new Vector3(near(spot.deck) * 1.35, 0.25, near(spot.deck) * 0.95); }
+      if ("energy" in spot) { return new Vector3(near(spot.energy) * -1.7, 0.15, near(spot.energy) * 1.02); }
+      return new Vector3(0, 0.3, near(spot.side) * 1.5);
+    },
+    tall: (id) => standing(id)?.height ?? 0.42, near,
+    react(id, how) { const piece = standing(id); if (piece && !(piece.dying > 0 && piece.dying <= DEATH_SECONDS)) { piece.reaction = how; piece.reacting = 0; } },
+  }, MOTION < 1);
+  function onPlane(global: Point, height: number): Vector3 | null {
+    const ray = view.screenToRay(global), t = ray.direction.y < 0 ? (height - ray.origin.y) / ray.direction.y : -1;
+    return t > 0 ? new Vector3(ray.origin.x + ray.direction.x * t, height, ray.origin.z + ray.direction.z * t) : null;
+  }
   /** Who was just played and gets an entrance: once it's in the match. */
   const awaited: { card: string; seat: number; until: number }[] = [];
   /** Also those that are gone from the match, but haven't burst yet. */
@@ -411,11 +456,45 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     }
   }
 
+  /** Every kind of effect moves whoever it's about in its own way, always the same. */
+  function react(piece: Piece, dt: number) {
+    const pose = { up: 0, wide: 1, tall: 1, roll: 0, turn: 0 }, how = piece.reaction;
+    if (!how) { return pose; }
+    const k = (piece.reacting += dt) / REACTIONS[how], arc = Math.sin(Math.min(1, k) * Math.PI) * MOTION;
+    if (k >= 1) { piece.reaction = null; return pose; }
+    if (how === "hop" || how === "spin") { // crouches, jumps and lands
+      const jump = k < 0.18 ? 0 : Math.sin(((k - 0.18) / 0.82) * Math.PI), crouch = k < 0.18 ? Math.sin((k / 0.18) * Math.PI) : 0;
+      pose.up = jump * 0.24 * MOTION;
+      pose.tall = 1 + (jump * 0.16 - crouch * 0.2) * MOTION;
+      pose.wide = 1 - (jump * 0.06 - crouch * 0.1) * MOTION;
+      if (how === "spin") { pose.turn = MOTION < 1 ? 0 : Math.PI * 2 * (1 - (1 - k) ** 2); }
+    } else if (how === "sag") { // all strength leaves it
+      const down = Math.min(1, k / 0.2) * (1 - Math.max(0, (k - 0.55) / 0.45));
+      pose.tall = 1 - down * 0.3 * MOTION;
+      pose.wide = 1 + down * 0.14 * MOTION;
+      pose.roll = Math.sin(k * 26) * 0.09 * (1 - k) * MOTION;
+    } else if (how === "reel") {
+      pose.roll = Math.sin(k * 17) * 0.32 * (1 - k) * MOTION;
+    } else if (how === "jerk") {
+      pose.tall = 1 - arc * 0.24 * (1 - k);
+      pose.roll = Math.sin(k * 30) * 0.12 * (1 - k) * MOTION;
+    } else if (how === "brace") {
+      pose.wide = 1 + arc * 0.14;
+      pose.tall = 1 - arc * 0.08;
+    } else { // it's their doing
+      pose.up = arc * 0.1;
+      pose.tall = 1 + arc * 0.1;
+    }
+    return pose;
+  }
+
   /** Poses one monster. `dt` is slowed by a hit stop, `real` isn't. */
   function animate(piece: Piece, dt: number, real: number) {
     const { node, model, monster: m } = piece;
     // it rises from its light once its file is here
-    if (model.children.length) { piece.born = Math.min(1, piece.born + dt * 3); }
+    const coming = piece.born === 0 && effects.due(m.id) > 0; // what brings it is still on its way
+    node.visible = !coming;
+    if (model.children.length && !coming) { piece.born = Math.min(1, piece.born + dt * 3); }
     if (piece.lunge >= 0) { piece.lunge += dt; if (piece.lunge > LUNGE_END) { piece.lunge = -1; } }
     piece.pushSpeed += (-120 * piece.push - 11 * piece.pushSpeed) * dt;
     piece.push += piece.pushSpeed * dt;
@@ -442,9 +521,13 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     const leap = piece.lunge > DASH ? Math.max(0, reach(piece.lunge)) * 0.3 : 0;
     const hop = piece.cheer > 0 && piece.cheer < CHEER_SECONDS ? Math.abs(Math.sin((piece.cheer / CHEER_SECONDS) * Math.PI * 2)) * 0.13 : 0;
     model.position.set(Math.sin(time * 78 + piece.phase) * tremble * 0.075, leap + hop, back + Math.cos(time * 63 + piece.phase) * tremble * 0.03);
+    const took = react(piece, dt);
+    model.position.y += took.up;
+    model.scale.set(model.scale.x * took.wide, model.scale.y * took.tall, model.scale.z * took.wide);
     // a face as flat as the skull's has to look up, or only its top shows
     // they lean back a little, so you see their faces from above
-    model.rotation.set((m.tired ? 0.06 : -0.2) - (piece.swarm ? 0.4 : 0) + back * 1.3, -node.position.x * 0.16 + (m.owner === mySeat ? 0.35 : -0.1), Math.sin(time * 71 + piece.phase) * tremble * 0.22);
+    model.rotation.set((m.tired ? 0.06 : -0.2) - (piece.swarm ? 0.4 : 0) + back * 1.3, -node.position.x * 0.16 + (m.owner === mySeat ? 0.35 : -0.1), Math.sin(time * 71 + piece.phase) * tremble * 0.22 + took.roll);
+    model.rotation.y += took.turn;
     if (stance) {
       model.position.add({ x: stance.x, y: stance.y, z: stance.z });
       model.rotation.x += stance.lean;
@@ -502,6 +585,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       showFloor();
       finisher = null;
       for (const { moon } of moons) { moon.visible = true; }
+      if (next === "lobby") { storm.set(false, true); }
     },
 
     clear() {
@@ -512,6 +596,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       severing.stop();
       thunder.stop();
       spells.stop();
+      effects.stop();
       entrances.stop();
       awaited.length = 0;
       pieces.clear();
@@ -519,11 +604,16 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       gearFrom.clear();
       lastMatch = null;
       dying.length = 0;
+      storm.set(false, true);
     },
 
     /** Matches the table to the state. */
     sync(match: Match, seat: number, movable: (m: Monster) => boolean, gearReady: (g: Gear) => boolean = () => false) {
       mySeat = seat;
+      const dark = match.moons[DARK_MOON];
+      if (lastMatch && !dark && storm.up()) { audio.play("moonfall"); }
+      storm.set(!!dark, !lastMatch);
+      storm.hold(!dark || dark.holder === -1 ? null : sideColor(dark.holder === seat));
       lastMatch = match;
       const alive = new Set(match.monsters.map((m) => m.id));
       for (const [id, piece] of pieces) {
@@ -531,7 +621,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
         pieces.delete(id);
         const denied = denial.due(id);
         piece.dissolve = denied > 0;
-        piece.dying = denied > 0 ? denied + DISSOLVE_SECONDS : DEATH_SECONDS + swarm.due(id) + severing.due(id) + thunder.due(id);
+        piece.dying = denied > 0 ? denied + DISSOLVE_SECONDS : DEATH_SECONDS + swarm.due(id) + severing.due(id) + thunder.due(id) + effects.due(id);
         piece.base.visible = piece.disc.visible = false;
         dying.push(piece);
       }
@@ -547,7 +637,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
           node.addChild(model, base, disc);
           piece = {
             node, model, base, disc, gears: new Map(), bubble: null, swarm: null, monster: m, target: new Vector3(), height, born: 0, lunge: -1, phase: Math.random() * 6,
-            push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null, actor: null,
+            push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null, actor: null, reaction: null, reacting: 0,
           };
           node.position.set(0, 0.5, near(m.owner) * 1.4);
           if (m.card === "cindra-skull") {
@@ -569,7 +659,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
           if (called !== -1) {
             awaited.splice(called, 1);
             const id = m.id;
-            piece.actor = entrances.start(m.card, colorOf(CARDS[m.card]), { near: near(m.owner), tall: height * 0.88 }, () => model.children.length > 0, () => (pieces.has(id) ? pieces.get(id).node.position : null));
+            piece.actor = entrances.start(m.card, colorOf(CARDS[m.card]), { near: near(m.owner), tall: height * 0.88, dark: m.zone === DARK_MOON }, () => model.children.length > 0, () => (pieces.has(id) ? pieces.get(id).node.position : null));
           }
         }
         piece.monster = m;
@@ -593,7 +683,9 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
           ring.position.y = 0.06 + index * 0.045;
           ring.scale.set(wide, 0.4, wide);
         });
-        if (m.shielded && !piece.bubble) {
+        if (effects.due(m.id)) {
+          // its Shield comes or goes as that arrives
+        } else if (m.shielded && !piece.bubble) {
           const wide = piece.height * 1.3;
           piece.bubble = build([[0.35, 0.2], [Math.PI / 2 - 0.3, 0.5]].map(([x, z]): Part => ["hoop", COLORS.shield, [0, 0, 0], [wide, wide, wide], [x, 0, z], 0.8]));
           const skin = new Mesh3D({ geometry: BUBBLE, material: bubble(COLORS.shield), castShadow: false, parent: piece.bubble });
@@ -729,6 +821,13 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       if (piece) { piece.cheer = DEATH_SECONDS + CHEER_SECONDS; }
     },
 
+    /** Dr. Mofu is a turn closer: the storm answers. */
+    reign() {
+      audio.play("reign");
+      storm.strike(true);
+      quake(0.5);
+    },
+
     celebrate(moon: number, color: number) {
       burst(new Vector3(MOON_X[moon], 0.3, 0), color, 16, 1.5);
     },
@@ -753,6 +852,11 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       if (look.kind === "gear") { audio.play("gradeCase", { volume: 0.5, delay: later + 0.25 }); }
       spells.play(look, cast, near(cast.seat), later);
     },
+
+    /** An effect sets out to whoever it's about, and `land` is called as it arrives. `card` is where the card is on the screen that does it. */
+    effect(flight: Flight, card: () => Point | null, land: () => void) { if (flight.from) { cardsAt.set(flight.from, card); } effects.launch(flight, land); },
+    /** All effects that are still on their way arrive now. */
+    finishEffects() { effects.finish(); },
 
     /** This monster was just played, or is about to be. Returns whether it has an entrance of its own: that starts as soon as it's in the match. */
     announce(card: string, seat: number): boolean {
@@ -791,6 +895,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       const gp = gearPieces.get(id);
       return gp ? view.worldToScreen(scratch.copyFrom(gp.node.position).add({ x: 0, y: up, z: 0 }), screen) : null;
     },
+    labelOnScreen: (moon: number) => view.worldToScreen(scratch.set(MOON_X[moon], 0.3, 0), screen),
     moonOnScreen: (moon: number) => view.worldToScreen(scratch.set(MOON_X[moon], 0.1, 0), screen),
     pointOnScreen: (x: number, y: number, z: number) => view.worldToScreen(scratch.set(x, y, z), screen),
 
@@ -804,7 +909,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       const z = ray.origin.z + ray.direction.z * t;
       if (Math.abs(x) > TABLE.width / 2 + 0.3 || Math.abs(z) > 2) { return null; }
       if (z > 0.75) { return DOCK; }
-      return z > -0.85 ? (x < 0 ? 0 : 1) : null;
+      return z <= -0.85 ? null : lastMatch?.moons.length > DARK_MOON && Math.abs(x) < DARK_REACH ? DARK_MOON : x < 0 ? 0 : 1;
     },
 
     /** Holds a monster under the pointer until the next frame without this call. */
@@ -838,6 +943,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       denial.update(slow);
       severing.update(slow);
       thunder.update(dt); // it keeps moving while what it hits stands still
+      effects.update(dt);
       spells.update(dt);
       entrances.update(dt);
       for (const [id, piece] of pieces) {
@@ -883,14 +989,18 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
         mesh.scale.set(width * 1.4, width * 1.4, 1);
         material.alpha = life;
       }
+      storm.warmUp();
+      if (mode !== "lobby") { storm.update(dt); }
       moons.forEach((entry, i) => {
-        const { moon, ring } = entry;
+        const { moon, ring, pool } = entry;
         entry.jolt = Math.max(0, entry.jolt - dt * 2.2);
         const wobble = Math.sin(time * 38) * entry.jolt ** 2 * MOTION;
         moon.rotation.y = time * 0.08 * (i ? -1 : 1);
         moon.rotation.z = wobble * 0.12;
         moon.scale.set(1 + wobble * 0.05, 1 - wobble * 0.12, 1 + wobble * 0.05);
-        ring.scale.set(1.15 + entry.jolt ** 2 * 0.16, 1.15 + entry.jolt ** 2 * 0.16, 1);
+        const wide = 1.15 + entry.jolt ** 2 * 0.16;
+        ring.scale.set(wide, wide, 1);
+        pool.visible = ring.visible = i !== DARK_MOON; // the hole under that one burns in the color instead
       });
       orbs.forEach((pile) => pile.forEach((orb, i) => {
         orb.glow += ((orb.lit ? 1 : 0) - orb.glow) * ease(7);
@@ -940,8 +1050,10 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       if (finisher) {
         finisher.time += dt;
         const { focus } = finisher;
-        cameraGoal.set(focus.x + (focus.x > 0 ? -0.55 : 0.55), 0.3, focus.z + 1.35);
-        lookGoal.set(focus.x, 0.24, focus.z);
+        // Dr. Mofu is tall, and his moon and the hole under it belong in the picture
+        const dark = finisher.moon === DARK_MOON;
+        cameraGoal.set(focus.x + (focus.x > 0 ? -0.55 : 0.55) * (dark ? 1.3 : 1), dark ? 0.62 : 0.3, focus.z + (dark ? 2.15 : 1.35));
+        lookGoal.set(focus.x, dark ? 0.44 : 0.24, focus.z);
         if (finisher.time > 1.7 && !finisher.burst) {
           finisher.burst = true;
           audio.play("hit");
@@ -977,17 +1089,19 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
 }
 
 /** The arena, with its light baked in by `scripts/art/arena.py`, and the mugs, which rattle. */
-function buildRoom(world: Container3D, { arena, color, glow }: Baked) {
-  const model = new Model3D({ source: arena, parent: world });
-  model.materials = () => new Material3D({ baseColorTexture: color, roughness: 0.62, emissive: { color: 0xffffff, strength: 1.55, texture: glow } });
+function buildRoom(world: Container3D, { arena: source, color, glow }: Baked) {
+  const model = new Model3D({ source, parent: world });
+  const arena = new Material3D({ baseColorTexture: color, roughness: 0.62, emissive: { color: 0xffffff, strength: 1.55, texture: glow } });
+  model.materials = () => arena;
   model.traverse((node) => { if (node instanceof Mesh3D) { node.castShadow = false; } });
-  return [["prop-mug-pink", -1.72, 0.3], ["prop-mug-teal", 1.72, -0.35]].map(([id, x, z]) => {
+  const mugs = [["prop-mug-pink", -1.72, 0.3], ["prop-mug-teal", 1.72, -0.35]].map(([id, x, z]) => {
     const mug = buildModel(id as string);
     mug.position.set(x as number, 0, z as number);
     mug.scale.set(0.23, 0.25, 0.23);
     world.addChild(mug);
     return mug;
   });
+  return { mugs, arena };
 }
 
 /** Where ships pass, outside the café's window and behind the arena. Rooms have an `outlook()` of their own. */
@@ -998,9 +1112,8 @@ const OUTLOOK: Record<"lobby" | "match", Outlook> = {
 
 /** The nebula and the orbited planet, around the arena and outside the café's window. */
 function buildSky(sky: Container3D, { sky: texture, rings }: Baked) {
-  const dome = new Mesh3D({
-    geometry: new SphereGeometry({ radius: 30, widthSegments: 48, heightSegments: 24 }), material: new FlatMaterial({ baseColorTexture: texture, doubleSided: true, extraBits: [starsBit] }), castShadow: false, parent: sky,
-  });
+  const painted = new FlatMaterial({ baseColorTexture: texture, doubleSided: true, extraBits: [starsBit] });
+  const dome = new Mesh3D({ geometry: new SphereGeometry({ radius: 30, widthSegments: 48, heightSegments: 24 }), material: painted, castShadow: false, parent: sky });
   dome.rotation.y = 2.3;
   const planet = new Container3D({ parent: sky }), ball = new Mesh3D({ geometry: WORLD, material: planetSkin(0x7a4fd8, 0), castShadow: false, parent: planet });
   ball.scale.set(4.6, 4.6, 4.6);
@@ -1008,5 +1121,5 @@ function buildSky(sky: Container3D, { sky: texture, rings }: Baked) {
   ring.rotation.set(-Math.PI / 2 + 0.3, 0.25, 0);
   ring.scale.set(9.6, 9.6, 1);
   planet.position.set(-1.9, -1.0, -8);
-  return { planet, dome };
+  return { planet, dome, sky: painted };
 }

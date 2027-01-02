@@ -7,7 +7,10 @@
  *   ?view=spell     the effect of a Trick or Gear, `id`, `at` seconds after it's played, in the match from the gameplay camera. `ids` and `zones` as above,
  *                   `target` is the monster it's aimed at (1 to 6), `moon` its moon, `by` who plays it (0 is the near side). With several times in `at`,
  *                   `later(n)` in the page goes on to the n-th: `node scripts/art/gallery/spells.mjs` makes sheets of many
+ *                   With `effect`, one of the kinds in `src/client/effects.ts`, it's that, from the monster `source` to `target` (or its deck or energy).
+ *                   With `dies` the one it comes from is destroyed by it
  *                   With the id of a super rare of Neon Outlaws it's their entrance, `by` this side, in the dock or on the moon `zone`
+ *                   With `dark=<turns>` Dr. Mofu's moon is up and the storm is there, in both views. Zone 2 is that moon. `fx=moonrise` and `fx=moonfall` show it come and go
  *   ?view=shapes    everything the effects are made of (`src/client/spellShapes.ts`), `across` in a row
  *   ?view=cards     cards at the size `scale` (0.42 is the hand, 1.6 the largest). With `worn=<monster>` Gear is shown as on whoever wears it
  *   ?view=symbols   the signs of the centuries, large and as small as they get on cards
@@ -35,6 +38,7 @@ import { buildModel } from "../../../src/client/models.js";
 import { loadCreature } from "../../../src/client/creatures.js";
 import { createScene } from "../../../src/client/scene.js";
 import { drawSetSymbol } from "../../../src/client/setSymbol.js";
+import { DEATH, FLIGHT, type EffectKind } from "../../../src/client/effectPlan.js";
 import { castOf, lookOf } from "../../../src/client/spellLooks.js";
 import { SHAPES, TINTED, trianglesOf, type ShapeId } from "../../../src/client/spellShapes.js";
 import { createStage } from "../../../src/client/spellStage.js";
@@ -124,9 +128,10 @@ if (view === "cards") {
     id: i + 1, card, owner: i < cast.length / 2 ? 0 : 1, zone: zones[i] ?? [0, 0, -1][i % 3], power: CARDS[card].power, damage: 0, tired: i % 3 === 2, pinned: false, shielded: i === 1,
   })) as unknown as Monster[];
   const side = (planets: string[]) => ({ planets, deck: Array(18).fill(""), hand: [], looking: [], energies: Array.from({ length: 12 }, (_, i) => `${planets[i % 2]}-e${1 + (i % 4)}`), pile: [], energy: 4, score: 2, lost: "", looks: {} });
+  const dark = { holder: 0, heldAtStart: 0, shadow: 0, reign: Number(query.get("dark") ?? 0) };
   const match = {
     round: 3, turn: 0, first: 0, sudden: false, winner: -1, winMoon: -1, nextId: 99, sides: [side(["cindra", "vitrix"]), side(["mosshara", "nocthra"])],
-    moons: [{ holder: 1, heldAtStart: 1, shadow: 0 }, { holder: 0, heldAtStart: 0, shadow: 0 }], monsters, gears: [], showdown: null,
+    moons: [{ holder: 1, heldAtStart: 1, shadow: 0, reign: 0 }, { holder: 0, heldAtStart: 0, shadow: 0, reign: 0 }, ...(query.has("dark") ? [dark] : [])], monsters, gears: [], showdown: null,
   } as unknown as Match;
   (match.sides as any)[0].pile = [0, 1, 2, 3, 4]; (match.sides as any)[1].pile = [0, 1, 2];
   scene.sync(match, 0, (m) => m.owner === 0 && !m.tired);
@@ -141,13 +146,26 @@ if (view === "cards") {
     deny: () => { scene.deny(4, 0, () => scene.hit(4, 5, true)); scene.sync({ ...match, monsters: monsters.filter(({ id }) => id !== 4) }, 0, () => false); },
     thunder: () => { scene.thunder(4, () => scene.hit(4, 5, true)); scene.sync({ ...match, monsters: monsters.filter(({ id }) => id !== 4) }, 0, () => false); },
     sever: () => { scene.sever([4, 5], () => { scene.hit(4, 5, true); scene.hit(5, 5, true); }); scene.sync({ ...match, monsters: monsters.filter(({ id }) => id !== 4 && id !== 5) }, 0, () => false); },
-    finisher: () => scene.startFinisher({ ...match, winner: 0, winMoon: 0 }),
+    finisher: () => scene.startFinisher({ ...match, winner: 0, winMoon: query.has("dark") ? 2 : 0 }),
+    moonrise: () => scene.sync({ ...match, moons: [...match.moons, dark] }, 0, () => false),
+    moonfall: () => scene.sync({ ...match, moons: match.moons.slice(0, 2), monsters: monsters.filter(({ zone }) => zone !== 2) }, 0, () => false),
   };
   start = effects[query.get("fx") ?? ""] ?? null;
-  if (view === "spell" && CARDS[query.get("id")!]?.type === "monster") {
+  const kind = query.get("effect") as EffectKind | null;
+  if (view === "spell" && kind) {
+    const source = Number(query.get("source") ?? 4), target = Number(query.get("target") ?? 1), wait = query.has("dies") ? DEATH : 0, gain = kind === "cards" || kind === "look" ? { deck: 0 } : kind === "energy" ? { energy: 0 } : null;
+    start = () => {
+      scene.effect({ kind, seat: 0, from: { monster: source }, to: gain ?? { monster: target }, start: wait, land: wait + FLIGHT, count: gain ? 2 : 1, event: null! }, () => null, () => {
+        if (kind === "hurt" || kind === "destroyed") { scene.hit(target, 3, kind === "destroyed"); } else if (kind === "blocked") { scene.block(target); }
+      });
+      const gone = [...(wait ? [source] : []), ...(kind === "destroyed" ? [target] : [])];
+      if (gone.length) { scene.sync({ ...match, monsters: monsters.filter(({ id }) => !gone.includes(id)) }, 0, () => false); }
+    };
+  } else if (view === "spell" && CARDS[query.get("id")!]?.type === "monster") {
     // the entrance of a super rare, into the dock or to `target`, a moon
     const card = query.get("id")!, owner = Number(query.get("by") ?? 0);
-    start = () => { scene.announce(card, owner); scene.sync({ ...match, monsters: [...monsters, { ...monsters[0], id: 50, card, owner, zone: Number(query.get("zone") ?? -1), power: CARDS[card].power, shielded: false }] }, 0, () => false); };
+    const raised = Number(query.get("zone") ?? -1) === 2 && match.moons.length < 3 ? [dark] : [];
+    start = () => { scene.announce(card, owner); scene.sync({ ...match, moons: [...match.moons, ...raised], monsters: [...monsters, { ...monsters[0], id: 50, card, owner, zone: Number(query.get("zone") ?? -1), power: CARDS[card].power, shielded: false }] }, 0, () => false); };
     void loadCreature(card);
   } else if (view === "spell") {
     const look = lookOf(query.get("id")), { aim } = CARDS[look.card], by = Number(query.get("by") ?? 0), foe = aim.startsWith("enemy") ? 1 - by : by;

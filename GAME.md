@@ -226,25 +226,48 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 **Last point:** Holding a single moon can't take you past 7. The eighth must come from a capture (even if you step off a moon and retake it on a later turn) or from holding **both** moons at the start of your turn — a double hold can score past 7 up to the goal (so holding both moons wins from 7 or from 6). After round 15 the leader wins. A tie goes to more total Power on the moons, then to the next capture. (The Power tiebreak was added because 7-7 with a moon each is safe for both to sit on forever: about 30% of bot matches never ended.)
 
-**What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, with lines to everyone it's about, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
+**The Dark Moon:** One card, Dr. Mofu, raises a third moon between the other two, out of a hole in the table, and lands on it at once: tired, without a showdown.
+- It gives points for captures and holds like the others. Past 7 it takes any **two** moons now.
+- **He can win alone:** each time his player's turn starts while they hold it and a Dr. Mofu of theirs stands on it, he's a turn closer. With the second they win, whatever the score. Both players read how long he still needs under the score.
+- So the enemy has two turns to beat him, send him back to the dock, into the hand or to another moon, or win first. The count starts over when someone else holds the moon.
+- It falls as soon as no Dr. Mofu is on it, after the showdown if there is one, and whoever is left there goes back to their dock. Another Dr. Mofu can raise it again.
+- While it's up, the next Dr. Mofu, of either player, comes to the dock like any monster. He can move there: who drives the other's away keeps the moon up, and counts from 0.
+- Cards about "the other moon" mean all the others. Orbit Swap only swaps the outer two, and Torii Gate leads from the dark one to the emptier of them.
+
+**What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, and what it does sets out from there, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
 - That's each card they play, a Showdown Trick as it resolves (until then it's on the chain), and a monster whose effect goes off, with its trigger as the caption, like "On Attack". Keywords alone, like Grow, only show their name over the monster.
 - Up to 3 stack, the latest in front. In a showdown they never cover the moon being fought for. Spectators see both players' cards.
 - The chat stays visible if there's room below the cards, and hides behind them if not. While you write, they move beside it.
 
-**Who does what to whom**: a line begins at what does it, a card, a monster or a Gear, and ends in a ring around whoever it's about, in the color of who does it. A small sign on the ring says what happens there. It looks the same before, while and after it happens, for both players and for spectators, and there are no words for it.
+**Effects have one look each**, whoever does them: a shape in its own color flies from who does it, a card, a monster or a Gear, to whoever it's about, and lands there with an impact that the monster reacts to. So everyone learns them once, and never needs a line or a word. New kinds of effects get a look of their own too.
 
-| Sign | What happens | Sign | What happens |
+| Effect | What flies | What happens there | How they take it |
 |---|---|---|---|
-| Sword | damage | Cross | destroyed |
-| Arrow up | stronger | Arrow down | weaker, or a Bounty |
-| Shield | protected, healed, or the hit is blocked | Pin | held: pinned, dazed or tired |
-| Bent arrow | moved, or changes sides | Round arrow | ready again |
+| Damage | red spike | a burst of light, and the number | knocked back |
+| Destroyed | large red spike | two crossed cuts | bursts |
+| Blocked by a Shield or Armor | red spike | a shield stands in its way | braces |
+| Weaken | violet arrow down | arrows sink onto them | sags |
+| More Power: Boost, Surge | green arrow up | arrows rise behind them | jumps |
+| Shield, Armor, saved | light blue plate | plates close around them | braces |
+| Pin, or has to rest | blue chain link | chains are drawn tight | jerks down |
+| Daze | yellow spiral | stars circle their head | reels |
+| Bounty | golden badge | it's pinned on them | jerks |
+| Healed | pink heart | hearts rise | jumps |
+| Ready | amber star | a ribbon of light | spins in a jump |
+| Moved, or changes sides | pale ribbon | a whirl | jumps, and only then goes there |
+| New monster | bubble | it bursts, and there they are | |
+| Cards | a card to the deck | the cards come off it | |
+| Energy | amber crystal to the energy | crystals grow | |
+| Look at cards | crystal ball to the deck | the top cards rise and sink back | |
 
-- **Before:** pointing at a card you can play shows where it can go, or whom it touches if it picks them by itself. So does an open Action. While you carry or aim something, lines lead to everyone it would touch, also by On Play and On Attack.
-- **While the other player aims**, a line in their color leads from their hand, monster or Gear to the monster or moon they point at, live. Which card it is stays their secret, and a card without a target shows nothing until it's played. Bots show their aim for a moment before they act, which takes them no longer than before.
-- **After:** their cards lead to everyone they touched, and monsters and Gear of both sides have short lines to whom their effects hit.
-- **In a showdown** everyone the waiting Tricks will touch has a ring, and the next to happen has lines.
-- **It stays calm:** one sign for each monster, none where the forecast already has a number or the same cross, and nothing for keywords that only change their own monster, for cards drawn and for energy. Who a Gamble would hit isn't told.
+- **Cause before consequence:** numbers, damage and falling wait until the effect arrives. What sets off something else comes first, and who does something as they die does it as they burst. All of it takes 3 seconds at most, and when the next thing happens, what's still on its way arrives at once.
+- What a monster does to itself, like Grow, doesn't fly, it only happens there. Tricks and Gear also have the effect of their card, as it arrives. Deathskull, Deny, Thunder Bolt and Horizon's Edge have a choreography of their own instead.
+- With reduced motion nothing flies or jumps: who does it and whom it's about light up, with the same shape.
+
+**Before you play**, and only on your own screen: pointing at a card you can play shows where it can go, or whom it touches if it picks them by itself. So does an open Action. While you carry or aim something, everyone it would touch has a ring, also by On Play and On Attack, with a small sign for what happens: a sword for damage, a cross for destroyed, arrows up and down for Power, a shield, a pin, a spiral for Daze, a star for a Bounty, a plus for healed, a bent arrow for moved and a round one for Ready.
+- One sign for each monster at most, and none where the forecast already has a number or the same cross. Who a Gamble would hit isn't told.
+- **The enemy learns nothing from it.** What you point at, pick up or aim at never leaves your screen, so nobody can tell that you have something to play. Keep it that way for everything new: no help may tell more than the table and the rules do. Only the moves themselves do.
+- **In a showdown** everyone the waiting Tricks will touch has a ring, for both players, since those are on the table already. What happens next is the brightest.
 
 **Power and damage on the table**: the number over a monster is always its Power, which is what it deals in a clash and what the moon's label adds up. Damage doesn't lower it. Only who is damaged has a small bar below the number, with a piece for each Power, and beside it in small how much is left, so nobody has to count. What's left is pale yellow, the lost pieces are red. A small arrow beside the number says that it's more or less than on the card. **None of it needs colors:** lost pieces are only a thin line, and the arrow points up or down, so it also works for the colorblind. Keep it that way: a color never says something alone. Pointing at it says it in words. Everyone else has one number only, which keeps the table calm.
 
@@ -366,7 +389,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **The energy deck** always has 12 cards of the deck's one or two colors, at least 1 of each. You choose how many of each color in the Energy tab of the deck browser: + swaps a card in for a plainer one of its color, or for one of the other color. By default it follows the Power your cards cost, at least 4 of each. It's made to fit whenever the deck changes (`fitEnergy`), so it can always be played.
 - **Energy cards to collect:** each planet has a common, an uncommon, a rare and a super rare one (Ember, Flare, Corona and Heart of Cindra; Drizzle, Squall, Aurora, Heart of Vitrix; Sprout, Blossom, Canopy, Heart of Mosshara; Dusk, Midnight, Eclipse, Heart of Nocthra). As in Riftbound all of a color play the same; rarity is about looks. The café lends everyone the commons. Any number of copies fits.
 - **In planet boosters** an energy card can take any place of its rarity, half as likely as another card there, and at most 1 per booster. Energy boosters have nothing else.
-- **What cards cost** is energy, plus Power on the 3rd century, older rares and the 1st century's biggest common. **A monster costs as much energy as it has Power.** Its Power cost pays for a strong effect. Only a few cost 1 or 2 energy more, because they keep paying off or bring company, and four cost less. A test in `test/rules.test.ts` has the list. Tricks and Gear are priced by simulation (`scripts/balance.ts <games> cards`).
+- **What cards cost** is energy, plus Power on the 3rd century, older rares and the 1st century's biggest common. **A monster costs as much energy as it has Power.** Its Power cost pays for a strong effect. Only a few cost 1 or 2 energy more, because they keep paying off or bring company, and five cost less. A test in `test/rules.test.ts` has the list. Tricks and Gear are priced by simulation (`scripts/balance.ts <games> cards`).
 - **Violet is worth playing:** its cards are clear advantages. Only five ask for one of your own monsters (Dark Roast, Eclipse Pact, Final Bow, Count Vole, Eclipse Censer), and each pays more than it takes. None weakens your own monsters. Keep it so with new ones: a drawback is rare, and only for something really strong.
 - Costs of two colors work in the rules, but no card has one: it would only fit one of the six pairs of planets.
 
@@ -585,7 +608,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
   - What it wins happens once the effect that set it off is done. In a showdown that's before the enemy may answer. Several Gambles play one after the other.
 - **In the match** a Bounty is a golden star beside the monster's Power, and Quickdraw a red sight, both with their number. A Gamble shows its cards over the table, large for who plays it and smaller for the enemy and who watches, lit when they won.
 - **Colors:** Cindra shoots first and burns what energy is left. Vitrix brings reinforcements into showdowns and moves others out of them. Mosshara hunts, and grows with every catch. Nocthra puts prices on heads and gambles.
-- **Super rares have an entrance**, and so have the rare monsters of the first seven centuries: when one is played, a scene of 1.5 to 3 seconds shows who it is: the Astro Golem puts itself together from stones in the air and drops, Chubei rings his bell and four Mofus of light come hopping, Scarlett Vayne shoots eight rounds out of the air, Lady Velvet deals herself a royal flush, The Stranger steps out of an eclipse. The monster is on the table from the start, so nobody waits for it and nothing is hidden: rules and clock run on. Several can play at once, and with reduced motion it only fades in. Deathskull in Space Wood has its swarm instead. They're in `src/client/entrances/`.
+- **The Dark Moon changes the whole place.** A hole into the void tears open in the middle of the table, arms of violet light wind down into it, and a black moon with glowing cracks comes up and stays over it. The edge of the hole burns in the color of who holds the moon, violet while nobody does. The neon goes down, the sky goes dark, and a storm turns around the table with lightning in its clouds. The table lies in the storm's eye, so nothing on it is covered, and monsters keep their light. A flash comes every 3 to 9 seconds, flickers twice at most, and never comes for people who want less motion. All of it goes again when the moon falls.
+- **Super rares have an entrance**, and so have the rare monsters of the first seven centuries: when one is played, a scene of 1.5 to 3 seconds shows who it is: the Astro Golem puts itself together from stones in the air and drops, Chubei rings his bell and four Mofus of light come hopping, Scarlett Vayne shoots eight rounds out of the air, Lady Velvet deals herself a royal flush, The Stranger steps out of an eclipse, and Dr. Mofu is struck by lightning on top of his own moon. The monster is on the table from the start, so nobody waits for it and nothing is hidden: rules and clock run on. Several can play at once, and with reduced motion it only fades in. Deathskull in Space Wood has its swarm instead. They're in `src/client/entrances/`.
 - **Decks:** cards of the set go with all others. Whoever rewards a Bounty or draws first does something without that, too. Four café regulars play some of them: Bruno, Vesper, Juniper and Sable.
 - **Where they come from:** planet boosters and the cashier's single cards, at the same odds as before. Starter decks stay as they were.
 - **Balance** and what bots can't tell about it: `Documentation/Expansions/NeonOutlaws/QA.md`.
@@ -596,7 +620,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 ![Atlas Kane and Lady Velvet come to the table](Documentation/ArtDirection/images/century-8-entrances.webp)
 
-**The 7th century** is 51 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and for everyone a sword, a bolt of lightning and the herder of the Mofus.
+**The 7th century** is 52 cards: warriors, small animals in training and creatures from Asian myths. 10 per planet (5 commons, 3 uncommons, 2 rares; 5 or 6 of them monsters), a second picture of each planet's flagship, a Mofu for each planet, and for everyone a sword, a bolt of lightning and the herder of the Mofus. Last came Dr. Mofu, the boss.
 
 ![The 7th century without its Mofus and their herder](Documentation/ArtDirection/images/century-7-cards.webp)
 
@@ -693,6 +717,11 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
   - **His whistle** readies all your Mofus and gives them Surge 1, once a turn and not in showdowns. For 7 energy he comes, whistles, and both go to a moon in the same turn. Later a Mofu that has moved already moves again. Pinned ones stay, and he isn't a Mofu himself.
   - **He's frail on purpose:** 2 Power for 5 energy, because he never comes alone. Who wants to stop the flock goes for him first.
   - **Balance:** with two copies a bot won 57.3%, with two Kettle Hounds 53.9% (3,456 games each). With 3 Power it was 62.4%, for 6 energy with 3 Power 54.8%. What the whistle costs hardly matters to bots, because they don't plan turns around it. Watch him with real players who have Mofus of their own.
+- **Dr. Mofu** (super rare Nocthra monster, 7 energy, 4 Power cost, 8 Power) is the boss: a Mofu grown large in armor of obsidian and moon silver, behind a cracked mask of moonstone with one crescent for eyes. Scholar and tyrant, and a character of our own. He turns the match around: he raises the Dark Moon (rules under "Last point"), and if he holds it for 2 turns his player wins at once. Mofus need nothing of him: Chubei's whistle and orders for Mofus don't count him.
+  - **Balance,** from `npx tsx scripts/doctor.ts 4000`, where three kinds of bot know what he threatens: a raised moon wins the match by itself 32% of the time. He's beaten on it in 12% and sent off in 9%, and in the rest the match ends on points first. With two copies a bot won 61.1%, with two Kettle Hounds 58.9%.
+  - **Two turns,** because with 3 or 4 he wins by himself at most 13% of the time: matches end on points before that. With 1 turn the enemy gets only one chance, and his player won 77 to 82% of the matches in which he was played.
+  - **4 Power cost** keeps him out of decks that only have some Nocthra, and brings him a turn or two later. For 2 he won 64%, and for 8 energy he came so late that he hardly ever won by himself.
+  - Bots aren't people: watch him in real matches. Turns are `REIGN` in `constants.ts`, the rest is his line in `cards.ts`.
 - **Colors:** Cindra attacks and deals damage. Vitrix steps aside, draws and dazes. Mosshara stands together, with Armor and Boosts. Nocthra weakens and pins, and brings back who it lost.
 - **Where they come from:** planet boosters, at the same odds as before, and the cashier's single cards. Starter decks stay as they were.
 - **Balance**, bot against bot with all seven centuries and today's costs: Cindra 49%, Vitrix 47%, Mosshara 51%, Nocthra 53%, 8 rounds, the first player wins 56%. Before monsters cost their Power, all 40 were between +1.9 (Midori) and -2.3 (Final Bow) in the last run, about ±1.5 of which is chance. Bots hardly ever play Flare Naginata and Bonsai Armor, and don't use Stealth to wait for a better moment, so their numbers say little about those: watch them with real players.
@@ -1108,7 +1137,7 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 ![Thunder Bolt lands](Documentation/ArtDirection/images/century-7-thunder.webp)
 
 **Every Trick and Gear** has an effect on the table as it takes effect, made of what its planet is made of: flames, ice, leaves or stars. The rarer the card, the more there is to see:
-- **Common:** one short gesture of about half a second that shows what the card does, as a shot, rain, plates closing or arrows going up.
+- **Common:** one short gesture of about half a second that shows what the card does, as a burst, rain, plates closing or leaves winding up. Arrows and the like come from the effect itself, the same for all cards.
 - **Uncommon:** two beats. The planet's sign draws itself on the table, the thing on the card appears, and the gesture follows, larger and with a small shake.
 - **Rare:** a small scene of its own. Total Eclipse hangs a black sun over a dark table, Shell Game shuffles three barrels, Grand Finale fires rockets from your side.
 - **Super rare:** about two seconds that light up the whole table. Dark Space Lotus opens on a golden mandala, Dose of Insanity turns the table into a spiral, and Horizon's Edge falls from the sky.
@@ -1213,6 +1242,7 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 | Koyuki, the Frost Mofu (super rare) | northern lights over snowy hills with firs, in falling snow | snow crystals and frost |
 | Wakaba, the Meadow Mofu (super rare) | a meadow at night with fireflies and dandelion seeds under a crescent moon | clover |
 | Kage, the Dusk Mofu (super rare) | an alley of paper lanterns as it gets dark | waves |
+| Dr. Mofu (super rare) | his throne of broken moon rock in the eye of a storm, with a black moon whose cracks glow behind it, a void portal at his feet, and clouds that turn around it with lightning in them. Its lines are gold, and between them a moon grows, is full, and goes again | an orrery of three moons, and lightning that forks in from the corners as the card leans |
 | Chubei, the Mofu Herder (super rare) | his flock hops home over the hills at night, one color for each planet, under a crescent like the one on his crook | curls of wool |
 | Horizon's Edge (super rare) | a black hole bends the sky around the blade, and the blade has cut the sky open. Its frame is a thin orbit with small worlds on it, bent where the cut leaves the card | rings crowding towards the hole, and broken glass along the cut, each piece a prism |
 | Thunder Bolt (super rare) | the drums of a thunder god under their cloud, and the storm they called goes on behind them, lit from within by its lightning | the branches lightning burns into glass, with a charge running out along them |

@@ -43,6 +43,7 @@ export const MoonState = schema({
   holder: t.int8().default(-1),
   heldAtStart: t.int8().default(-1),
   shadow: t.uint8().default(0),
+  reign: t.uint8().default(0),
 }, "MoonState");
 export type MoonState = SchemaType<typeof MoonState>;
 

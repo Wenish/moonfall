@@ -20,6 +20,8 @@ import { LANTERNS, LANTERN_IDS, isLantern } from "../src/shared/lanterns.js";
 import { leaning } from "../src/shared/themes.js";
 import { createMatch, startTurn, type Match } from "../src/shared/rules.js";
 
+/** What a card changes for all: WITHOUT=<id,id> leaves these out, as if they had never been made. */
+for (const id of (process.env.WITHOUT ?? "").split(",").filter(Boolean)) { delete (CARDS as Record<string, unknown>)[id]; }
 const GAMES = Number(process.argv[2] ?? 20);
 const shuffle = <T>(items: T[]) => {
   for (let i = items.length - 1; i > 0; i--) {

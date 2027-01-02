@@ -22,6 +22,15 @@ const fit = (near: number, small: number) => (near > 0 ? 1 : small);
 /** Small, so that it can't be turned inside out. */
 const some = (n: number) => Math.max(0.001, n);
 
+/** Dr. Mofu: when the lightning strikes, how high his moon is, and how far it is from where he'll stand (see `layout()` in `scene.ts`). */
+const STRIKE = 1.3, MOON_TOP = 0.47, toMoon = (near: number) => near * -0.6;
+/** Lightning from one place to another, in six jagged strokes that stay for a moment. */
+function bolt(s: Show, color: number, start: Point, end: Point, from: number, to: number, seed: number, thick = 1) {
+  const steps = 6, off = Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]) * 0.10;
+  const points = range(steps + 1).map((i): Point => { const at = between(start, end, i / steps), jag = i === 0 || i === steps ? 0 : off; return [at[0] + (chance(i, seed) - 0.5) * 2 * jag, at[1] + (chance(i, seed + 1) - 0.5) * jag, at[2]]; });
+  range(steps).forEach((i) => tracer(s, color, points[i], points[i + 1], from + i * 0.008, to, thick * (1 - i * 0.07), 0.5));
+}
+
 /** Paints a thing that has colors of its own over with this one. */
 const dye = ({ material }: Prop, color: number, lit: number, from = -1) => { material.data.hue = hueOf(color); material.data.reveal = [from, 2, lit, 0]; };
 
@@ -240,6 +249,57 @@ export const NOCTHRA = {
         const cap = (shape: ShapeId, color: number, scale: Point, off: number) => s.many(shape, color, 1, from, 1.66, (node, _, k) => { const y = tall * 0.95 + up * fit(near, 0.42) * 4 * k * (1 - k) * 0.9 - 0.25 * k, turn = k * (i % 2 ? 7 : -7); node.position.set(x * (0.25 + fast(k)), y + off, 0.05 - (i % 2) * 0.12); node.rotation.set(0.5 * Math.sin(k * 11 + i), turn, 0.5 * Math.cos(k * 9 + i * 2)); const z = smooth(k / 0.1) * (1 - smooth((k - 0.82) / 0.18)); node.scale.set(some(scale[0] * z), some(scale[1] * z), some(scale[2] * z)); }, 0.15);
         cap("block", 0x7c50e0, [0.32, 0.035, 0.32], 0); cap("cupgold", 0xffffff, [0.05, 0.10, 0.05], 0.03); cap("block", 0x4a2ca0, [0.17, 0.10, 0.17], -0.045);
       });
+    },
+  },
+
+  // the storm gathers stones over the hole he opened, lightning strikes his moon as it comes up, and he stands on it. Three times the sky answers his hand,
+  // then he steps down. Where the moon is already up he comes to the dock, in the same lightning but without it
+  "nocthra-doctor": {
+    seconds: 3.1, sound: "enterDoctor",
+    stance(t, s, { near, dark }) {
+      const top = dark ? 1 - smooth(part(t, 2.42, 2.78)) : 0, hit = t > STRIKE ? Math.exp(-(t - STRIKE) * 6) : 0, land = dark && t > 2.78 ? Math.exp(-(t - 2.78) * 9) * (1 - part(t, 2.95, 3.1)) : 0, hand = t > 1.75 ? Math.exp(-((t - 1.75) % 0.2) * 9) * (1 - part(t, 2.34, 2.42)) : 0;
+      s.seen = t > STRIKE; s.shade = t < STRIKE + 0.09 ? 0xe8d8ff : t < STRIKE + 0.34 ? 0x2a1258 : null;
+      s.y = (MOON_TOP + 0.13 * swell(part(t, 2.42, 2.78), 0.3, 0.6)) * Math.min(1, top * 1.6) + 0.16 * hit; s.z = toMoon(near) * top;
+      s.size = 1 + 0.16 * hit + 0.05 * hand - 0.07 * land; s.lean = -0.10 * hand - 0.12 * hit;
+    },
+    stage(s, { near, tall, quake, dark }) {
+      const z = dark ? toMoon(near) : 0, y = dark ? MOON_TOP : 0, feet: Point = [0, y, z], heart: Point = [0, y + tall * 0.62, z + 0.1], sky = 2.3 * fit(near, 0.62);
+      s.dusk(dark ? 0.9 : 1.15, 0, 3.0);
+      s.lamp(0xa060ff, 9, 0.2, STRIKE, [0, 0.5, z]); s.lamp(0xd8c0ff, 20, STRIKE, STRIKE + 0.5, [0, y + 0.9, z + 0.3]); s.lamp(0xa060ff, 11, STRIKE + 0.4, 2.9, [0, y + 0.7, z + 0.5]);
+      // without his moon a hole of his own opens under him
+      if (!dark) { plate(s, "vortex", 0xb060ff, 0x1c0a50, 0, 2.3, [0, 0.045, 0], (t, k) => ({ size: 1.5 * spring(part(t, 0.05, 0.5)), open: 0.95 * (1 - smooth((k - 0.8) / 0.2)), alpha: 1 - smooth((k - 0.82) / 0.18) }), true); }
+      // stones rise, circle faster and closer, and burst away as he comes
+      for (const [n, color, size] of [[0, 0x3a2a60, 0.13], [1, 0x6a4aa8, 0.08]] as const) {
+        s.many("block", color, n ? 16 : 11, 0.12, 1.95, (node, i, _, t) => {
+          const count = n ? 16 : 11, up = smooth(part(t, 0.12 + chance(i, n) * 0.4, 1.1)), gone = Math.max(0, t - STRIKE), out = (0.66 + 0.22 * chance(i, n + 2)) * (1 - 0.35 * part(t, 0.5, STRIKE)) + gone * (1.5 + chance(i, n + 3)), a = (i / count) * TAU + n + t * (1.4 + 1.9 * part(t, 0.3, STRIKE)) - gone * 2;
+          const high = (0.12 + up * (0.3 + 0.75 * chance(i, n + 4)) * fit(near, 0.72)) + gone * (1.3 + chance(i, n + 5)) - 4.2 * gone * gone;
+          node.position.set(Math.cos(a) * out, Math.max(0.03, high), z + Math.sin(a) * out * 0.8); node.rotation.set(t * 3 + i, t * 2 + i, i); node.scale = some(size * (0.6 + 0.8 * chance(i, n + 6)) * up * (1 - smooth(part(t, 1.7, 1.95))));
+        }, 0.15);
+      }
+      s.many("ray", LILAC, 16, 0.25, STRIKE, (node, i, _, t) => { const way = (t * 1.9 + chance(i, 7)) % 1, a = chance(i, 8) * TAU, r = 0.50 * chance(i, 9) ** 0.5; node.position.set(Math.cos(a) * r, 0.05 + way * 0.95 * fit(near, 0.7), z + Math.sin(a) * r * 0.8); node.rotation.set(-0.1, 0, 0); node.scale.set(1.1, some(0.34 * Math.sin(way * Math.PI) * part(t, 0.25, 0.9)), 1); }, 1);
+      for (const beat of [0.14, 0.38, 0.62, 0.86]) { s.cue(beat, () => quake(0.22 + beat * 0.25)); ring(s, VIOLET, 1.3 + beat * 0.8, beat, beat + 0.5, [0, 0.05, z]); }
+
+      // the bolt, with two thinner ones that lean in from the sides
+      bolt(s, 0xffffff, [0.35, sky, z - 0.35], feet, STRIKE - 0.03, STRIKE + 0.3, 1, 1.0); bolt(s, 0xb48cff, [0.38, sky, z - 0.37], feet, STRIKE - 0.02, STRIKE + 0.42, 1, 1.9);
+      bolt(s, 0xd8c4ff, [-1.15, sky * 0.9, z - 0.45], [-0.06, y + 0.02, z], STRIKE + 0.05, STRIKE + 0.34, 4, 1.1); bolt(s, 0xd8c4ff, [1.3, sky * 0.82, z - 0.1], [0.06, y + 0.02, z], STRIKE + 0.1, STRIKE + 0.4, 9, 1.1);
+      plate(s, "sun", 0xffffff, 0x8a4cff, STRIKE - 0.02, STRIKE + 0.36, [0, y + 0.25, z], (_, k) => ({ size: 0.6 + 1.5 * fast(k), open: 0.95, alpha: 1 - smooth(k) }));
+      s.cue(STRIKE, () => quake(1));
+      ring(s, 0xffffff, 1.9, STRIKE, STRIKE + 0.5, [0, 0.06, z]); ring(s, VIOLET, 2.9, STRIKE + 0.04, STRIKE + 0.85, [0, 0.055, z]); shock(s, LILAC, 1.05, STRIKE, STRIKE + 0.45, [0, 0.04, z], 0.2);
+      scatter(s, "shard", 0xc8a0ff, 20, STRIKE, STRIKE + 0.85, [0, y + 0.08, z], { speed: 1.7, size: 0.13, up: 1.9, glow: 0.9 });
+
+      // his hand goes up, and each time lightning runs out of him in an arc, and a band of light turns around him
+      [1.75, 1.95, 2.15].forEach((at, n) => {
+        const side = n === 1 ? 1 : -1;
+        bolt(s, 0xe8dcff, [heart[0] - side * 0.10, heart[1], heart[2]], facing(heart, -side * (0.62 + 0.1 * n), 0.42 + 0.12 * n), at, at + 0.26, n * 5 + 2, 0.9);
+        bolt(s, 0xb48cff, [heart[0] + side * 0.10, heart[1], heart[2]], facing(heart, side * 0.66, 0.20 + 0.2 * n), at + 0.03, at + 0.28, n * 5 + 4, 0.7);
+        s.put("swirl", n === 2 ? MIST : LILAC, at, at + 0.55, ({ node, material }, k) => { const wide = (0.30 + n * 0.07) * (0.7 + 0.5 * fast(k)); node.position.set(0, y + tall * (0.30 + n * 0.16), z); node.rotation.set(0, n * 2.1 + k * 5 * side, 0); node.scale.set(wide, some(tall * 0.5), wide); material.data.reveal = [k > 0.45 ? smooth((k - 0.45) / 0.55) * 1.12 - 0.05 : -1, smooth(k / 0.3) * 1.12, 1, 1]; }, 1);
+        ring(s, VIOLET, 1.0 + n * 0.3, at, at + 0.45, [0, Math.max(0.05, y * 0.3), z]);
+        s.cue(at, () => quake(0.3));
+      });
+      if (dark) {
+        ring(s, LILAC, 0.9, 2.76, 3.08); shock(s, VIOLET, 0.42, 2.76, 3.04, undefined, 0.1); scatter(s, "shard", 0x8a5ad8, 7, 2.76, 3.08, [0, 0.04, 0], { speed: 0.8, size: 0.07, up: 0.8 });
+        s.cue(2.78, () => quake(0.45));
+      }
     },
   },
 

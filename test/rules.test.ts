@@ -102,7 +102,7 @@ describe("rules", () => {
     const more: Record<string, number> = {
       "cindra-match": 1, "cindra-phoenix": 1, "cindra-skull": 1, "vitrix-shrimp": 1, "mosshara-cub": 1, "mosshara-newt": 1, "mosshara-ladybug": 1, "mosshara-tanuki": 1, "mosshara-oak": 1, "mosshara-sloth": 1, "mosshara-mofu": 1,
       "mosshara-squirrel": 2, "mosshara-queen": 2, "mosshara-bear": 2, "mosshara-ryu": 2, "nocthra-m2": 1, "nocthra-ferry": 1, "nocthra-spider": 2, "vitrix-moonworm": 1, "cafe-wraith": 1, "cafe-barista": 1, "cafe-golem": 1, "cafe-herder": 3,
-      "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1, "nocthra-drifter": -1,
+      "cindra-hamster": -1, "cindra-hyena": -2, "cindra-newt": -1, "nocthra-kitten": -1, "nocthra-drifter": -1, "nocthra-doctor": -1,
     };
     for (const { id, name, type, cost, power } of Object.values(CARDS)) {
       if (type === "monster") { assert.strictEqual(cost, power + (more[baseOf(id)] ?? 0), name); }
@@ -263,7 +263,7 @@ describe("rules", () => {
     assert.strictEqual(movesLeft(match, find(match, dewdrop)), 0);
     const events = act(match, 0, { type: "play", card: give(match, 0, "cindra-g"), monster: dewdrop });
     assert.strictEqual(movesLeft(match, find(match, dewdrop)), 1);
-    assert.deepStrictEqual(events.at(-1), { type: "trigger", monster: dewdrop, seat: 0, card: "vitrix-m1", look: "", trigger: "played", ability: "ambush" });
+    assert.deepStrictEqual(events.at(-1), { type: "trigger", monster: dewdrop, seat: 0, card: "vitrix-m1", look: "", trigger: "played", ability: "ambush", touched: [{ id: dewdrop, what: "ready" }] });
   });
 
   it("pins a monster until its owner's turn is over, and Ready doesn't undo it", () => {
@@ -380,7 +380,7 @@ describe("rules", () => {
     const hand = match.sides[0].hand;
     const unicorn = put(match, 0, "mosshara-m4b", DOCK, { gear: "vitrix-g" }); // Drift: two moves
     const events = act(match, 0, { type: "move", monster: unicorn, to: 0 });
-    assert.deepStrictEqual(events, [{ type: "trigger", monster: unicorn, seat: 0, card: "mosshara-m4b", look: "", trigger: "moving" }]);
+    assert.deepStrictEqual(events, [{ type: "trigger", monster: unicorn, seat: 0, card: "mosshara-m4b", look: "", trigger: "moving", gains: [{ seat: 0, what: "cards", amount: 1 }] }]);
     assert.strictEqual(hand.length, 1);
     act(match, 0, { type: "move", monster: unicorn, to: DOCK });
     assert.strictEqual(hand.length, 2);

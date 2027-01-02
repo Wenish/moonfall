@@ -14,7 +14,7 @@ import { LEVELS, lookOfRegular } from "./regulars.js";
 import { shapeOf, touchZoom } from "./screen.js";
 import { createTableTalk } from "./tableTalk.js";
 import { charmTip, drawLight } from "./night.js";
-import { activeSeat, flippedOf, glowing, planetAt, type Match, type Side } from "../shared/rules.js";
+import { activeSeat, flippedOf, glowing, planetAt, reignOf, wonByReign, type Match, type Side } from "../shared/rules.js";
 import { ALARM_SECONDS, COLORS, HURRY_SECONDS, frame, label, sideColor } from "./theme.js";
 import { Button, panel, soundButton, type Tooltip } from "./widgets.js";
 
@@ -58,7 +58,7 @@ const howTo = (goal: number, night: boolean) => [
   night ? `Score ${goal} points to win. Points come from the two moons. Each point the enemy scores takes 1 Light from you.` : `The first to ${goal} points wins. Points come from the two moons.`,
   "Drag a monster card from your hand onto the table. It rests first and can move on your next turn.",
   "Drag a ready monster (glowing base) onto a moon. End your turn alone there to capture it: +1 point.",
-  `Each moon you still hold gives +1 as your next turn starts. Holding one moon stops at ${goal - 1}, so the last point takes a capture or holding both moons.`,
+  `Each moon you still hold gives +1 as your next turn starts. Holding one moon stops at ${goal - 1}, so the last point takes a capture or holding two moons.`,
   "Moving onto a moon with enemies starts a showdown. Drag in more monsters to attack together, then pass. When you both pass, total Power clashes with total Power and the stronger side stays.",
   "In a showdown you both can play Showdown Tricks, the ones with a bright bolt in their corner. Tricks with a clock are for your own turn.",
   "Cards cost energy, the number in their top left corner. 2 more energy cards flip into planets each turn, and every planet gives 1 energy per turn.",
@@ -199,6 +199,25 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
   }
 
   // --- messages ---
+  /** Under the score while Dr. Mofu holds his moon: how long he still needs. */
+  const reign = new Container({ visible: false }), reignBack = new Graphics(), reignText = label("", 19, { fontWeight: "900" });
+  reignText.anchor.set(0.5);
+  reign.addChild(reignBack, reignText);
+  score.addChild(reign);
+  /** It jumps when he's a turn closer. */
+  let shownReign = -1, reignJolt = 0;
+  function showReign(now: ReturnType<typeof reignOf>, info: Seating) {
+    reign.visible = now !== null;
+    if (!now) { return; }
+    if (reignText.text && shownReign !== now.count) { reignJolt = 1; }
+    shownReign = now.count;
+    const left = now.of - now.count, mine = now.seat === info.seat, when = left === 1 ? "next turn" : `in ${left} turns`, color = sideColor(mine);
+    reignText.text = info.watching ? `Dark Moon: ${info.names[now.seat]} wins ${when}` : mine ? `Hold the Dark Moon: you win ${when}` : `Stop Dr. Mofu: he wins ${when}`;
+    reignText.style.fill = color;
+    const wide = reignText.width + 40;
+    reignBack.clear().roundRect(-wide / 2, -18, wide, 36, 18).fill({ color: COLORS.panel, alpha: 0.94 }).stroke({ width: 2, color });
+    reign.position.set(270, 90 + (night ? 44 : 0));
+  }
   const banner = label("", 58, { fontWeight: "900", stroke: { color: COLORS.space, width: 10 } });
   banner.anchor.set(0.5);
   banner.eventMode = "none"; // also once it has faded, or it would block what you pick a card in
@@ -350,7 +369,8 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
       names[1].x = night ? 382 : 336;
       names[1].scale.set(1);
       names[1].scale.set(Math.min(1, 186 / Math.max(1, names[1].width)));
-      talk.hang(night ? 118 : 76);
+      showReign(over ? null : reignOf(match), info);
+      talk.hang((night ? 118 : 76) + (reign.visible ? 42 : 0));
       light.visible = night !== null;
       if (night) { drawLight(light, left, night.most, 124); }
       dash.visible = night === null;
@@ -425,8 +445,9 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
         change.set("Back to the café", true, rematch.visible ? "quiet" : "primary");
         if (info.lesson && won) { reward.text = "That's all you need to know.\nReal matches start at 0.\nMatches against players have a clock."; }
         verdict.style.fill = won || watching ? COLORS.lamp : COLORS.text;
-        reason.text = match.winMoon !== -1 ? `${winner} captured the last moon, ${mine.score} to ${them.score}`
-          : match.sides[match.winner].score >= match.sides[match.winner].goal ? `${winner} held both moons, ${mine.score} to ${them.score}`
+        reason.text = wonByReign(match) ? `${winner} held the Dark Moon for ${reignOf(match)!.of} turns`
+          : match.winMoon !== -1 ? `${winner} captured the last moon, ${mine.score} to ${them.score}`
+          : match.sides[match.winner].score >= match.sides[match.winner].goal ? `${winner} held two moons, ${mine.score} to ${them.score}`
           : mine.score !== them.score ? `Ahead after round ${LAST_ROUND}, ${mine.score} to ${them.score}`
           : `Tied at ${mine.score}, decided by Power on the moons`;
         reward.position.y = 158;
@@ -490,7 +511,7 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
     /** The main button on screen, and where the coach fits: above it, or under the score. */
     endBounds: () => endTurn.getBounds(),
     /** Between what's said about the enemy and the score, or below the score where that's narrow. */
-    handSpot: (w: number) => (w < 960 ? { x: w * 0.52, y: score.y + (night ? 110 : 66) * score.scale.y + 78 } : { x: (Math.max(150, theirs.x + theirs.width) + 10 + score.x) / 2 - 8, y: 44 }),
+    handSpot: (w: number) => (w < 960 ? { x: w * 0.52, y: score.y + ((night ? 110 : 66) + (reign.visible ? 46 : 0)) * score.scale.y + 78 } : { x: (Math.max(150, theirs.x + theirs.width) + 10 + score.x) / 2 - 8, y: 44 }),
     coachSpot: () => [turn.y, score.y + 66 * score.scale.y] as const,
     /** How far from the bottom the chat goes: above the energy, or beside or above the result. */
     chatBottom(h: number) {
@@ -513,6 +534,8 @@ export function createHud(tooltip: Tooltip, art: CardArt, portraits: Portraits, 
       const beat = urgent ? Math.max(0, 1 - sinceSecond / 0.8) ** 2 : 0;
       alarm.alpha = urgent ? 0.45 + 0.55 * beat : 0;
       timer.scale.set(CALM ? 1 : 1 + 0.16 * beat);
+      reignJolt = Math.max(0, reignJolt - dt * 1.4);
+      reign.scale.set(1 + (CALM ? 0 : Math.sin(reignJolt * Math.PI) * 0.28));
       bannerTime = Math.max(0, bannerTime - dt);
       banner.alpha = Math.min(1, bannerTime * 3);
       banner.scale.set(1 + Math.max(0, bannerTime - 1.3) * 1.5);

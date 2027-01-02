@@ -129,6 +129,7 @@ The ideas are written at the top of each creature's own file. Card ids never cha
 | `nocthra-angler` | Abyss Angler |  |
 | `nocthra-bat` | Juicebox Bat | Siphon Bat |
 | `nocthra-cat` | Umbra Cat |  |
+| `nocthra-doctor` | Dr. Mofu | new in the 7th century |
 | `nocthra-empress` | Midnight Empress |  |
 | `nocthra-ferry` | Nebula Ferryman |  |
 | `nocthra-gopher` | Gravedigger Gopher | Gravedigger |
