@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import { freshProfile, type Profile } from "../shared/collection.js";
-import { MILESTONES, TRACKS, hasClaimed, isReady, rewardText, type Track } from "../shared/milestones.js";
+import { MILESTONES, TRACKS, hasClaimed, isReady, marksAround, rewardText, type Track } from "../shared/milestones.js";
 import { drawSetSymbol } from "./setSymbol.js";
 import { createSheet } from "./sheet.js";
 import { audio } from "./sound.js";
@@ -36,7 +36,34 @@ export function createMilestones(actions: { claim(id: string): void; wear(id: st
   const nextOf = (track: Track) => track.steps.find(({ id }) => !hasClaimed(profile, id));
   const readyIn = (of: Tab) => tracksOf(of).reduce((sum, { steps }) => sum + steps.filter(({ id }) => isReady(profile, id)).length, 0);
 
+  /** A line of the guestbook with all its rewards claimed. It goes on counting: to the next round number, or to all there are. */
+  function countingRow({ name: title, what, steps, count, most }: Track, width: number) {
+    const node = new Container(), back = tile(new Graphics(), 0, 0, width, ROW, 14, null), have = count(profile), left = 16, room = width - left * 2;
+    const number = label(String(have), 27, { fontWeight: "900", fill: COLORS.teal });
+    number.anchor.set(1, 0.5);
+    number.position.set(left + room, 20);
+    fit(number, 130);
+    back.star(left + room - number.width - 12, 20, 4, 7, 3.2).fill(COLORS.teal);
+    const pips = steps.length * 16, name = label(title, 18, { fontWeight: "800" });
+    name.position.set(left, 9);
+    fit(name, room - number.width - 32 - pips);
+    steps.forEach((_, i) => back.circle(left + name.width + 15 + i * 16, 20, 5).fill(COLORS.teal));
+    const { from, to } = most === null ? marksAround(have) : { from: 0, to: most };
+    const goal = label(most === null ? `next mark ${to}` : `of ${to}`, 15, { fill: COLORS.muted });
+    goal.anchor.set(1, 0);
+    goal.position.set(left + room, 33);
+    const about = label(`${what[0].toUpperCase()}${what.slice(1)}, all rewards claimed`, 15, { fill: COLORS.muted });
+    about.position.set(left, 33);
+    fit(about, room - goal.width - 14);
+    back.roundRect(left, ROW - 13, room, 5, 2.5).fill(COLORS.off);
+    const share = Math.min(1, (have - from) / (to - from));
+    if (share > 0) { back.roundRect(left, ROW - 13, Math.max(5, room * share), 5, 2.5).fill(COLORS.teal); }
+    node.addChild(back, number, name, goal, about);
+    return node;
+  }
+
   function row(track: Track, width: number, main: boolean) {
+    if (track.century === null && !nextOf(track)) { return countingRow(track, width); }
     const node = new Container(), back = tile(new Graphics(), 0, 0, width, ROW, 14, null);
     const have = track.count(profile), next = nextOf(track), ready = next !== undefined && isReady(profile, next.id);
     const left = track.century ? 52 : 16, right = ready ? 110 : 16, room = width - left - right;
@@ -48,7 +75,7 @@ export function createMilestones(actions: { claim(id: string): void; wear(id: st
       const x = left + room - (track.steps.length - 1 - i) * 16 - 5;
       back.circle(x, 20, 5).fill(hasClaimed(profile, id) ? COLORS.teal : isReady(profile, id) ? COLORS.lamp : COLORS.off);
     });
-    const about = label(next ? `${Math.min(have, next.goal)} of ${next.goal} ${track.what}: ${rewardText(next).toLowerCase()}` : "All done", 15, { fill: ready ? COLORS.text : COLORS.muted });
+    const about = label(next ? `${have > next.goal ? have : `${have} of ${next.goal}`} ${track.what}: ${rewardText(next).toLowerCase()}` : "All done", 15, { fill: ready ? COLORS.text : COLORS.muted });
     about.position.set(left, 33);
     fit(about, room);
     back.roundRect(left, ROW - 13, room, 5, 2.5).fill(COLORS.off);

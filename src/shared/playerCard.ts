@@ -1,5 +1,5 @@
 import { CARDS, PLANET_IDS, type Card, type PlanetId, type Rarity } from "./cards.js";
-import { isCard, isEnergy, type Profile } from "./collection.js";
+import { freshStats, isCard, isEnergy, type Profile } from "./collection.js";
 import { MILESTONES, wornTitle } from "./milestones.js";
 import { TOP_GRADE, lookOf, type Copy } from "./grading.js";
 
@@ -112,7 +112,7 @@ export function summarizePlayerCard(
     }
   }
   const beaten = profile.night?.beaten ?? [];
-  const stats = profile.stats ?? { matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0 };
+  const stats = profile.stats ?? freshStats();
   const night = {
     highest: beaten.length ? Math.max(...beaten) : -1,
     beaten: beaten.length,

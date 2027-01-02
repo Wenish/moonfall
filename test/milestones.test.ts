@@ -1,8 +1,8 @@
 import assert from "assert";
 import { loadProfile, playerOf, updateProfile } from "../src/profiles.js";
 import { CARDS, PLANET_IDS } from "../src/shared/cards.js";
-import { addCopy, freshProfile, isLent, starterDeck, type OwnProfile } from "../src/shared/collection.js";
-import { MILESTONES, TRACKS, claimMilestone, isReady, readyCount, wearTitle, wornTitle } from "../src/shared/milestones.js";
+import { addCopy, freshProfile, isLent, starterDeck, takeCopy, type OwnProfile } from "../src/shared/collection.js";
+import { MILESTONES, TRACKS, claimMilestone, isReady, marksAround, readyCount, wearTitle, wornTitle } from "../src/shared/milestones.js";
 import { summarizePlayerCard } from "../src/shared/playerCard.js";
 import { savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
@@ -47,9 +47,39 @@ describe("milestones", () => {
     profile.stats.nightPairs = 1;
     profile.stats.matches = 10;
     profile.stats.boosters = 10;
-    addCopy(profile, "cindra-m1", { id: 1, grade: 8, graded: true });
+    profile.stats.highGrades = 1;
     for (const id of ["orders-1", "night-1", "pairs-1", "matches-1", "boosters-1", "grades-1"]) { assert.ok(isReady(profile, id), id); }
     for (const id of ["trades", "coffees"]) { assert.ok(TRACKS.find((track) => track.id === id)!.steps.every(({ coins, packs, title }) => !coins && !packs && title)); }
+  });
+
+  it("go on counting after the last one, with nothing more to claim", () => {
+    const profile = guest(), matches = TRACKS.find(({ id }) => id === "matches")!;
+    profile.stats.matches = 200;
+    for (const { id } of matches.steps) { assert.strictEqual(claimMilestone(profile, id), undefined); }
+    profile.stats.matches = 1234;
+    assert.strictEqual(matches.count(profile), 1234);
+    assert.strictEqual(matches.most, null);
+    assert.strictEqual(readyCount(profile), 0);
+    for (const { id, most, steps } of TRACKS) { assert.ok(most === null || most >= steps.at(-1)!.goal, id); }
+  });
+
+  it("have a round number ahead at any count", () => {
+    const around = (count: number) => { const { from, to } = marksAround(count); return [from, to]; };
+    assert.deepStrictEqual([0, 1, 5, 9].map(around), [[0, 1], [1, 2], [5, 10], [5, 10]]);
+    assert.deepStrictEqual([199, 200, 249, 250, 750].map(around), [[150, 200], [200, 250], [200, 250], [250, 300], [750, 1000]]);
+    assert.deepStrictEqual([1000, 123_456].map(around), [[1000, 1500], [100_000, 150_000]]);
+  });
+
+  it("count high grades for good, from what older profiles have or claimed", async () => {
+    const copies = [{ id: 1, grade: 9, graded: true }, { id: 2, grade: 8, graded: true }, { id: 3, grade: 7, graded: true }, { id: 4, grade: 10, graded: false }];
+    const older = { starter: true, cards: { "cindra-m1": 4 }, copies: { "cindra-m1": copies }, stats: { matches: 3 } };
+    const player = `milestones-grades-${Math.random()}`, claimed = `${player}-claimed`;
+    await savePlayer(player, older);
+    await savePlayer(claimed, { ...older, milestones: { claimed: ["grades-1", "grades-2"], title: "" } });
+    assert.strictEqual((await loadProfile(player)).stats.highGrades, 2);
+    assert.strictEqual((await loadProfile(claimed)).stats.highGrades, 10);
+    await updateProfile(player, (profile) => { takeCopy(profile, "cindra-m1", 1); });
+    assert.strictEqual((await loadProfile(player)).stats.highGrades, 2, "selling one takes nothing away");
   });
 
   it("lend only earned titles, shown on the player card", () => {

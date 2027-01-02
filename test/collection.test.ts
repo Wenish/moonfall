@@ -9,7 +9,7 @@ import {
   deckToPlay, freeFor, planetsOf, putDeck, sellPrice, sellable, spares, starterDeck, whyNotAdd, whyNotDeck, whyNotSave, type OwnProfile,
 } from "../src/shared/collection.js";
 import { PLANET_PILE } from "../src/shared/constants.js";
-import { AGAIN_CHANCE, GRADE_WORTH, GRADING_FEE, NEW_GRADES, gradeAt, improveChance, newCopy, readLook, readWare, wareKey, type Copy } from "../src/shared/grading.js";
+import { AGAIN_CHANCE, GRADE_WORTH, GRADING_FEE, NEW_GRADES, PRIZED, gradeAt, improveChance, newCopy, readLook, readWare, wareKey, type Copy } from "../src/shared/grading.js";
 import { loadStock, restock, stock } from "../src/shop.js";
 import { atomically, db, loadPlayer, savePlayer } from "../src/storage.js";
 import { colyseus, until } from "./server.js";
@@ -385,6 +385,21 @@ describe("collecting in the café", () => {
     lobby.send("grade", { card, id: 3 });
     await until("a second time, without coins, or one that's not there is refused", () => got.denied.length === 3);
     assert.deepStrictEqual(await loadProfile(await playerOf(key)), saved);
+  });
+
+  it("counts the cards that came back with a high grade", async () => {
+    const { lobby, got, key } = await enter();
+    const card = "cindra-m6";
+    await updateProfile(await playerOf(key), (profile) => {
+      profile.starter = true;
+      profile.coins = GRADING_FEE.rare * 2;
+      addCopy(profile, card, { id: 1, grade: 10, graded: false });
+      addCopy(profile, card, { id: 2, grade: 1, graded: false });
+    });
+    for (const id of [1, 2]) { lobby.send("grade", { card, id }); }
+    await until("both are graded", () => got.profile.copies[card]?.length === 2 && got.profile.copies[card].every(({ graded }) => graded));
+    // the second one only counts with a lot of luck
+    assert.strictEqual(got.profile.stats.highGrades, got.profile.copies[card].filter(({ grade }) => grade >= PRIZED).length);
   });
 
   it("sells energy boosters for coins only, and grades what's in them", async () => {

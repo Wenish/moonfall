@@ -64,6 +64,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Trades aren't limited against second accounts yet, so their milestones only bring titles.
 - Today's orders come from the date: nothing is saved for them until they move on or are swapped. Progress is in the same save as a match's or a night fight's coins. In tests, give players with a starter deck their own `orders.list`, or results change with the day.
 - Milestone ids are saved in `profile.milestones`: never rename one.
+- `stats.highGrades` was added on 2027-01-02. Before, the graded cards someone had were counted, so `readProfile()` starts older profiles with those, or with what they already claimed.
 - `src/challenges.ts` holds asks for a match, `FloorRoom.seatBoth()` reserves both seats in the seating queue. `matchMaker.createRoom()` returns only a listing: `getLocalRoomById()` gives the room itself.
 - Invite codes are in memory in `src/invites.ts`. Their seat in the lobby carries `INVITE_PASS`, as `LobbyRoom` doesn't keep keys, and the friend is told about the host when their page asks for `profile`.
 - Friendships and blocks are the table `Bond`, read and changed only in `src/friends.ts`. Clients get the row's id, never the other player's. Who is where is in memory there too, and so are blocks, for `keepingApart()`: after changing a block call `blocksChanged()` and then `bondChanged()`.

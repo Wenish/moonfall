@@ -9,7 +9,7 @@ import { playerOf } from "../profiles.js";
 import { canUseDiscord } from "../discord.js";
 import { INVITE_PASS, endInvites, findInvite, type Invite } from "../invites.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
-import { GRADING_FEE, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
+import { GRADING_FEE, PRIZED, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
 import { opened, restock, stock } from "../shop.js";
 import { CARDS } from "../shared/cards.js";
 import { PAIR, type Going, type NightNews, type Run } from "../shared/night.js";
@@ -379,6 +379,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
         const from = copy.grade;
         copy.grade = gradeAt(from, Math.random);
         copy.graded = true;
+        if (copy.grade >= PRIZED) { profile.stats.highGrades++; }
         finishStep(profile, "grade");
         afterwards(() => { result = { card, id, from, grade: copy.grade }; });
       });

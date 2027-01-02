@@ -3,6 +3,7 @@ import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshMilesto
 import { lampsOf } from "./shared/lanterns.js";
 import { newCopy, type Copy } from "./shared/grading.js";
 import { STARTERS, cleanLook, type Look } from "./shared/look.js";
+import { highGradesBefore } from "./shared/milestones.js";
 import { whoIs } from "./discord.js";
 import { homesOf } from "./homes.js";
 import { cleanName, isReserved } from "./shared/lobby.js";
@@ -60,6 +61,8 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
     const copies = profile.copies[card] ?? [];
     if (copies.length !== count) { profile.copies[card] = Array.from({ length: count }, (_, i) => copies[i] ?? oldCopy(player, card, i)); }
   }
+  // from before high grades were counted
+  profile.stats.highGrades = saved.stats?.highGrades ?? highGradesBefore(profile);
   // cards can be taken out of the game
   for (const deck of profile.decks) { deck.cards = deck.cards.filter(isCard); deck.energy = deck.energy.filter(isCard); }
   for (const deck of profile.decks) { deck.energy = fitEnergy(deck.energy, deck.cards, freeFor(profile, deck.id)); }

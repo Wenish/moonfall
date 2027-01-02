@@ -805,9 +805,11 @@ try {
     const day = new Date().toISOString().slice(0, 10);
     const regular = (profile) => {
       profile.guide.hidden = true;
-      profile.stats = { matches: 24, trades: 3, coffees: 7, nightPairs: 1, boosters: 128 };
+      profile.stats = { matches: 237, trades: 3, coffees: 7, nightPairs: 1, boosters: 128, highGrades: 34 };
+      profile.regulars = ["pip", "odette", "bruno", "kiko", "vesper", "ignatius", "juniper", "sable"];
       profile.night = { level: 2, beaten: [0, 1], wins: 2, bonus: "" };
-      profile.milestones = { claimed: ["matches-1"], title: "matches-1" };
+      // some with all rewards claimed, that go on counting
+      profile.milestones = { claimed: ["matches", "regulars", "grades"].flatMap((id) => [1, 2, 3].map((step) => `${id}-${step}`)), title: "matches-1" };
       profile.orders = { ...ordersOf(profile, day), list: [{ id: "captures", done: 3 }, { id: "win", done: 1 }, { id: "tricks", done: 1 }], weekDone: 4, total: 12 };
     };
     // today's orders, milestones, an invite into another café and a match asked for on a player card

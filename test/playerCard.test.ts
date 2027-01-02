@@ -124,7 +124,7 @@ describe("player card and community stats", () => {
     await savePlayer(b, { coins: 300, starter: true, cards: { "vitrix-m1": 1 }, copies: { "vitrix-m1": [{ id: 1, grade: 8, graded: false }] } });
 
     const before = await loadProfile(a);
-    assert.deepStrictEqual(before.stats, { matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0 });
+    assert.deepStrictEqual(before.stats, { matches: 0, trades: 0, coffees: 0, nightPairs: 0, boosters: 0, highGrades: 0 });
 
     const swapped = await swapGoods([
       { player: a, gives: [{ card: "cindra-m1", id: 1 }] },
