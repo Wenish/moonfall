@@ -354,8 +354,8 @@ Runs against bots, alone or for two, with the pull of a game like Slay the Spire
 - **Coins and boosters**, paid after each fight: 15, 20 and 30 coins for fights by stop, 25, 35 and 50 for strong enemies, 40, 60 and 90 for the bosses, and 60 more for the first boss of the day. Every boss beaten also brings a free booster at the cashier (in both normal and daily runs). A won run is about 430 coins and 3 free boosters. Lost fights pay nothing, there are no stamps, and levels don't pay more.
 - **Levels:** winning a run opens the next of 10 levels, and brings an extra free booster the first time on each. Every level adds a rule to those before it, like stronger bosses or colder campfires (`LEVEL_RULES`).
 - **The daily run** is the same for everyone until midnight UTC: map, cards and shuffles, with a planet and a lantern of its day and without a card of your own. Only the first try counts. The board shows the 10 best and your place. Points: 20 for a fight, 40 for a strong enemy, 100 for a boss, and for making it to the morning 200 and 5 for each Light left. Beginning a fight again costs 15.
-- **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and engravings; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. In showdowns both share focus and priority: either can play Showdown Tricks or use Showdown Actions with their own hand and energy, and both pass to hand focus or priority over. The game passes for one who can't do anything, so only who has a choice is waited for. Enemies take more points (+1 in the very first fight, then +3 at the first stop and +4 later, and +4 for bosses). Between fights a bar says what each of you does, like "Mochi is at the trader", with a light on for whoever it waits for. What one of you picks for both (charms, dares, encounters, spirits) opens for the other one to look at, with a flag on what's picked right now. "See the map" puts it away. What your partner does for themselves is named below the map, with "Watch" to look on. Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, the other can keep playing alone right away; if neither plays on alone (or the server restarts), the same two players can continue the run together from "For two" at the airlock, or either can choose to go on alone or give up. No daily run for two.
-- **Balance:** the bot wins 22% of runs on level 0 (41% for two) and about 1% on level 10, with every lantern within 5 points or so (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
+- **For two:** open "For two" at the airlock to look for a partner (a note floats over the airlock while you do anything else in the café) or join someone who is looking, on their level. You share the table, Light, charms and engravings; each has their own deck, hand, energy, stardust, card rewards and full coins. Turns alternate: you, the enemy, your partner, the enemy. Both draw and flip energy on each team turn, and either can move any of the team's monsters. In showdowns both share focus and priority: either can play Showdown Tricks or use Showdown Actions with their own hand and energy, and both pass to hand focus or priority over. The game passes for one who can't do anything, so only who has a choice is waited for. Enemies take more points (+1 in the very first fight, then +3 at the first two stops and +4 at the last, and +3 for bosses). Between fights a bar says what each of you does, like "Mochi is at the trader", with a light on for whoever it waits for. What one of you picks for both (charms, dares, encounters, spirits) opens for the other one to look at, with a flag on what's picked right now. "See the map" puts it away. What your partner does for themselves is named below the map, with "Watch" to look on. Both pick the next place on the map; if you disagree for 15 seconds, whoever opened the run decides. If one leaves, the other can keep playing alone right away; if neither plays on alone (or the server restarts), the same two players can continue the run together from "For two" at the airlock, or either can choose to go on alone or give up. No daily run for two.
+- **Balance:** the bot wins 21% of runs on level 0 (37% for two) and about 1% on level 10, with every lantern within 5 points or so (`npx tsx scripts/balance.ts 2400 night 0 [two]`). People should do better.
 
 ## Cards
 
@@ -428,7 +428,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Palace Attendant, common | Monster | 2 | 1 | 2 | On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
+| Palace Attendant, common | Monster | 2 |  | 2 | On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
 | Silent Meditation, common | Trick | 1 | 1 |  | Draw 1 card. Draw 1 more if you have a monster on each moon. |
 | Thalassian Navigator, common | Monster | 3 |  | 3 | Warp, Resonance 1. |
 | Lantern Drifter, common | Monster | 2 |  | 2 | Drift. On Move: When it moves back to your dock, draw 1 card. |
@@ -470,14 +470,14 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Hive of Singing Stones, common | Monster | 2 |  | 2 | Stealth, Legacy 1. |
-| Foundry Initiate, common | Monster | 3 |  | 3 | On Loss: Give this monster Armor 2. |
-| Memory Acolyte, common | Monster | 2 |  | 2 | On Death: Give the strongest enemy on its moon Weaken 1. |
+| Foundry Initiate, common | Monster | 3 | 1 | 3 | On Loss: Give this monster Armor 2. |
+| Memory Acolyte, common | Monster | 2 | 1 | 2 | On Death: Give the strongest enemy on its moon Weaken 1. |
 | Architect Drone, common | Monster | 3 |  | 3 | Shell 1, Legacy 2. |
-| Orbital Courier, common | Monster | 4 | 1 | 4 | On Capture: Draw 1 card if you've lost a monster you can bring back. |
+| Orbital Courier, common | Monster | 4 |  | 4 | On Capture: Draw 1 card if you've lost a monster you can bring back. |
 | Echo of the Fallen, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 1 for each Power printed on your last lost monster, up to 5. |
 | Keeper of the Ninth Bloodline, uncommon | Monster | 3 |  | 3 | On Loss: Give your weakest monster on a moon Boost 1. |
-| Vault Sentinel, uncommon | Monster | 4 |  | 4 | Shell 2. On Death: Pin the strongest enemy on its moon. |
-| Forge-Class Troop Carrier, uncommon | Monster | 5 | 1 | 5 | On Play: Return your last lost monster to your hand if it costs 3 energy or less. |
+| Vault Sentinel, uncommon | Monster | 4 | 1 | 4 | Shell 2. On Death: Pin the strongest enemy on its moon. |
+| Forge-Class Troop Carrier, uncommon | Monster | 5 |  | 5 | On Play: Return your last lost monster to your hand if it costs 3 energy or less. |
 | The Broken Treaty, uncommon | Showdown Trick | 2 | 1 |  | Give 1 enemy on a moon Weaken 2. If it's alone there on its side, Pin it. |
 | Elyssara, rare | Monster | 4 | 1 | 4 | Legacy 3. Action, 1 energy, Exhaust: Return your last lost monster to your hand. |
 | The Hollow Pilgrim, rare | Monster | 5 | 1 | 5 | Stealth. On Attack: Give the strongest enemy there Weaken 2 if you have a monster to bring back. |
@@ -578,14 +578,14 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Railway Enforcer, common | Monster | 4 |  | 4 | On Loss: Give this monster Armor 2. |
-| Backstreet Gambler, common | Monster | 2 | 1 | 2 | On Play: Give the strongest enemy Weaken 1, then Gamble for a Monster with 4 Power or more. If you win, give the strongest enemy Weaken 2. |
+| Backstreet Gambler, common | Monster | 2 |  | 2 | On Play: Give the strongest enemy Weaken 1, then Gamble for a Monster with 4 Power or more. If you win, give the strongest enemy Weaken 2. |
 | Wanted Drifter, common | Monster | 3 |  | 4 | On Play: Put Bounty 1 on this monster. |
-| Bounty Collected, common | Showdown Trick | 2 |  |  | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards. |
-| Saloon Brawl, common | Showdown Trick | 3 | 1 |  | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4. |
+| Bounty Collected, common | Showdown Trick | 2 | 1 |  | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards. |
+| Saloon Brawl, common | Showdown Trick | 3 |  |  | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4. |
 | Outlaw's Bandana, common | Gear | 1 |  | +1 | On Attack: Give the strongest enemy there Weaken 1. |
 | Sierra Frost, uncommon | Monster | 4 | 1 | 4 | Action, 1 energy, Exhaust: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty. |
 | Silas Crow, uncommon | Monster | 3 | 1 | 3 | On Trick: Give the weakest enemy Weaken 1, then Gamble for a Trick. If you win, give the weakest enemy Weaken 2. |
-| Wanted Dead or Alive, uncommon | Showdown Trick | 1 |  |  | Put Bounty 2 on 1 enemy and give it Weaken 1. |
+| Wanted Dead or Alive, uncommon | Showdown Trick | 1 | 1 |  | Put Bounty 2 on 1 enemy and give it Weaken 1. |
 | Lucky Star, uncommon | Gear | 2 | 1 |  | Start of Turn: Gain 1 energy, then Gamble: does your top card cost 3 energy or less, or 4 or more? If you're right, gain 1 more. |
 | Vincent Noir, rare | Monster | 5 | 2 | 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action, 2 energy: Put Bounty 1 on 1 enemy. |
 | Raven Lux, rare | Monster | 5 | 2 | 5 | Stealth. On Attack: Destroy the weakest enemy there if it has 4 Power or less. |
@@ -646,7 +646,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Moon Rabbit Engineer, common | Monster | 3 |  | 3 | On Play: Draw 1 card. |
+| Moon Rabbit Engineer, common | Monster | 3 | 1 | 3 | On Play: Draw 1 card. |
 | Spirit Koi, common | Monster | 3 |  | 3 | On Move: Give this monster Armor 1. |
 | Kappa Tactician, common | Monster | 3 |  | 3 | On Reaction: Daze the strongest enemy in that showdown. |
 | Vanishing Act, common | Showdown Trick | 1 | 1 |  | Send 1 of your monsters from its moon to your dock. Draw 1 card. |
@@ -680,8 +680,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Lantern Yokai, common | Monster | 3 |  | 3 | On Death: Flip 1 extra energy card. |
 | Tengu Crow, common | Monster | 4 |  | 4 | On Kill: Return the last monster you lost to your hand. |
 | Poison Needle, common | Showdown Trick | 1 |  |  | Give 1 enemy Weaken 1 and Pin it. |
-| Honor the Fallen, common | Trick | 3 | 1 |  | Give 1 of your monsters Boosts equal to the Power of the last monster you lost, up to 4. |
-| Dusk Shinobi, uncommon | Monster | 4 |  | 4 | Stealth. On Capture: Give the strongest enemy Weaken 3. |
+| Honor the Fallen, common | Trick | 3 |  |  | Give 1 of your monsters Boosts equal to the Power of the last monster you lost, up to 4. |
+| Dusk Shinobi, uncommon | Monster | 4 | 1 | 4 | Stealth. On Capture: Give the strongest enemy Weaken 3. |
 | Cursed Kabuto, uncommon | Gear | 2 | 1 | +3 | On Kill: Give this monster Boost 1. |
 | Night Parade, uncommon | Trick | 4 | 1 |  | Put 2 Shadelings in your dock. Encore: 3 instead. |
 | Final Bow, rare | Showdown Trick | 2 | 1 |  | Destroy 1 of your monsters, then the strongest enemy with as much Power or less. Draw 1 card. |
@@ -718,10 +718,10 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
   - **His whistle** readies all your Mofus and gives them Surge 1, once a turn and not in showdowns. For 7 energy he comes, whistles, and both go to a moon in the same turn. Later a Mofu that has moved already moves again. Pinned ones stay, and he isn't a Mofu himself.
   - **He's frail on purpose:** 2 Power for 5 energy, because he never comes alone. Who wants to stop the flock goes for him first.
   - **Balance:** with two copies a bot won 57.3%, with two Kettle Hounds 53.9% (3,456 games each). With 3 Power it was 62.4%, for 6 energy with 3 Power 54.8%. What the whistle costs hardly matters to bots, because they don't plan turns around it. Watch him with real players who have Mofus of their own.
-- **Dr. Mofu** (super rare Nocthra monster, 7 energy, 4 Power cost, 8 Power) is the boss: a Mofu grown large in armor of obsidian and moon silver, behind a cracked mask of moonstone with one crescent for eyes. Scholar and tyrant, and a character of our own. He turns the match around: he raises the Dark Moon (rules under "Last point"), and if he holds it for 2 turns his player wins at once. Mofus need nothing of him: Chubei's whistle and orders for Mofus don't count him.
+- **Dr. Mofu** (super rare Nocthra monster, 7 energy, 5 Power cost, 8 Power) is the boss: a Mofu grown large in armor of obsidian and moon silver, behind a cracked mask of moonstone with one crescent for eyes. Scholar and tyrant, and a character of our own. He turns the match around: he raises the Dark Moon (rules under "Last point"), and if he holds it for 2 turns his player wins at once. Mofus need nothing of him: Chubei's whistle and orders for Mofus don't count him.
   - **Balance,** from `npx tsx scripts/doctor.ts 4000`, where three kinds of bot know what he threatens: a raised moon wins the match by itself 32% of the time. He's beaten on it in 12% and sent off in 9%, and in the rest the match ends on points first. With two copies a bot won 61.1%, with two Kettle Hounds 58.9%.
   - **Two turns,** because with 3 or 4 he wins by himself at most 13% of the time: matches end on points before that. With 1 turn the enemy gets only one chance, and his player won 77 to 82% of the matches in which he was played.
-  - **4 Power cost** keeps him out of decks that only have some Nocthra, and brings him a turn or two later. For 2 he won 64%, and for 8 energy he came so late that he hardly ever won by himself.
+  - **5 Power cost** keeps him out of decks that only have some Nocthra, and brings him a turn or two later. For 2 he won 64%, and for 8 energy he came so late that he hardly ever won by himself. It was 4 until two of five cards of each color lost their Power cost, which made him easier to pay for.
   - Bots aren't people: watch him in real matches. Turns are `REIGN` in `constants.ts`, the rest is his line in `cards.ts`.
 - **Colors:** Cindra attacks and deals damage. Vitrix steps aside, draws and dazes. Mosshara stands together, with Armor and Boosts. Nocthra weakens and pins, and brings back who it lost.
 - **Where they come from:** planet boosters, at the same odds as before, and the cashier's single cards. Starter decks stay as they were.
@@ -773,7 +773,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Stand Behind Me, uncommon | Showdown Trick | 2 | 1 |  | Give 1 of your monsters on a moon Armor 3. It takes damage before your others there. |
 | Potluck, uncommon | Trick | 2 |  |  | Draw 1 card for every 2 of your monsters, up to 3. |
 | Tea Cozy, uncommon | Gear | 2 | 1 | +1 | While Worn: Has +2 Power while you have 2 energy or more left. Showdown Action, 1 energy: Give this monster Armor 2. |
-| Watering Elephant, rare | Monster | 5 | 2 | 5 | On Trick: Give your weakest other monster Boost 1. Showdown Action, 2 energy: Give 1 of your monsters Armor 2. |
+| Watering Elephant, rare | Monster | 5 | 2 | 5 | On Trick: Give your weakest other monster Boost 2. Showdown Action, 2 energy: Give 1 of your monsters Armor 2. |
 | Safety Net, rare | Showdown Trick | 3 | 2 |  | Your monsters on 1 moon go to your dock and heal instead of being destroyed, once each until the end of this turn. |
 
 *Nocthra*
@@ -787,7 +787,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Scapegoat, common | Showdown Trick | 3 |  |  | Daze the strongest enemy in this showdown and give it Weaken 1. |
 | Return Ticket, uncommon | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 2. If it's destroyed this turn, return it to your hand. |
 | Midnight Oil, uncommon | Trick | 2 |  |  | Draw 2 cards. Encore: Draw 3 instead. |
-| Witch Hat, uncommon | Gear | 3 | 1 | +1 | On Reaction: Give the strongest enemy there Weaken 1. Action, 1 energy + exhaust: Flip 1 extra energy card. |
+| Witch Hat, uncommon | Gear | 3 |  | +1 | On Reaction: Give the strongest enemy there Weaken 1. Action, 1 energy + exhaust: Flip 1 extra energy card. |
 | Bookworm, rare | Monster | 4 | 2 | 4 | On Trick: Gain 1 energy. Action, 1 energy: Return the last Trick you played to your hand, if it costs 3 energy or less. |
 | Shell Game, rare | Showdown Trick | 3 | 2 |  | Until the end of this turn, 1 of your monsters and the strongest enemy trade Power in this showdown. |
 
@@ -888,10 +888,10 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 |---|---|---|---|---|---|
 | Candle Rat, common | Monster | 2 |  | 2 | Action, 2 energy: Draw 1 card. |
 | Pawnshop Possum, common | Monster | 3 | 1 | 3 | Action, 1 Nocthra Power: Gain 3 energy and draw 1 card. |
-| Jinx Raven, common | Monster | 3 | 1 | 3 | Action, exhaust: Give 1 enemy Weaken 1. |
-| Gravedigger Gopher, common | Monster | 3 | 1 | 3 | Action, exhaust: Return the last monster you lost to your hand. |
+| Jinx Raven, common | Monster | 3 |  | 3 | Action, exhaust: Give 1 enemy Weaken 1. |
+| Gravedigger Gopher, common | Monster | 3 |  | 3 | Action, exhaust: Return the last monster you lost to your hand. |
 | Leech Lantern, common | Gear | 2 | 1 | +1 | Showdown Action, 1 energy: Give the strongest enemy there Weaken 1 and this monster Boost 1. |
-| Pillow Sheep, uncommon | Monster | 5 | 1 | 5 | Action, exhaust: Pin 1 enemy. |
+| Pillow Sheep, uncommon | Monster | 5 |  | 5 | Action, exhaust: Pin 1 enemy. |
 | Count Vole, uncommon | Monster | 4 | 2 | 4 | Action, sacrifice another: Give this monster Boosts equal to the other one's Power. Draw 1 card. |
 | Moonlight Séance, uncommon | Trick | 5 | 2 |  | Put the last monster you lost into your dock and Ready it. |
 | Magpie Baron, rare | Monster | 4 | 2 | 4 | Action, 2 energy + exhaust: Trade your weakest other monster for 1 enemy. Both go to their new owner's dock. |
@@ -963,17 +963,17 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Scarecrow Keeper, uncommon | Monster | 4 | 2 | 4 | On Recycle: Put 1 Thornling in your dock. |
 | Flower Crown, uncommon | Gear | 1 |  | +1 | Gives +1 Power and Formation 3. |
 | Lantern Elk, uncommon | Monster | 5 | 2 | 5 | Start of Turn: Give all your monsters on moons Boost 1. |
-| Grandmother Oak, rare | Monster | 6 | 2 | 5 | On Play: Put a new copy of your strongest other monster in your dock. |
+| Grandmother Oak, rare | Monster | 5 | 2 | 5 | On Play: Put a new copy of your strongest other monster in your dock. |
 | Overbloom, rare | Trick | 2 | 3 |  | Double the Power of 1 of your monsters for as long as it lives. |
 
 *Nocthra: the night gives back. Losses turn into Shadelings, damage, energy and cards, and enemies get weaker.*
 
 | Card | Type | Energy | Nocthra Power | Power stat | Text |
 |---|---|---|---|---|---|
-| Inkwell Slime, common | Monster | 2 |  | 2 | On Death: Put 1 Shadeling in your dock. |
+| Inkwell Slime, common | Monster | 2 | 1 | 2 | On Death: Put 1 Shadeling in your dock. |
 | Quill Hedgehog, common | Monster | 4 | 2 | 4 | On Recycle: Give the strongest enemy Weaken 1. |
-| Dusk Jackal, common | Monster | 4 |  | 4 | Shell 2. On Kill: Draw 1 card. |
-| Dark Bargain, common | Showdown Trick | 3 |  |  | Give 1 enemy Weaken 2 and your weakest monster Boost 2. |
+| Dusk Jackal, common | Monster | 4 | 1 | 4 | Shell 2. On Kill: Draw 1 card. |
+| Dark Bargain, common | Showdown Trick | 3 | 1 |  | Give 1 enemy Weaken 2 and your weakest monster Boost 2. |
 | Creeping Dark, common | Showdown Trick | 4 | 2 |  | Give all enemies on 1 moon Weaken 2. |
 | Puppet Spider, uncommon | Monster | 6 | 2 | 4 | On Play: Take the weakest enemy into your dock. |
 | Eclipse Pact, uncommon | Trick | 1 | 1 |  | Destroy 1 of your monsters. Gain energy equal to its Power and draw 2 cards. |

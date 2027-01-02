@@ -1382,7 +1382,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
   "mosshara-elephant": (match, self) => {
     const target = byPower(match, allOf(match, self.owner).filter((m) => m !== self)).at(-1);
     if (!target) { return false; }
-    boost(target, 1);
+    boost(target, 2);
     return true;
   },
   "nocthra-hat": (match, self) => {

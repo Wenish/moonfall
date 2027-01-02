@@ -365,7 +365,7 @@ describe("6th century", () => {
     const small = put(0, "cindra-m1", DOCK);
     put(0, "mosshara-elephant", DOCK);
     play("mosshara-walnut", { monster: small });
-    assert.strictEqual(find(small).bonus, 1);
+    assert.strictEqual(find(small).bonus, 2);
     const cozy = put(0, "cindra-m1", DOCK, { gear: "mosshara-cozy" });
     assert.strictEqual(power(cozy), 5);
     match.sides[0].energy = 1;

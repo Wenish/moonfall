@@ -75,7 +75,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 
 | Id | Card | Costs | Text | What for |
 |---|---|---|---|---|
-| `vitrix-attendant` | Palace Attendant, common | 2 + 1 | Power 2. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. | An early body that finds the next card |
+| `vitrix-attendant` | Palace Attendant, common | 2 | Power 2. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. | An early body that finds the next card |
 | `vitrix-meditation` | Silent Meditation, common | 1 + 1 | Trick. Draw 1 card. Draw 1 more if you have a monster on each moon. | One card for one energy, two for those who hold both moons |
 | `vitrix-navigator` | Thalassian Navigator, common | 3 | Power 3. Warp, Resonance 1. | Goes from moon to moon and is stronger for whoever stays |
 | `vitrix-lantern` | Lantern Drifter, common | 2 | Power 2. Drift. On Move: When it moves back to your dock, draw 1 card. | Draws for every way home. Weak in any fight |
@@ -117,14 +117,14 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | Id | Card | Costs | Text | What for |
 |---|---|---|---|---|
 | `nocthra-hive` | Hive of Singing Stones, common | 2 | Power 2. Stealth, Legacy 1. | Hides in the dock and leaves a little behind |
-| `nocthra-initiate` | Foundry Initiate, common | 3 | Power 3. On Loss: Give this monster Armor 2. | Gets tougher the worse it goes |
-| `nocthra-acolyte` | Memory Acolyte, common | 2 | Power 2. On Death: Give the strongest enemy on its moon Weaken 1. | Its death costs the enemy something for good |
+| `nocthra-initiate` | Foundry Initiate, common | 3 + 1 | Power 3. On Loss: Give this monster Armor 2. | Gets tougher the worse it goes |
+| `nocthra-acolyte` | Memory Acolyte, common | 2 + 1 | Power 2. On Death: Give the strongest enemy on its moon Weaken 1. | Its death costs the enemy something for good |
 | `nocthra-drone` | Architect Drone, common | 3 | Power 3. Shell 1, Legacy 2. | Good to defend with, and not lost when it falls |
-| `nocthra-orbital` | Orbital Courier, common | 4 + 1 | Power 4. On Capture: Draw 1 card if you've lost a monster you can bring back. | Draws once something has been lost |
+| `nocthra-orbital` | Orbital Courier, common | 4 | Power 4. On Capture: Draw 1 card if you've lost a monster you can bring back. | Draws once something has been lost |
 | `nocthra-fallen` | Echo of the Fallen, common | 1 + 1 | Showdown Trick. Give 1 of your monsters Surge 1 for each Power printed on your last lost monster, up to 5. | The larger the loss, the larger the answer |
 | `nocthra-bloodline` | Keeper of the Ninth Bloodline, uncommon | 3 | Power 3. On Loss: Give your weakest monster on a moon Boost 1. | Turns losses into Boosts for the weakest on a moon |
-| `nocthra-sentinel` | Vault Sentinel, uncommon | 4 | Power 4. Shell 2. On Death: Pin the strongest enemy on its moon. | Holds its moon even after it's gone |
-| `nocthra-carrier` | Forge-Class Troop Carrier, uncommon | 5 + 1 | Power 5. On Play: Return your last lost monster to your hand if it costs 3 energy or less. | Brings back something small and fights itself |
+| `nocthra-sentinel` | Vault Sentinel, uncommon | 4 + 1 | Power 4. Shell 2. On Death: Pin the strongest enemy on its moon. | Holds its moon even after it's gone |
+| `nocthra-carrier` | Forge-Class Troop Carrier, uncommon | 5 | Power 5. On Play: Return your last lost monster to your hand if it costs 3 energy or less. | Brings back something small and fights itself |
 | `nocthra-treaty` | The Broken Treaty, uncommon | 2 + 1 | Showdown Trick. Give 1 enemy on a moon Weaken 2. If it's alone there on its side, Pin it. | Strong against a lone defender |
 | `nocthra-elyssara` | Elyssara, rare | 4 + 1 | Power 4. Legacy 3. Action, 1 energy, Exhaust: Return your last lost monster to your hand. | Brings the last loss back, and is a gift herself |
 | `nocthra-pilgrim` | The Hollow Pilgrim, rare | 5 + 1 | Power 5. Stealth. On Attack: Give the strongest enemy there Weaken 2 if you have a monster to bring back. | Weakens the strongest once something has been lost, and can't be aimed at in the dock |

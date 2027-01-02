@@ -29,7 +29,7 @@ export const DARK = 10;
 /** The points an enemy takes at each stop, and at the very first place. */
 const GOALS = { first: 3, fight: [4, 6, 9], elite: [5, 7, 9], boss: [7, 10, 11] };
 /** What enemies take on top of that from two who travel together, by stop. */
-const MORE_FOR_TWO = { first: 1, fight: [3, 4, 4], elite: [3, 4, 4], boss: [4, 4, 4] };
+const MORE_FOR_TWO = { first: 1, fight: [3, 3, 4], elite: [3, 3, 4], boss: [3, 3, 3] };
 const DUST = { fight: 25, elite: 45, boss: 60 };
 /** Stardust for a clean win, with at most so many points given up. */
 export const CLEAN = { points: 1, dust: 15 };

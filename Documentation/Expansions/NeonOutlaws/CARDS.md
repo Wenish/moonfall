@@ -149,14 +149,14 @@ Price is energy + Power. "SD" is a Showdown Trick or Action. Prices of Actions a
 | Id | Card | Rarity | Price, Power | Text | Why |
 |---|---|---|---|---|---|
 | `nocthra-enforcer` | Railway Enforcer | C | 4, 4 | On Loss: Give this monster Armor 2 | Harder to move with every loss |
-| `nocthra-gambler` | Backstreet Gambler | C | 2+1, 2 | On Play: Give the strongest enemy Weaken 1, then Gamble for a Monster with 4 Power or more. If you win, give the strongest enemy Weaken 2 | A small bet with a small body |
+| `nocthra-gambler` | Backstreet Gambler | C | 2, 2 | On Play: Give the strongest enemy Weaken 1, then Gamble for a Monster with 4 Power or more. If you win, give the strongest enemy Weaken 2 | A small bet with a small body |
 | `nocthra-drifter` | Wanted Drifter | C | 3, 4 | On Play: Put Bounty 1 on this monster | More Power than he costs, and there's a price on his head |
-| `nocthra-collected` | Bounty Collected | C Trick SD | 2 | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards | Finishes the job |
-| `nocthra-brawl` | Saloon Brawl | C Trick SD | 3+1 | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4 | The more, the merrier |
+| `nocthra-collected` | Bounty Collected | C Trick SD | 2+1 | Give 1 enemy Weaken 2. If that destroys it, draw 2 cards | Finishes the job |
+| `nocthra-brawl` | Saloon Brawl | C Trick SD | 3 | Give the strongest enemy in this showdown Weaken 1 for each other monster there, up to 4 | The more, the merrier |
 | `nocthra-bandana` | Outlaw's Bandana | C Gear | 1, +1, equip 1 | On Attack: Give the strongest enemy there Weaken 1 | A scary face |
 | `nocthra-sierra` | Sierra Frost | U | 4+1, 4 | Action [1, exhaust]: Give 1 enemy on a moon Weaken 1, or Weaken 3 if it has a Bounty | Shoots from afar, and prefers a price |
 | `nocthra-silas` | Silas Crow | U | 3+1, 3 | On Trick: Give the weakest enemy Weaken 1, then Gamble for a Trick. If you win, give the weakest enemy Weaken 2 | Throws a card with every Trick |
-| `nocthra-wanted` | Wanted Dead or Alive | U Trick SD | 1 | Put Bounty 2 on 1 enemy and give it Weaken 1 | Two cards, if you get it |
+| `nocthra-wanted` | Wanted Dead or Alive | U Trick SD | 1+1 | Put Bounty 2 on 1 enemy and give it Weaken 1 | Two cards, if you get it |
 | `nocthra-luckystar` | Lucky Star | U Gear, dock | 2+1 | Start of Turn: Gain 1 energy, then Gamble: does your top card cost 3 energy or less, or 4 or more? If you're right, gain 1 more | Luck that pays now and then |
 | `nocthra-vincent` | Vincent Noir | R | 5+2, 5 | On Bounty: Give the strongest enemy Weaken 2 and put Bounty 1 on it. Action [2]: Put Bounty 1 on 1 enemy | One debt leads to the next. Ends when an enemy survives |
 | `nocthra-raven` | Raven Lux | R | 5+2, 5 | Stealth. On Attack: Destroy the weakest enemy there if it has 4 Power or less | Finds the weak spot |
