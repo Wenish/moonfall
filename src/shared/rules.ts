@@ -1226,7 +1226,11 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     boost(target, 2);
     return true;
   },
-  "mosshara-squirrel": (match, self, events) => sprout(match, self.owner, events),
+  "mosshara-squirrel": (match, self, events) => {
+    if (!sprout(match, self.owner, events)) { return false; }
+    boost(match.monsters.at(-1), 1);
+    return true;
+  },
   "mosshara-newt": (match, self) => {
     const target = byPower(match, allOf(match, self.owner).filter((m) => m !== self)).at(-1);
     if (!target) { return false; }
@@ -1410,7 +1414,12 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return friends.length > 0;
   },
   "cindra-naginata": (_match, self) => { ready(self); return true; },
-  "vitrix-rabbit": (match, self) => draw(match, self.owner),
+  "vitrix-rabbit": (match, self) => {
+    const drew = draw(match, self.owner);
+    if (match.gears.some((g) => gearOwner(match, g) === self.owner)) { draw(match, self.owner); }
+    return drew;
+  },
+  "vitrix-minnow": (match, self) => onOne(weakestAt(match, self.zone, other(self.owner)), daze),
   "vitrix-koi": (_match, self) => { armor(self, 1); return true; },
   "vitrix-kappa": (match, self) => {
     const [target] = byPower(match, at(match, match.showdown.moon, other(self.owner)).filter((m) => !m.dazed));
@@ -1622,10 +1631,7 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
 
   "vitrix-attendant": (match, self) => look(match, self.owner, 2),
   "vitrix-lantern": (match, self) => self.zone === DOCK && draw(match, self.owner),
-  "vitrix-ambassador": (match, self) => {
-    const [enemy] = byPower(match, at(match, match.showdown.moon, other(self.owner)));
-    return !!enemy && powerOf(match, enemy) <= 4 && onOne(enemy, daze);
-  },
+  "vitrix-ambassador": (match, self) => onOne(weakestAt(match, match.showdown.moon, other(self.owner)), (m) => sendTo(match, m, DOCK)),
   "vitrix-archive": (match, self) => self.zone !== DOCK && draw(match, self.owner),
   "vitrix-vaelor": (_match, self) => {
     ready(self);
@@ -1661,8 +1667,11 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return true;
   },
 
-  "nocthra-initiate": (_match, self) => { armor(self, 2); return true; },
-  "nocthra-acolyte": (match, self) => onOne(facing(match, self), (m) => weaken(m, 1)),
+  "nocthra-initiate": (match, self) => { for (const m of allOf(match, self.owner)) { armor(m, 1); } return true; },
+  "nocthra-acolyte": (match, self) => {
+    const hurt = onOne(byPower(match, foes(match, self.owner))[0], (m) => weaken(m, 1));
+    return draw(match, self.owner) || hurt;
+  },
   "nocthra-orbital": (match, self) => !!match.sides[self.owner].lost && draw(match, self.owner),
   "nocthra-bloodline": (match, self) => onOne(byPower(match, allOf(match, self.owner).filter((m) => m.zone !== DOCK)).at(-1), (m) => boost(m, 1)),
   "nocthra-sentinel": (match, self) => onOne(facing(match, self), pin),
@@ -2081,7 +2090,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
   "cafe-t1": (match, seat) => { look(match, seat, LOOK_CARDS); },
   "nocthra-t3": (match, seat, _target, moon) => { match.moons[moon].shadow |= 1 << seat; },
 
-  "cindra-heat": (_match, _seat, target) => surge(target, 3),
+  "cindra-heat": (_match, _seat, target) => surge(target, 5),
   "cindra-rain": (match, seat, _target, _moon, events) => { for (const m of allOf(match, other(seat))) { hit(m, 1, events); } },
   "cindra-bite": (match, _seat, target, _moon, events) => destroy(match, target, events),
   "vitrix-slip": (match, _seat, target) => {
@@ -2289,8 +2298,9 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     hit(mine, theirs, events);
   },
   "vitrix-vanish": (match, seat, target) => {
+    const [enemy] = byPower(match, at(match, target.zone, other(seat)));
     sendTo(match, target, DOCK);
-    draw(match, seat);
+    if (enemy) { daze(enemy); }
   },
   "vitrix-parry": (match, seat, target) => {
     armor(target, 2);
@@ -2414,8 +2424,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     surge(target, allOf(match, seat).length - 1);
   },
   "vitrix-meditation": (match, seat) => {
-    draw(match, seat);
-    if (occupied(match, seat) >= 2) { draw(match, seat); }
+    for (let i = 0; i <= occupied(match, seat); i++) { draw(match, seat); }
   },
   "vitrix-withdrawal": (match, seat, target) => {
     sendTo(match, target, DOCK);

@@ -245,12 +245,15 @@ describe("Echoes of Eternity", () => {
       assert.deepEqual(hand(), [cat]);
     },
     "vitrix-meditation": () => {
-      put(cat, 0);
       play("vitrix-meditation");
       assert.equal(hand().length, 1);
+      put(cat, 0);
+      put(cat, 0);
+      play("vitrix-meditation");
+      assert.equal(hand().length, 3, "for the moon, not for each monster");
       put(cat, 1);
       play("vitrix-meditation");
-      assert.equal(hand().length, 3);
+      assert.equal(hand().length, 6);
     },
     "vitrix-navigator": () => {
       const m = put("vitrix-navigator", 0);
@@ -283,10 +286,10 @@ describe("Echoes of Eternity", () => {
     },
     "vitrix-ambassador": () => {
       put("vitrix-ambassador");
-      const enemy = foe(hound), m = put(cat);
+      const small = foe(cat), large = foe(hound), m = put(cat);
       move(m);
       play("cindra-coronation", m);
-      assert.ok(enemy.dazed);
+      assert.deepEqual([small.zone, large.zone], [DOCK, 0], "at once, before the Trick");
     },
     "vitrix-skimmer": () => {
       const m = put("vitrix-skimmer");
@@ -458,14 +461,15 @@ describe("Echoes of Eternity", () => {
     },
     "nocthra-initiate": () => {
       const m = put("nocthra-initiate");
+      const friend = put(cat, DOCK);
       kill(put(cat, 0));
-      assert.equal(m.armor, 2);
+      assert.deepEqual([m.armor, friend.armor], [1, 1]);
     },
     "nocthra-acolyte": () => {
-      const m = put("nocthra-acolyte"), enemy = foe();
+      const m = put("nocthra-acolyte"), near = foe(hound), strongest = foe(ram, 1);
       move(m);
       passThrough(match);
-      assert.equal(enemy.bonus, -1);
+      assert.deepEqual([near.bonus, strongest.bonus, hand().length], [0, -1, 1]);
     },
     "nocthra-drone": () => {
       const m = foe("nocthra-drone"), heir = foe(hound);

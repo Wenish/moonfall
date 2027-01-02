@@ -391,6 +391,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 - **Energy cards to collect:** each planet has a common, an uncommon, a rare and a super rare one (Ember, Flare, Corona and Heart of Cindra; Drizzle, Squall, Aurora, Heart of Vitrix; Sprout, Blossom, Canopy, Heart of Mosshara; Dusk, Midnight, Eclipse, Heart of Nocthra). As in Riftbound all of a color play the same; rarity is about looks. The café lends everyone the commons. Any number of copies fits.
 - **In planet boosters** an energy card can take any place of its rarity, half as likely as another card there, and at most 1 per booster. Energy boosters have nothing else.
 - **What cards cost** is energy, and for about 3 of 5 cards of a planet Power as well: 2 of 5 commons, 3 of 5 uncommons and nearly all rares and super rares. **Every color has the same share**, spread over monsters, Tricks and Gear and over small and large cards, so none feels harder to pay for. New sets keep to it: a test in `test/rules.test.ts` counts. A Power cost is for a strong effect, not for a color. **A monster costs as much energy as it has Power.** Only a few cost 1 or 2 energy more, because they keep paying off or bring company, and five cost less. A test in `test/rules.test.ts` has the list. Tricks and Gear are priced by simulation (`scripts/balance.ts <games> cards`).
+- **No card is simply worse than another.** When two cards of a color (or one that fits every deck) do the same, the dearer or weaker one has to have something the other hasn't: another target, a condition that pays, an Action, a second use. Nor are two cards the same under two names. It counts across rarities too: a super rare may be stronger, but never a common made pointless. `test/fairness.test.ts` finds cards with the same words, abilities or numbers; the rest takes reading, so compare a new card with those of its cost and its kind. Thornling and Shadeling are the exception, as other cards put them on the table.
 - **Violet is worth playing:** its cards are clear advantages. Only five ask for one of your own monsters (Dark Roast, Eclipse Pact, Final Bow, Count Vole, Eclipse Censer), and each pays more than it takes. None weakens your own monsters. Keep it so with new ones: a drawback is rare, and only for something really strong.
 - Costs of two colors work in the rules, but no card has one: it would only fit one of the six pairs of planets.
 
@@ -430,13 +431,13 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Palace Attendant, common | Monster | 2 |  | 2 | On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. |
-| Silent Meditation, common | Trick | 1 | 1 |  | Draw 1 card. Draw 1 more if you have a monster on each moon. |
+| Silent Meditation, common | Trick | 1 | 1 |  | Draw 1 card, and 1 more for each moon where you have a monster. |
 | Thalassian Navigator, common | Monster | 3 |  | 3 | Warp, Resonance 1. |
 | Lantern Drifter, common | Monster | 2 |  | 2 | Drift. On Move: When it moves back to your dock, draw 1 card. |
 | Tactical Withdrawal, common | Showdown Trick | 1 | 1 |  | Send 1 of your monsters on a moon back to your dock. Heal it and draw 1 card. |
 | Resonance Compass, common | Gear | 1 |  | +1 | Equip 1. While Worn: Gives +1 Power and Warp. |
 | Gravity Weaver, uncommon | Monster | 4 | 1 | 4 | Action, Exhaust: Move 1 of your other monsters to the opposite moon. |
-| Ambassador of the Deep, uncommon | Monster | 3 | 1 | 3 | On Reaction: Give the strongest enemy in this showdown Daze if it has 4 Power or less. |
+| Ambassador of the Deep, uncommon | Monster | 3 | 1 | 3 | On Reaction: Send the weakest enemy in that showdown to its dock. |
 | Glasswing Skimmer, uncommon | Monster | 4 |  | 4 | Drift, Resonance 2. |
 | Celestial Archive Vessel, uncommon | Monster | 5 | 1 | 5 | On Recycle: If this monster is on a moon, draw 1 card. |
 | Prince Vaelor, rare | Monster | 4 | 1 | 4 | Warp. On Trick: Ready this monster and give it Surge 1. |
@@ -471,8 +472,8 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Hive of Singing Stones, common | Monster | 2 |  | 2 | Stealth, Legacy 1. |
-| Foundry Initiate, common | Monster | 3 | 1 | 3 | On Loss: Give this monster Armor 2. |
-| Memory Acolyte, common | Monster | 2 | 1 | 2 | On Death: Give the strongest enemy on its moon Weaken 1. |
+| Foundry Initiate, common | Monster | 3 | 1 | 3 | On Loss: Give all your monsters Armor 1. |
+| Memory Acolyte, common | Monster | 2 | 1 | 2 | On Death: Give the strongest enemy Weaken 1. Draw 1 card. |
 | Architect Drone, common | Monster | 3 |  | 3 | Shell 1, Legacy 2. |
 | Orbital Courier, common | Monster | 4 |  | 4 | On Capture: Draw 1 card if you've lost a monster you can bring back. |
 | Echo of the Fallen, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 1 for each Power printed on your last lost monster, up to 5. |
@@ -636,7 +637,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Akita Ashigaru, common | Monster | 3 | 1 | 3 | Ambush. On Kill: Draw 1 card. |
 | Meteor Macaque, common | Monster | 3 |  | 3 | On Loss: Deal 1 damage to the strongest enemy. |
 | Shuriken Storm, common | Showdown Trick | 2 |  |  | Deal 1 damage to 1 enemy on a moon for each of your monsters there. |
-| Kiai!, common | Showdown Trick | 3 | 2 |  | Give 1 of your monsters Surge 2. Draw 1 card. |
+| Kiai!, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 2. Draw 1 card. |
 | Soot Ninja, uncommon | Monster | 4 |  | 4 | Stealth. On Attack: Deal 2 damage to the strongest enemy there. |
 | Taiko Oni, uncommon | Monster | 5 | 1 | 5 | On Attack: Give your other monsters there Surge 2. |
 | Flare Naginata, uncommon | Gear | 2 | 2 | +1 | On Kill: Ready this monster. |
@@ -647,10 +648,10 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Moon Rabbit Engineer, common | Monster | 3 | 1 | 3 | On Play: Draw 1 card. |
+| Moon Rabbit Engineer, common | Monster | 3 |  | 3 | On Play: Draw 1 card. Draw 1 more if you have a Gear. |
 | Spirit Koi, common | Monster | 3 |  | 3 | On Move: Give this monster Armor 1. |
 | Kappa Tactician, common | Monster | 3 |  | 3 | On Reaction: Daze the strongest enemy in that showdown. |
-| Vanishing Act, common | Showdown Trick | 1 | 1 |  | Send 1 of your monsters from its moon to your dock. Draw 1 card. |
+| Vanishing Act, common | Showdown Trick | 1 | 1 |  | Send 1 of your monsters from its moon to your dock. Daze the strongest enemy there. |
 | Perfect Parry, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Armor 2. Encore: Draw 1 card too. |
 | Ripple Ninja, uncommon | Monster | 4 | 1 | 4 | Stealth. On Capture: Draw 2 cards. |
 | Shinobi Scarf, uncommon | Gear | 2 |  | +2 | While Worn: Gives +2 Power and Stealth. |
@@ -662,12 +663,12 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
-| Sumo Panda, common | Monster | 4 |  | 4 | On Play: Give this monster Armor 1. |
+| Sumo Panda, common | Monster | 4 |  | 4 | Start of Turn: Give this monster Armor 1. |
 | Cosmic Tanuki, common | Monster | 3 |  | 2 | On Play: Put 1 Thornling in your dock. |
 | Star Kodama, common | Monster | 2 | 1 | 2 | End of Turn: Give your strongest other monster Armor 1. |
 | Tea Ceremony, common | Showdown Trick | 2 |  |  | Heal all your monsters and give them Armor 1. |
 | Bamboo Guard, common | Showdown Trick | 2 | 1 |  | Give 1 of your monsters Boost 1 and Armor 2. |
-| Astral Kitsune, uncommon | Monster | 3 |  | 3 | Stealth, Grow 4. |
+| Astral Kitsune, uncommon | Monster | 3 |  | 3 | Stealth, Grow 2. |
 | Bonsai Armor, uncommon | Gear | 3 | 1 | +1 | Start of Turn: Give this monster Boost 1. |
 | Petal Formation, uncommon | Trick | 3 | 1 |  | Give your monsters on 1 moon Boost 1. If there are 3 or more: Boost 2 instead. |
 | Seedling Doubles, rare | Trick | 4 | 2 |  | Put 2 new copies of 1 of your monsters that costs 3 energy or less in your dock. |
@@ -783,7 +784,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 |---|---|---|---|---|---|
 | Leftovers, common | Trick | 1 | 1 |  | Return the last other Trick you played to your hand, if it costs 3 energy or less. |
 | Borrowed Time, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 3. Encore: Draw 1 card too. |
-| Stage Fright, common | Showdown Trick | 2 |  |  | Give 1 enemy Weaken 1. Encore: Weaken 3 instead. |
+| Stage Fright, common | Showdown Trick | 1 |  |  | Give 1 enemy Weaken 1. Encore: Weaken 3 instead. |
 | Loan Shark, common | Trick | 1 | 1 |  | Gain 4 energy. Draw 1 card. |
 | Scapegoat, common | Showdown Trick | 3 |  |  | Daze the strongest enemy in this showdown and give it Weaken 1. |
 | Return Ticket, uncommon | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Surge 2. If it's destroyed this turn, return it to your hand. |
@@ -921,7 +922,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Fuse Weasel, common | Monster | 3 |  | 3 | On Attack: Deal 2 damage to the weakest enemy there. |
 | Drill Mole, common | Monster | 4 | 1 | 4 | On Recycle: Give this monster Surge 2. |
 | Lava Lynx, common | Monster | 4 | 1 | 4 | Ambush. On Kill: Give this monster Boost 2. |
-| Pocket Meteor, common | Showdown Trick | 5 |  |  | Deal 4 damage to 1 enemy. |
+| Pocket Meteor, common | Showdown Trick | 4 |  |  | Deal 4 damage to 1 enemy. |
 | Flashover, common | Showdown Trick | 4 |  |  | Give your monsters on 1 moon Surge 2. |
 | Salsa Hyena, uncommon | Monster | 2 | 2 | 4 | On Recycle: Deal 2 damage to the weakest enemy. |
 | Backdraft, uncommon | Showdown Trick | 2 | 2 |  | Deal 4 damage to all monsters on 1 moon, yours too. |
@@ -941,12 +942,12 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 
 | Card | Type | Energy | Vitrix Power | Power stat | Text |
 |---|---|---|---|---|---|
-| Snapshot Minnow, common | Monster | 3 |  | 3 | Warp. |
+| Snapshot Minnow, common | Monster | 3 |  | 3 | Warp. On Attack: Daze the weakest enemy there. |
 | Prism Turtle, common | Monster | 3 | 1 | 3 | On Recycle: Give this monster Shield. |
 | Saucer Squid, common | Monster | 5 |  | 5 | On Play: Send the weakest enemy on a moon to its dock. |
 | Rain Check, common | Showdown Trick | 3 |  |  | Send all attackers in this showdown to their dock. |
 | Star Charts, common | Trick | 1 | 1 |  | Draw 2 cards. |
-| Portal Belt, uncommon | Gear | 4 | 1 | +2 | Gives +2 Power and Warp. |
+| Portal Belt, uncommon | Gear | 2 | 1 | +2 | Gives +2 Power and Warp. |
 | Umbrella Ray, uncommon | Monster | 4 |  | 4 | On Attack: Give all your monsters there Shield. |
 | High Tide, uncommon | Trick | 2 | 1 |  | Send all enemies on 1 moon to their dock. |
 | Gravity Manta, rare | Monster | 6 | 3 | 6 | Warp. On Attack: Send the strongest enemy there to its dock and Pin it. |
@@ -996,7 +997,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Matchbox Mimic, common | Monster | 2 | 1 | On Attack: Surge 2 for itself |
 | Kaboom Toad, common | Monster | 2 | 2 | On Death: 2 damage to the strongest enemy on its moon |
 | Grill Boar, common | Monster | 4 | 4 | On Kill: 3 energy |
-| Overheat, common | Showdown Trick | 4 | | Surge 3 for 1 of yours |
+| Overheat, common | Showdown Trick | 3 | | Surge 5 for 1 of yours |
 | Ember Rain, common | Showdown Trick | 3 | | 1 damage to all enemies, in the dock too |
 | Pepper Rooster, uncommon | Monster | 3 | 3 | On Attack: Surge 1 for all of yours |
 | Last Bite, uncommon | Showdown Trick | 4 | | Destroy 1 damaged enemy |
@@ -1013,7 +1014,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Telescope Heron, common | Monster | 3 | 3 | On Play: keep 1 of your top 2 cards |
 | Slipstream, common | Showdown Trick | 2 | | Send 1 of yours to your dock and Ready it |
 | Bubble Wrap, common | Showdown Trick | 2 | | Shield for 1 of yours, draw 1 |
-| Bubble Helmet, uncommon | Gear | 3 | +1 | Shield |
+| Bubble Helmet, uncommon | Gear | 2 | +1 | Shield |
 | Absolute Zero, uncommon | Trick | 7 | | Pin all enemies in their dock |
 | Faucet Eel, uncommon | Monster | 4 | 4 | On Attack: the weakest enemy there goes to its dock |
 | Orbit Swap, rare | Trick | 3 + 1 | | Swap the monsters of both moons |
@@ -1025,7 +1026,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 |---|---|---|---|---|
 | Clover Cub, common | Monster | 2 | 1 | Formation 2 |
 | Blossom Slug, common | Monster | 2 | 2 | On Death: Boost 2 for your strongest |
-| Acorn Squirrel, common | Monster | 4 | 2 | On Play: 1 Thornling in your dock |
+| Acorn Squirrel, common | Monster | 4 | 2 | On Play: 1 Thornling with Boost 1 in your dock |
 | Sprinkler Axolotl, common | Monster | 4 | 3 | End of Turn: Boost 1 for your weakest other one |
 | Garden Party, common | Trick | 4 | | Boost 1 for all of yours |
 | Seed Bomb, uncommon | Trick | 5 | | 2 Thornlings in your dock |

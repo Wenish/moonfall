@@ -31,7 +31,7 @@ Neutral cards are the café's: they have no planet and go in every deck. On 2027
 
 **Power costs.** 84 to 89% of each color's cards used to cost Power besides energy, which felt like a burden, most of all in violet. Now it's 59 to 61% in every color: 2 of 5 commons, 3 of 5 uncommons, and nearly all rares and super rares as before. These cost only energy now:
 - **Cindra:** Fuse Weasel, Pocket Meteor, Flashover, Lighter Gecko, Candelabra Goat, Pepper Grinder, Ember Archer, Ember Brazier, Flash Fry, Fan the Flames, Grease Fire, Last Call, Meteor Macaque, Shuriken Storm, Soot Ninja, Frontier Gunner, Dustborn Raider, Amber Fang, Dominion Legionnaire, Solar Standard Bearer, Molten Excavator, Imperial Decree, Resonance Blade
-- **Vitrix:** Storm Jelly, Snapshot Minnow, Saucer Squid, Rain Check, Umbrella Ray, Walrus Warden, Force Umbrella, Cosmic Slime, Nebula Drone, Paper Plane, Brain Freeze, Wrong Order, Spirit Koi, Kappa Tactician, Shinobi Scarf, Colony Deputy, Warning Shot, Emergency Escape, Energy Cartridges, Palace Attendant, Thalassian Navigator, Lantern Drifter, Resonance Compass, Glasswing Skimmer
+- **Vitrix:** Storm Jelly, Snapshot Minnow, Saucer Squid, Rain Check, Umbrella Ray, Walrus Warden, Force Umbrella, Cosmic Slime, Nebula Drone, Paper Plane, Brain Freeze, Wrong Order, Spirit Koi, Kappa Tactician, Shinobi Scarf, Colony Deputy, Warning Shot, Emergency Escape, Energy Cartridges, Palace Attendant, Thalassian Navigator, Lantern Drifter, Resonance Compass, Glasswing Skimmer, and since the last run Moon Rabbit Engineer
 - **Mosshara:** Turnip Badger, Topiary Ram, Garden Path, Flower Crown, Hot Spring Capybara, Flower Pot, Starlight Sprinkler, Walnut Shell, Group Hug, Surprise Sprout, Potluck, Sumo Panda, Cosmic Tanuki, Tea Ceremony, Astral Kitsune, Asteroid Prospector, Frontier Raptor, Into the Sunset, Kai Redwood, Glasshorn Grazer, Reef Guardian, Frontier Transport, Imperial Sunwarden
 - **Nocthra:** Juicebox Bat, Dim the Lights, Candle Rat, Jinx Raven, Gravedigger Gopher, Pillow Sheep, Shadow Chime, Eclipse Censer, Stage Fright, Scapegoat, Midnight Oil, Witch Hat, Lantern Yokai, Tengu Crow, Poison Needle, Honor the Fallen, Railway Enforcer, Backstreet Gambler, Wanted Drifter, Saloon Brawl, Outlaw's Bandana, Hive of Singing Stones, Architect Drone, Orbital Courier, Keeper of the Ninth Bloodline, Forge-Class Troop Carrier
 
@@ -44,6 +44,29 @@ In the strongest decks a card without its Power cost is worth 1 to 2.5 points mo
 - Last Call then went from 3 energy to 2, or it would have cost 2 more than Imperial Decree for 1 Surge more. With four copies that wins 47.6% (3,800 matches), as much as Imperial Decree.
 - Akita Ashigaru costs 1 Power: for the same price it was Chili Fox with a card on top. With four copies (about 2,200 matches each, ± 1.1) it went from 53.7% to 41.4%, and Chili Fox is at 49.2%.
 - Molten Excavator costs no Power in return, so Cindra keeps its share. It was the same card as Ember Archer, only dearer. Now its Action deals 1 damage to all enemies on moons, and the archer's still 2 to one of them: 45.7% and 45.3% (3,000 matches each, ± 0.9).
+- Seventeen cards that another one beat at everything got cheaper, stronger or an effect of their own. With four copies each, about 1,000 to 2,600 matches, ± 1 to 1.6 points:
+
+  | Card | What's new | Before | Now | The one that beat it |
+  |---|---|---|---|---|
+  | Moon Rabbit Engineer | No Power cost, draws 2 with a Gear | 33.2% | 50.2% | Telescope Heron 52.1% |
+  | Snapshot Minnow | On Attack: Daze the weakest enemy there | 49.2% | 54.6% | Thalassian Navigator 50.4% |
+  | Ambassador of the Deep | Sends the weakest enemy to its dock instead of Daze | 36.0% | 40.4% | Kappa Tactician 48.4% |
+  | Acorn Squirrel | Its Thornling has Boost 1 | 47.8% | 55.6% | Cosmic Tanuki 59.5% |
+  | Astral Kitsune | Grow 2, not 4, as it beat Flowerpot Snail | 58.2% | 56.2% | Flowerpot Snail 56.3% |
+  | Sumo Panda | Armor 1 each turn, not once | 52.7% | 51.6% | Imperial Sunwarden 55.1% |
+  | Memory Acolyte | Weakens the strongest enemy anywhere, draws 1 | 44.4% | 48.4% | Lampshade Moth 62.5% |
+  | Foundry Initiate | Armor 1 for all of yours, not 2 for itself | 42.7% | 43.5% | Railway Enforcer 55.3% |
+  | Bubble Helmet | 2 energy, Equip 1 | 50.3% | 54.7% | Force Umbrella 54.8% |
+  | Flare Shot | 3 energy, not 5 | 33.4% | 42.7% | Pocket Meteor 41.3% |
+  | Pocket Meteor | 4 energy, not 5 | 39.4% | 41.3% | Thunder Bolt 54.7% |
+  | Silent Meditation | 1 more card for each moon where you stand | 32.2% | 31.9% | Star Charts 30.7% |
+  | Vanishing Act | Daze instead of a card | 43.6% | 47.8% | Tactical Withdrawal 46.7% |
+  | Kiai! | 1 energy and 1 Power, not 3 and 2 | 37.2% | 39.5% | Double Shot 43.5% |
+  | Overheat | 3 energy and Surge 5, not 4 and 3 | 38.5% | 44.9% | Fan the Flames 38.8% |
+  | Portal Belt | 2 energy and Equip 1, not 4 and 2 + 1 Power | 41.1% | 54.7% | Resonance Compass 56.1% |
+  | Stage Fright | 1 energy, not 2 | 50.0% | 48.3% | Poison Needle 49.7% |
+
+  The bots don't plan for Encore, and don't choose when to lose a monster, so Stage Fright, Memory Acolyte and Foundry Initiate should be worth more to people than here.
 
 **Actions.** They cost 1.1 energy on average instead of 1.4, and 7 of 75 ask for Power instead of 21. With Exhaust a small one is free.
 

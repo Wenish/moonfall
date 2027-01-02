@@ -563,7 +563,7 @@ describe("rules", () => {
     match = table();
     const mine = put(match, 0, "cindra-m1", DOCK);
     play(match, "cindra-heat", { monster: mine });
-    assert.strictEqual(power(match, mine), 5);
+    assert.strictEqual(power(match, mine), 7);
     finishTurn(match);
     assert.strictEqual(power(match, mine), 2);
 
@@ -661,6 +661,7 @@ describe("rules", () => {
     assert.deepStrictEqual([power(match, cub), power(match, marshal)], [4, 4]);
     play(match, "mosshara-seeds");
     play(match, "mosshara-squirrel");
+    assert.deepStrictEqual(match.monsters.filter((m) => m.card === "mosshara-m1").map(({ bonus }) => bonus), [0, 0, 1], "the squirrel's gets Boost 1");
     const bear = put(match, 0, "mosshara-bear", 1);
     assert.strictEqual(match.monsters.filter((m) => m.card === "mosshara-m1").length, 3);
     assert.strictEqual(power(match, bear), 4 + 6);
@@ -882,6 +883,10 @@ describe("rules", () => {
     const minnow = put(match, 0, "vitrix-minnow", 0), turtle = put(match, 0, "vitrix-turtle", 0), plain = put(match, 0, "vitrix-m1", 0);
     assert.strictEqual(whyNot(match, 0, { type: "move", monster: minnow, to: 1 }), null);
     assert.match(whyNot(match, 0, { type: "move", monster: plain, to: 1 }), /dock/);
+    const [giant, runt] = [put(match, 1, "nocthra-m6", 1), put(match, 1, "nocthra-m1", 1)], flashed = structuredClone(match);
+    act(flashed, 0, { type: "move", monster: minnow, to: 1 });
+    assert.deepStrictEqual([find(flashed, giant).dazed, find(flashed, runt).dazed], [false, true], "Snapshot Minnow");
+    match.monsters = match.monsters.filter(({ owner }) => owner === 0);
     play(match, "vitrix-belt", { monster: plain });
     assert.strictEqual(whyNot(match, 0, { type: "move", monster: plain, to: 1 }), null);
     assert.ok(find(match, turtle).shielded);

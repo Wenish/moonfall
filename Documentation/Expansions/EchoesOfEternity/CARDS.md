@@ -76,13 +76,13 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | Id | Card | Costs | Text | What for |
 |---|---|---|---|---|
 | `vitrix-attendant` | Palace Attendant, common | 2 | Power 2. On Play: Look at your top 2 cards. Keep 1, the other goes to the bottom. | An early body that finds the next card |
-| `vitrix-meditation` | Silent Meditation, common | 1 + 1 | Trick. Draw 1 card. Draw 1 more if you have a monster on each moon. | One card for one energy, two for those who hold both moons |
+| `vitrix-meditation` | Silent Meditation, common | 1 + 1 | Trick. Draw 1 card, and 1 more for each moon where you have a monster. | One card at home, three for those who stand on both moons |
 | `vitrix-navigator` | Thalassian Navigator, common | 3 | Power 3. Warp, Resonance 1. | Goes from moon to moon and is stronger for whoever stays |
 | `vitrix-lantern` | Lantern Drifter, common | 2 | Power 2. Drift. On Move: When it moves back to your dock, draw 1 card. | Draws for every way home. Weak in any fight |
 | `vitrix-withdrawal` | Tactical Withdrawal, common | 1 + 1 | Showdown Trick. Send 1 of your monsters on a moon back to your dock. Heal it and draw 1 card. | Saves a monster from a lost clash and replaces itself |
 | `vitrix-compass` | Resonance Compass, common | 1 | Gear. Equip 1. While Worn: Gives +1 Power and Warp. | Cheap way across. Small on purpose |
 | `vitrix-weaver` | Gravity Weaver, uncommon | 4 + 1 | Power 4. Action, Exhaust: Move 1 of your other monsters to the opposite moon. | Moves others to where they count |
-| `vitrix-ambassador` | Ambassador of the Deep, uncommon | 3 + 1 | Power 3. On Reaction: Give the strongest enemy in this showdown Daze if it has 4 Power or less. | Every answer in a showdown takes a small enemy out of it |
+| `vitrix-ambassador` | Ambassador of the Deep, uncommon | 3 + 1 | Power 3. On Reaction: Send the weakest enemy in that showdown to its dock. | Every answer in a showdown takes a small enemy out of it |
 | `vitrix-skimmer` | Glasswing Skimmer, uncommon | 4 | Power 4. Drift, Resonance 2. | Scouts one moon and comes back to the other |
 | `vitrix-archive` | Celestial Archive Vessel, uncommon | 5 + 1 | Power 5. On Recycle: If this monster is on a moon, draw 1 card. | Turns what colored cards cost into cards |
 | `vitrix-vaelor` | Prince Vaelor, rare | 4 + 1 | Power 4. Warp. On Trick: Ready this monster and give it Surge 1. | With Tricks he moves again and again |
@@ -117,8 +117,8 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | Id | Card | Costs | Text | What for |
 |---|---|---|---|---|
 | `nocthra-hive` | Hive of Singing Stones, common | 2 | Power 2. Stealth, Legacy 1. | Hides in the dock and leaves a little behind |
-| `nocthra-initiate` | Foundry Initiate, common | 3 + 1 | Power 3. On Loss: Give this monster Armor 2. | Gets tougher the worse it goes |
-| `nocthra-acolyte` | Memory Acolyte, common | 2 + 1 | Power 2. On Death: Give the strongest enemy on its moon Weaken 1. | Its death costs the enemy something for good |
+| `nocthra-initiate` | Foundry Initiate, common | 3 + 1 | Power 3. On Loss: Give all your monsters Armor 1. | Everyone gets tougher the worse it goes |
+| `nocthra-acolyte` | Memory Acolyte, common | 2 + 1 | Power 2. On Death: Give the strongest enemy Weaken 1. Draw 1 card. | Its death costs the enemy something for good, and its memory stays with you |
 | `nocthra-drone` | Architect Drone, common | 3 | Power 3. Shell 1, Legacy 2. | Good to defend with, and not lost when it falls |
 | `nocthra-orbital` | Orbital Courier, common | 4 | Power 4. On Capture: Draw 1 card if you've lost a monster you can bring back. | Draws once something has been lost |
 | `nocthra-fallen` | Echo of the Fallen, common | 1 + 1 | Showdown Trick. Give 1 of your monsters Surge 1 for each Power printed on your last lost monster, up to 5. | The larger the loss, the larger the answer |

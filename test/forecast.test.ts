@@ -116,7 +116,7 @@ describe("forecast", () => {
     assert.strictEqual(clashSeen.standoff, true);
     assert.strictEqual(clashSeen.holder, 1);
     const surge = forecastAction(match, 0, { type: "play", card: give(match, 0, "cindra-heat"), monster: mine });
-    assert.deepStrictEqual(surge.changes, [{ id: mine, by: 3, damage: 0 }]);
+    assert.deepStrictEqual(surge.changes, [{ id: mine, by: 5, damage: 0 }]);
     match.monsters.find((m) => m.id === theirs).shielded = false;
     const hit = forecastAction(match, 0, { type: "play", card: give(match, 0, "cindra-t2"), monster: theirs });
     assert.deepStrictEqual([hit.moon, hit.holder, hit.fallen], [0, -1, [theirs]]);
@@ -293,7 +293,7 @@ describe("recap", () => {
     step(recap, match, act(match, 1, { type: "play", card: give(match, 1, "nocthra-roast"), monster: own }));
     step(recap, match, finishTurn(match));
     const result = recap.result(match);
-    assert.deepStrictEqual(result.sides[0], { captures: 1, showdowns: 1, defeated: 1, best: { card: "mosshara-m4", look: "9g/2", power: 8 } });
+    assert.deepStrictEqual(result.sides[0], { captures: 1, showdowns: 1, defeated: 1, best: { card: "mosshara-m4", look: "9g/2", power: 10 } });
     assert.deepStrictEqual(result.sides[1], { captures: 0, showdowns: 0, defeated: 0, best: { card: "mosshara-m2", look: "", power: 3 } });
     assert.deepStrictEqual(result.rounds[0], [1, 0]);
     assert.strictEqual(result.rounds.length, match.round);

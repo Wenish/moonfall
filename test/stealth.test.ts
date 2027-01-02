@@ -272,7 +272,7 @@ describe("7th century", () => {
       play("cindra-t2", { monster: ninja });
       play("vitrix-vanish", { monster: ninja });
       pass();
-      assert.strictEqual(find(ninja).zone, DOCK);
+      assert.deepStrictEqual([find(ninja).zone, find(mine).dazed], [DOCK, true]);
       pass();
       assert.strictEqual(activeSeat(match), 1);
       const [event] = pass().filter((e) => e.type === "resolve");
@@ -347,6 +347,10 @@ describe("7th century", () => {
     table("vitrix");
     play("vitrix-rabbit");
     assert.strictEqual(hand().length, 1);
+    put(0, "vitrix-m1", 1, { gear: "vitrix-g" });
+    play("vitrix-rabbit");
+    assert.strictEqual(hand().length, 3, "1 more with a Gear");
+    match.sides[0].hand.length = 1;
     const koi = put(0, "vitrix-koi", DOCK), enemy = put(1, "nocthra-m6", 0), weak = put(1, "nocthra-m1", 0), kunoichi = put(0, "vitrix-kunoichi", DOCK);
     put(0, "vitrix-kappa", DOCK);
     attack(koi);
@@ -391,7 +395,10 @@ describe("7th century", () => {
   it("Mosshara: Armor and Boosts for everyone", () => {
     table("mosshara");
     const panda = play("mosshara-panda");
-    assert.strictEqual(find(panda).armor, 1);
+    assert.strictEqual(find(panda).armor, 0);
+    next();
+    next();
+    assert.strictEqual(find(panda).armor, 1, "at the start of each of your turns");
     play("mosshara-tanuki");
     assert.ok(docked().includes("mosshara-m1"));
     find(panda).damage = 1;

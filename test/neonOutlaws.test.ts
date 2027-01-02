@@ -667,8 +667,8 @@ describe("Neon Outlaws", () => {
       pass();
       assert.strictEqual(activeSeat(match), 0);
       const before = match.sides[0].energy;
-      play("cindra-t2", { monster: attacker }); // 5 energy
-      assert.strictEqual(match.sides[0].energy, before - 3);
+      play("cindra-meteor", { monster: attacker });
+      assert.strictEqual(match.sides[0].energy, before - (CARDS["cindra-meteor"].cost - 2));
       assert.strictEqual(match.sides[0].brewed, 0);
     },
     "vitrix-warning": () => {
