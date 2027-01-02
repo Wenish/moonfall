@@ -1,0 +1,65 @@
+name: Cleanup
+
+# Keeps the repo below the storage GitHub gives for free: deletes old workflow runs with their logs and artifacts, and the
+# copies of the client that are on GitHub Pages already. Those are the largest: almost 40 MB for each push.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Delete runs older than this many days
+        type: number
+        default: 7
+      dry_run:
+        description: Only list what would be deleted
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+
+concurrency:
+  group: cleanup
+
+jobs:
+  cleanup:
+    if: github.repository == 'Wenish/moonfall'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ inputs.dry_run || false }}
+    steps:
+      - name: Delete old runs
+        shell: bash
+        env:
+          DAYS: ${{ inputs.days || 7 }}
+          # The newest ones stay however old they are, so there's always something to look at
+          KEEP: 10
+        run: |
+          before=$(date -u -d "$DAYS days ago" +%Y-%m-%dT%H:%M:%SZ)
+          # Newest first. Runs that haven't finished are left alone
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100" \
+            --jq '.workflow_runs[] | select(.status == "completed") | [.id, .created_at, .name] | @tsv' > all.tsv
+          tail -n "+$((KEEP + 1))" all.tsv | awk -F '\t' -v before="$before" '$2 < before' > old.tsv
+          echo "$(wc -l < old.tsv) of $(wc -l < all.tsv) runs are from before $before"
+          while IFS=$'\t' read -r id created name; do
+            echo "$id  $created  $name"
+            if [ "$DRY_RUN" != true ]; then gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/runs/$id" < /dev/null; fi
+          done < old.tsv
+
+      - name: Delete what's on GitHub Pages already
+        shell: bash
+        run: |
+          # The job that puts them there has 10 minutes, so after an hour none of them is needed anymore
+          before=$(date -u -d "1 hour ago" +%Y-%m-%dT%H:%M:%SZ)
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=github-pages&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | [.id, .created_at, .size_in_bytes] | @tsv' > all.tsv
+          awk -F '\t' -v before="$before" '$2 < before' all.tsv > old.tsv
+          echo "$(wc -l < old.tsv) of $(wc -l < all.tsv) are from before $before"
+          while IFS=$'\t' read -r id created bytes; do
+            echo "$id  $created  $((bytes / 1000000)) MB"
+            if [ "$DRY_RUN" != true ]; then gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" < /dev/null; fi
+          done < old.tsv

@@ -144,6 +144,7 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 
 ## Testing
 - On Windows, Node sometimes crashes while it stops, after all tests of a file passed: exit 127 and `UV_HANDLE_CLOSING`. Run that file again.
+- `.github/workflows/cleanup.yml` deletes workflow runs older than 7 days, except the newest 10, with their logs and screenshots. To keep one, download it. By hand, with `dry_run`, it only lists them.
 - Runs of The Long Night have a random seed, so a wait that is true already by chance lets a test fail once in a hundred runs: count what was added (`deck.length`) instead of looking whether the last one is the right one. And wait for each client that is checked next, not only for one of them.
 - Before a test ends a match by hand (`end([])`), it has to be the player's move: a bot in the middle of its turn goes on, and the match is never over.
 - npm keeps flags for itself unless they come after `--`: `npm run creatures -- --jobs 3`. Ids and names work without.
