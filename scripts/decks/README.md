@@ -30,8 +30,16 @@ What it can miss: cards that are only good together. The model adds up single ca
 ## Use
 
 ```sh
-npx tsx scripts/decks/run.ts                        # all ten
-npx tsx scripts/decks/run.ts cindra,cindra+vitrix   # only these, against random decks of the others
+npx tsx scripts/decks/run.ts --minutes 60             # all ten, an hour at most
+npx tsx scripts/decks/run.ts --minutes 60 --resume    # goes on after it was stopped, with the time that's left
+npx tsx scripts/decks/run.ts --size 0.1 --blocks 3 --state .decks/trial.json --out .decks/trial   # a short trial
+npx tsx scripts/decks/run.ts --combos cindra,cindra+vitrix                                        # only these, against random decks of the others
 ```
 
-How many matches it plays is in `DEFAULTS` in `search.ts`.
+- **All cores:** matches of all combinations go to one process per thread, less two, at low priority. Which one plays what doesn't change the result: every match has a seed of its own. Don't run the tests at the same time.
+- **Stopping:** the run is saved after every block, round and part, in `.decks/run.json` (not in git). Ctrl+C loses at most the one being played.
+- **The limit:** a run has a fixed number of matches (`DEFAULTS` in `search.ts`), and `--minutes` ends it earlier if needed. Each stage has its share of the time, so there's always enough left to confirm the decks.
+  Before the 500,000 matches per combination in `target` the search doesn't stop by itself. After that it stops as soon as all combinations have converged.
+- **The same again:** `done` in `results.json` says how many blocks, rounds and chunks were played. With the same seed and `--blocks`, `--rounds` and `--chunks` set to those, without `--minutes`, the result is the same on any computer and with any number of workers, as long as the rules and cards are those of the commit in `rules`.
+
+Results are in `results/`: `results.json` has everything, `top-decks.csv` the best five decks of each combination. What they say is in [Documentation/DeckLab.md](../../Documentation/DeckLab.md).

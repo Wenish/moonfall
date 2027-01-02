@@ -1,12 +1,17 @@
 import assert from "assert";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chance } from "../src/shared/chance.js";
 import { CARDS } from "../src/shared/cards.js";
 import { autoEnergy } from "../src/shared/collection.js";
 import { COMBOS, baselineDeck, comboOf, neutralsIn, overlap, poolOf, whyNotFor } from "../scripts/decks/combos.js";
+import { load, save } from "../scripts/decks/checkpoint.js";
 import { count, freshTally, rateOf } from "../scripts/decks/fitness.js";
 import { bestDeck, freshModel, imagine, learn, solve, worthOf } from "../scripts/decks/model.js";
+import { openPool } from "../scripts/decks/pool.js";
 import { playHere, playMatch, type Job } from "../scripts/decks/play.js";
-import { DEFAULTS, begin, converged, step, type Config } from "../scripts/decks/search.js";
+import { DEFAULTS, begin, converged, step, type Config, type State } from "../scripts/decks/search.js";
 
 const pair = comboOf("cindra+vitrix"), mono = comboOf("nocthra");
 const twice = (ids: string[]) => ids.flatMap((id) => [id, id]);
@@ -91,7 +96,8 @@ describe("Deck search", () => {
       assert.deepEqual(jobs.map(playMatch), results);
       assert.ok(new Set(results).size > 1);
     });
-    it("finds out which cards win", () => {
+    it("finds out which cards win", function () {
+      this.timeout(60_000);
       const model = freshModel(mono), random = chance(5, "made up"), good = new Set(model.cards.slice(10, 20));
       for (let block = 0; block < 6; block++) {
         const belief = solve(model);
@@ -117,15 +123,42 @@ describe("Deck search", () => {
     assert.equal(converged([deck, deck, deck, more]), false);
   });
 
-  it("goes from the search to confirmed decks", async function () {
-    this.timeout(120_000);
-    const state = begin(TINY);
-    while (state.stage !== "done") { await step(state, playHere); }
-    for (const id of TINY.combos) {
-      const { confirmed, baseline } = state.learners[id];
+  it("finds the same with one worker or several, in one go or stopped after every step", async function () {
+    this.timeout(180_000);
+    const folder = mkdtempSync(join(tmpdir(), "decks-")), file = join(folder, "run.json"), pool = openPool(3);
+    try {
+      const whole = begin(TINY);
+      while (whole.stage !== "done") { await step(whole, pool.play); }
+      let state: State = begin(TINY), steps = 0;
+      save(file, state);
+      while (state.stage !== "done") {
+        state = load(file);
+        await step(state, playHere);
+        save(file, state);
+        steps++;
+      }
+      assert.equal(steps, 3);
+      assert.deepEqual(load(file), JSON.parse(JSON.stringify(whole)));
+      const { confirmed, baseline } = whole.learners[pair.id];
       assert.equal(confirmed.length, 5);
-      for (const { deck, games } of confirmed) { assert.equal(whyNotFor(deck, comboOf(id)), null); assert.equal(games, 20); }
+      for (const { deck, games } of confirmed) { assert.equal(whyNotFor(deck, pair), null); assert.equal(games, 20); }
       assert.equal(baseline.games, 20);
+    } finally {
+      pool.close();
+      rmSync(folder, { recursive: true, force: true });
     }
+  });
+
+  it("ends a stage when its time is up, and still confirms what it found", async function () {
+    this.timeout(120_000);
+    const state = begin({ ...TINY, blocks: 50, rounds: [[6, 20], [5, 20], [5, 20]], chunks: 50 });
+    while (state.stage !== "done") { await step(state, async (jobs) => jobs.map(({ seed }) => seed % 2), () => true); }
+    assert.deepEqual([state.blocks, state.rounds, state.chunks], [1, 1, 1]);
+    assert.equal(state.learners[pair.id].confirmed.length, 5);
+  });
+
+  it("says when a worker fails", async () => {
+    const pool = openPool(1);
+    try { await assert.rejects(pool.play([{ decks: [["no-card"], ["no-card"]], first: 0, seed: 1 }])); } finally { pool.close(); }
   });
 });

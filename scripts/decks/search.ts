@@ -29,11 +29,12 @@ export interface Config {
   target: number;
 }
 
+/** About an hour on 12 cores. `target` is far more than that, so there it's the time that ends the search. */
 export const DEFAULTS: Config = {
   seed: 20270102, combos: COMBOS.map(({ id }) => id),
-  blocks: 28, pairGames: 320, deckGames: 4,
-  rounds: [[32, 160], [16, 320], [8, 640], [5, 1000]],
-  chunks: 4, winnerGames: 1000, otherGames: 500, baselineGames: 500,
+  blocks: 22, pairGames: 320, deckGames: 4,
+  rounds: [[32, 120], [16, 240], [8, 480], [5, 800]],
+  chunks: 4, winnerGames: 1000, otherGames: 300, baselineGames: 200,
   target: 500_000,
 };
 
