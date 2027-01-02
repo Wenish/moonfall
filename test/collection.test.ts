@@ -88,6 +88,16 @@ describe("collecting", () => {
     assert.strictEqual(whyNotAdd(deck.slice(1), deck[0], owned), null);
   });
 
+  it("only plays decks with a card of a planet, because others get no energy, but saves them", () => {
+    const cafe = Object.values(CARDS).filter((card) => !card.planet && !card.altOf).slice(0, 12).flatMap(({ id }) => [id, id]), owned = count(cafe);
+    assert.match(whyNotDeck(cafe, owned), /card of a planet/);
+    assert.strictEqual(whyNotSave(cafe, owned), null);
+    assert.strictEqual(whyNotDeck([...cafe.slice(1), "cindra-m1"], { ...owned, "cindra-m1": 1 }), null);
+    assert.strictEqual(autoEnergy([...cafe.slice(1), "cindra-m1"], {}).length, 12);
+    const deck = { id: 1, name: "Café", cards: cafe, energy: [] as string[] };
+    assert.strictEqual(deckToPlay({ cards: owned, decks: [deck], current: 1 }), null);
+  });
+
   it("has an energy card of each rarity per planet, which don't go in a deck", () => {
     for (const planet of PLANET_IDS) {
       assert.deepStrictEqual(Object.values(CARDS).filter((card) => isEnergy(card) && card.planet === planet).map(({ rarity }) => rarity), ["common", "uncommon", "rare", "super"]);

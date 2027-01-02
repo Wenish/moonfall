@@ -11,7 +11,7 @@ The legal deck with the highest **win rate against a frozen field**: one top dec
 - The energy deck is the one the game suggests (`autoEnergy()`).
 - Decks are checked with the game's own `whyNotDeck()`: 20 to 25 cards, two copies at most, two planets at most. A deck of a pair needs at least one card of each.
 
-There are four combinations of one planet and six of two. A deck of neutral cards alone is legal too, but gets no energy cards and can't play anything, so it isn't searched.
+There are four combinations of one planet and six of two. A deck of neutral cards alone can't be played, because it would get no energy cards.
 
 As a second number, the best deck also plays random decks from `buildDeck()`.
 

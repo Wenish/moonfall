@@ -5,8 +5,8 @@ import { COPIES, buildDeck, planetsOf, whyNotDeck } from "../../src/shared/colle
 export interface Combo { id: string; planets: PlanetId[]; }
 
 /**
- * Every color combination a deck can have: the rules allow two planets at most. A deck of neutral cards alone is legal
- * too, but `autoEnergy` gives it no energy cards, so it can never pay for anything. It's left out.
+ * Every color combination a deck can have: the rules allow two planets at most. A deck of neutral cards alone
+ * can't be played: it would get no energy cards.
  */
 export const COMBOS: Combo[] = [
   ...PLANET_IDS.map((id) => [id]),

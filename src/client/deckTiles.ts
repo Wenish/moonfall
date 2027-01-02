@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js";
 import { CARDS, PLANETS } from "../shared/cards.js";
-import { DECK_MAX, DECK_MIN, MAX_DECKS, bestCopy, planetsOf, playable, type Deck, type Profile } from "../shared/collection.js";
+import { DECK_MAX, DECK_MIN, MAX_DECKS, bestCopy, lacksPlanet, planetsOf, playable, type Deck, type Profile } from "../shared/collection.js";
 import type { Copy } from "../shared/grading.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt, type CardView } from "./cardArt.js";
 import { drawPlanet } from "./menu.js";
@@ -70,7 +70,7 @@ export function createDeckTiles(art: CardArt, actions: { open(id: number): void;
     });
     if (!planets.length) { fit(label(deck.cards.length ? "Café only" : "Empty", 17, { fill: COLORS.muted }), top); }
     const count = label(`${deck.cards.length} / ${DECK_MAX}`, 24, { fontWeight: "900", fill: ready ? COLORS.text : COLORS.danger });
-    const note = label(ready ? (last ? "Used last" : "Ready to play") : deck.cards.length < DECK_MIN ? `Needs ${DECK_MIN - deck.cards.length} more` : "Can't be played", 15, { fill: ready ? (last ? COLORS.teal : COLORS.muted) : COLORS.danger });
+    const note = label(ready ? (last ? "Used last" : "Ready to play") : deck.cards.length < DECK_MIN ? `Needs ${DECK_MIN - deck.cards.length} more` : lacksPlanet(deck.cards) ? "Needs a planet card" : "Can't be played", 15, { fill: ready ? (last ? COLORS.teal : COLORS.muted) : COLORS.danger });
     fit(count, height - 78);
     fit(note, height - 44);
     return node;

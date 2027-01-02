@@ -219,9 +219,11 @@ export const planetsOf = (deck: string[]) => PLANET_IDS.filter((id) => deck.some
 
 /** The same with every picture of the card: an alternate one counts like the first. */
 export const copiesOf = (deck: string[], id: string) => deck.filter((other) => baseOf(other) === baseOf(id)).length;
+/** Only the café's cards: its energy deck would be empty, and nothing could ever be paid for. It can be saved all the same. */
+export const lacksPlanet = (deck: string[]) => deck.length > 0 && planetsOf(deck).length === 0;
 /** Why this deck can't be played, in words for the player, or null when it can. */
 export const whyNotDeck = (deck: string[], owned: Record<string, number>): string | null =>
-  whyNotSave(deck, owned) ?? (deck.length < DECK_MIN ? `A deck needs ${DECK_MIN} cards` : null);
+  whyNotSave(deck, owned) ?? (deck.length < DECK_MIN ? `A deck needs ${DECK_MIN} cards` : lacksPlanet(deck) ? "A deck needs a card of a planet, for its energy" : null);
 /** Why it can't even be saved. A deck with too few cards can, to go on with it later. */
 export function whyNotSave(deck: string[], owned: Record<string, number>): string | null {
   if (deck.some((id) => isEnergy(CARDS[id]))) { return "Energy cards go in the energy deck"; }

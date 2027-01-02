@@ -52,7 +52,7 @@ describe("Deck search", () => {
       assert.equal(poolOf(pair).filter((id) => !CARDS[id].planet).length, 25);
       assert.ok(poolOf(pair).every((id) => !CARDS[id].altOf && CARDS[id].type !== "energy"));
     });
-    it("leaves out decks of neutral cards alone, because they get no energy", () => assert.equal(autoEnergy(twice(poolOf(pair).filter((id) => !CARDS[id].planet)).slice(0, 24), {}).length, 0));
+    it("knows that decks of neutral cards alone get no energy", () => assert.equal(autoEnergy(twice(poolOf(pair).filter((id) => !CARDS[id].planet)).slice(0, 24), {}).length, 0));
     it("draws only legal decks, whatever the cards are worth", () => {
       for (const combo of COMBOS) {
         const model = freshModel(combo), belief = solve(model), random = chance(3, combo.id);

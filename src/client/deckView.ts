@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import { CARDS, CENTURIES, KEYWORDS, PLANETS, PLANET_IDS, TRIGGERS, keywordTerm, keywordsOn, type Card, type Century, totalCost, type Keyword, type PlanetId, type Term, type Trigger } from "../shared/cards.js";
 import { matches, pageMarks, pagesFor } from "../shared/browse.js";
-import { COPIES, DECK_MAX, DECK_MIN, DECK_NAME_LENGTH, MAX_DECKS, autoDeck, autoEnergy, bestCopy, buyPrice, changeEnergy, cleanDeckName, copiesIn, currentDeck, fitEnergy, freeFor, freePlace, freshProfile, isEnergy, isLent, mainPlanets, planetsOf, putDeck, sellPrice, sellable, spares, takes, whyNotAdd, whyNotSave, type Deck, type OwnProfile } from "../shared/collection.js";
+import { COPIES, DECK_MAX, DECK_MIN, DECK_NAME_LENGTH, MAX_DECKS, autoDeck, autoEnergy, bestCopy, buyPrice, changeEnergy, cleanDeckName, copiesIn, currentDeck, fitEnergy, freeFor, lacksPlanet, freePlace, freshProfile, isEnergy, isLent, mainPlanets, planetsOf, putDeck, sellPrice, sellable, spares, takes, whyNotAdd, whyNotSave, type Deck, type OwnProfile } from "../shared/collection.js";
 import { GRADING_FEE, TOP_GRADE, gradeName, readWare, type Copy } from "../shared/grading.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt, type CardView } from "./cardArt.js";
 import { createDeckList, type Line } from "./deckList.js";
@@ -780,11 +780,11 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
 
   /** The deck being built, next to the collection. `left` is what it can have of each card. */
   function refreshRack(left: Record<string, number>) {
-    const { cards, energy } = draft, short = DECK_MIN - cards.length, changed = dirty(), energetic = view === "energy";
+    const { cards, energy } = draft, short = DECK_MIN - cards.length, bare = short <= 0 && lacksPlanet(cards), changed = dirty(), energetic = view === "energy";
     standing.text = `${cards.length} / ${DECK_MAX}`;
-    standing.style.fill = short > 0 ? COLORS.danger : COLORS.teal;
-    standingNote.text = short > 0 ? `Needs ${short} more to play` : cards.length < DECK_MAX ? `Ready, with room for ${DECK_MAX - cards.length}` : "Ready and full";
-    standingNote.style.fill = short > 0 ? COLORS.danger : COLORS.muted;
+    standing.style.fill = short > 0 || bare ? COLORS.danger : COLORS.teal;
+    standingNote.text = short > 0 ? `Needs ${short} more to play` : bare ? "Needs a card of a planet" : cards.length < DECK_MAX ? `Ready, with room for ${DECK_MAX - cards.length}` : "Ready and full";
+    standingNote.style.fill = short > 0 || bare ? COLORS.danger : COLORS.muted;
     cardsChip.set(!energetic && !(isPhone() && listing), true, "Cards");
     energyChip.set(energetic && !(isPhone() && listing), true, "Energy");
     listChip.set(listing, true, `Deck ${cards.length}/${DECK_MAX}`);
