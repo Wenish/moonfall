@@ -24,6 +24,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 
 ## Balance
 - `scripts/balance.ts <games> cards` rates every card, bot against bot. Run it in the background: 300 games take about 2 minutes. Don't run it at the same time as the tests: together they can run out of memory, and test files stop without a message.
+- `npx tsx scripts/decks/run.ts --minutes 60` looks for the best deck of each color combination on all cores: `scripts/decks/README.md` says how, `DeckLab.md` what it found.
 - Bots play Gear with Actions, sacrifices and extra energy badly, so check those cards with real players.
 - Monsters cost energy = Power. To balance one, change its Power cost first, then its effect, and only then add 1 energy: then it goes in the list in `test/rules.test.ts`.
 - Cheaper monsters also change The Long Night, for one and for two: measure `night 0` and `night 0 two`, and set `GOALS` and `MORE_FOR_TWO` in `night.ts`.
