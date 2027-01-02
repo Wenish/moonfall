@@ -22,6 +22,8 @@ import { createSevering } from "./severing.js";
 import { createShips, type Outlook } from "./ships.js";
 import { OBJECTS, type Cast, type Look } from "./spellLooks.js";
 import { shapeMesh } from "./spellStage.js";
+import type { Flight } from "./effectPlan.js";
+import { createEffects, type Reaction } from "./effects.js";
 import { createSpells } from "./spells.js";
 import { audio } from "./sound.js";
 import { dockRow } from "./dockRow.js";
@@ -74,6 +76,9 @@ interface Piece {
   ash: Material3D | null;
   /** Its entrance, while that plays. */
   actor: Actor | null;
+  /** How it takes the last effect, and for how long already. */
+  reaction: Reaction | null;
+  reacting: number;
 }
 
 interface Spark { mesh: Mesh3D; velocity: Vector3; life: number; size: number; }
@@ -95,6 +100,8 @@ interface Ripple { mesh: Mesh3D; material: FlatMaterial; life: number; size: num
 const DEATH_SECONDS = 0.42;
 const DISSOLVE_SECONDS = 0.85, EMERALD = 0x2dff94;
 const CHEER_SECONDS = 0.5;
+/** How long a monster takes to react to an effect. */
+const REACTIONS: Record<Reaction, number> = { hop: 0.5, spin: 0.55, sag: 0.75, reel: 1.1, jerk: 0.45, brace: 0.5, cast: 0.35 };
 /** An attack: lean back, dash, and touch the enemy just as the server's damage arrives, 0.5 seconds in. */
 const DASH = 0.36, CONTACT = 0.48, RETURN = 0.64, LUNGE_END = 0.95;
 /** For people who asked their system for less motion. */
@@ -275,15 +282,21 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
 
   const near = (owner: number) => (owner === mySeat ? 1 : -1);
 
+  /** Who is moved by an effect waits until it arrives. */
+  function goTo(id: number, x: number, z: number) {
+    const piece = pieces.get(id);
+    if (piece && (piece.born === 0 || !effects.due(id))) { piece.target.set(x, 0, z); }
+  }
+
   function layout(match: Match) {
     for (const seat of [0, 1]) {
       const docked = at(match, DOCK, seat), gears = dockGears(match, seat), row = dockRow(docked.length, gears.length, near(seat));
-      docked.forEach((m, i) => pieces.get(m.id)?.target.set(row.monsters[i].x, 0, near(seat) * 1.02));
+      docked.forEach((m, i) => goTo(m.id, row.monsters[i].x, near(seat) * 1.02));
       gears.forEach((g, i) => gearPieces.get(g.id)?.target.set(row.gears[i].x, 0, near(seat) * 1.02 + row.gears[i].off));
       for (let moon = 0; moon < MOONS; moon++) {
         const landed = at(match, moon, seat);
         landed.forEach((m, i) =>
-          pieces.get(m.id)?.target.set(MOON_X[moon] + (i - (landed.length - 1) / 2) * (landed.length > 3 ? 0.38 : 0.46), 0, near(seat) * 0.47));
+          goTo(m.id, MOON_X[moon] + (i - (landed.length - 1) / 2) * (landed.length > 3 ? 0.38 : 0.46), near(seat) * 0.47));
       }
     }
   }
@@ -327,6 +340,24 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     moons: MOON_X.map((x) => new Vector3(x, 0, 0)), dock: (near) => new Vector3(0, 0, near * 1.02), deck: (near) => new Vector3(near * 1.35, 0, near * 0.95), energy: (near) => new Vector3(near * -1.7, 0, near * 1.02),
   }, MOTION < 1);
   const entrances = createEntrances(spells.open, quake, heard, MOTION < 1);
+  /** Where the card is that does something, which isn't on the table. */
+  const cardsAt = new WeakMap<object, () => Point | null>();
+  const effects = createEffects(spells.open, {
+    at(spot) {
+      if ("monster" in spot) { return chestOf(spot.monster); }
+      if ("gear" in spot) { const gp = gearPieces.get(spot.gear); return gp ? new Vector3().copyFrom(gp.node.position).add({ x: 0, y: 0.2, z: 0 }) : null; }
+      if ("card" in spot) { const at = cardsAt.get(spot)?.(); return at && onPlane(at, 0.6); }
+      if ("deck" in spot) { return new Vector3(near(spot.deck) * 1.35, 0.25, near(spot.deck) * 0.95); }
+      if ("energy" in spot) { return new Vector3(near(spot.energy) * -1.7, 0.15, near(spot.energy) * 1.02); }
+      return new Vector3(0, 0.3, near(spot.side) * 1.5);
+    },
+    tall: (id) => standing(id)?.height ?? 0.42, near,
+    react(id, how) { const piece = standing(id); if (piece && !(piece.dying > 0 && piece.dying <= DEATH_SECONDS)) { piece.reaction = how; piece.reacting = 0; } },
+  }, MOTION < 1);
+  function onPlane(global: Point, height: number): Vector3 | null {
+    const ray = view.screenToRay(global), t = ray.direction.y < 0 ? (height - ray.origin.y) / ray.direction.y : -1;
+    return t > 0 ? new Vector3(ray.origin.x + ray.direction.x * t, height, ray.origin.z + ray.direction.z * t) : null;
+  }
   /** Who was just played and gets an entrance: once it's in the match. */
   const awaited: { card: string; seat: number; until: number }[] = [];
   /** Also those that are gone from the match, but haven't burst yet. */
@@ -411,11 +442,45 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     }
   }
 
+  /** Every kind of effect moves whoever it's about in its own way, always the same. */
+  function react(piece: Piece, dt: number) {
+    const pose = { up: 0, wide: 1, tall: 1, roll: 0, turn: 0 }, how = piece.reaction;
+    if (!how) { return pose; }
+    const k = (piece.reacting += dt) / REACTIONS[how], arc = Math.sin(Math.min(1, k) * Math.PI) * MOTION;
+    if (k >= 1) { piece.reaction = null; return pose; }
+    if (how === "hop" || how === "spin") { // crouches, jumps and lands
+      const jump = k < 0.18 ? 0 : Math.sin(((k - 0.18) / 0.82) * Math.PI), crouch = k < 0.18 ? Math.sin((k / 0.18) * Math.PI) : 0;
+      pose.up = jump * 0.24 * MOTION;
+      pose.tall = 1 + (jump * 0.16 - crouch * 0.2) * MOTION;
+      pose.wide = 1 - (jump * 0.06 - crouch * 0.1) * MOTION;
+      if (how === "spin") { pose.turn = MOTION < 1 ? 0 : Math.PI * 2 * (1 - (1 - k) ** 2); }
+    } else if (how === "sag") { // all strength leaves it
+      const down = Math.min(1, k / 0.2) * (1 - Math.max(0, (k - 0.55) / 0.45));
+      pose.tall = 1 - down * 0.3 * MOTION;
+      pose.wide = 1 + down * 0.14 * MOTION;
+      pose.roll = Math.sin(k * 26) * 0.09 * (1 - k) * MOTION;
+    } else if (how === "reel") {
+      pose.roll = Math.sin(k * 17) * 0.32 * (1 - k) * MOTION;
+    } else if (how === "jerk") {
+      pose.tall = 1 - arc * 0.24 * (1 - k);
+      pose.roll = Math.sin(k * 30) * 0.12 * (1 - k) * MOTION;
+    } else if (how === "brace") {
+      pose.wide = 1 + arc * 0.14;
+      pose.tall = 1 - arc * 0.08;
+    } else { // it's their doing
+      pose.up = arc * 0.1;
+      pose.tall = 1 + arc * 0.1;
+    }
+    return pose;
+  }
+
   /** Poses one monster. `dt` is slowed by a hit stop, `real` isn't. */
   function animate(piece: Piece, dt: number, real: number) {
     const { node, model, monster: m } = piece;
     // it rises from its light once its file is here
-    if (model.children.length) { piece.born = Math.min(1, piece.born + dt * 3); }
+    const coming = piece.born === 0 && effects.due(m.id) > 0; // what brings it is still on its way
+    node.visible = !coming;
+    if (model.children.length && !coming) { piece.born = Math.min(1, piece.born + dt * 3); }
     if (piece.lunge >= 0) { piece.lunge += dt; if (piece.lunge > LUNGE_END) { piece.lunge = -1; } }
     piece.pushSpeed += (-120 * piece.push - 11 * piece.pushSpeed) * dt;
     piece.push += piece.pushSpeed * dt;
@@ -442,9 +507,13 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
     const leap = piece.lunge > DASH ? Math.max(0, reach(piece.lunge)) * 0.3 : 0;
     const hop = piece.cheer > 0 && piece.cheer < CHEER_SECONDS ? Math.abs(Math.sin((piece.cheer / CHEER_SECONDS) * Math.PI * 2)) * 0.13 : 0;
     model.position.set(Math.sin(time * 78 + piece.phase) * tremble * 0.075, leap + hop, back + Math.cos(time * 63 + piece.phase) * tremble * 0.03);
+    const took = react(piece, dt);
+    model.position.y += took.up;
+    model.scale.set(model.scale.x * took.wide, model.scale.y * took.tall, model.scale.z * took.wide);
     // a face as flat as the skull's has to look up, or only its top shows
     // they lean back a little, so you see their faces from above
-    model.rotation.set((m.tired ? 0.06 : -0.2) - (piece.swarm ? 0.4 : 0) + back * 1.3, -node.position.x * 0.16 + (m.owner === mySeat ? 0.35 : -0.1), Math.sin(time * 71 + piece.phase) * tremble * 0.22);
+    model.rotation.set((m.tired ? 0.06 : -0.2) - (piece.swarm ? 0.4 : 0) + back * 1.3, -node.position.x * 0.16 + (m.owner === mySeat ? 0.35 : -0.1), Math.sin(time * 71 + piece.phase) * tremble * 0.22 + took.roll);
+    model.rotation.y += took.turn;
     if (stance) {
       model.position.add({ x: stance.x, y: stance.y, z: stance.z });
       model.rotation.x += stance.lean;
@@ -512,6 +581,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       severing.stop();
       thunder.stop();
       spells.stop();
+      effects.stop();
       entrances.stop();
       awaited.length = 0;
       pieces.clear();
@@ -531,7 +601,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
         pieces.delete(id);
         const denied = denial.due(id);
         piece.dissolve = denied > 0;
-        piece.dying = denied > 0 ? denied + DISSOLVE_SECONDS : DEATH_SECONDS + swarm.due(id) + severing.due(id) + thunder.due(id);
+        piece.dying = denied > 0 ? denied + DISSOLVE_SECONDS : DEATH_SECONDS + swarm.due(id) + severing.due(id) + thunder.due(id) + effects.due(id);
         piece.base.visible = piece.disc.visible = false;
         dying.push(piece);
       }
@@ -547,7 +617,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
           node.addChild(model, base, disc);
           piece = {
             node, model, base, disc, gears: new Map(), bubble: null, swarm: null, monster: m, target: new Vector3(), height, born: 0, lunge: -1, phase: Math.random() * 6,
-            push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null, actor: null,
+            push: 0, pushSpeed: 0, shiver: 0, flash: 0, skin: null, bare: null, cheer: 0, dying: 0, dissolve: false, ash: null, actor: null, reaction: null, reacting: 0,
           };
           node.position.set(0, 0.5, near(m.owner) * 1.4);
           if (m.card === "cindra-skull") {
@@ -593,7 +663,9 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
           ring.position.y = 0.06 + index * 0.045;
           ring.scale.set(wide, 0.4, wide);
         });
-        if (m.shielded && !piece.bubble) {
+        if (effects.due(m.id)) {
+          // its Shield comes or goes as that arrives
+        } else if (m.shielded && !piece.bubble) {
           const wide = piece.height * 1.3;
           piece.bubble = build([[0.35, 0.2], [Math.PI / 2 - 0.3, 0.5]].map(([x, z]): Part => ["hoop", COLORS.shield, [0, 0, 0], [wide, wide, wide], [x, 0, z], 0.8]));
           const skin = new Mesh3D({ geometry: BUBBLE, material: bubble(COLORS.shield), castShadow: false, parent: piece.bubble });
@@ -754,6 +826,11 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       spells.play(look, cast, near(cast.seat), later);
     },
 
+    /** An effect sets out to whoever it's about, and `land` is called as it arrives. `card` is where the card is on the screen that does it. */
+    effect(flight: Flight, card: () => Point | null, land: () => void) { if (flight.from) { cardsAt.set(flight.from, card); } effects.launch(flight, land); },
+    /** All effects that are still on their way arrive now. */
+    finishEffects() { effects.finish(); },
+
     /** This monster was just played, or is about to be. Returns whether it has an entrance of its own: that starts as soon as it's in the match. */
     announce(card: string, seat: number): boolean {
       if (!entranceOf(card)) { return false; }
@@ -838,6 +915,7 @@ export async function createScene(heard: (sound: SoundId) => void = () => {}) {
       denial.update(slow);
       severing.update(slow);
       thunder.update(dt); // it keeps moving while what it hits stands still
+      effects.update(dt);
       spells.update(dt);
       entrances.update(dt);
       for (const [id, piece] of pieces) {

@@ -204,7 +204,8 @@ export function forecastReach(match: Match, seat: number, action: Action, crew?:
     if (first && top && after.showdown.chain.length > waiting) {
       own.push(...act(after, after.showdown.priority, { type: "pass" }).filter((e) => e.type === "resolve" || e.type === "echo"));
     }
-    return worst(before, own.flatMap((e) => ("touched" in e && e.touched) || []));
+    // what keywords do to their own monster is no news
+    return worst(before, own.flatMap((e) => ("touched" in e && e.touched?.filter(({ id }) => e.type !== "trigger" || !e.ability || id !== e.monster)) || []));
   } catch {
     return [];
   }

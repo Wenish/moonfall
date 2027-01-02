@@ -175,7 +175,7 @@ describe("forecast", () => {
       match.sides[0].energies = match.sides[0].energies.map((_, i) => `${["cindra", "vitrix", "mosshara", "nocthra"][i % 4]}-e1`);
       match.sides[0].pile = [];
       const cases: [Action, { id: number; what: string }[]][] = [
-        [play(match, "cindra-t3", { moon: 0 }), [{ id: weak, what: "destroyed" }, { id: strong, what: "hurt" }, { id: bubble, what: "guarded" }]],
+        [play(match, "cindra-t3", { moon: 0 }), [{ id: weak, what: "destroyed" }, { id: strong, what: "hurt" }, { id: bubble, what: "blocked" }]],
         [play(match, "vitrix-t2", { monster: strong }), [{ id: strong, what: "moved" }]],
         [play(match, "vitrix-zero"), [{ id: docked, what: "held" }]],
         [play(match, "nocthra-dim", { monster: strong }), [{ id: strong, what: "weaker" }]],

@@ -97,8 +97,10 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `index.ts` joins the next floor before it leaves the old one. Messages and states of the old one can still come: its handlers check `current()`.
 - Text fields are HTML and always above the canvas. Close what has one before something else opens over it.
 - Forecasts are made from `trueMatch()`: `readMatch(..., waits)` swaps the two of a co-op run. Chain entries come with -1 where the rules have nothing, which `forecast.ts` takes out.
-- Lines, rings and signs on the table are `reach.ts`. New cards need nothing for them: `touchedBy()` and `credit()` in `rules.ts` compare the monsters before and after every effect and write `touched` into its event, and `forecastReach()` plays it out for the preview. An effect that runs outside of them shows nothing. They compare only what the effect sets itself, not Power that changes along with it, like Formation. Bots' trials (`match.trial`) skip it, for speed.
-- What somebody aims at is the message `aim` (`src/shared/pointing.ts`). Never put the card in it, or anything that tells which one it is.
+- Rings and signs before playing are `reach.ts`. New cards need nothing for them, nor for what flies as it happens: `touchedBy()` and `credit()` in `rules.ts` compare the monsters before and after every effect and write `touched` and `gains` into its event, and `forecastReach()` plays it out for the preview. An effect that runs outside of them shows nothing. They compare only what the effect sets itself, not Power that changes along with it, like Formation. Bots' trials (`match.trial`) skip it, for speed.
+- What a player points or aims at never goes to the server: even that somebody aims says that they have something to play. There was a message `aim` for a day, and it was taken out for that.
+- Effects fly in `effects.ts` (looks, one for each kind in `TOUCHES` and `GAINS`) by the times of `effectPlan.ts` (pure). A new kind needs both, and a sign in `reach.ts`. Until one has arrived, `coming` in `index.ts` keeps the monster's number, and `effects.due()` in `scene.ts` its place, its Shield and its end. Cards with a choreography of their own are in `STAGED`.
+- `effect: true` on damage and blocks says they come from an effect, so they wait for it. Those of a clash don't.
 - `portraits.ts` draws avatars' faces for every screen, one per frame, and only destroys textures nobody shows.
 - Frames stop in a hidden tab, so `alertTurn()` reads the room's state itself.
 - After rendering into a texture with mipmaps, call `source.updateMipmaps()`, or it's blank.
@@ -140,11 +142,12 @@ How it all works is in `Documentation/AvatarArt/HOW_IT_WORKS.md`. What trips peo
 - The account form and the chat are page elements, so their CSS in `index.html` copies `frame()` and `Button`: change them together.
 - Direct3D, so Chrome on Windows, takes far longer for a shader twice as long: `wear.ts` in one piece froze the page for minutes, and in layers each takes about a second. `prepareWear()` starts them all while the game loads (`KHR_parallel_shader_compile`), and Pixi gets them from the browser's cache. SwiftShader, which the smoke test uses, doesn't show any of this: time a long new shader in a real Chrome on Windows.
 - A new `View3D` has its own lights, so every material's shader is made again the first time it's drawn there: the first parcel froze the page for 300 ms. `prepare()` in `unpacking.ts` draws each kind of parcel once while the catalog is open.
+- `npm run smoke` takes any free port for the client. Chrome refuses a few of them (`ERR_UNSAFE_PORT`, such as 6668): run it again.
 - `npm run smoke` empties its folder first. `SMOKE_DIR=.smoke/run` gives it another one, so other pictures in `.smoke/` stay.
 - `node scripts/art/gallery/states.mjs <folder> journey` clicks through the wardrobe with three browsers and fails if something isn't saved, seen by others or back after leaving. Its clicks are places on a 1280×720 screen: after moving something in the wardrobe, move them too.
 - `states.mjs <folder> rebuild` tries out and builds a floor and a wall while a guest watches, and fails if the guest sees too much or the coins are wrong. Its clicks are places on a 1280×720 screen, like those of `journey`.
 - `states.mjs <folder> parcels` buys and unpacks furniture, and fails if something is bought twice or for nothing. In the store a mouse click on a piece walks there and opens the catalog by itself, a finger only walks: one more Space with the mouse already buys. The script opens the catalog at the counter with Space.
-- `states.mjs <folder> aims` shows whom effects hit, for who plays, the enemy and a spectator.
+- `states.mjs <folder> aims` shows whom effects hit, for who plays, the enemy and a spectator. Each kind of effect, moment by moment: `spells.mjs <out.png> effect:all 0.15,0.3,0.6,0.8`, with `"source=4&target=3&dies=1"` from someone who dies.
 - `states.mjs <folder> social` goes through the regulars, forecasts, recap and friends, and finds buttons by their text.
 - To look at one card or effect, use the pages in `scripts/art/gallery/` instead of playing until it shows up.
 - Run one script of `scripts/art/gallery/` at a time: each starts Vite, and two at once get "504 Outdated Optimize Dep".

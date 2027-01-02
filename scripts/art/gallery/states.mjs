@@ -1007,7 +1007,7 @@ try {
     await page.context().close();
   }
   if (wants("aims")) {
-    // whom effects hit, before, while and after: for who plays, for the enemy on a large screen and on a phone, and for who watches
+    // whom effects hit: before only for who plays, and then as they fly, for the enemy on a large screen and on a phone, and for who watches too
     const pages = [await open(2, ["vitrix", "cindra"]), await open(3, ["mosshara", "nocthra"])], viewer = await open(4, ["cindra", "vitrix"]);
     for (const page of pages) { await page.keyboard.press("Space"); await page.waitForTimeout(900); }
     await Promise.all(pages.map((page) => page.waitForSelector("html[data-connected=true]", { state: "attached", timeout: 60_000 })));
@@ -1056,7 +1056,7 @@ try {
     await mine.waitForTimeout(700);
     await all("shot");
     await mine.mouse.up();
-    await mine.waitForTimeout(450);
+    await mine.waitForTimeout(250);
     await all("shot-done");
     // everyone at once
     await mine.waitForTimeout(3500);
@@ -1064,8 +1064,21 @@ try {
     const [rain] = hold(me, "Ember Rain");
     await mine.waitForTimeout(900);
     room.perform(me, { type: "play", card: rain });
-    await mine.waitForTimeout(500);
+    await mine.waitForTimeout(250);
     await all("rain-done");
+    // someone dies in a clash, and weakens an enemy as they do
+    await mine.waitForTimeout(2500);
+    set();
+    match.monsters = match.monsters.filter(({ zone }) => zone === -1);
+    const last = Object.keys(CARDS).find((id) => CARDS[id].type === "monster" && CARDS[id].trigger === "destroyed" && /weaken/.test(CARDS[id].effect) && /strongest enemy/.test(CARDS[id].effect));
+    put(1 - me, CARDS[last].name, 0);
+    const fighter = put(me, "Oven Golem", -1, { bonus: 6 });
+    hold(me, "Flare Shot");
+    await mine.waitForTimeout(900);
+    room.perform(me, { type: "move", monster: fighter, to: 0 });
+    for (let i = 0; i < 4 && match.showdown && !match.showdown.done; i++) { room.perform(match.showdown.priority, { type: "pass" }); }
+    for (let i = 0; i < 100 && match.showdown; i++) { await mine.waitForTimeout(30); }
+    for (const moment of ["a", "b", "c"]) { await mine.waitForTimeout(150); await shot(mine, `aims-death-${moment}`); }
     await theirs.setViewportSize({ width: 390, height: 844 });
     await mine.waitForTimeout(3500);
     // a monster is carried onto a moon, and its On Attack picks somebody

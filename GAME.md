@@ -226,25 +226,40 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 
 **Last point:** Holding a single moon can't take you past 7. The eighth must come from a capture (even if you step off a moon and retake it on a later turn) or from holding **both** moons at the start of your turn — a double hold can score past 7 up to the goal (so holding both moons wins from 7 or from 6). After round 15 the leader wins. A tie goes to more total Power on the moons, then to the next capture. (The Power tiebreak was added because 7-7 with a moon each is safe for both to sit on forever: about 30% of bot matches never ended.)
 
-**What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, with lines to everyone it's about, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
+**What the enemy did**: every card of theirs that does something appears large beside the table for 3.5 seconds, and what it does sets out from there, so nothing happens without its cause on screen. On upright phones they're below the table, in the empty space over the chat.
 - That's each card they play, a Showdown Trick as it resolves (until then it's on the chain), and a monster whose effect goes off, with its trigger as the caption, like "On Attack". Keywords alone, like Grow, only show their name over the monster.
 - Up to 3 stack, the latest in front. In a showdown they never cover the moon being fought for. Spectators see both players' cards.
 - The chat stays visible if there's room below the cards, and hides behind them if not. While you write, they move beside it.
 
-**Who does what to whom**: a line begins at what does it, a card, a monster or a Gear, and ends in a ring around whoever it's about, in the color of who does it. A small sign on the ring says what happens there. It looks the same before, while and after it happens, for both players and for spectators, and there are no words for it.
+**Effects have one look each**, whoever does them: a shape in its own color flies from who does it, a card, a monster or a Gear, to whoever it's about, and lands there with an impact that the monster reacts to. So everyone learns them once, and never needs a line or a word. New kinds of effects get a look of their own too.
 
-| Sign | What happens | Sign | What happens |
+| Effect | What flies | What happens there | How they take it |
 |---|---|---|---|
-| Sword | damage | Cross | destroyed |
-| Arrow up | stronger | Arrow down | weaker, or a Bounty |
-| Shield | protected, healed, or the hit is blocked | Pin | held: pinned, dazed or tired |
-| Bent arrow | moved, or changes sides | Round arrow | ready again |
+| Damage | red spike | a burst of light, and the number | knocked back |
+| Destroyed | large red spike | two crossed cuts | bursts |
+| Blocked by a Shield or Armor | red spike | a shield stands in its way | braces |
+| Weaken | violet arrow down | arrows sink onto them | sags |
+| More Power: Boost, Surge | green arrow up | arrows rise behind them | jumps |
+| Shield, Armor, saved | light blue plate | plates close around them | braces |
+| Pin, or has to rest | blue chain link | chains are drawn tight | jerks down |
+| Daze | yellow spiral | stars circle their head | reels |
+| Bounty | golden badge | it's pinned on them | jerks |
+| Healed | pink heart | hearts rise | jumps |
+| Ready | amber star | a ribbon of light | spins in a jump |
+| Moved, or changes sides | pale ribbon | a whirl | jumps, and only then goes there |
+| New monster | bubble | it bursts, and there they are | |
+| Cards | a card to the deck | the cards come off it | |
+| Energy | amber crystal to the energy | crystals grow | |
+| Look at cards | crystal ball to the deck | the top cards rise and sink back | |
 
-- **Before:** pointing at a card you can play shows where it can go, or whom it touches if it picks them by itself. So does an open Action. While you carry or aim something, lines lead to everyone it would touch, also by On Play and On Attack.
-- **While the other player aims**, a line in their color leads from their hand, monster or Gear to the monster or moon they point at, live. Which card it is stays their secret, and a card without a target shows nothing until it's played. Bots show their aim for a moment before they act, which takes them no longer than before.
-- **After:** their cards lead to everyone they touched, and monsters and Gear of both sides have short lines to whom their effects hit.
-- **In a showdown** everyone the waiting Tricks will touch has a ring, and the next to happen has lines.
-- **It stays calm:** one sign for each monster, none where the forecast already has a number or the same cross, and nothing for keywords that only change their own monster, for cards drawn and for energy. Who a Gamble would hit isn't told.
+- **Cause before consequence:** numbers, damage and falling wait until the effect arrives. What sets off something else comes first, and who does something as they die does it as they burst. All of it takes 3 seconds at most, and when the next thing happens, what's still on its way arrives at once.
+- What a monster does to itself, like Grow, doesn't fly, it only happens there. Tricks and Gear also have the effect of their card, as it arrives. Deathskull, Deny, Thunder Bolt and Horizon's Edge have a choreography of their own instead.
+- With reduced motion nothing flies or jumps: who does it and whom it's about light up, with the same shape.
+
+**Before you play**, and only on your own screen: pointing at a card you can play shows where it can go, or whom it touches if it picks them by itself. So does an open Action. While you carry or aim something, everyone it would touch has a ring, also by On Play and On Attack, with a small sign for what happens: a sword for damage, a cross for destroyed, arrows up and down for Power, a shield, a pin, a spiral for Daze, a star for a Bounty, a plus for healed, a bent arrow for moved and a round one for Ready.
+- One sign for each monster at most, and none where the forecast already has a number or the same cross. Who a Gamble would hit isn't told.
+- **The enemy learns nothing from it.** What you point at, pick up or aim at never leaves your screen, so nobody can tell that you have something to play. Keep it that way for everything new: no help may tell more than the table and the rules do. Only the moves themselves do.
+- **In a showdown** everyone the waiting Tricks will touch has a ring, for both players, since those are on the table already. What happens next is the brightest.
 
 **Power and damage on the table**: the number over a monster is always its Power, which is what it deals in a clash and what the moon's label adds up. Damage doesn't lower it. Only who is damaged has a small bar below the number, with a piece for each Power, and beside it in small how much is left, so nobody has to count. What's left is pale yellow, the lost pieces are red. A small arrow beside the number says that it's more or less than on the card. **None of it needs colors:** lost pieces are only a thin line, and the arrow points up or down, so it also works for the colorblind. Keep it that way: a color never says something alone. Pointing at it says it in words. Everyone else has one number only, which keeps the table calm.
 
@@ -1108,7 +1123,7 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 ![Thunder Bolt lands](Documentation/ArtDirection/images/century-7-thunder.webp)
 
 **Every Trick and Gear** has an effect on the table as it takes effect, made of what its planet is made of: flames, ice, leaves or stars. The rarer the card, the more there is to see:
-- **Common:** one short gesture of about half a second that shows what the card does, as a shot, rain, plates closing or arrows going up.
+- **Common:** one short gesture of about half a second that shows what the card does, as a burst, rain, plates closing or leaves winding up. Arrows and the like come from the effect itself, the same for all cards.
 - **Uncommon:** two beats. The planet's sign draws itself on the table, the thing on the card appears, and the gesture follows, larger and with a small shake.
 - **Rare:** a small scene of its own. Total Eclipse hangs a black sun over a dark table, Shell Game shuffles three barrels, Grand Finale fires rockets from your side.
 - **Super rare:** about two seconds that light up the whole table. Dark Space Lotus opens on a golden mandala, Dose of Insanity turns the table into a spiral, and Horizon's Edge falls from the sky.

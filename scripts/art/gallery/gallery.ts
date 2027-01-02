@@ -7,6 +7,8 @@
  *   ?view=spell     the effect of a Trick or Gear, `id`, `at` seconds after it's played, in the match from the gameplay camera. `ids` and `zones` as above,
  *                   `target` is the monster it's aimed at (1 to 6), `moon` its moon, `by` who plays it (0 is the near side). With several times in `at`,
  *                   `later(n)` in the page goes on to the n-th: `node scripts/art/gallery/spells.mjs` makes sheets of many
+ *                   With `effect`, one of the kinds in `src/client/effects.ts`, it's that, from the monster `source` to `target` (or its deck or energy).
+ *                   With `dies` the one it comes from is destroyed by it
  *                   With the id of a super rare of Neon Outlaws it's their entrance, `by` this side, in the dock or on the moon `zone`
  *   ?view=shapes    everything the effects are made of (`src/client/spellShapes.ts`), `across` in a row
  *   ?view=cards     cards at the size `scale` (0.42 is the hand, 1.6 the largest). With `worn=<monster>` Gear is shown as on whoever wears it
@@ -35,6 +37,7 @@ import { buildModel } from "../../../src/client/models.js";
 import { loadCreature } from "../../../src/client/creatures.js";
 import { createScene } from "../../../src/client/scene.js";
 import { drawSetSymbol } from "../../../src/client/setSymbol.js";
+import { DEATH, FLIGHT, type EffectKind } from "../../../src/client/effectPlan.js";
 import { castOf, lookOf } from "../../../src/client/spellLooks.js";
 import { SHAPES, TINTED, trianglesOf, type ShapeId } from "../../../src/client/spellShapes.js";
 import { createStage } from "../../../src/client/spellStage.js";
@@ -144,7 +147,17 @@ if (view === "cards") {
     finisher: () => scene.startFinisher({ ...match, winner: 0, winMoon: 0 }),
   };
   start = effects[query.get("fx") ?? ""] ?? null;
-  if (view === "spell" && CARDS[query.get("id")!]?.type === "monster") {
+  const kind = query.get("effect") as EffectKind | null;
+  if (view === "spell" && kind) {
+    const source = Number(query.get("source") ?? 4), target = Number(query.get("target") ?? 1), wait = query.has("dies") ? DEATH : 0, gain = kind === "cards" || kind === "look" ? { deck: 0 } : kind === "energy" ? { energy: 0 } : null;
+    start = () => {
+      scene.effect({ kind, seat: 0, from: { monster: source }, to: gain ?? { monster: target }, start: wait, land: wait + FLIGHT, count: gain ? 2 : 1, event: null! }, () => null, () => {
+        if (kind === "hurt" || kind === "destroyed") { scene.hit(target, 3, kind === "destroyed"); } else if (kind === "blocked") { scene.block(target); }
+      });
+      const gone = [...(wait ? [source] : []), ...(kind === "destroyed" ? [target] : [])];
+      if (gone.length) { scene.sync({ ...match, monsters: monsters.filter(({ id }) => !gone.includes(id)) }, 0, () => false); }
+    };
+  } else if (view === "spell" && CARDS[query.get("id")!]?.type === "monster") {
     // the entrance of a super rare, into the dock or to `target`, a moon
     const card = query.get("id")!, owner = Number(query.get("by") ?? 0);
     start = () => { scene.announce(card, owner); scene.sync({ ...match, monsters: [...monsters, { ...monsters[0], id: 50, card, owner, zone: Number(query.get("zone") ?? -1), power: CARDS[card].power, shielded: false }] }, 0, () => false); };

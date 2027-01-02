@@ -185,6 +185,7 @@ export function bow(s: Show, color: number, from: number, to: number, start: Poi
 }
 
 // ---------------------------------------------------------------- what each Act does
+// Only what belongs to the card: what it does to somebody, like arrows for more Power, comes from `effects.ts`, the same for all
 
 export interface Gesture {
   look: Look;
@@ -203,10 +204,9 @@ export interface Gesture {
 const upright = (node: Mesh3D, angle = 0) => node.rotation.set(LEAN, 0, angle);
 
 export const GESTURES: Record<Act, (s: Show, g: Gesture) => void> = {
-  shot(s, { look, from, to, size, more, tall, hand }) {
-    const { main, light } = HUES[look.world], own = look.object !== look.matter, hit = from + (to - from) * 0.4, chest: Point = [0, tall * 0.55, 0.05];
-    const count = look.object === "shuriken" ? 3 : look.object === "fry" ? 4 : 1;
-    fly(s, look.object, look.object === "drop" ? main : light, count, from - 0.02, hit + (count > 1 ? 0.12 : 0.03), [hand[0] * 0.45, 0.5, hand[2] * 0.5], chest, { size: (count > 1 ? 0.22 : 0.36) * size, high: 0.22, spinning: look.object === "shuriken" ? 16 : 2, aim: look.object !== "shuriken" && look.object !== "fry", glow: own ? 0 : 0.6 });
+  shot(s, { look, from, to, size, more, tall }) {
+    const { main, light } = HUES[look.world], own = look.object !== look.matter, hit = from, chest: Point = [0, tall * 0.55, 0.05];
+    if (own) { scatter(s, look.object, look.object === "drop" ? main : 0xffffff, look.object === "fry" ? 6 : 4, hit, to, chest, { size: 0.2 * size, up: 1.9 }); }
     rays(s, light, 8 + more * 2, 0.6 * size, hit, hit + (to - hit) * 0.9, chest);
     ring(s, main, 0.8 * size, hit, to);
     scatter(s, look.matter, light, 8 + more * 4, hit, to, chest, { size: 0.17 * size });
@@ -241,7 +241,6 @@ export const GESTURES: Record<Act, (s: Show, g: Gesture) => void> = {
   },
   rise(s, { look, from, to, size, more }) {
     const { main, light, pale } = HUES[look.world], own = look.object !== look.matter;
-    arrows(s, light, 1 + more, from, to, false, 0.32 * size, 0.6 * size);
     pool(s, main, 0.95 * size, from, to);
     wind(s, look.object, own ? 0xffffff : light, own ? 5 : 7 + more * 3, from, to, { size: (own ? 0.17 : 0.15) * size, glow: 0.4 });
     if (more) { wind(s, "petal", pale, 6, from + 0.08, to, { size: 0.1, radius: 0.46, turns: 1.1, seed: 9 }); }
@@ -265,7 +264,6 @@ export const GESTURES: Record<Act, (s: Show, g: Gesture) => void> = {
   },
   press(s, { look, from, to, size, more, tall }) {
     const { main, light } = HUES[look.world], own = look.object !== look.matter;
-    arrows(s, main, 1 + more, from, to, true, 0.34 * size, 0.7);
     pool(s, main, 1.1 * size, from, to, undefined, 1);
     if (own) { thing(s, look.object, from, to, [0, tall + 0.34, -0.05], 0.4 * size, { sway: 0.15, leave: 0.6 }); }
     wind(s, look.matter, light, 7 + more * 3, from, to, { down: true, size: 0.13 * size, turns: 0.5, high: 0.8 });
@@ -302,10 +300,9 @@ export const GESTURES: Record<Act, (s: Show, g: Gesture) => void> = {
       ring(s, pale, 0.55 * size, late + 0.1, to, [at[0], 0.04, 0]);
     }
   },
-  fan(s, { look, from, to, size, near, count, more, hand }) {
+  fan(s, { look, from, to, size, more }) {
     const { main, light } = HUES[look.world], tinted = look.object === look.matter;
     pool(s, main, 1.1 * size, from, to);
-    cards(s, count, from, to, near, 0.36 * size, hand[0] > 0 ? 1 : -1);
     wind(s, look.tier === 1 ? look.object : look.matter, tinted || look.tier > 1 ? light : look.object === "star" ? light : 0xffffff, 5 + more * 3, from, to, { radius: 0.42, high: 0.8, size: 0.14 * size, glow: 0.4 });
   },
   charge(s, { look, from, to, size, more, near }) {

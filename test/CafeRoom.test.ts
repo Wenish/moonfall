@@ -190,37 +190,6 @@ describe("CafeRoom", () => {
     await until("Mortar damaged foe", () => clients[turn].state.monsters.get("911")?.damage === 1);
   });
 
-  it("shows everyone else what somebody aims at, but never with which card", async () => {
-    const { room, clients } = await seatTwo();
-    const turn = room.match.turn, seen: any[][] = [[], []], own = room.match.monsters;
-    clients.forEach((client, i) => client.onMessage("aim", (aim: any) => { seen[i].push(aim); }));
-    own.push(...[turn, 1 - turn].map((owner, i) => ({
-      id: 901 + i, owner, card: "cindra-m2", zone: i - 1, order: i, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "",
-    })));
-    clients[1 - turn].send("aim", { monster: 902, moon: 0 }); // not their turn
-    for (const nonsense of [{ monster: 902, moon: 0 }, { target: 404 }, { moon: 7 }, { gear: 5, target: 902 }, "x", { moon: "0" }]) { clients[turn].send("aim", nonsense); }
-    clients[turn].send("aim", { target: 902, card: "cindra-t2", id: room.match.sides[turn].hand[0].id });
-    clients[turn].send("aim", { monster: 901, moon: 0 });
-    clients[turn].send("aim", null);
-    await until("they stop", () => seen[1 - turn].length === 3);
-    assert.deepStrictEqual(seen[1 - turn], [{ seat: turn, target: 902 }, { seat: turn, monster: 901, moon: 0 }, { seat: turn }]);
-    assert.deepStrictEqual(seen[turn], [], "not whoever aims");
-  });
-
-  it("lets a bot aim before it acts", async () => {
-    const { room, clients } = await seatTwo();
-    const turn = room.match.turn, heard: string[] = [];
-    clients[turn].onMessage("aim", (aim: any) => { heard.push(aim.moon === undefined ? "stop" : "aim"); });
-    (room as any).think = () => (room.match.monsters.find((m) => m.id === 901)?.zone === -1 ? { type: "move", monster: 901, to: 1 } : null);
-    room.match.monsters.push({
-      id: 901, owner: 1 - turn, card: "cindra-m2", zone: -1, order: 1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0, look: "",
-    });
-    room.state.sides[1 - turn].bot = true;
-    clients[turn].send("endTurn");
-    await until("it moves", () => room.match.monsters.find((m) => m.id === 901)?.zone === 1 && heard.length >= 2);
-    assert.deepStrictEqual(heard.slice(0, 2), ["aim", "stop"]);
-  });
-
   it("seats a bot when nobody comes, and plays a whole match and a rematch", async () => {
     const room = await colyseus.createRoom("cafe", {}) as unknown as CafeRoom;
     room.pace = 0.002;

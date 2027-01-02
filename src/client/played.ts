@@ -1,7 +1,6 @@
 import { Container, Graphics } from "pixi.js";
 import { readLook } from "../shared/grading.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt } from "./cardArt.js";
-import type { Place, Touched } from "./reach.js";
 import { COLORS, label } from "./theme.js";
 import { caseFit } from "./wear.js";
 
@@ -15,10 +14,7 @@ const LIFE = 3.5;
 /** Space for the line that says why the card is shown. */
 const CAPTION = 34;
 
-export interface Played { card: string; look?: string; caption: string; color: number;
-  /** Where on the table it did something, and everyone it touched there, if that's more than one place. */
-  spot: Place | null; touched?: Touched[];
-}
+export interface Played { card: string; look?: string; caption: string; color: number; }
 interface Entry extends Played { root: Container; life: number; age: number; }
 
 /** The cards behind what just happened on the table, at the left, the latest in front. */
@@ -47,10 +43,10 @@ export function createPlayedCards(art: CardArt) {
       if (entries.length > MOST) { drop(entries[0]); }
     },
     clear() { for (const entry of entries) { drop(entry); } },
-    /** The card in front, how visible it is, and the middle of its edge towards the table. */
+    /** The middle of the edge towards the table of the card in front, or null: what it does sets out from there. */
     front() {
       const entry = entries.at(-1);
-      return entry && { spot: entry.spot, touched: entry.touched ?? [], color: entry.color, alpha: entry.root.alpha, x: root.x + entry.root.x + (WIDTH / 2 + 6) * (onRight ? -1 : 1), y: root.y + entry.root.y };
+      return entry ? { x: root.x + entry.root.x + (WIDTH / 2 + 6) * (onRight ? -1 : 1), y: root.y + entry.root.y } : null;
     },
     /** `fight` is the moon of a showdown, which has to stay in view, or -1. `panelBottom` is the lower edge of the showdown panel, 0 without one.
      * `chat` is the area of the chat: the cards stay above it if they fit, and beside it while someone `writes`. */
