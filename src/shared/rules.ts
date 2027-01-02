@@ -2188,7 +2188,7 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
   "cindra-grease": (_match, _seat, target, _moon, events) => hit(target, 3, events),
   "cindra-call": (match, seat, target) => {
     ready(target);
-    if (encore(match, seat)) { surge(target, 2); }
+    surge(target, encore(match, seat) ? 5 : 3);
   },
   "cindra-tank": (match, seat, target, _moon, events) => {
     const side = match.sides[seat], amount = Math.min(TANK, side.energy);

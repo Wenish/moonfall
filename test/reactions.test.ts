@@ -124,6 +124,17 @@ describe("6th century", () => {
     assert.strictEqual(hand().length, cards);
   });
 
+  it("readies a monster with Last Call and gives it Surge 3, or 5 with Encore", () => {
+    table();
+    const first = put(0, "cindra-m4", DOCK, { tired: true }), second = put(0, "cindra-m4", DOCK, { tired: true });
+    play("cindra-call", { monster: first });
+    assert.deepStrictEqual([find(first).tired, find(first).surge], [false, 3]);
+    play("cindra-call", { monster: second });
+    assert.deepStrictEqual([find(second).tired, find(second).surge], [false, 5]);
+    finishTurn(match);
+    assert.deepStrictEqual([find(first).surge, find(second).surge], [0, 0]);
+  });
+
   it("takes damage with Armor, but not Destroy", () => {
     table("mosshara");
     const first = put(0, "cindra-m4", 0), second = put(0, "cindra-m2", 0);

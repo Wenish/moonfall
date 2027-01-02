@@ -266,7 +266,7 @@ trick("cindra", 2, [5], "Flare Shot", "enemy", "Deal 3 damage to 1 enemy.", true
 trick("cindra", 3, [5, 1], "Lava Spill", "moon", "Deal 2 damage to all enemies on 1 moon.", true);
 gear("cindra", [2], 1, "Rocket Kettle");
 
-monsters("vitrix", [["Boba Wisp", 2], ["Glider Ray", 3], ["Storm Jelly", 5, 1], ["Tempest Leviathan", 8, 1]], { trigger: "casting", effect: "{ready} this monster." }, "capturing", "Draw 1 card.");
+monsters("vitrix", [["Boba Wisp", 2], ["Glider Ray", 3], ["Storm Jelly", 5], ["Tempest Leviathan", 8, 1]], { trigger: "casting", effect: "{ready} this monster." }, "capturing", "Draw 1 card.");
 trick("vitrix", 2, [2], "Cold Gust", "enemyOnMoon", "Send 1 enemy on a moon to its dock.", true);
 trick("vitrix", 3, [3, 1], "Second Wind", "ally", "{ready} 1 of your monsters and your strongest other one that can't move.");
 list.push({
@@ -528,7 +528,7 @@ sixth("cindra", "fry", "trick", "common", 2, 0, "Flash Fry", { aim: "enemy", eff
 sixth("cindra", "fan", "trick", "common", 2, 0, "Fan the Flames", { aim: "ally", showdown: true, effect: "Give 1 of your attackers {surge:3}." });
 sixth("cindra", "spit", "trick", "common", 2, 1, "Hot Oil", { showdown: true, effect: "Deal 1 damage to all enemies in this showdown. {encore}: 2 instead." });
 sixth("cindra", "grease", "trick", "common", 2, 0, "Grease Fire", { aim: "enemyOnMoon", showdown: true, effect: "Deal 3 damage to 1 attacker." });
-sixth("cindra", "call", "trick", "uncommon", 3, 0, "Last Call", { aim: "ally", effect: "{ready} 1 of your monsters. {encore}: Give it {surge:2} too." });
+sixth("cindra", "call", "trick", "uncommon", 3, 0, "Last Call", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:3}. {encore}: {surge:5} instead." });
 sixth("cindra", "tank", "trick", "uncommon", 1, 2, "Empty the Tank", { aim: "enemy", showdown: true, effect: "Use up to 5 of the energy you have left. Deal that much damage to 1 enemy." });
 sixth("cindra", "wand", "gear", "uncommon", 2, 1, "Sparkler", { equip: { cost: 2 }, power: 1, trigger: "casting", effect: "Give this monster {surge:1}.", action: { cost: 1, aim: "table", showdown: true, effect: "Double this monster's Surges." } });
 sixth("cindra", "popcorn", "monster", "rare", 4, 1, "Popcorn Golem", { power: 4, trigger: "casting", effect: "Deal 1 damage to the weakest enemy.", action: { cost: 1, aim: "table", showdown: true, effect: "Give this monster {surge:1} for each Trick you've played this turn." } });
@@ -609,7 +609,7 @@ seventh("vitrix", "koi", "monster", "common", 3, 0, "Spirit Koi", { power: 3, tr
 seventh("vitrix", "kappa", "monster", "common", 3, 0, "Kappa Tactician", { power: 3, trigger: "reacting", effect: "{daze} the strongest enemy in that showdown." });
 seventh("vitrix", "vanish", "trick", "common", 1, 1, "Vanishing Act", { aim: "ally", showdown: true, effect: "Send 1 of your monsters from its moon to your dock. Draw 1 card." });
 seventh("vitrix", "parry", "trick", "common", 1, 1, "Perfect Parry", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:2}. {encore}: Draw 1 card too." });
-seventh("vitrix", "ninja", "monster", "uncommon", 4, 0, "Ripple Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Draw 2 cards." });
+seventh("vitrix", "ninja", "monster", "uncommon", 4, 1, "Ripple Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Draw 2 cards." });
 seventh("vitrix", "scarf", "gear", "uncommon", 2, 0, "Shinobi Scarf", { equip: { cost: 2 }, power: 2, abilities: { stealth: 1 }, trigger: "worn", effect: "Gives +2 Power and {stealth}." });
 seventh("vitrix", "torii", "trick", "uncommon", 5, 1, "Torii Gate", { aim: "moon", friendly: true, effect: "Move your monsters from 1 moon to the other one, as many as fit." });
 seventh("vitrix", "cranes", "trick", "rare", 3, 2, "Thousand Cranes", { effect: "Give your monsters on moons {shield}. Draw 1 card for each, up to 3." });

@@ -108,12 +108,13 @@ describe("collecting", () => {
   });
 
   it("always has an energy deck that goes with the deck", () => {
-    const deck = starterDeck(["cindra", "vitrix"]);
+    const deck = starterDeck(["cindra", "mosshara"]);
     const colors = (energy: string[]) => count(energy.map((id) => CARDS[id].planet));
     const plain = fitEnergy([], deck, {});
-    assert.deepStrictEqual(colors(plain), { cindra: 6, vitrix: 6 });
+    assert.deepStrictEqual(colors(plain), { cindra: 6, mosshara: 6 });
     assert.deepStrictEqual(colors(fitEnergy(plain, starterDeck(["cindra", "nocthra"]), {})), { cindra: 6, nocthra: 6 }, "a new color gets its place");
-    assert.deepStrictEqual(colors(fitEnergy(Array(PLANET_PILE).fill("cindra-e1"), deck, {})), { cindra: 6, vitrix: 6 });
+    assert.deepStrictEqual(colors(fitEnergy([], starterDeck(["cindra", "vitrix"]), {})), { cindra: 8, vitrix: 4 }, "no less than 4 of a color whose cards cost no Power");
+    assert.deepStrictEqual(colors(fitEnergy(Array(PLANET_PILE).fill("cindra-e1"), deck, {})), { cindra: 6, mosshara: 6 });
     assert.deepStrictEqual(fitEnergy(["cindra-e4", "cindra-e4", "gone", "cindra-m1"], deck, { "cindra-e4": 1 }).sort(), autoEnergy(deck, { "cindra-e4": 1 }).sort(), "only what they own");
     assert.strictEqual(fitEnergy([], [], {}).length, 0);
     const heavy = [...deck, "cindra-wyvern", "cindra-wyvern", "cindra-chain", "cindra-chain"];
@@ -135,17 +136,17 @@ describe("collecting", () => {
     const plainThree = ["cindra-m1", "vitrix-m1", "mosshara-m1"];
     assert.deepStrictEqual(colors(autoEnergy(plainThree, {})), { cindra: 4, mosshara: 4, vitrix: 4 }, "even split when no card costs Power");
 
-    const owned = { "vitrix-e3": 1 };
-    let energy = changeEnergy(plain, "vitrix-e3", 1, deck, owned) as string[];
-    assert.deepStrictEqual([colors(energy), copiesIn(energy, "vitrix-e3")], [{ cindra: 6, vitrix: 6 }, 1], "it takes the place of a plain one");
-    assert.match(changeEnergy(energy, "vitrix-e3", 1, deck, owned) as string, /more of it/);
-    assert.match(changeEnergy(energy, "vitrix-e4", 1, deck, owned) as string, /yet/);
+    const owned = { "mosshara-e3": 1 };
+    let energy = changeEnergy(plain, "mosshara-e3", 1, deck, owned) as string[];
+    assert.deepStrictEqual([colors(energy), copiesIn(energy, "mosshara-e3")], [{ cindra: 6, mosshara: 6 }, 1], "it takes the place of a plain one");
+    assert.match(changeEnergy(energy, "mosshara-e3", 1, deck, owned) as string, /more of it/);
+    assert.match(changeEnergy(energy, "mosshara-e4", 1, deck, owned) as string, /yet/);
     assert.match(changeEnergy(energy, "nocthra-e1", 1, deck, owned) as string, /Nocthra/);
     energy = changeEnergy(energy, "cindra-e1", 1, deck, owned) as string[];
-    assert.deepStrictEqual(colors(energy), { cindra: 7, vitrix: 5 });
-    for (let next: string[] | string = energy; typeof next !== "string"; next = changeEnergy(energy, "vitrix-e1", -1, deck, owned)) { energy = next; }
-    assert.deepStrictEqual([energy.length, copiesIn(energy, "vitrix-e3")], [PLANET_PILE, 1], "the rare one stays, alone");
-    assert.match(changeEnergy(energy, "cindra-e1", 1, deck, owned) as string, /needs Vitrix/);
+    assert.deepStrictEqual(colors(energy), { cindra: 7, mosshara: 5 });
+    for (let next: string[] | string = energy; typeof next !== "string"; next = changeEnergy(energy, "mosshara-e1", -1, deck, owned)) { energy = next; }
+    assert.deepStrictEqual([energy.length, copiesIn(energy, "mosshara-e3")], [PLANET_PILE, 1], "the rare one stays, alone");
+    assert.match(changeEnergy(energy, "cindra-e1", 1, deck, owned) as string, /needs Mosshara/);
   });
 
   it("pays for matches, once a day more, with a free booster for a full stamp card", () => {
