@@ -14,7 +14,7 @@ import { CALLS, type Bet } from "../shared/gambles.js";
 import { fillOrders, freshCount, matchTally, tally, type Count } from "../shared/orders.js";
 import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
 import {
-  act, activeSeat, clash, createMatch, finishTurn, mayRespond, rushBet, startTurn, whyNot,
+  act, activeSeat, canRespond, clash, createMatch, finishTurn, mayRespond, rushBet, startTurn, whyNot,
   type Action, type ChainItem, type GameEvent, type Match, type Side,
 } from "../shared/rules.js";
 
@@ -378,7 +378,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     } else {
       this.seatBot(seat);
       if (this.state.phase === "over") { this.tryRematch(); }
-      if (this.state.phase === "playing" && activeSeat(this.match) === seat) { this.schedule(); }
+      if (this.state.phase === "playing") { this.schedule(); } // it's the bot's move, or who stays is passed for more often now
     }
     // no bots playing each other for whoever still watches
     if (this.clients.length > 0 && !this.seats.some(Boolean)) { this.disconnect(); }
@@ -397,7 +397,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** Where a player sits in this match, or -1. */
   seatOf(player: string) { return this.players.indexOf(player); }
 
-  /** Whether turns and showdowns run out of time, and the game passes for who, as everyone can see, has nothing to respond with. */
+  /** Whether turns and showdowns run out of time, and the game passes for who has nothing to respond with. */
   protected timed = true;
 
   /** Whether this match has a clock: only between two players, never against a bot, in lessons or in The Long Night. */
@@ -608,8 +608,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
     this.state.seconds = Math.max(this.turnSeconds, MIN_SECONDS_AFTER);
   }
 
-  /** Whom the game passes for in this showdown, as `crew`: a player who, as everyone can see, has nothing to respond with. */
-  protected idle(): (number | undefined)[] { return this.timed && !mayRespond(this.match) ? [undefined] : []; }
+  /**
+   * Whom the game passes for in this showdown, as `crew`: a player who has nothing to respond with. Between two players only when
+   * everyone can see that, or it would tell something about their hand. A bot can't be bluffed.
+   */
+  protected idle(): (number | undefined)[] {
+    const may = this.state.sides.some((side) => side.bot) ? canRespond(this.match) : mayRespond(this.match);
+    return this.timed && !may ? [undefined] : [];
+  }
 
   /** Lets a bot act, or passes for who has nothing to respond with. */
   protected schedule() {

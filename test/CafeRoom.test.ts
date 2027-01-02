@@ -333,6 +333,7 @@ describe("CafeRoom", () => {
       { ...monster, id: 902, owner: 1, card: "nocthra-m6", order: 902, zone: 0 },
     );
     room.match.sides[0].energy = 5;
+    room.match.sides[0].hand[0].card = "mosshara-t2"; // or the room passes for them
     client.send("act", { type: "move", monster: 901, to: 0 });
     await until("the showdown begins", () => room.match.showdown?.moon === 0 && room.state.phase === "playing");
 
@@ -354,7 +355,7 @@ describe("CafeRoom", () => {
       { ...monster, id: 901, owner: active, card: "cindra-m2", order: 901 },
       { ...monster, id: 902, owner: turn, card: "nocthra-m6", order: 902, zone: 0 },
     );
-    for (const side of room.match.sides) { side.energy = 5; }
+    for (const side of room.match.sides) { side.energy = 5; side.hand[0].card = "mosshara-t2"; } // or the room passes for them
     clients[active].send("act", { type: "move", monster: 901, to: 0 });
     await until("the showdown begins", () => room.match.showdown?.moon === 0 && room.state.phase === "playing");
 
@@ -367,6 +368,48 @@ describe("CafeRoom", () => {
     const afterBot = room.clock.elapsedTime;
     await until("the clock would have run out after takeover", () => room.clock.elapsedTime > afterBot + 2200);
     assert.deepStrictEqual([room.match.showdown?.moon, room.match.showdown?.focus, room.state.seconds], [0, turn, 1]);
+  });
+
+  /** The player at `seat` attacks, with energy and a card that can't be played in a showdown. */
+  function attackWithNothingToPlay({ match }: CafeRoom, seat: number, client: any) {
+    const monster = { zone: -1, bonus: 0, grown: 0, surge: 0, shielded: false, armor: 0, dazed: false, fate: 0, damage: 0, tired: false, used: 0, pinned: false, acts: 0, bounty: 0, quick: 0 };
+    match.monsters.push(
+      { ...monster, id: 901, owner: seat, card: "cindra-m2", order: 901 },
+      { ...monster, id: 902, owner: 1 - seat, card: "nocthra-m6", order: 902, zone: 0 },
+    );
+    const side = match.sides[seat];
+    side.energy = 5;
+    side.hand.length = 1;
+    side.hand[0].card = "cindra-m1";
+    let clashed = false;
+    client.onMessage("events", (events: any[]) => { clashed ||= events.some(({ type }) => type === "clash"); });
+    client.send("act", { type: "move", monster: 901, to: 0 });
+    return () => clashed;
+  }
+
+  it("passes against a bot for who has cards, but none to play in a showdown", async () => {
+    const room = await colyseus.createRoom("cafe", {}) as unknown as CafeRoom;
+    room.pace = 0.02;
+    const client = await colyseus.connectTo(room as any, {});
+    client.onMessage("*", () => {});
+    client.send("wait", { bot: true });
+    await until("it's the player's turn", () => room.state.phase === "playing" && room.match?.turn === 0);
+    const clashed = attackWithNothingToPlay(room, 0, client);
+    await until("the monsters clash without a pass from the player", clashed);
+    await until("the turn goes on", () => room.state.phase === "playing" && !room.match.showdown);
+    assert.strictEqual(room.match.turn, 0, "only the showdown is passed, not the turn");
+  });
+
+  it("doesn't give away between two players that someone has nothing to play, until a bot takes over", async () => {
+    const { room, clients } = await seatTwo();
+    const { turn } = room.match;
+    const clashed = attackWithNothingToPlay(room, turn, clients[turn]);
+    await until("the showdown begins", () => room.match.showdown?.moon === 0);
+    const { elapsedTime } = room.clock;
+    await until("the room would have passed", () => room.clock.elapsedTime > elapsedTime + 500);
+    assert.deepStrictEqual([room.match.showdown?.focus, room.match.showdown?.passes], [turn, 0]);
+    await clients[1 - turn].leave();
+    await until("the monsters clash without a pass from who stayed", clashed);
   });
 
   it("ends the match when a player starts their turn holding both moons at 7 points", async () => {
