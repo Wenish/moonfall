@@ -903,6 +903,7 @@ const unshielded: Need = (_match, _seat, self, target) => (target ?? self).shiel
 const unmarked: Need = (_match, _seat, _self, target) => target.bounty < MOST_BOUNTY ? null : `A Bounty can't be more than ${MOST_BOUNTY}`;
 /** The same for Actions: why not, or null. Checked again as they leave the chain. */
 const ACTION_NEEDS: Record<string, Need> = {
+  "cindra-excavator": (match, seat) => occupied(match, other(seat)) ? null : "There are no enemies on the moons",
   "cindra-goat": (match, _seat, self) => self.pinned ? "It's pinned" : movesLeft(match, self) > 0 ? "It can move already" : null,
   "cindra-grinder": enemiesThere,
   "cindra-skillet": (_match, _seat, self, target) => target.zone === self.zone ? null : "Pick an enemy on its moon",
@@ -2459,7 +2460,7 @@ function perform(match: Match, seat: number, id: string, target: Monster | undef
  * gone if it was sacrificed itself. `worth` is the Power that a sacrificed one had.
  */
 const ACTIONS: Record<string, (match: Match, self: Monster | undefined, target: Monster | undefined, events: GameEvent[], worth: number, seat: number) => void> = {
-  "cindra-excavator": (_match, _self, target, events) => hit(target, 2, events),
+  "cindra-excavator": (match, self, _target, events) => { for (const m of allOf(match, other(self.owner))) { if (m.zone !== DOCK) { hit(m, 1, events); } } },
   "cindra-mordek": (match, _self, target, events) => {
     hit(target, 2, events);
     if (gearsOn(match, target).length) { hit(target, 1, events); }

@@ -158,10 +158,12 @@ describe("Echoes of Eternity", () => {
       assert.equal(enemy.damage, 5);
     },
     "cindra-excavator": () => {
-      const m = put("cindra-excavator"), target = foe();
-      assert.ok(whyNot(match, 0, action(m, foe(cat, DOCK))));
-      use(m, target);
-      assert.deepEqual([target.damage, movesLeft(match, m)], [2, 0]);
+      const m = put("cindra-excavator"), mine = put(cat, 0), docked = foe(ram, DOCK);
+      assert.match(whyNot(match, 0, action(m)), /no enemies on the moons/);
+      const near = foe(), far = foe(ram, 1);
+      use(m);
+      assert.deepEqual([near, far, docked, mine].map(({ damage }) => damage), [1, 1, 0, 0]);
+      assert.equal(movesLeft(match, m), 0);
     },
     "cindra-storm": () => {
       const a = foe(), b = foe(), other = foe(ram, 1);

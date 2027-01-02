@@ -412,7 +412,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Dominion Legionnaire, common | Monster | 2 |  | 2 | Resonance 2. |
 | Solar Standard Bearer, common | Monster | 3 |  | 3 | On Attack: Give your other monsters there Surge 2 each. |
 | Obsidian Infantry, common | Monster | 3 | 1 | 3 | Quickdraw 1. On Death: Deal 1 damage to the strongest enemy on its moon. |
-| Molten Excavator, common | Monster | 4 | 1 | 4 | Action, Exhaust: Deal 2 damage to 1 enemy on a moon. |
+| Molten Excavator, common | Monster | 4 |  | 4 | Action, Exhaust: Deal 1 damage to all enemies on moons. |
 | Crystal Storm, common | Showdown Trick | 2 | 1 |  | Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon. |
 | Imperial Decree, common | Trick | 1 |  |  | Ready 1 of your monsters and give it Surge 2. |
 | Stormglass Huntress, uncommon | Monster | 3 | 1 | 3 | On Move: When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon. |
@@ -633,7 +633,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Card | Type | Energy | Power cost | Power | Text or Action |
 |---|---|---|---|---|---|
 | Dojo Hamster, common | Monster | 2 | 1 | 3 | On Attack: Give this monster Surge 2. |
-| Akita Ashigaru, common | Monster | 3 |  | 3 | Ambush. On Kill: Draw 1 card. |
+| Akita Ashigaru, common | Monster | 3 | 1 | 3 | Ambush. On Kill: Draw 1 card. |
 | Meteor Macaque, common | Monster | 3 |  | 3 | On Loss: Deal 1 damage to the strongest enemy. |
 | Shuriken Storm, common | Showdown Trick | 2 |  |  | Deal 1 damage to 1 enemy on a moon for each of your monsters there. |
 | Kiai!, common | Showdown Trick | 3 | 2 |  | Give 1 of your monsters Surge 2. Draw 1 card. |

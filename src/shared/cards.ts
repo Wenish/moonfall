@@ -592,7 +592,7 @@ function alternate(id: string) {
 
 // Red draws first: all of it is about the moment of the attack
 seventh("cindra", "hamster", "monster", "common", 2, 1, "Dojo Hamster", { power: 3, trigger: "attacking", effect: "Give this monster {surge:2}." });
-seventh("cindra", "akita", "monster", "common", 3, 0, "Akita Ashigaru", { power: 3, abilities: { ambush: 1 }, trigger: "killing", effect: "Draw 1 card." });
+seventh("cindra", "akita", "monster", "common", 3, 1, "Akita Ashigaru", { power: 3, abilities: { ambush: 1 }, trigger: "killing", effect: "Draw 1 card." });
 seventh("cindra", "macaque", "monster", "common", 3, 0, "Meteor Macaque", { power: 3, trigger: "mourning", effect: "Deal 1 damage to the strongest enemy." });
 seventh("cindra", "shuriken", "trick", "common", 2, 0, "Shuriken Storm", { aim: "enemyOnMoon", showdown: true, effect: "Deal 1 damage to 1 enemy on a moon for each of your monsters there." });
 seventh("cindra", "kiai", "trick", "common", 3, 2, "Kiai!", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {surge:2}. Draw 1 card." });
@@ -752,7 +752,7 @@ function ninth(planet: PlanetId | undefined, id: string, type: CardType, rarity:
 ninth("cindra", "legionnaire", "monster", "common", 2, 0, "Dominion Legionnaire", { abilities: { resonance: 2 } });
 ninth("cindra", "standard", "monster", "common", 3, 0, "Solar Standard Bearer", { trigger: "attacking", effect: "Give your other monsters there {surge:2} each." });
 ninth("cindra", "infantry", "monster", "common", 3, 1, "Obsidian Infantry", { abilities: { quickdraw: 1 }, trigger: "destroyed", effect: "Deal 1 damage to the strongest enemy on its moon." });
-ninth("cindra", "excavator", "monster", "common", 4, 1, "Molten Excavator", { action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 2 damage to 1 enemy on a moon." } });
+ninth("cindra", "excavator", "monster", "common", 4, 0, "Molten Excavator", { action: { cost: 0, exhaust: true, aim: "table", effect: "Deal 1 damage to all enemies on moons." } });
 ninth("cindra", "storm", "trick", "common", 2, 1, "Crystal Storm", { aim: "moon", showdown: true, effect: "Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon." });
 ninth("cindra", "decree", "trick", "common", 1, 0, "Imperial Decree", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:2}." });
 ninth("cindra", "stormglass", "monster", "uncommon", 3, 1, "Stormglass Huntress", { trigger: "moving", effect: "When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon." });
