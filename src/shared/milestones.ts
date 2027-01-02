@@ -3,7 +3,7 @@ import { isLent, type Profile } from "./collection.js";
 import { PRIZED } from "./grading.js";
 import { LANTERN_IDS } from "./lanterns.js";
 import { BOOK_SIZE, metOf } from "./nightBook.js";
-import { REGULARS, isRegular } from "./regulars.js";
+import { REGULAR_IDS } from "./regulars.js";
 
 type Counted = Pick<Profile, "starter" | "cards" | "copies" | "coins" | "packs" | "stats" | "night" | "orders" | "milestones"> & Partial<Pick<Profile, "regulars">>;
 
@@ -74,7 +74,7 @@ export const highGradesBefore = ({ copies, milestones }: Pick<Profile, "copies" 
 export const TRACKS: Track[] = [
   ...CENTURIES.map(page),
   track("matches", "At the table", "matches played", ({ stats }) => stats.matches, [[10, 30, 0, "Table Regular"], [50, 0, 1, "Moon Chaser"], [200, 0, 2, "Keeper of Moons"]]),
-  track("regulars", "Café regulars", "regulars beaten", ({ regulars = [] }) => regulars.filter(isRegular).length, [[2, 40, 0, "Familiar Face"], [5, 0, 1, "Table Challenger"], [8, 0, 2, "House Champion"]], Object.keys(REGULARS).length),
+  track("regulars", "Café regulars", "regulars beaten", ({ regulars = [] }) => REGULAR_IDS.filter((id) => regulars.includes(id)).length, [[2, 40, 0, "Familiar Face"], [5, 0, 1, "Table Challenger"], [8, 0, 2, "House Champion"]], REGULAR_IDS.length),
   track("boosters", "Fresh foil", "boosters opened", ({ stats }) => stats.boosters, [[10, 30, 0, "Foil Fan"], [50, 0, 1, "Pack Whisperer"], [150, 0, 2, "Rip Artist"]]),
   track("grades", "Under the loupe", `cards graded ${PRIZED} or more`, ({ stats }) => stats.highGrades, [[1, 30, 0, "Sharp Eye"], [10, 0, 1, "Owl's Apprentice"], [30, 0, 1, "Mint Connoisseur"]]),
   track("orders", "Order tickets", "orders finished", ({ orders }) => orders.total, [[10, 30, 0, "Barista's Helper"], [50, 0, 1, "Morning Shift"], [150, 0, 1, "Head Barista"]]),

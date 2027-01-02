@@ -1,6 +1,7 @@
 import assert from "assert";
 import { loadProfile } from "../src/profiles.js";
 import type { CafeRoom } from "../src/rooms/CafeRoom.js";
+import { TRACKS } from "../src/shared/milestones.js";
 import { readRecap } from "../src/shared/recap.js";
 import { colyseus, until } from "./server.js";
 import { nextAction, type BotStyle } from "../src/shared/bot.js";
@@ -10,12 +11,13 @@ import { TABLE_TALK, isTableTalk } from "../src/shared/emotes.js";
 import { BOT_NAME, CHAT_LENGTH, GUEST_NAMES, cleanChat, cleanName } from "../src/shared/lobby.js";
 import { cleanLook, packLook, readLook } from "../src/shared/look.js";
 import { chance, shuffled } from "../src/shared/night.js";
-import { REGULAR_IDS, REGULAR_NAMES, REGULARS, isRegular, pickRegular, type Level, type RegularId } from "../src/shared/regulars.js";
+import { CHAMPION_IDS, REGULAR_IDS, REGULAR_NAMES, REGULARS, isChampion, isRegular, pickRegular, type Level, type RegularId } from "../src/shared/regulars.js";
 import { act, activeSeat, clash, createMatch, finishTurn, startTurn, whyNot, type Match } from "../src/shared/rules.js";
 
 const owned = Object.fromEntries(Object.keys(CARDS).map((id) => [id, COPIES]));
 const PLAIN: BotStyle = { moons: 1, board: 1, hand: 1, energy: 1, attack: 1, mistakes: 0, deep: false };
 const level = (id: RegularId) => REGULARS[id].level;
+const EVERYONE = [...REGULAR_IDS, ...CHAMPION_IDS];
 
 function dealt(id: RegularId, seed = 1): Match {
   const random = chance(seed, id), decks = [REGULARS[id].deck, starterDeck(["cindra", "vitrix"])];
@@ -43,20 +45,21 @@ function played(match: Match, see: (match: Match, seat: number) => ReturnType<ty
 }
 
 describe("regulars", () => {
-  it("are eight: two easy, three fair and three hard", () => {
+  it("are eight, two easy, three fair and three hard, and four champions", () => {
     assert.equal(REGULAR_IDS.length, 8);
-    assert.deepEqual(Object.keys(REGULARS), [...REGULAR_IDS]);
-    for (const id of REGULAR_IDS) { assert.equal(REGULARS[id].id, id); }
+    assert.equal(CHAMPION_IDS.length, 4);
+    assert.deepEqual(Object.keys(REGULARS), EVERYONE);
+    for (const id of EVERYONE) { assert.equal(REGULARS[id].id, id); assert.equal(isChampion(id), CHAMPION_IDS.includes(id)); }
     const count = (of: Level) => REGULAR_IDS.filter((id) => level(id) === of).length;
     assert.deepEqual([count("easy"), count("fair"), count("hard")], [2, 3, 3]);
     assert.ok(isRegular(REGULAR_IDS[0]));
-    for (const other of ["", "toString", "constructor", "__proto__", 3, null, undefined]) { assert.equal(isRegular(other), false); }
+    for (const other of ["", "toString", "constructor", "__proto__", 3, null, undefined]) { assert.equal(isRegular(other), false); assert.equal(isChampion(other), false); }
   });
 
   it("have names nobody else has", () => {
-    assert.deepEqual(REGULAR_NAMES, REGULAR_IDS.map((id) => REGULARS[id].name));
+    assert.deepEqual(REGULAR_NAMES, EVERYONE.map((id) => REGULARS[id].name));
     const taken = new Set([...GUEST_NAMES, BOT_NAME].map((name) => name.toLowerCase()));
-    assert.equal(new Set(REGULAR_NAMES.map((name) => name.toLowerCase())).size, 8);
+    assert.equal(new Set(REGULAR_NAMES.map((name) => name.toLowerCase())).size, 12);
     for (const name of REGULAR_NAMES) {
       assert.ok(!taken.has(name.toLowerCase()), name);
       assert.equal(cleanName(name), name);
@@ -81,18 +84,29 @@ describe("regulars", () => {
     }
   });
 
+  it("leave the strongest decks to champions, who play them without a mistake", () => {
+    for (const id of CHAMPION_IDS) {
+      const { deck, about, style } = REGULARS[id];
+      assert.ok(about.length > 10, id);
+      for (const card of deck) { assert.ok(isCard(card), `${id}: ${card}`); assert.equal(CARDS[card].altOf, undefined, card); }
+      assert.equal(whyNotDeck(deck, owned), null, id);
+      assert.deepEqual([style.deep, style.mistakes], [true, 0], id);
+    }
+    assert.equal(new Set(CHAMPION_IDS.map((id) => planetsOf(REGULARS[id].deck).join())).size, 4, "each with other colors");
+  });
+
   it("look different from each other", () => {
-    const looks = REGULAR_IDS.map((id) => REGULARS[id].look);
+    const looks = EVERYONE.map((id) => REGULARS[id].look);
     for (const look of looks) {
       assert.deepEqual(cleanLook(look), look);
       assert.deepEqual(readLook(packLook(look)), look);
     }
-    assert.equal(new Set(looks.map((look) => look.wear.top.id)).size, 8);
-    assert.equal(new Set(looks.map((look) => look.wear.hair?.id)).size, 8);
+    assert.equal(new Set(looks.map((look) => look.wear.top.id)).size, 12);
+    assert.equal(new Set(looks.map((look) => look.wear.hair?.id)).size, 12);
   });
 
   it("talk at the table in their own words", () => {
-    for (const id of REGULAR_IDS) {
+    for (const id of EVERYONE) {
       const { lines } = REGULARS[id];
       assert.ok(Object.keys(lines).length > 0, id);
       for (const [talk, line] of Object.entries(lines)) {
@@ -125,6 +139,15 @@ describe("regulars", () => {
     assert.ok(many(true, [...REGULAR_IDS], left).every((id) => id !== left));
     assert.ok(isRegular(pickRegular(true, [], () => 1)));
     assert.ok(isRegular(pickRegular(false, [], () => 0)));
+  });
+
+  it("never send a champion to someone who didn't ask for one", () => {
+    const random = chance(11, "champion");
+    for (let i = 0; i < 4000; i++) {
+      const beaten = EVERYONE.filter(() => random() < 0.6), except = EVERYONE[Math.floor(random() * EVERYONE.length)];
+      for (const strong of [false, true]) { assert.ok(!isChampion(pickRegular(strong, beaten, random, except))); }
+    }
+    for (const strong of [false, true]) { assert.ok(!isChampion(pickRegular(strong, EVERYONE, random))); }
   });
 });
 
@@ -165,7 +188,7 @@ describe("a bot with a style", () => {
   });
 
   it("plays whole matches for every regular", () => {
-    for (const id of REGULAR_IDS) {
+    for (const id of EVERYONE) {
       const match = dealt(id, 3);
       played(match, (now, seat) => (seat === 0 ? nextAction(now, seat, REGULARS[id].style, 9) : nextAction(now, seat)));
       assert.notEqual(match.winner, -1, id);
@@ -227,6 +250,24 @@ describe("café regulars at the table", () => {
     assert.ok(isRegular(room.state.sides[1].regular));
     assert.notStrictEqual(room.state.sides[1].regular, "bruno");
     assert.strictEqual(room.state.recap, "");
+  });
+
+  it("calls a champion only by name, keeps them for the rematch, and doesn't count them as a regular", async () => {
+    const player = `champion-player-${Math.random()}`, { room, client, heard } = await alone(player), [champion] = CHAMPION_IDS;
+    client.send("regular", { id: champion });
+    await until("the champion sits down", () => client.state.phase === "playing");
+    assert.strictEqual(client.state.sides[1].regular, champion);
+    await win(room, heard);
+    const profile = await loadProfile(player);
+    assert.deepStrictEqual(profile.regulars, [champion]);
+    assert.strictEqual(TRACKS.find(({ id }) => id === "regulars").count(profile), 0, "champions are no regulars");
+    client.send("rematch");
+    await until("the rematch begins", () => room.state.phase === "playing");
+    assert.strictEqual(room.state.sides[1].regular, champion);
+    await win(room, heard);
+    client.send("nextRegular");
+    await until("a regular comes", () => room.state.phase === "playing");
+    assert.ok(isRegular(room.state.sides[1].regular) && !isChampion(room.state.sides[1].regular));
   });
 
   it("leaves a takeover to Barista Bot, and that doesn't count", async () => {

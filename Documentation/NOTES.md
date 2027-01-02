@@ -34,7 +34,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Monsters cost energy = Power. To balance one, change its Power cost first, then its effect, and only then add 1 energy: then it goes in the list in `test/rules.test.ts`. About 3 of 5 cards of each color cost Power, and a test keeps all four colors alike: whoever gives one card a Power cost takes it from another of that color and rarity.
 - Cheaper monsters also change The Long Night, for one and for two: measure `night 0` and `night 0 two`, and set `GOALS` and `MORE_FOR_TWO` in `night.ts`.
 - If these super rares turn out too strong, first raise the energy cost of Dose of Insanity to 4, Deny to 2 and Deathskull in Space Wood to 7.
-- `npx tsx scripts/regulars.ts <games>` plays every café regular against the plain bot. `nextAction()` without a style is what The Long Night and `balance.ts` use: keep it as it is.
+- `npx tsx scripts/regulars.ts <games>` plays every café regular and champion against the plain bot. `nextAction()` without a style is what The Long Night and `balance.ts` use: keep it as it is.
 - Booster odds and grading prices are tight: a test keeps a booster worth less than it costs.
 
 ## The Long Night
@@ -75,7 +75,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - Invite codes are in memory in `src/invites.ts`. Their seat in the lobby carries `INVITE_PASS`, as `LobbyRoom` doesn't keep keys, and the friend is told about the host when their page asks for `profile`.
 - Friendships and blocks are the table `Bond`, read and changed only in `src/friends.ts`. Clients get the row's id, never the other player's. Who is where is in memory there too, and so are blocks, for `keepingApart()`: after changing a block call `blocksChanged()` and then `bondChanged()`.
 - The name over a head is `publicName()` in `src/profiles.ts`. Tables on a floor know players by name, so `rename()` waits until they stand.
-- The recap of a finished match is JSON in `CafeState.recap`, so reloads and spectators get it. Regulars' ids are saved in `profile.regulars`.
+- The recap of a finished match is JSON in `CafeState.recap`, so reloads and spectators get it. Regulars' ids are saved in `profile.regulars`, and champions' too: whoever counts regulars goes through `REGULAR_IDS`, which has no champions.
 
 ## Database
 - Prisma stays on version 7: Neon's adapter and the one for PGlite (Postgres in memory) are made for it. `prisma@latest` is 8, which works differently.

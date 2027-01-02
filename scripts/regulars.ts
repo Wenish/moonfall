@@ -1,4 +1,4 @@
-// Each café regular against the plain bot with random full decks, and the easy ones against starter decks too:
+// Each café regular and champion against the plain bot with random full decks, and the easy ones against starter decks too:
 // npx tsx scripts/regulars.ts [games per pairing] [regular id ...]
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
@@ -6,7 +6,7 @@ import { nextAction } from "../src/shared/bot.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../src/shared/cards.js";
 import { autoEnergy, buildDeck, planetsOf, starterDeck } from "../src/shared/collection.js";
 import { chance, shuffled } from "../src/shared/night.js";
-import { REGULAR_IDS, REGULARS, isRegular, type RegularId } from "../src/shared/regulars.js";
+import { CHAMPION_IDS, REGULAR_IDS, REGULARS, isRegular, type RegularId } from "../src/shared/regulars.js";
 import { act, activeSeat, clash, createMatch, finishTurn, startTurn, type Match } from "../src/shared/rules.js";
 
 type Against = "full" | "starter";
@@ -44,7 +44,7 @@ if (!isMainThread) {
 
 const GAMES = Number(process.argv[2] ?? 60);
 const ids = process.argv.slice(3).filter(isRegular);
-const chosen = ids.length ? ids : [...REGULAR_IDS];
+const chosen = ids.length ? ids : [...REGULAR_IDS, ...CHAMPION_IDS];
 const games: Game[] = chosen.flatMap((id) => (REGULARS[id].level === "easy" ? ["full", "starter"] as const : ["full"] as const)
   .flatMap((against) => Array.from({ length: GAMES }, (_, n): Game => ({ id, against, n }))));
 const cores = Math.max(1, Math.min(12, availableParallelism() - 2)), done: Done[] = [];
@@ -66,5 +66,5 @@ for (const id of chosen) {
     const stuck = of.filter((game) => game.stuck).length;
     return [`${against} ${pct(of.filter((game) => game.won).length, of.length).padStart(6)} (${mean(of.map((g) => g.rounds)).toFixed(1)} rounds, ${mean(of.map((g) => g.ms)).toFixed(0)} ms${stuck ? `, ${stuck} never ended` : ""})`];
   });
-  console.log(`${level.padEnd(4)} ${name.padEnd(9)} ${String(rares).padStart(2)} rares  ${told.join("  ")}`);
+  console.log(`${level.padEnd(8)} ${name.padEnd(9)} ${String(rares).padStart(2)} rares  ${told.join("  ")}`);
 }

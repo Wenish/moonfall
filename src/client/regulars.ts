@@ -2,23 +2,24 @@ import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import { PLANETS } from "../shared/cards.js";
 import { planetsOf } from "../shared/collection.js";
 import { packLook } from "../shared/look.js";
-import { REGULAR_IDS, REGULARS, type Level, type RegularId } from "../shared/regulars.js";
+import { CHAMPION_IDS, REGULAR_IDS, REGULARS, isChampion, type Level, type RegularId } from "../shared/regulars.js";
 import { drawPlanet } from "./menu.js";
 import type { Portraits } from "./portraits.js";
 import { createSheet } from "./sheet.js";
 import { audio } from "./sound.js";
 import { COLORS, frame, label } from "./theme.js";
-import { tile } from "./widgets.js";
+import { createTab, tile } from "./widgets.js";
 
 export const LEVELS: Record<Level, { name: string; color: number }> = {
   easy: { name: "Easy", color: 0xa8f0a0 }, fair: { name: "Fair", color: COLORS.lamp }, hard: { name: "Hard", color: COLORS.danger },
+  champion: { name: "Champion", color: COLORS.violet },
 };
 const SHAPES = {
   wide: { across: 4, w: 250, h: 196 },
   flat: { across: 4, w: 240, h: 164 },
   tall: { across: 1, w: 420, h: 104 },
 };
-const TOP = 70, EDGE = 20, GAP = 12;
+const TOP = 70, EDGE = 20, GAP = 12, TAB = 38;
 
 const looks = new Map<RegularId, string>();
 /** The packed look of a regular. */
@@ -44,12 +45,13 @@ function planets(deck: string[], width: number) {
   return node;
 }
 
-/** The café regulars. Choosing one starts a match with them at once. */
+/** The café regulars, and the champions in a view of their own. Choosing one starts a match with them at once. */
 export function createRegulars(portraits: Portraits, actions: { play(id: RegularId): void; closed(): void }) {
-  let chosen = false, beaten: string[] = [];
+  let chosen = false, beaten: string[] = [], champions = false;
   const sheet = createSheet(() => { if (!chosen) { actions.closed(); } chosen = false; });
-  const content = new Container();
-  sheet.box.addChild(content);
+  const content = new Container(), show = (them: boolean) => { champions = them; arrange(); };
+  const tabs = [createTab("Regulars", TAB, () => show(false)), createTab("Champions", TAB, () => show(true))];
+  sheet.box.addChild(content, ...tabs.map(({ node }) => node));
 
   function one(id: RegularId, x: number, y: number, w: number, h: number, row: boolean) {
     const regular = REGULARS[id], level = LEVELS[regular.level], done = beaten.includes(id);
@@ -63,7 +65,8 @@ export function createRegulars(portraits: Portraits, actions: { play(id: Regular
       sheet.close();
       actions.play(id);
     });
-    const r = row ? 34 : h > 160 ? 32 : 24;
+    // four champions have the room of eight regulars
+    const r = isChampion(id) ? (h > 170 ? 46 : 40) : row ? 34 : h > 160 ? 32 : 24;
     const face = portraits.view(lookOfRegular(id), r, done ? COLORS.teal : level.color);
     face.position.set(14 + r, row ? h / 2 : 14 + r);
     const at = 28 + r * 2;
@@ -92,11 +95,16 @@ export function createRegulars(portraits: Portraits, actions: { play(id: Regular
 
   function arrange() {
     for (const child of content.removeChildren()) { child.destroy({ children: true }); }
-    const shape = sheet.shape(), { across, w, h } = SHAPES[shape], down = Math.ceil(REGULAR_IDS.length / across);
-    const won = REGULAR_IDS.filter((id) => beaten.includes(id)).length;
-    REGULAR_IDS.forEach((id, i) => one(id, EDGE + (i % across) * (w + GAP), TOP + Math.floor(i / across) * (h + GAP), w, h, shape === "tall"));
-    sheet.resize(EDGE * 2 + across * w + (across - 1) * GAP, TOP + down * h + (down - 1) * GAP + EDGE);
-    sheet.title(`Café regulars (${won}/${REGULAR_IDS.length} beaten)`);
+    const shape = sheet.shape(), tall = shape === "tall", size = SHAPES[shape], ids = champions ? CHAMPION_IDS : REGULAR_IDS;
+    const width = EDGE * 2 + size.across * size.w + (size.across - 1) * GAP, top = tall ? TOP + TAB + GAP : TOP;
+    // both views are as large, so the tabs stay where they are
+    const across = champions && !tall ? size.across / 2 : size.across, down = Math.ceil(ids.length / across);
+    const w = champions && !tall ? size.w * 2 + GAP : size.w, h = champions && tall ? size.h * 2 + GAP : size.h;
+    ids.forEach((id, i) => one(id, EDGE + (i % across) * (w + GAP), top + Math.floor(i / across) * (h + GAP), w, h, tall && !champions));
+    sheet.resize(width, top + down * h + (down - 1) * GAP + EDGE);
+    const tab = tall ? (width - EDGE * 2 - GAP) / 2 : 140, left = tall ? EDGE : width - 124 - tab * 2 - GAP;
+    tabs.forEach((each, i) => each.place(left + i * (tab + GAP), tall ? TOP : 15, tab, (i === 1) === champions));
+    sheet.title(`${champions ? "Champions" : "Café regulars"} (${ids.filter((id) => beaten.includes(id)).length}/${ids.length} beaten)`);
   }
 
   return {

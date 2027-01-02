@@ -1,14 +1,14 @@
 /**
  * The café's regulars: the bots who sit down for a match. Each has a deck, a look and a way of playing. Their ids are saved in
- * profiles, so never rename one.
+ * profiles, so never rename one. Champions have the strongest decks the simulation in `scripts/decks/` found, and only come when they're called.
  */
 import type { BotStyle } from "./bot.js";
 import type { TableTalk } from "./emotes.js";
 import type { Body, Look } from "./look.js";
 import { WARDROBE, type Channel } from "./wardrobe.js";
 
-export type Level = "easy" | "fair" | "hard";
-export type RegularId = "pip" | "odette" | "bruno" | "kiko" | "vesper" | "ignatius" | "juniper" | "sable";
+export type Level = "easy" | "fair" | "hard" | "champion";
+export type RegularId = "pip" | "odette" | "bruno" | "kiko" | "vesper" | "ignatius" | "juniper" | "sable" | "magnus" | "octavia" | "zenobia" | "corvin";
 
 export interface Regular {
   id: RegularId;
@@ -105,7 +105,7 @@ const LIST: Regular[] = [
   },
   {
     id: "ignatius", name: "Ignatius", level: "hard",
-    about: "The champion of the corner table. Burns through with Cindra and Mosshara.",
+    about: "The master of the corner table. Burns through with Cindra and Mosshara.",
     look: outfit("masculine", 0x432822, ["hair-curls", { primary: 0x8a8494 }], "face-serious", ["top-varsity", { primary: 0xad3845, accent: 0xf2b544, detail: 0xf2b544 }],
       ["pants-chinos", { primary: 0x353141 }], ["shoes-chunky", { secondary: 0xe0483e, accent: 0xf2b544 }], "hat-crown", "hand-watch", ["glasses-square", { primary: 0xf2b544 }]),
     deck: deck(["cindra-m2", "cindra-boar", "cindra-bull", "cindra-rhino", "cindra-g", "cindra-duel", "mosshara-squirrel", "mosshara-m2", "mosshara-m4b", "mosshara-seeds", "mosshara-marshal", "mosshara-ladybug"],
@@ -145,15 +145,78 @@ const LIST: Regular[] = [
   },
 ];
 
-export const REGULARS = Object.fromEntries(LIST.map((regular) => [regular.id, regular])) as Readonly<Record<RegularId, Regular>>;
-/** From the easiest to the hardest. */
+/** Each wears the gold star of a champion. */
+const CHAMPIONS: Regular[] = [
+  {
+    id: "magnus", name: "Magnus", level: "champion",
+    about: "Opens with Cindra's fire, then turns your best monster against you with Nocthra. If that isn't enough, Gasha comes down.",
+    look: outfit("masculine", 0xcf8d5e, ["hair-top-knot", { primary: 0xe6e0ea, secondary: 0xf2b544 }], "face-confident", ["top-bomber", { primary: 0xad3845, secondary: 0x26222f, accent: 0xf2b544 }],
+      ["pants-parachute", { primary: 0x353141 }], "shoes-combat", "neck-star", ["back-cape", { primary: 0x71365e }]),
+    deck: deck(["cindra-mofu", "cindra-toad", "nocthra-censer", "nocthra-gambler", "nocthra-moth", "cindra-akita", "nocthra-chime", "nocthra-deadman", "nocthra-bat", "nocthra-spider", "nocthra-shogun", "cafe-herder"],
+      ["nocthra-angler"]),
+    style: style({ deep: true }),
+    lines: {
+      luck: "Show me what you have.", nice: "That one hurt. Good.", wow: "Now we're playing!",
+      oops: "Hm. That was for the crowd.", thanks: "You have my respect.", gg: "A fight to tell about.",
+    },
+  },
+  {
+    id: "octavia", name: "Octavia", level: "champion",
+    about: "Weakens with Nocthra, sends you home with Vitrix, and is never in a hurry. Dr. Mofu's third moon is always part of the plan.",
+    look: outfit("feminine", 0xf8cfae, ["hair-long-straight", { primary: 0xe6e0ea }], "face-serious", ["hat-top-hat", { primary: 0x2c3563, secondary: 0xf2b544 }], ["top-duffel", { primary: 0x2c3563, secondary: 0xb5dcf2, accent: 0xf2b544 }],
+      ["pants-flared", { primary: 0x26222f }], ["shoes-loafers", { primary: 0x26222f }], "neck-star", "glasses-round"),
+    deck: deck(["vitrix-compass", "nocthra-gambler", "nocthra-moth", "vitrix-attendant", "vitrix-deputy", "vitrix-seal", "nocthra-deadman", "vitrix-heron", "nocthra-spider", "nocthra-doctor", "cafe-m3", "cafe-thunder"],
+      ["vitrix-g"]),
+    style: style({ deep: true }),
+    lines: {
+      luck: "Take your time. I will.", nice: "An elegant answer.", wow: "I shall write that down.",
+      oops: "How careless of me.", thanks: "You're too kind.", gg: "A pleasure, truly.",
+    },
+  },
+  {
+    id: "corvin", name: "Corvin", level: "champion",
+    about: "Lets Mosshara grow in the shade of Nocthra. What you lose comes back to haunt you, and Dr. Mofu waits in the dark.",
+    look: outfit("masculine", 0xffe0c8, "hair-slicked", "face-relaxed", ["top-sailor", { primary: 0x26222f, secondary: 0x71365e, accent: 0xa274dc }],
+      ["pants-chinos", { primary: 0x353141 }], ["shoes-casual-boots", { primary: 0x26222f }], "neck-star", "glasses-sun", ["back-cape", { primary: 0x26222f, secondary: 0xa274dc, accent: 0xb9bccb }]),
+    deck: deck(["mosshara-glasshorn", "mosshara-slug", "nocthra-gambler", "nocthra-moth", "mosshara-m4b", "mosshara-tanuki", "nocthra-deadman", "nocthra-drifter", "mosshara-sunwarden", "nocthra-spider", "nocthra-doctor", "cafe-cartographer"],
+      ["nocthra-eclipse"]),
+    style: style({ deep: true }),
+    lines: {
+      luck: "Luck is for daylight.", nice: "I felt that one.", wow: "The night is full of wonders.",
+      oops: "Even shadows slip.", thanks: "Kept close, thank you.", gg: "Until the next moon.",
+    },
+  },
+  {
+    id: "zenobia", name: "Zenobia", level: "champion",
+    about: "Burns with Cindra and shields with Vitrix, and laughs while doing it. Deathskull in Space Wood loves a full table.",
+    look: outfit("feminine", 0x432822, ["hair-locs", { primary: 0xd2653a }], "face-playful", ["top-puffer", { primary: 0xe58a3c, secondary: 0xad3845, accent: 0xf2b544 }],
+      ["pants-corduroy", { secondary: 0xf2b544 }], ["shoes-high-top", { primary: 0xe0483e }], "neck-star", "ears-hoops", ["back-planet", { primary: 0xe0483e, secondary: 0xf2b544 }]),
+    deck: deck(["vitrix-compass", "cindra-mofu", "vitrix-deputy", "vitrix-lantern", "vitrix-seal", "cindra-akita", "cindra-m2", "vitrix-umbrella", "cindra-skull", "vitrix-manta", "cindra-wyvern"],
+      ["cindra-m6", "cindra-ronin", "cafe-dose"]),
+    style: style({ deep: true }),
+    lines: {
+      luck: "Ready to burn?", nice: "Ooh, spicy.", wow: "Ha! Do that again!",
+      oops: "Too much spark.", thanks: "Warms my heart.", gg: "You kept up. Few do.",
+    },
+  },
+];
+
+/** The regulars and the champions. */
+export const REGULARS = Object.fromEntries([...LIST, ...CHAMPIONS].map((regular) => [regular.id, regular])) as Readonly<Record<RegularId, Regular>>;
+/** From the easiest to the hardest, without the champions. */
 export const REGULAR_IDS: readonly RegularId[] = LIST.map(({ id }) => id);
-export const REGULAR_NAMES: readonly string[] = LIST.map(({ name }) => name);
+/** The strongest first. */
+export const CHAMPION_IDS: readonly RegularId[] = CHAMPIONS.map(({ id }) => id);
+/** Of all of them, champions too. */
+export const REGULAR_NAMES: readonly string[] = [...LIST, ...CHAMPIONS].map(({ name }) => name);
 export const isRegular = (id: unknown): id is RegularId => typeof id === "string" && Object.hasOwn(REGULARS, id);
+/** Champions count for themselves, and nobody has to play them who didn't ask for one. */
+export const isChampion = (id: unknown): id is RegularId => isRegular(id) && REGULARS[id].level === "champion";
 
 /**
  * Who sits down next: an easy regular for a beginner, until they've beaten both, a fair one for a `strong` deck until one of those
  * is beaten, then fair and hard ones. Those not `beaten` yet come first, and `except` stays home while there's anyone else.
+ * Never a champion.
  */
 export function pickRegular(strong: boolean, beaten: string[], random: () => number, except = ""): RegularId {
   const of = (...levels: Level[]) => REGULAR_IDS.filter((id) => levels.includes(REGULARS[id].level));

@@ -277,7 +277,7 @@ export function createMenu(tooltip: Tooltip, saved: PlanetId[], actions: MenuAct
   tooltip.attach(patience, () => patient ? { title: "Play a bot now", text: "One of the café regulars sits down at once." }
     : { title: "Wait for a player", text: "No bot takes the other chair. Everyone in the café sees that you're waiting, and Play brings the next one to your table. You can chat meanwhile." });
   const choose = new Button("Play a regular", 404, 48, "quiet", actions.regulars);
-  tooltip.attach(choose, () => ({ title: "Play a regular", text: "Choose one of the eight café regulars and play them now." }));
+  tooltip.attach(choose, () => ({ title: "Play a regular", text: "Choose one of the eight café regulars, or a champion with one of the strongest decks, and play them now." }));
   /** The decks to choose from while you sit there, and the seconds left once someone sits opposite. */
   const decks = new Container({ y: 154 }), prompt = label("", 17, { fontWeight: "800", fill: COLORS.teal }), countdown = label("", 64, { fontWeight: "900", fill: COLORS.lamp });
   prompt.anchor.set(0.5);

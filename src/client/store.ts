@@ -3,36 +3,11 @@ import { freshProfile, type OwnProfile } from "../shared/collection.js";
 import { FURNITURE, MAX_OF_A_KIND, SETS, kindsOf } from "../shared/furniture.js";
 import { createFurnitureTile, priceTag, type FurniturePictures, type FurnitureTile } from "./furnitureTiles.js";
 import { createSheet } from "./sheet.js";
-import { audio } from "./sound.js";
 import { COLORS, label } from "./theme.js";
-import { Button, tile as surface } from "./widgets.js";
+import { Button, createTab } from "./widgets.js";
 
 const TILE = { width: 118, height: 116, gap: 8 }, EDGE = 24, TOP = 64, BELOW = 104, TAB = 34;
 const SHAPES = { wide: { across: 6, down: 3, tabs: 4 }, flat: { across: 8, down: 2, tabs: 8 }, tall: { across: 4, down: 3, tabs: 0 } };
-
-/** A set to pick at the top of the catalog. */
-function createTab(text: string, pick: () => void) {
-  const node = new Container({ eventMode: "static", cursor: "pointer" }), back = new Graphics(), name = label(text, 15, { fontWeight: "800" });
-  name.anchor.set(0.5);
-  node.addChild(back, name);
-  let width = 100, on = false, hovered = false;
-  const draw = () => { surface(back.clear(), 0, 0, width, TAB, 12, on ? COLORS.lamp : null, hovered); name.style.fill = on ? COLORS.text : COLORS.muted; };
-  node.on("pointerdown", (e) => e.stopPropagation());
-  node.on("pointerover", () => { hovered = true; draw(); audio.play("hover"); });
-  node.on("pointerout", () => { hovered = false; draw(); });
-  node.on("pointertap", () => { audio.play("click"); pick(); });
-  return {
-    node,
-    place(x: number, y: number, w: number, picked: boolean) {
-      node.position.set(x, y);
-      width = w; on = picked;
-      name.position.set(w / 2, TAB / 2);
-      name.scale.set(1);
-      name.scale.set(Math.min(1, (w - 12) / name.width));
-      draw();
-    },
-  };
-}
 
 /** The furniture store's catalog: one set at a time, and what the one that's picked is. */
 export function createCatalog(pictures: FurniturePictures, buy: (kind: string) => void) {
@@ -41,7 +16,7 @@ export function createCatalog(pictures: FurniturePictures, buy: (kind: string) =
   let profile: OwnProfile | null = null, chosen = Object.keys(FURNITURE)[0], set = FURNITURE[chosen].set, page = 0, tiles: FurnitureTile[] = [], waiting = false, textWidth = 400;
   const name = label("", 21, { fontWeight: "900" }), about = label("", 16, { fill: COLORS.muted }), owned = label("", 16, { fontWeight: "800", fill: COLORS.teal });
   const order = new Button("", 232, 58, "primary", () => buy(chosen)), grid = new Container();
-  const tabs = SETS.map(({ id, name: title }) => createTab(title, () => pickSet(id)));
+  const tabs = SETS.map(({ id, name: title }) => createTab(title, TAB, () => pickSet(id)));
   const step = (by: number) => pickSet(SETS[(SETS.findIndex(({ id }) => id === set) + by + SETS.length) % SETS.length].id);
   const lastSet = new Button("‹", 44, TAB + 4, "quiet", () => step(-1)), nextSet = new Button("›", 44, TAB + 4, "quiet", () => step(1)), setName = label("", 19, { fontWeight: "900" });
   setName.anchor.set(0.5);

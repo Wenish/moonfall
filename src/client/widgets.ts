@@ -139,6 +139,30 @@ export function tile(g: Graphics, x: number, y: number, width: number, height: n
   return frame(g, x, y, width, height, radius, { fill: COLORS.inset, line: on, width: 2.5, alpha: 1 }).roundRect(x, y, width, height, radius).fill({ color: on, alpha: hovered ? 0.34 : 0.2 });
 }
 
+/** One of several views to pick from, lit while it's the one that shows. */
+export function createTab(text: string, height: number, pick: () => void) {
+  const node = new Container({ eventMode: "static", cursor: "pointer" }), back = new Graphics(), name = label(text, 15, { fontWeight: "800" });
+  name.anchor.set(0.5);
+  node.addChild(back, name);
+  let width = 100, on = false, hovered = false;
+  const draw = () => { tile(back.clear(), 0, 0, width, height, 12, on ? COLORS.lamp : null, hovered); name.style.fill = on ? COLORS.text : COLORS.muted; };
+  node.on("pointerdown", (e) => e.stopPropagation());
+  node.on("pointerover", () => { hovered = true; draw(); audio.play("hover"); });
+  node.on("pointerout", () => { hovered = false; draw(); });
+  node.on("pointertap", () => { audio.play("click"); pick(); });
+  return {
+    node,
+    place(x: number, y: number, w: number, picked: boolean) {
+      node.position.set(x, y);
+      width = w; on = picked;
+      name.position.set(w / 2, height / 2);
+      name.scale.set(1);
+      name.scale.set(Math.min(1, (w - 12) / name.width));
+      draw();
+    },
+  };
+}
+
 export function panel(width: number, height: number): Graphics {
   return frame(new Graphics(), 0, 0, width, height, 24, { alpha: 0.92 });
 }

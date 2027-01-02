@@ -1552,6 +1552,9 @@ try {
     await press(ana, "Play a regular", 1500);
     expect(match.state.browsing, "choosing a regular doesn't pause");
     await sizes(ana, "regulars");
+    await press(ana, "Champions");
+    await sizes(ana, "champions");
+    await press(ana, "Regulars");
     await press(ana, "Kiko", 1500);
     expect(match.state.sides[1]?.regular === "kiko", "kiko didn't sit down");
     await ana.waitForTimeout(600);
@@ -1684,8 +1687,9 @@ try {
     await phone.waitForTimeout(800);
     await tap(await find(phone, "Play") ? "Play" : "Sit here", 2000);
     await tap("Play a regular", 1200);
-    await tap("Pip", 2500);
-    expect(await find(phone, "Pip (Easy)"), "Pip didn't come on a phone");
+    await tap("Champions");
+    await tap("Magnus", 2500);
+    expect(await find(phone, "Magnus (Champion)"), "no champion came on a phone");
     await shot(phone, "social-phone-match");
     await phone.context().close();
   }
