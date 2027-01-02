@@ -280,6 +280,72 @@ describe("7th century", () => {
       assert.deepStrictEqual([find(ninja).damage, find(other).damage], [0, 0]);
     });
 
+    describe("Vanishing Act, Equipment that can be played in a showdown", () => {
+      const worn = (id: number) => gearsOn(match, find(id)).map((g) => g.card);
+      const gear = () => match.gears.find((g) => g.card === "vitrix-vanish");
+
+      it("sends its wearer home on your own turn, dazes the strongest enemy there, and hides it", () => {
+        table("vitrix", "cindra");
+        const mine = put(0, "vitrix-m6", 0), small = put(1, "cindra-m1", 0), large = put(1, "cindra-m6", 0), away = put(1, "cindra-m6", 1);
+        assert.match(refused("vitrix-vanish"), /Pick one of your monsters/, "it isn't wasted on an empty dock");
+        play("vitrix-vanish", { monster: mine });
+        assert.deepStrictEqual([find(mine).zone, worn(mine), power(mine)], [DOCK, ["vitrix-vanish"], CARDS["vitrix-m6"].power]);
+        assert.deepStrictEqual([small, large, away].map((id) => find(id).dazed), [false, true, false]);
+        next();
+        assert.match(refused("cindra-t2", { monster: mine }), /Stealth/);
+      });
+
+      it("only hides one that's in the dock already", () => {
+        table("vitrix", "cindra");
+        const mine = put(0, "vitrix-m6", DOCK), enemy = put(1, "cindra-m6", 0);
+        play("vitrix-vanish", { monster: mine });
+        assert.deepStrictEqual([worn(mine), find(enemy).dazed, hidden(match, find(mine), 1)], [["vitrix-vanish"], false, true]);
+      });
+
+      it("waits on the chain, where nothing that answers Tricks can stop it", () => {
+        table("vitrix", "vitrix");
+        const mine = put(0, "vitrix-m6", DOCK), enemy = put(1, "vitrix-m6", 0);
+        put(1, "vitrix-narwhal", DOCK);
+        attack(mine);
+        play("vitrix-vanish", { monster: mine });
+        assert.deepStrictEqual([match.showdown.chain.length, match.gears.length, activeSeat(match), match.sides[0].tricks], [1, 0, 1, 0]);
+        assert.match(refused("vitrix-null"), /enemy Trick/);
+        assert.match(refused("vitrix-order"), /enemy Trick or Action/);
+        assert.match(refused("vitrix-sender", { monster: mine }), /aimed at one of your monsters/);
+        const narwhal = match.monsters.find((m) => m.card === "vitrix-narwhal");
+        assert.match(whyNot(match, 1, { type: "activate", monster: narwhal.id }), /enemy Trick or Action/);
+        const event = pass().find((e) => e.type === "resolve");
+        assert.ok(event?.type === "resolve" && !event.fizzled && event.touched.length > 0);
+        assert.deepStrictEqual([find(mine).zone, worn(mine), find(enemy).dazed, match.showdown], [DOCK, ["vitrix-vanish"], true, null]);
+      });
+
+      it("stands in the dock when its monster is gone before it arrives", () => {
+        table("vitrix", "cindra");
+        const mine = put(0, "vitrix-m1", DOCK), friend = put(0, "vitrix-m6", DOCK);
+        put(1, "cindra-m6", 0);
+        attack(mine);
+        attack(friend);
+        play("vitrix-vanish", { monster: mine });
+        play("cindra-t2", { monster: mine });
+        for (let i = 0; i < 4 && match.showdown.chain.length; i++) { pass(); }
+        assert.deepStrictEqual([find(mine), gear().on, gear().owner], [undefined, DOCK, 0]);
+      });
+
+      it("stays when its wearer falls, and goes to another monster for 1 Vitrix Power", () => {
+        table("vitrix", "nocthra");
+        const mine = put(0, "vitrix-m1", 0), friend = put(0, "vitrix-m6", 0), enemy = put(1, "nocthra-m6", 0);
+        play("vitrix-vanish", { monster: mine });
+        find(mine).damage = 9;
+        find(enemy).dazed = false;
+        play("vitrix-vanish", { monster: friend }); // anything that looks who's still there
+        assert.deepStrictEqual([find(mine), gear().on], [undefined, DOCK]);
+        const side = match.sides[0], { energy } = side, piled = side.pile.length, other = put(0, "vitrix-m6", 1);
+        assert.strictEqual(whyNot(match, 0, { type: "equip", gear: gear().id, monster: other }), null);
+        act(match, 0, { type: "equip", gear: gear().id, monster: other });
+        assert.deepStrictEqual([side.energy, side.pile.length - piled, worn(other), find(other).zone], [energy, 1, ["vitrix-vanish"], 1], "On Play doesn't happen again");
+      });
+    });
+
     it("is something bots respect", () => {
       table();
       put(1, "nocthra-shinobi", DOCK);

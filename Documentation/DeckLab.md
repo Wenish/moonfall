@@ -67,6 +67,7 @@ In the strongest decks a card without its Power cost is worth 1 to 2.5 points mo
   | Stage Fright | 1 energy, not 2 | 50.0% | 48.3% | Poison Needle 49.7% |
 
   The bots don't plan for Encore, and don't choose when to lose a monster, so Stage Fright, Memory Acolyte and Foundry Initiate should be worth more to people than here.
+- Vanishing Act then became Equipment that can be played in a showdown: the same On Play, and its wearer keeps Stealth. Equipping it again costs 1 Vitrix Power. To bots that's as good as before, 45.2% and 45.4% (1,500 matches each, ± 1.3), but they don't use Stealth to wait and hardly ever equip it again.
 
 **Actions.** They cost 1.1 energy on average instead of 1.4, and 7 of 75 ask for Power instead of 21. With Exhaust a small one is free.
 

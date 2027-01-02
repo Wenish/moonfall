@@ -93,7 +93,8 @@ describe("engravings", () => {
       for (const id of fits) { assert.ok(engravingText(id, card.id) && isMark(`${card.id} ${id}`), `${card.id} ${id}`); }
     }
     assert.ok(!engravingsFor("cafe-t1").includes("polished"), "1 energy and no Power can't get cheaper");
-    assert.ok(!isMark("cafe-m3 echoing") && !isMark("cafe-m3 shiny") && !isMark("nobody keen") && !isMark("cafe-m3"));
+    assert.ok(isMark("cafe-m3 echoing"), "a run that was saved goes on when a card has changed and it doesn't fit any more");
+    assert.ok(!isMark("cafe-m3 shiny") && !isMark("nobody keen") && !isMark("cafe-m3"));
   });
 
   it("goes on a card once, and also counts for its other pictures", () => {

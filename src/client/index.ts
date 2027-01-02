@@ -2155,7 +2155,7 @@ async function main() {
     // last, so it's in front of the monsters that reacted to it
     for (const event of events) {
       if (event.type === "resolve" && theirs(event.seat, event.crew)) {
-        show(event, event.fizzled ? "Lost its target" : `${actorName(event.seat, event.crew)}'s ${event.source !== -1 || (event.gear ?? -1) !== -1 ? "Action" : "Trick"}`);
+        show(event, event.fizzled ? "Lost its target" : `${actorName(event.seat, event.crew)}'s ${event.source !== -1 || (event.gear ?? -1) !== -1 ? "Action" : CARDS[event.card].type === "gear" ? "Gear" : "Trick"}`);
       } else if (event.type === "activate" && theirs(event.seat, event.crew) && !event.waits) {
         show(event, `${actorName(event.seat, event.crew)}'s Action`);
       } else if (event.type === "equip" && theirs(event.seat)) {

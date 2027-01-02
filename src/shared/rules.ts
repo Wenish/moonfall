@@ -114,14 +114,14 @@ export interface Moon {
   reign: number;
 }
 
-/** A Trick or an Action waiting on the chain. The last one added resolves first. */
+/** A Trick, an Action or Equipment played in a showdown, waiting on the chain. The last one added resolves first. */
 export interface ChainItem {
   id: number;
   seat: number;
   card: string;
   monster?: number;
   moon?: number;
-  /** For an Action, the monster that uses it, or that wears the Gear. -1 for Tricks and standalone Dock Gears. */
+  /** For an Action, the monster that uses it, or that wears the Gear. -1 for cards and standalone Dock Gears. */
   source: number;
   /** For a Gear Action, the Gear's id. -1 or omitted otherwise. */
   gear?: number;
@@ -239,7 +239,7 @@ export type GameEvent =
   | ({ type: "activate"; seat: number; card: string; look?: string; monster?: number; gear?: number; target?: number; waits: boolean; crew?: number } & Done)
   /** An unattached Equipment in the dock was equipped onto a monster. */
   | { type: "equip"; seat: number; gear: number; card: string; look?: string; monster: number }
-  /** A Trick or an Action (then with its `source` or `gear`) left the chain. `fizzled` when its target was gone. */
+  /** A card or an Action (then with its `source` or `gear`) left the chain. `fizzled` when its target was gone. */
   | ({ type: "resolve"; seat: number; card: string; look?: string; fizzled: boolean; monster?: number; moon?: number; source: number; gear?: number; crew?: number } & Done)
   | { type: "clash"; moon: number }
   /** Quickdraw, right before a clash deals its damage. Its own damage comes after it. */
@@ -557,7 +557,7 @@ export function costOf(match: Match, seat: number, card: Card): number {
     if (hasCharm(side, "ribbon")) { less++; }
     less += dockGears(match, seat).filter((g) => g.card === "vitrix-beacon").length;
   }
-  if (card.showdown) {
+  if (card.type === "trick" && card.showdown) {
     less += side.brewed;
     if (!(match.cast & (1 << seat)) && match.gears.some((g) => g.card === "vitrix-glass" && g.on !== DOCK && gearOwner(match, g) === seat)) { less++; }
   }
@@ -591,7 +591,7 @@ function pay(side: Side, card: Cost) {
 /** Why this card can't be played at all right now, whatever it's aimed at. */
 export function whyNotCard(match: Match, seat: number, id: string): string | null {
   const card = CARDS[id];
-  if (match.showdown && !card.showdown) { return "Only Showdown Tricks can be played now"; }
+  if (match.showdown && !card.showdown) { return "Only Showdown Tricks and Equipment can be played now"; }
   if (id === "mosshara-deny" && !(match.cast & (1 << other(seat)))) { return "Your opponent hasn't played a Showdown Trick this turn"; }
   const price = priceOf(match, seat, card);
   if (id === "cindra-tank" && match.sides[seat].energy === price.cost) { return "Keep some energy: that's what deals the damage"; }
@@ -799,11 +799,15 @@ const someFoe = (match: Match, seat: number) => foes(match, seat).length > 0 ? n
 const inShowdown = (match: Match) => match.showdown ? null : "It only works in a showdown";
 /** For Tricks aimed at someone in the showdown. */
 const fighting = (match: Match, target: Monster) => inShowdown(match) ?? (target.zone === match.showdown.moon ? null : "Pick one in this showdown");
+/** True when a chain item is a card that was played, rather than a monster or Gear Action. */
+const isCardOnChain = (item: ChainItem | undefined) => !!item && item.source === -1 && (item.gear ?? -1) === -1;
+/** The same for Tricks only: what stops or turns those can't do anything about Equipment. */
+const isTrickOnChain = (item: ChainItem | undefined) => isCardOnChain(item) && CARDS[item.card].type === "trick";
 /** The enemy Trick or Action on top of the chain, if there is one to answer. */
-const answered = (match: Match, seat: number) => { const top = match.showdown?.chain.at(-1); return top?.seat === other(seat) ? top : undefined; };
-
-/** True when a chain item is a Trick rather than a monster or Gear Action. */
-const isTrickOnChain = (item: ChainItem | undefined) => !!item && item.source === -1 && (item.gear ?? -1) === -1;
+const answered = (match: Match, seat: number) => {
+  const top = match.showdown?.chain.at(-1);
+  return top?.seat === other(seat) && (isTrickOnChain(top) || !isCardOnChain(top)) ? top : undefined;
+};
 
 /** What else a Trick needs besides its aim: why it can't be played, or null. Checked again as it leaves the chain. */
 const NEEDS: Record<string, (match: Match, seat: number, target: Monster, moon?: number) => string | null> = {
@@ -864,7 +868,7 @@ const NEEDS: Record<string, (match: Match, seat: number, target: Monster, moon?:
   },
   "cindra-shuriken": (match, seat, target) => at(match, target.zone, seat).length > 0 ? null : "You have no monsters there",
   "cindra-duel": (match, seat) => allOf(match, seat).length > 0 ? null : "You have no monsters",
-  "vitrix-vanish": (_match, _seat, target) => target.zone === DOCK ? "Pick one on a moon" : null,
+  "vitrix-vanish": (_match, _seat, target) => target ? null : "Pick one of your monsters",
   "vitrix-torii": (match, seat, _target, moon) => !at(match, moon, seat).some((m) => !m.pinned) ? "None of them can move"
     : at(match, across(match, moon, seat), seat).length >= MOON_SLOTS ? "The other moon is full" : null,
   "vitrix-cranes": (match, seat) => match.monsters.some((m) => m.owner === seat && m.zone !== DOCK) ? null : "You have no monsters on a moon",
@@ -920,7 +924,7 @@ const ACTION_NEEDS: Record<string, Need> = {
   "vitrix-skates": (_match, _seat, self) => self.zone === DOCK ? "It's in your dock already" : null,
   "vitrix-hermit": (_match, _seat, self, target) => target.zone === self.zone ? null : "Pick an enemy on its moon",
   "vitrix-octopus": (match, seat, self) => allOf(match, seat).some((m) => m !== self && !m.pinned && movesLeft(match, m) === 0) ? null : "All your others can move already",
-  "vitrix-narwhal": (match, seat) => match.showdown?.chain.at(-1)?.seat === other(seat) ? null : "It has to answer an enemy Trick or Action",
+  "vitrix-narwhal": (match, seat) => answered(match, seat) ? null : "It has to answer an enemy Trick or Action",
   "mosshara-rabbit": (match, seat) => at(match, DOCK, seat).length < DOCK_CROWD ? null : "Your dock is full",
   "mosshara-goose": (match, seat, self) => self.zone !== DOCK && at(match, self.zone, seat).length > 1 ? null : "None of your others is with it on a moon",
   "mosshara-hive": (match, seat, self) => self.zone === DOCK ? "It has to be on a moon" : at(match, self.zone, seat).length < MOON_SLOTS ? null : "That moon is full",
@@ -1527,6 +1531,13 @@ const MONSTER_EFFECTS: Record<string, MonsterEffect> = {
     return true;
   },
   "vitrix-courier": (match, self) => { match.sides[self.owner].brewed += 2; return true; },
+  "vitrix-vanish": (match, self) => {
+    if (self.zone === DOCK) { return false; }
+    const [enemy] = byPower(match, at(match, self.zone, other(self.owner)));
+    sendTo(match, self, DOCK);
+    if (enemy) { daze(enemy); }
+    return true;
+  },
   "vitrix-cartridges": (_match, self) => { surge(self, 2); return true; },
   "vitrix-cole": (match, self) => { self.shielded = true; return wager(match, self, true); },
   "vitrix-victoria": (match, self) => {
@@ -1964,7 +1975,7 @@ function fireMarks(match: Match, seat: number, when: "played" | "attacking", car
     : engraving === "sturdy" ? onOne(self, (m) => armor(m, 2))
     : engraving === "bright" ? draw(match, seat)
     // it never takes the last Light
-    : !!ENGRAVINGS[engraving]?.costly && foe.score < foe.goal - 1 && (foe.score = Math.min(foe.goal - 1, foe.score + MARK_LIGHT)) > 0);
+    : !!ENGRAVINGS[engraving]?.costly && ENGRAVINGS[engraving].fits(CARDS[card]) && foe.score < foe.goal - 1 && (foe.score = Math.min(foe.goal - 1, foe.score + MARK_LIGHT)) > 0);
   if (done) { events.push({ type: "mark", seat, card, engraving, monster: self?.id, ...what }); }
 }
 
@@ -2297,11 +2308,6 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     hit(target, powerOf(match, mine), events);
     hit(mine, theirs, events);
   },
-  "vitrix-vanish": (match, seat, target) => {
-    const [enemy] = byPower(match, at(match, target.zone, other(seat)));
-    sendTo(match, target, DOCK);
-    if (enemy) { daze(enemy); }
-  },
   "vitrix-parry": (match, seat, target) => {
     armor(target, 2);
     if (encore(match, seat)) { draw(match, seat); }
@@ -2450,6 +2456,16 @@ const TRICKS: Record<string, (match: Match, seat: number, target: Monster, moon:
     gamble(match, seat, "nocthra-deadman");
   },
 };
+
+/** Gear that was played arrives: on `target` with what it does then, or in the dock without one. `event` tells whom that was about. */
+function arrive(match: Match, seat: number, card: string, look: string | undefined, target: Monster | undefined, event: Done, events: GameEvent[]): Gear {
+  const item: Gear = { id: match.nextId++, owner: seat, card, on: target ? target.id : DOCK, acts: 0, look };
+  match.gears.push(item);
+  if (!target) { return item; }
+  fireAbilities(match, "played", target, events, card);
+  if (CARDS[card].trigger === "played") { credit(match, event, events, () => { MONSTER_EFFECTS[baseOf(card)]?.(match, target, events); }); }
+  return item;
+}
 
 /** A Trick happens, or happens twice. The second time only if it still could be played like that. */
 function perform(match: Match, seat: number, id: string, target: Monster | undefined, moon: number, twice: boolean, event: Done, events: GameEvent[]) {
@@ -2700,7 +2716,16 @@ function resolveTop(match: Match, events: GameEvent[]) {
       cleanup(match, events);
       return;
     }
-    const { aim } = CARDS[card];
+    const { aim, type } = CARDS[card];
+    if (type === "gear") {
+      // without its monster it isn't lost, it only stands in the dock
+      const fizzled = whyNotAim(match, seat, aim, target) !== null;
+      const event: GameEvent = { type: "resolve", seat, card, look, fizzled, monster, moon, source, gear, ...(crew !== undefined ? { crew } : {}) };
+      events.push(event);
+      arrive(match, seat, card, look, fizzled ? undefined : target, event, events);
+      cleanup(match, events);
+      return;
+    }
     const gone = aim !== "moon" && aim !== "table" && (!target || (aim === "enemyOnMoon" && target.zone === DOCK) || hidden(match, target, seat) || !!guardOf(match, target, seat));
     const fizzled = gone || (aim === "moon" && !match.moons[moon]) || !!NEEDS[card]?.(match, seat, target, moon);
     const event: GameEvent = { type: "resolve", seat, card, look, fizzled, monster, moon, source, gear, ...(crew !== undefined ? { crew } : {}) };
@@ -2799,12 +2824,14 @@ export function act(match: Match, seat: number, action: Action, crew?: number): 
         fireCharms(match, seat, "played", events, monster);
         fireMarks(match, seat, "played", id, events, monster);
       } else if (card.type === "gear") {
-        const on = isEquipment(card) && target ? target.id : DOCK;
-        const item: Gear = { id: match.nextId++, owner: seat, card: id, on, acts: 0, look };
-        match.gears.push(item);
-        events.push({ type: "play", seat, card: id, look, monster: on !== DOCK ? on : undefined, gear: item.id, ...(actor !== undefined ? { crew: actor } : {}) }, ...fires);
-        if (on !== DOCK) {
-          fireAbilities(match, "played", target, events, id);
+        const wearer = isEquipment(card) ? target : undefined, { showdown } = match;
+        const event: Extract<GameEvent, { type: "play" }> = { type: "play", seat, card: id, look, monster: wearer?.id, ...(actor !== undefined ? { crew: actor } : {}) };
+        events.push(event, ...fires);
+        if (showdown) { // it isn't on the table before it leaves the chain
+          showdown.chain.push({ id: action.card, seat, card: id, monster: wearer?.id, source: -1, gear: -1, look, ...(actor !== undefined ? { crew: actor } : {}) });
+          respond(match, seat);
+        } else {
+          event.gear = arrive(match, seat, id, look, wearer, event, events).id;
         }
         fireCharms(match, seat, "geared", events);
         fireMarks(match, seat, "played", id, events);

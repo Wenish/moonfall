@@ -60,8 +60,8 @@ export function label(text: string, size: number, options: TextStyleOptions = {}
 /** Style option for texts with keywords in them, marked with `term()`. */
 export const termTags = (fill: number) => ({ k: { fill, fontWeight: "800" as const }, no: { fill: COLORS.danger, fontWeight: "800" as const } });
 export const term = (name: string) => `<k>${name}</k>`;
-/** When a Trick can be played, after the name of its kind. The corner of the card shows the same as a picture: `drawTiming`. */
-const timing = (card: Card) => card.showdown ? `${term("Showdown Trick:")} Play it on your turn, or in a showdown on either player's turn.`
+/** When a Trick, or Equipment for showdowns, can be played, after the name of its kind. The corner of the card shows the same as a picture: `drawTiming`. */
+const timing = (card: Card) => card.showdown ? `${term(card.type === "gear" ? "Showdown Equipment:" : "Showdown Trick:")} Play it on your turn, or in a showdown on either player's turn.`
   : `${term("Trick:")} Play it on your turn, not in a showdown.`;
 /** A Trick's timing at a glance, around (0, 0): a bright bolt for Showdown Tricks, a quiet clock for those that need your own turn. */
 export function drawTiming(g: Graphics, showdown: boolean | undefined): Graphics {
@@ -72,7 +72,7 @@ export function drawTiming(g: Graphics, showdown: boolean | undefined): Graphics
 }
 /** What everything on a card means, a line each. Needs `termTags`. */
 export const explainText = (card: Card) => [
-  ...(card.type === "trick" ? [timing(card)] : []),
+  ...(card.type === "trick" || card.showdown ? [timing(card)] : []),
   ...explain(card).map(({ name, meaning }) => `${term(`${name}:`)} ${meaning}`),
   ...(card.action?.showdown ? [`${term("Showdown Action:")} Can also be used in a showdown, on either player's turn.`] : []),
   ...(card.flavor ? [`“${card.flavor}”`] : []),
@@ -88,7 +88,7 @@ export function explainGear(gears: Card[], wearer: Card): string {
       seen.add(`k:${keyword}`);
       news.push(keywordTerm(keyword, value));
     }
-    if (gear.trigger && gear.trigger !== "worn" && !seen.has(`t:${gear.trigger}`)) {
+    if (gear.trigger && gear.trigger !== "worn" && gear.trigger !== "played" && !seen.has(`t:${gear.trigger}`)) {
       seen.add(`t:${gear.trigger}`);
       news.push(TRIGGERS[gear.trigger]);
     }

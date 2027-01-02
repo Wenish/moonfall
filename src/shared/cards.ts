@@ -61,7 +61,7 @@ export interface Card extends Cost {
   power: number;
   /** The keywords it has, or gives as Gear, each with its number (1 for those without). */
   abilities?: Partial<Record<Ability, number>>;
-  /** Tricks that can also be played in a showdown, by either player. */
+  /** Tricks and Equipment that can also be played in a showdown, by either player. */
   showdown?: boolean;
   /** With `aim: "moon"`: for a moon where you have monsters, instead of enemies. */
   friendly?: boolean;
@@ -607,7 +607,7 @@ alternate("cindra-ronin");
 seventh("vitrix", "rabbit", "monster", "common", 3, 0, "Moon Rabbit Engineer", { power: 3, trigger: "played", effect: "Draw 1 card. Draw 1 more if you have a Gear." });
 seventh("vitrix", "koi", "monster", "common", 3, 0, "Spirit Koi", { power: 3, trigger: "moving", effect: "Give this monster {armor:1}." });
 seventh("vitrix", "kappa", "monster", "common", 3, 0, "Kappa Tactician", { power: 3, trigger: "reacting", effect: "{daze} the strongest enemy in that showdown." });
-seventh("vitrix", "vanish", "trick", "common", 1, 1, "Vanishing Act", { aim: "ally", showdown: true, effect: "Send 1 of your monsters from its moon to your dock. {daze} the strongest enemy there." });
+seventh("vitrix", "vanish", "gear", "common", 1, 1, "Vanishing Act", { equip: { cost: 0, recycle: { vitrix: 1 } }, showdown: true, abilities: { stealth: 1 }, trigger: "played", effect: "Send this monster to your dock. {daze} the strongest enemy on its moon." });
 seventh("vitrix", "parry", "trick", "common", 1, 1, "Perfect Parry", { aim: "ally", showdown: true, effect: "Give 1 of your monsters {armor:2}. {encore}: Draw 1 card too." });
 seventh("vitrix", "ninja", "monster", "uncommon", 4, 1, "Ripple Ninja", { power: 4, abilities: { stealth: 1 }, trigger: "capturing", effect: "Draw 2 cards." });
 seventh("vitrix", "scarf", "gear", "uncommon", 2, 0, "Shinobi Scarf", { equip: { cost: 2 }, power: 2, abilities: { stealth: 1 }, trigger: "worn", effect: "Gives +2 Power and {stealth}." });

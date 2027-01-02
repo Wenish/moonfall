@@ -50,10 +50,10 @@ export const hasMark = ({ marks }: Marked, card: string, engraving: string) => !
 export const engravingsFor = (card: string): string[] => LIST.filter(({ fits }) => fits(CARDS[card])).map(({ id }) => id);
 /** Whether something can still be engraved on it: once each. Energy cards never are in a run's deck. */
 export const canEngrave = (who: Marked, card: string) => !markOf(who, card);
-/** Whether this is one that a card has: for runs that were saved. */
+/** Whether there is such a card and engraving: for runs that were saved. They may not fit any more, as cards change: then it does nothing. */
 export function isMark(mark: string): boolean {
   const [card, engraving] = mark.split(" ");
-  return Object.hasOwn(CARDS, card) && Object.hasOwn(ENGRAVINGS, engraving) && ENGRAVINGS[engraving].fits(CARDS[card]);
+  return Object.hasOwn(CARDS, card) && Object.hasOwn(ENGRAVINGS, engraving);
 }
 /** What an engraving does for this card, with its keywords still marked. */
 export const engravingText = (id: string, card: string) => (monster(CARDS[card]) ? ENGRAVINGS[id].text : ENGRAVINGS[id].other ?? ENGRAVINGS[id].text);

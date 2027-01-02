@@ -47,7 +47,8 @@ describe("Effects of Tricks and Gear", () => {
     const play = { type: "play", seat: 0, card: "cindra-t2" } as const;
     assert.strictEqual(spellIn(play, false)?.card, "cindra-t2");
     assert.strictEqual(spellIn(play, true), null);
-    assert.strictEqual(spellIn({ ...play, card: "cindra-g" }, true)?.kind, "gear");
+    assert.strictEqual(spellIn({ ...play, card: "cindra-g", gear: 5 }, true)?.kind, "gear");
+    assert.strictEqual(spellIn({ ...play, card: "vitrix-vanish" }, true), null, "it has no Gear yet, and waits on the chain");
     const resolve = { type: "resolve", seat: 0, card: "cindra-t2", source: -1 } as const;
     assert.strictEqual(spellIn({ ...resolve, fizzled: false } as never, true)?.card, "cindra-t2");
     assert.strictEqual(spellIn({ ...resolve, fizzled: true } as never, true), null);

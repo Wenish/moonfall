@@ -114,9 +114,9 @@ export function lookOf(id: string): Look | null {
 /** Whom an effect is about: monsters, those it hurts, and the moon if it's about one. */
 export interface Cast { seat: number; ids: number[]; hits: number[]; moon: number; }
 
-/** The Trick or Gear that takes effect with this event, or null. Those that only go on the chain of a showdown wait until they leave it. */
+/** The Trick or Gear that takes effect with this event, or null. Cards that only go on the chain of a showdown wait until they leave it. */
 export function spellIn(event: GameEvent, inShowdown: boolean): Look | null {
-  if (event.type === "play") { const look = lookOf(event.card); return look && (look.kind === "gear" || !inShowdown) ? look : null; }
+  if (event.type === "play") { const look = lookOf(event.card); return look && (look.kind === "gear" ? event.gear !== undefined : !inShowdown) ? look : null; }
   if (event.type === "equip") { return lookOf(event.card); }
   if (event.type === "resolve") { return event.fizzled || event.source !== -1 || (event.gear ?? -1) !== -1 ? null : lookOf(event.card); }
   return event.type === "echo" ? lookOf(event.card) : null;

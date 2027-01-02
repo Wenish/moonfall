@@ -228,7 +228,7 @@ export function createCardArt(app: Application) {
       node.scale.set(Math.min(1, READ / node.width));
     };
     write(card.name, 30, 259, { fontWeight: "800" });
-    const type = card.type === "monster" ? "Monster" : card.type === "gear" ? (isEquipment(card) ? "Equipment" : "Gear") : card.type === "energy" ? "Energy" : card.showdown ? "Showdown Trick" : "Trick";
+    const type = card.type === "monster" ? "Monster" : card.type === "gear" ? (isEquipment(card) ? (card.showdown ? "Showdown Equipment" : "Equipment") : "Gear") : card.type === "energy" ? "Energy" : card.showdown ? "Showdown Trick" : "Trick";
     // only what it is: which planet it's from shows in its colors
     write(type, 18, 283, { fill: mix(color, 0xffffff, 0.5) });
     // what's below that shares the room down to the edge: keywords as labels, then the text
@@ -296,10 +296,10 @@ export function createCardArt(app: Application) {
       g.circle(42, 42, 27).fill(COLORS.lamp);
       root.addChildAt(g, root.children.length - 1);
     }
-    if (card.type === "monster" || isEquipment(card)) {
+    if (card.type === "monster" || (isEquipment(card) && !card.showdown)) {
       root.addChild(new Graphics().roundRect(227, 11, 62, 62, 18).fill(COLORS.panel).roundRect(231, 15, 54, 54, 15).fill(color));
       add(card.type === "gear" ? `+${card.power}` : String(card.power), card.type === "gear" ? 30 : 36, 258, 42, { fill: 0xffffff, fontWeight: "900", stroke: { color: 0x1a1326, width: 5 } });
-    } else if (card.type === "trick") {
+    } else if (card.type === "trick" || card.showdown) {
       const badge = drawTiming(new Graphics(), card.showdown);
       badge.position.set(258, 42);
       root.addChild(badge);
@@ -343,12 +343,16 @@ export function createCardArt(app: Application) {
     if (!hasFoil(id)) { picture.scale.set(0.3); picture.position.set(-CARD_WIDTH * 0.15, -125 * 0.3); }
     picture.mask = mask;
     view.addChild(new Graphics().circle(0, 0, 25).fill(mix(color, PALETTE.void, 0.72)), picture, mask, new Graphics().circle(0, 0, 25).stroke({ width: 3, color: keyword }));
-    const power = label(`+${card.power}`, 30, { fontWeight: "900", stroke: { color: 0x1a1326, width: 5 } });
-    power.anchor.set(0.5);
-    power.position.set(87, 22);
-    row.addChild(view, new Graphics().roundRect(60, -2, 54, 48, 14).fill(color), power);
-    addKeywords(row, card, 124);
-    const words = gearText(card);
+    const power = card.power ? label(`+${card.power}`, 30, { fontWeight: "900", stroke: { color: 0x1a1326, width: 5 } }) : null;
+    row.addChild(view);
+    if (power) {
+      power.anchor.set(0.5);
+      power.position.set(87, 22);
+      row.addChild(new Graphics().roundRect(60, -2, 54, 48, 14).fill(color), power);
+    }
+    addKeywords(row, card, power ? 124 : 60);
+    // what it did as it was played is over
+    const words = card.trigger === "played" ? "" : gearText(card);
     if (words) { lines.push(sentence(`${card.trigger === "worn" ? "" : `<t>${TRIGGERS[card.trigger].name}:</t> `}${effectText(words, spaced)}`, keyword)); }
     if (card.action) {
       const price = new Container();

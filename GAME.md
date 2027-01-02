@@ -199,6 +199,7 @@ What the game is: rules, cards and design. "Later" lists what isn't built yet.
 - A Trick played here waits on the **chain**, and the other player gets **priority** to respond with one of their own. Two passes in a row (playing a Trick counts as its player's first) resolve the newest Trick, then whoever played the next one gets priority. A Trick whose target is gone does nothing. Once the chain is empty, focus goes to the player who didn't have it.
 - If only one side is left on the moon and the chain is empty, the showdown ends without a clash.
 - Showdown Tricks say so on the card and have a bright bolt in its corner, like Flare Shot or Bubble Wrap (`showdown` in `src/shared/cards.ts`). Everything else is for your own turn, outside showdowns.
+- **Showdown Equipment** has the same bolt and can be played at the same moments, always onto one of your monsters: so far only Vanishing Act. In a showdown it waits on the chain like a Trick, but it isn't one: no Encore, no On Trick or On Reaction, and what stops or turns Tricks can't touch it. If its monster is gone when it arrives, it stands in your dock instead of being lost. Equipping it from there works only on your turn, outside showdowns, as with all Equipment.
 - The game passes for a player who, from what everyone can see (cards in hand, energy, monsters that could join), can't do anything. It doesn't when they merely hold no such Trick, because that would give their hand away. In The Long Night, against bots, there's nothing to give away: there it passes for everyone who has nothing they could really play, use or add, after a second.
 
 **Tutorial**: the end of a match at the tutorial table, about 2 minutes. You start 5 to 4 ahead, and the bot holds the right moon.
@@ -651,7 +652,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Moon Rabbit Engineer, common | Monster | 3 |  | 3 | On Play: Draw 1 card. Draw 1 more if you have a Gear. |
 | Spirit Koi, common | Monster | 3 |  | 3 | On Move: Give this monster Armor 1. |
 | Kappa Tactician, common | Monster | 3 |  | 3 | On Reaction: Daze the strongest enemy in that showdown. |
-| Vanishing Act, common | Showdown Trick | 1 | 1 |  | Send 1 of your monsters from its moon to your dock. Daze the strongest enemy there. |
+| Vanishing Act, common | Showdown Equipment | 1 | 1 | — | Stealth. Equip 1 Vitrix Power. On Play: Send this monster to your dock. Daze the strongest enemy on its moon. |
 | Perfect Parry, common | Showdown Trick | 1 | 1 |  | Give 1 of your monsters Armor 2. Encore: Draw 1 card too. |
 | Ripple Ninja, uncommon | Monster | 4 | 1 | 4 | Stealth. On Capture: Draw 2 cards. |
 | Shinobi Scarf, uncommon | Gear | 2 |  | +2 | While Worn: Gives +2 Power and Stealth. |
@@ -706,7 +707,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Thunder Bolt, super rare | Showdown Trick | 5 |  |  | Destroy 1 enemy. |
 | Chubei, the Mofu Herder, super rare | Monster | 6 |  | 2 | On Play: Put 2 Mofus of your planets in your dock. Action, 2 energy: Ready all your Mofus and give them Surge 1. |
 
-- **Stealth** is the set's new keyword: while a monster with it is in its dock, the enemy can't target it. Not with Tricks or Actions, and "the strongest enemy" skips it for the next one. Whoever owns it always can, and so can everyone once it's on a moon. "All enemies" still means all, for nothing is picked. 6 monsters and Shinobi Scarf have it. The rule is `hidden()` in `rules.ts`: new cards that pick an enemy by themselves use `foes()`, not `allOf()`.
+- **Stealth** is the set's new keyword: while a monster with it is in its dock, the enemy can't target it. Not with Tricks or Actions, and "the strongest enemy" skips it for the next one. Whoever owns it always can, and so can everyone once it's on a moon. "All enemies" still means all, for nothing is picked. 6 monsters, Shinobi Scarf and Vanishing Act have it. The rule is `hidden()` in `rules.ts`: new cards that pick an enemy by themselves use `foes()`, not `allOf()`.
 - **In the match** a monster in Stealth is a shadow you can see through, the enemy's a little more than your own, with a masked face beside its Power. It steps out of it as it leaves the dock. Pointing at it explains it, and aiming at it anyway says why that doesn't work.
 
 ![A match with monsters in Stealth in both docks, and Horizon's Edge clearing a moon](Documentation/ArtDirection/images/century-7-match.webp)
@@ -1070,7 +1071,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Bounty X | When it's destroyed, the other player draws X cards; adds up, gone if it changes owner | Desert Huntress, Hunter Knox, Wanted Dead or Alive |
 | Quickdraw X | Deals X damage to the strongest enemy there right before a clash, both sides at once; not while dazed | Frontier Gunner, The Peacemaker |
 | Gamble | Pick 1 of your top 3 cards, face down, or make the call the card asks for. Then it's turned over, and goes to the bottom of your deck. What you get without luck comes first | Saloon Bartender, Lady Velvet |
-| Stealth | The enemy can't target it while it's in its dock, its owner can | Ninja Kitten, Astral Kitsune, Shinobi Scarf |
+| Stealth | The enemy can't target it while it's in its dock, its owner can | Ninja Kitten, Astral Kitsune, Vanishing Act |
 | Boost X | +X Power for as long as the monster lives; adds up | Fern Stag, Rich Soil |
 | Surge X | +X Power until the end of the turn; adds up | Matchbox Mimic, Overheat |
 | Weaken X | -X Power for as long as the monster lives; without Power left it's destroyed | Juicebox Bat, Dim the Lights |
