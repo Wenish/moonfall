@@ -414,7 +414,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Obsidian Infantry, common | Monster | 3 | 1 | 3 | Quickdraw 1. On Death: Deal 1 damage to the strongest enemy on its moon. |
 | Molten Excavator, common | Monster | 4 | 1 | 4 | Action, Exhaust: Deal 2 damage to 1 enemy on a moon. |
 | Crystal Storm, common | Showdown Trick | 2 | 1 |  | Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon. |
-| Imperial Decree, common | Trick | 2 |  |  | Ready 1 of your monsters and give it Surge 2. |
+| Imperial Decree, common | Trick | 1 |  |  | Ready 1 of your monsters and give it Surge 2. |
 | Stormglass Huntress, uncommon | Monster | 3 | 1 | 3 | On Move: When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon. |
 | Furnaceborn Executioner, uncommon | Monster | 5 | 1 | 5 | On Attack: Deal 2 damage to the weakest enemy there. If it has no Power left, give this monster Surge 2. |
 | Solar Lance Interceptor, uncommon | Monster | 3 | 2 | 3 | Ambush, Resonance 2. |

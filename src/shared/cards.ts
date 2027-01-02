@@ -754,7 +754,7 @@ ninth("cindra", "standard", "monster", "common", 3, 0, "Solar Standard Bearer", 
 ninth("cindra", "infantry", "monster", "common", 3, 1, "Obsidian Infantry", { abilities: { quickdraw: 1 }, trigger: "destroyed", effect: "Deal 1 damage to the strongest enemy on its moon." });
 ninth("cindra", "excavator", "monster", "common", 4, 1, "Molten Excavator", { action: { cost: 0, exhaust: true, aim: "enemyOnMoon", effect: "Deal 2 damage to 1 enemy on a moon." } });
 ninth("cindra", "storm", "trick", "common", 2, 1, "Crystal Storm", { aim: "moon", showdown: true, effect: "Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon." });
-ninth("cindra", "decree", "trick", "common", 2, 0, "Imperial Decree", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:2}." });
+ninth("cindra", "decree", "trick", "common", 1, 0, "Imperial Decree", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:2}." });
 ninth("cindra", "stormglass", "monster", "uncommon", 3, 1, "Stormglass Huntress", { trigger: "moving", effect: "When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon." });
 ninth("cindra", "executioner", "monster", "uncommon", 5, 1, "Furnaceborn Executioner", { trigger: "attacking", effect: "Deal 2 damage to the weakest enemy there. If it has no Power left, give this monster {surge:2}." });
 ninth("cindra", "interceptor", "monster", "uncommon", 3, 2, "Solar Lance Interceptor", { abilities: { ambush: 1, resonance: 2 } });

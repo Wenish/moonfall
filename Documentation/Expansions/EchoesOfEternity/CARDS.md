@@ -60,7 +60,7 @@ Existing keywords in the set: Quickdraw, Ambush, Warp, Drift, Grow, Formation, S
 | `cindra-infantry` | Obsidian Infantry, common | 3 + 1 | Power 3. Quickdraw 1. On Death: Deal 1 damage to the strongest enemy on its moon. | Trades up by itself: one damage before the clash, one after it |
 | `cindra-excavator` | Molten Excavator, common | 4 + 1 | Power 4. Action, Exhaust: Deal 2 damage to 1 enemy on a moon. | Digs out Armor and small defenders, and gives up its own move for it |
 | `cindra-storm` | Crystal Storm, common | 2 + 1 | Showdown Trick. Deal 1 damage to all enemies on 1 moon. Deal 2 instead if you have a monster on the other moon. | Better on two fronts, still fine on one |
-| `cindra-decree` | Imperial Decree, common | 2 | Trick. Ready 1 of your monsters and give it Surge 2. | A second attack, or one on the turn a monster arrives |
+| `cindra-decree` | Imperial Decree, common | 1 | Trick. Ready 1 of your monsters and give it Surge 2. | A second attack, or one on the turn a monster arrives |
 | `cindra-stormglass` | Stormglass Huntress, uncommon | 3 + 1 | Power 3. On Move: When it moves onto a moon, deal 2 damage to the strongest enemy on the other moon. | Shoots at the moon she isn't on. Every move is a choice between ground and target |
 | `cindra-executioner` | Furnaceborn Executioner, uncommon | 5 + 1 | Power 5. On Attack: Deal 2 damage to the weakest enemy there. If it has no Power left, give this monster Surge 2. | Clears the weakest, and hits harder for it |
 | `cindra-interceptor` | Solar Lance Interceptor, uncommon | 3 + 2 | Power 3. Ambush, Resonance 2. | Strikes at once while others hold the other moon |
