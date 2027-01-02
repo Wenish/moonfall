@@ -3,7 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
-- [active] 2027-01-02 fair-colors: Less Power cost in every color, Actions worth using, and four champions to choose
+- [done] 2027-01-02 fair-colors: Less Power cost in every color, Actions worth using, and four champions to choose
 - [done] 2027-01-02 deck-lab: The best deck of each color combination by simulation, and its neutral cards
 - [done] 2027-01-02 dr-mofu: Dr. Mofu raises a third moon in a storm, and wins if he holds it
 - [done] 2027-01-02 orders: Orders without waiting, and many more that ask for other decks

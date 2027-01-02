@@ -1,8 +1,8 @@
 # Less Power cost in every color, Actions worth using, and four champions
 
-Status: active
+Status: done
 Created: 2027-01-02 · Updated: 2027-01-02
-Next step: WP-7, merge and push
+Next step: none
 
 ## Goal
 
@@ -13,7 +13,7 @@ using, Mosshara and Vitrix stronger, the neutral cards more even. The four stron
 
 - [x] The targets in WP-5 are met, or it's said which aren't: all but how often Actions are used
 - [x] Four champions can be chosen, and never come by themselves
-- [ ] `verify` is green, merged into `main`, pushed, CI green, the worktree gone
+- [x] `verify` is green, merged into `main`, pushed, CI green, the worktree gone
 
 ## Constraints
 
@@ -32,7 +32,7 @@ using, Mosshara and Vitrix stronger, the neutral cards more even. The four stron
 Targets: Actions can be used in 65% of turns and are in 30% (25% in each color). Mosshara and Vitrix alone win 42% with their best deck.
 No pair wins more than 65%. Random decks 47 to 53% for each planet. The Long Night within 3 points. Lotus, Cartographer, Scout and Chubei in 6 of 10 best decks at most.
 ### WP-6 Four champions in `regulars.ts`, only by choice [x]
-### WP-7 Merge, push, CI, clean up [ ]
+### WP-7 Merge, push, CI, clean up [x]
 
 ## Decisions
 
