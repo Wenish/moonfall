@@ -283,13 +283,14 @@ export function createCardArt(app: Application) {
     if (card.type === "energy") { return root; }
     root.addChild(new Graphics().circle(42, 42, 31).fill(COLORS.panel).circle(42, 42, 27).fill(COLORS.lamp));
     add(String(card.cost), 38, 42, 42, { fill: 0x2a1a20, fontWeight: "900" });
-    // its Power cost: a planet for each, in a column so they show when cards overlap in the hand
+    // its Power cost: a planet for each, in a column so they show when cards overlap in the hand. More than 4 move closer, or they'd cover the name
     const powers = recycled(card).flatMap(([planet, count]) => Array.from({ length: count }, () => PLANETS[planet].color));
     if (powers.length) {
-      const g = new Graphics().roundRect(21, 66, 42, 12 + powers.length * 38, 21).fill(COLORS.panel);
+      const step = Math.min(37, 111 / (powers.length - 1)), r = Math.min(15, step / 2 - 1);
+      const g = new Graphics().roundRect(21, 66, 42, 12 + Math.min(powers.length, 4) * 38, 21).fill(COLORS.panel);
       powers.forEach((tone, i) => {
-        const y = 94 + i * 37;
-        g.circle(42, y, 15).fill(tone).circle(37, y - 5, 5).fill({ color: 0xffffff, alpha: 0.7 }).circle(42, y, 16).stroke({ width: 2.5, color: mix(tone, 0xffffff, 0.6) });
+        const y = 94 + i * step;
+        g.circle(42, y, r).fill(tone).circle(42 - r / 3, y - r / 3, r / 3).fill({ color: 0xffffff, alpha: 0.7 }).circle(42, y, r + 1).stroke({ width: 2.5, color: mix(tone, 0xffffff, 0.6) });
       });
       // back over the column
       g.circle(42, 42, 27).fill(COLORS.lamp);

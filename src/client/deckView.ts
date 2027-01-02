@@ -714,8 +714,8 @@ export function createDeckView(art: CardArt, actions: DeckActions) {
     }
     coin.visible = mode !== "deck";
     tally.text = mode !== "deck" ? String(profile.coins) : view !== "mine" || overview() ? "" : playing ? plural(all.length, "card")
-      : `${all.length < DECK_MIN ? `Needs ${DECK_MIN - all.length} more, ` : ""}${all.length} / ${DECK_MAX}`;
-    tally.style.fill = mode !== "deck" ? COLORS.lamp : !playing && all.length < DECK_MIN ? COLORS.danger : COLORS.teal;
+      : `${all.length < DECK_MIN ? `Needs ${DECK_MIN - all.length} more, ` : lacksPlanet(all) ? "Needs a planet card, " : ""}${all.length} / ${DECK_MAX}`;
+    tally.style.fill = mode !== "deck" ? COLORS.lamp : !playing && (all.length < DECK_MIN || lacksPlanet(all)) ? COLORS.danger : COLORS.teal;
     for (const { item: { key, card, copy }, count, badge, sprite } of cards) {
       const own = profile.cards[card.id] ?? 0, used = usedOf(card), missing = mode === "deck" && view !== "mine" && !own && !isLent(card);
       // of the copies you own: those in this deck and those no deck has
