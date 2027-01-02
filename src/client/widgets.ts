@@ -132,11 +132,11 @@ export function soundButton(size: number, onPress: () => void): Button {
   return button;
 }
 
-/** Something to pick, on a panel: dark, or lit in its own color (`on`) once it's picked. */
+/** Something to pick, on a panel: dark, or lit in its own color (`on`) once it's picked. Under the mouse it has a violet edge like a button, or is lit more. */
 export function tile(g: Graphics, x: number, y: number, width: number, height: number, radius: number, on: number | null, hovered = false): Graphics {
-  if (on === null) { return frame(g, x, y, width, height, radius, { fill: hovered ? COLORS.hover : COLORS.inset, alpha: 0.92 }); }
+  if (on === null) { return frame(g, x, y, width, height, radius, hovered ? { fill: COLORS.hover, line: COLORS.violet, width: 2, alpha: 1 } : { fill: COLORS.inset, alpha: 0.92 }); }
   for (const [out, alpha] of [[7, 0.07], [3, 0.14]]) { g.roundRect(x - out, y - out, width + out * 2, height + out * 2, radius + out).fill({ color: on, alpha }); }
-  return frame(g, x, y, width, height, radius, { fill: COLORS.inset, line: on, width: 2.5, alpha: 1 }).roundRect(x, y, width, height, radius).fill({ color: on, alpha: 0.2 });
+  return frame(g, x, y, width, height, radius, { fill: COLORS.inset, line: on, width: 2.5, alpha: 1 }).roundRect(x, y, width, height, radius).fill({ color: on, alpha: hovered ? 0.34 : 0.2 });
 }
 
 export function panel(width: number, height: number): Graphics {
