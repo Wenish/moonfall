@@ -41,6 +41,7 @@ In the strongest decks a card without its Power cost is worth 1 to 2.5 points mo
 - Ripple Ninja costs 1 Power and Storm Jelly none. It was the other way round, but the ninja has Stealth and draws 2 cards, not 1. To bots they're equally strong at the same price: with two copies a deck wins 50% without the Power cost and 45 to 46% with it (about 1,900 matches each, ± 1.2). Bots don't use Stealth to wait, so people should get more out of the ninja.
 - Last Call always gives Surge 3, and 5 with Encore. Before, it gave 2 and only with Encore, so Imperial Decree did more for 1 energy less. With four copies a deck won 36.5% before and 46.1% now, and 43.8% with Imperial Decree (2,300 to 5,700 matches each, ± 1 or less). For that the bot was taught to ready a monster with Last Call and attack at once, which it only does with Imperial Decree in the game.
 - Imperial Decree costs 1 energy, not 2. Measured the same way, a deck with four copies wins 47.1% instead of 43.8% (6,700 and 5,500 matches). For 1 energy and 1 Power it would have been weaker than before: 38.7% (3,300 matches). Rocket Kettle is at 41.8%.
+- Last Call then went from 3 energy to 2, or it would have cost 2 more than Imperial Decree for 1 Surge more. With four copies that wins 47.6% (3,800 matches), as much as Imperial Decree.
 
 **Actions.** They cost 1.1 energy on average instead of 1.4, and 7 of 75 ask for Power instead of 21. With Exhaust a small one is free.
 

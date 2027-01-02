@@ -741,7 +741,7 @@ Vitrix has an eighth card too, **Dying Starlight**: an expensive rare Trick that
 | Fan the Flames, common | Showdown Trick | 2 |  |  | Give 1 of your attackers Surge 3. |
 | Hot Oil, common | Showdown Trick | 2 | 1 |  | Deal 1 damage to all enemies in this showdown. Encore: 2 instead. |
 | Grease Fire, common | Showdown Trick | 2 |  |  | Deal 3 damage to 1 attacker. |
-| Last Call, uncommon | Trick | 3 |  |  | Ready 1 of your monsters and give it Surge 3. Encore: Surge 5 instead. |
+| Last Call, uncommon | Trick | 2 |  |  | Ready 1 of your monsters and give it Surge 3. Encore: Surge 5 instead. |
 | Empty the Tank, uncommon | Showdown Trick | 1 | 2 |  | Use up to 5 of the energy you have left. Deal that much damage to 1 enemy. |
 | Sparkler, uncommon | Gear | 2 | 1 | +1 | On Trick: Give this monster Surge 1. Showdown Action, 1 energy: Double this monster's Surges. |
 | Popcorn Golem, rare | Monster | 4 | 1 | 4 | On Trick: Deal 1 damage to the weakest enemy. Showdown Action, 1 energy: Give this monster Surge 1 for each Trick you've played this turn. |

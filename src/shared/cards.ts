@@ -528,7 +528,7 @@ sixth("cindra", "fry", "trick", "common", 2, 0, "Flash Fry", { aim: "enemy", eff
 sixth("cindra", "fan", "trick", "common", 2, 0, "Fan the Flames", { aim: "ally", showdown: true, effect: "Give 1 of your attackers {surge:3}." });
 sixth("cindra", "spit", "trick", "common", 2, 1, "Hot Oil", { showdown: true, effect: "Deal 1 damage to all enemies in this showdown. {encore}: 2 instead." });
 sixth("cindra", "grease", "trick", "common", 2, 0, "Grease Fire", { aim: "enemyOnMoon", showdown: true, effect: "Deal 3 damage to 1 attacker." });
-sixth("cindra", "call", "trick", "uncommon", 3, 0, "Last Call", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:3}. {encore}: {surge:5} instead." });
+sixth("cindra", "call", "trick", "uncommon", 2, 0, "Last Call", { aim: "ally", effect: "{ready} 1 of your monsters and give it {surge:3}. {encore}: {surge:5} instead." });
 sixth("cindra", "tank", "trick", "uncommon", 1, 2, "Empty the Tank", { aim: "enemy", showdown: true, effect: "Use up to 5 of the energy you have left. Deal that much damage to 1 enemy." });
 sixth("cindra", "wand", "gear", "uncommon", 2, 1, "Sparkler", { equip: { cost: 2 }, power: 1, trigger: "casting", effect: "Give this monster {surge:1}.", action: { cost: 1, aim: "table", showdown: true, effect: "Double this monster's Surges." } });
 sixth("cindra", "popcorn", "monster", "rare", 4, 1, "Popcorn Golem", { power: 4, trigger: "casting", effect: "Deal 1 damage to the weakest enemy.", action: { cost: 1, aim: "table", showdown: true, effect: "Give this monster {surge:1} for each Trick you've played this turn." } });
