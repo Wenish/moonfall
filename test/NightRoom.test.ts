@@ -523,6 +523,27 @@ describe("NightRoom", () => {
     await ben.joined.leave();
   });
 
+  it("counts for orders what each of two played, also in a fight that's lost", async () => {
+    const { ana, ben } = await together("orders-for-two"), { room } = ana;
+    const players = await Promise.all(["who-looks-for-company", "who-comes-along"].map((name) => playerOf(`orders-for-two-${name}`)));
+    for (const player of players) {
+      await updateProfile(player, (profile) => { profile.starter = true; profile.orders = { list: [{ id: "vitrix", done: 0 }, { id: "captures", done: 0 }, { id: "matches", done: 0 }], swapped: false, toBooster: 0, total: 0 }; });
+    }
+    const { match, attacker, attack, fought } = await ambush(room, [ana, ben], ["cindra-m1"], ["vitrix-wrap"]);
+    attack();
+    await until("Ana has nothing to play", () => ben.joined.state.showdown.passed === 1);
+    ben.joined.send("act", { type: "play", card: match.partner.hand[0].id, monster: attacker });
+    await until("the showdown is over", fought);
+    await finish(room, ana.joined, false);
+    await until("both are told", () => [ana, ben].every(({ got }) => got.paid.length === 1));
+    assert.strictEqual(room.run.over, "lost");
+    const done = await Promise.all(players.map(async (player) => (await loadProfile(player)).orders.list.map((order) => order.done)));
+    assert.deepStrictEqual(done.map(([vitrix, , matches]) => [vitrix, matches]), [[0, 0], [1, 0]], "the card is Ben's, and a fight is no match");
+    assert.strictEqual(done[0][1], done[1][1], "moons are for both");
+    await ana.joined.leave();
+    await ben.joined.leave();
+  });
+
   it("passes for who travels alone too, when they can't do anything", async () => {
     const { lobby, told } = await enter("a-traveller-without-tricks"), one = await go(lobby, told, BEGIN);
     const { match, attack, fought } = await ambush(one.room, [one], []);

@@ -10,6 +10,7 @@ import { canUseDiscord } from "../discord.js";
 import { INVITE_PASS, endInvites, findInvite, type Invite } from "../invites.js";
 import { addCopy, boosterPrice, buyPrice, finishStep, isCard, isFree, isPlanet, openBooster, openEnergyBooster, putDeck, sellPrice, sellable, starterDeck, takeCopy } from "../shared/collection.js";
 import { GRADING_FEE, PRIZED, gradeAt, newCopy, newId, readWare, wareKey } from "../shared/grading.js";
+import { ordersOf } from "../shared/orders.js";
 import { opened, restock, stock } from "../shop.js";
 import { CARDS } from "../shared/cards.js";
 import { PAIR, type Going, type NightNews, type Run } from "../shared/night.js";
@@ -304,6 +305,7 @@ export class LobbyRoom extends FloorRoom<LobbyState> {
         finishStep(profile, "starter");
         const cards = starterDeck(planets);
         for (const id of cards) { addCopy(profile, id, newCopy(Math.random)); }
+        profile.orders = ordersOf(profile);
         putDeck(profile, { id: 1, name: "Starter deck", cards, energy: [] });
       });
     },

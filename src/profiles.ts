@@ -1,9 +1,10 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshMilestones, freshOrders, freshProfile, freshStats, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
+import { NAME_LENGTH, PASSWORD_LENGTH, addCopy, fitEnergy, freeFor, freshMilestones, freshProfile, freshStats, isCard, takeCopy, type OwnProfile, type Profile } from "./shared/collection.js";
 import { lampsOf } from "./shared/lanterns.js";
 import { newCopy, type Copy } from "./shared/grading.js";
 import { STARTERS, cleanLook, type Look } from "./shared/look.js";
 import { highGradesBefore } from "./shared/milestones.js";
+import { ordersOf, readOrders } from "./shared/orders.js";
 import { whoIs } from "./discord.js";
 import { homesOf } from "./homes.js";
 import { cleanName, isReserved } from "./shared/lobby.js";
@@ -47,7 +48,7 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
   const { deck: only, energy, ...saved } = await loadPlayer<Partial<Profile> & { deck?: string[]; energy?: string[] }>(player, from) ?? {};
   const profile: Profile = { ...freshProfile(), ...saved };
   profile.stats = { ...freshStats(), ...saved.stats };
-  profile.orders = { ...freshOrders(), ...saved.orders };
+  profile.orders = readOrders(saved.orders);
   profile.milestones = { ...freshMilestones(), ...saved.milestones };
   profile.night = { ...freshProfile().night, ...saved.night };
   // from before there were lanterns
@@ -63,6 +64,8 @@ async function readProfile(player: string, from?: Db): Promise<Profile> {
   }
   // from before high grades were counted
   profile.stats.highGrades = saved.stats?.highGrades ?? highGradesBefore(profile);
+  // here, so that they're saved with whatever comes next, and stay the same when there are new cards
+  if (profile.starter) { profile.orders = ordersOf(profile); }
   // cards can be taken out of the game
   for (const deck of profile.decks) { deck.cards = deck.cards.filter(isCard); deck.energy = deck.energy.filter(isCard); }
   for (const deck of profile.decks) { deck.energy = fitEnergy(deck.energy, deck.cards, freeFor(profile, deck.id)); }

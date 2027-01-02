@@ -1,6 +1,7 @@
 import { Container, Graphics, Rectangle } from "pixi.js";
-import { START_COINS, BOOSTER_PRICE, STEPS, type Orders, type OwnProfile, type Step } from "../shared/collection.js";
-import { ORDERS, ORDER_COINS, ORDER_COUNT, WEEK_ORDERS, isDone, orderText, ordersOf, type OrderId } from "../shared/orders.js";
+import { START_COINS, BOOSTER_PRICE, STEPS, freshOrders, type OwnProfile, type Step } from "../shared/collection.js";
+import { PLANETS } from "../shared/cards.js";
+import { BOOSTER_ORDERS, ORDERS, ORDER_COINS, ORDER_COUNT, canSwap, isDone, orderText, ordersOf } from "../shared/orders.js";
 import { FURNITURE } from "../shared/furniture.js";
 import { audio } from "./sound.js";
 import { COLORS, frame, label } from "./theme.js";
@@ -22,9 +23,8 @@ const NAMES: Record<Step, [name: string, about: string]> = {
   tactics: ["Take the advanced lessons", "Six situations at the table with the exclamation mark, each won by one good idea. Best once you've played a few matches."],
 };
 const WIDTH = 264, ROW = 31, TOP = 44, TICKET = 50;
-const utcDay = () => new Date().toISOString().slice(0, 10);
 
-/** The café's first steps as a small list. Each leads to its place, and the list can be put away and taken out again. Today's orders share its place. */
+/** The café's first steps as a small list. Each leads to its place, and the list can be put away and taken out again. The orders share its place. */
 export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; hide(hidden: boolean): void; swap(id: string): void }) {
   const root = new Container({ visible: false });
   const list = new Container({ eventMode: "static" });
@@ -70,11 +70,11 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
   });
   const upNext = () => STEPS.find((step) => !done.includes(step));
 
-  // --- today's orders ---
+  // --- orders ---
   const board = new Container({ eventMode: "static", visible: false });
   board.on("pointerdown", (e) => e.stopPropagation());
   const boardBack = new Graphics();
-  const boardTitle = label("Today's orders", 19, { fontWeight: "900", fill: COLORS.lamp });
+  const boardTitle = label("Orders", 20, { fontWeight: "900", fill: COLORS.lamp });
   const help = new Button("", 30, 30, "quiet", () => { reopened = true; ordersShown = false; tooltip.hide(); actions.hide(false); redraw(); });
   const question = label("?", 18, { fontWeight: "800" });
   question.anchor.set(0.5);
@@ -84,7 +84,7 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
   help.position.set(WIDTH - 78, 8);
   tooltip.attach(help, () => ({ title: "First steps", text: "What there is to do in the café, and where." }));
   boardTitle.position.set(16, 9);
-  tooltip.attach(boardTitle, () => ({ title: "Today's orders", text: `Each one brings ${ORDER_COINS} coins. New ones come every day. Once a day you can swap one.` }));
+  tooltip.attach(boardTitle, () => ({ title: "Orders", text: `Each one brings ${ORDER_COINS} coins, and every ${BOOSTER_ORDERS} a free booster. With all three done you get three new ones at once. You can swap one of each three.` }));
   const shut = new Button("", 34, 30, "quiet", () => { ordersShown = false; tooltip.hide(); redraw(); });
   shut.addChild(new Graphics().moveTo(12, 10).lineTo(22, 20).moveTo(22, 10).lineTo(12, 20).stroke({ width: 2.5, color: COLORS.text, cap: "round" }));
   shut.position.set(WIDTH - 42, 8);
@@ -92,7 +92,7 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
   const boardOpen = new Button("", 46, 46, "quiet", () => { ordersShown = true; tooltip.hide(); redraw(); });
   boardOpen.addChild(new Graphics().roundRect(14, 11, 18, 24, 3).stroke({ width: 2.2, color: COLORS.lamp })
     .moveTo(18, 18).lineTo(28, 18).moveTo(18, 23).lineTo(28, 23).moveTo(18, 28).lineTo(24, 28).stroke({ width: 2, color: COLORS.lamp, cap: "round" }));
-  tooltip.attach(boardOpen, () => ({ title: "Today's orders", text: `${orders.list.filter(isDone).length} of ${ORDER_COUNT} done. Each one brings ${ORDER_COINS} coins.` }));
+  tooltip.attach(boardOpen, () => ({ title: "Orders", text: `${orders.list.filter(isDone).length} of ${ORDER_COUNT} done. Each one brings ${ORDER_COINS} coins.` }));
   const tickets = Array.from({ length: ORDER_COUNT }, (_, i) => {
     const row = new Container({ y: TOP + i * TICKET }), bar = new Graphics();
     const text = label("", 16), count = label("", 15, { fill: COLORS.muted, fontWeight: "700" });
@@ -101,23 +101,25 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
     const swap = new Button("", 30, 26, "quiet", () => { const order = orders.list[i]; if (order) { actions.swap(order.id); } });
     swap.addChild(new Graphics().moveTo(9, 9).lineTo(21, 9).lineTo(18, 6).moveTo(21, 17).lineTo(9, 17).lineTo(12, 20).stroke({ width: 2, color: COLORS.text, cap: "round", join: "round" }));
     swap.hitArea = new Rectangle(-6, -8, 42, 42);
-    tooltip.attach(swap, () => ({ title: "Swap this order", text: "Once a day you get another one in its place." }));
+    tooltip.attach(swap, () => ({ title: "Swap this order", text: "You get another one in its place. Once for each three orders." }));
     swap.position.set(WIDTH - 44, 22);
     row.addChild(bar, text, count, swap);
+    row.eventMode = "static";
+    row.hitArea = new Rectangle(8, 0, WIDTH - 16, TICKET);
+    tooltip.attach(text, () => ({ title: orderText(orders.list[i]?.id), text: [ORDERS[orders.list[i]?.id]?.about, `Brings ${ORDER_COINS} coins.`].filter(Boolean).join("\n") }));
     board.addChild(row);
     return { row, bar, text, count, swap };
   });
-  const week = label("", 14, { fill: COLORS.muted });
+  const toBooster = label("", 14, { fill: COLORS.muted });
   board.addChildAt(boardBack, 0);
-  board.addChild(boardTitle, help, shut, week);
+  board.addChild(boardTitle, help, shut, toBooster);
   root.addChild(board, boardOpen);
   /** Whether the orders were taken out. They wait behind their note until then. */
-  let ordersShown = false, saved: Orders | null = null, day = "", orders: Orders;
+  let ordersShown = false, saved: OwnProfile | null = null, orders = freshOrders();
 
   let height = 0;
   function redraw() {
-    day = utcDay();
-    orders = ordersOf({ orders: saved }, day);
+    if (saved) { orders = ordersOf(saved); }
     const guiding = !hidden && (reopened || upNext() !== undefined);
     const boarding = saved !== null && ordersShown;
     const shown = guiding && !boarding;
@@ -129,7 +131,7 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
       const order = orders.list[i];
       row.visible = order !== undefined;
       if (!order) { return; }
-      const goal = ORDERS[order.id as OrderId].goal, finished = isDone(order), swapable = !finished && !orders.swapped;
+      const { goal, planet } = ORDERS[order.id], finished = isDone(order), swapable = canSwap({ orders, cards: saved.cards }, order);
       text.text = orderText(order.id);
       text.style.fill = finished ? COLORS.muted : COLORS.text;
       text.scale.set(1);
@@ -139,10 +141,10 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
       swap.visible = swapable;
       const width = WIDTH - 80 - (swapable ? 36 : 0);
       bar.clear().roundRect(62, 32, width, 6, 3).fill(COLORS.off);
-      if (order.done) { bar.roundRect(62, 32, Math.max(6, width * order.done / goal), 6, 3).fill(finished ? COLORS.teal : COLORS.lamp); }
+      if (order.done) { bar.roundRect(62, 32, Math.max(6, width * order.done / goal), 6, 3).fill(finished ? COLORS.teal : planet ? PLANETS[planet].color : COLORS.lamp); }
     });
-    week.position.set(16, TOP + ORDER_COUNT * TICKET + 4);
-    week.text = orders.weekDone >= WEEK_ORDERS ? "This week's booster is yours" : `${orders.weekDone} of ${WEEK_ORDERS} this week for a booster`;
+    toBooster.position.set(16, TOP + ORDER_COUNT * TICKET + 4);
+    toBooster.text = `${orders.toBooster} of ${BOOSTER_ORDERS} for a free booster`;
     const boardHeight = TOP + ORDER_COUNT * TICKET + 34;
     frame(boardBack.clear(), 0, 0, WIDTH, boardHeight, 20, { alpha: 0.9 });
     // phones only have room for the next one
@@ -157,14 +159,13 @@ export function createGuide(tooltip: Tooltip, actions: { go(step: Step): void; h
 
   return {
     root,
-    set({ guide, starter, orders: had }: OwnProfile) { done = guide.done; hidden = guide.hidden; saved = starter ? had : null; redraw(); },
+    set(profile: OwnProfile) { ({ done, hidden } = profile.guide); saved = profile.starter ? profile : null; redraw(); },
     /** Hasn't taken the lesson, and may still want to. */
     fresh: () => !hidden && !done.includes("lesson"),
     /** `right` and `bottom` are where its corner goes; on upright phones it hangs from `top` instead. `narrow` only shows the next step. */
     place(area: { width: number; right: number; bottom: number; top: number | null; zoom: number; narrow: boolean }) {
       root.scale.set(area.zoom);
       if (narrow !== area.narrow) { narrow = area.narrow; redraw(); }
-      else if (saved && day !== utcDay()) { redraw(); }
       // on a narrow screen the orders' note sits beside the first steps
       const besideList = list.visible && boardOpen.visible;
       const x = area.top !== null ? Math.max(8, Math.min((area.width - WIDTH) / 2, besideList ? area.width - WIDTH - 62 : area.width)) : area.right - WIDTH;

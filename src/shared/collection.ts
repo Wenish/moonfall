@@ -32,20 +32,18 @@ export interface Stats {
   highGrades: number;
 }
 
-/** Today's orders and how they're going. The rules are in `orders.ts`. */
+/** Their orders and how they're going. The rules are in `orders.ts`. */
 export interface Orders {
-  /** The day (UTC) `list` is for. On another day, `ordersOf()` makes the new ones. */
-  day: string;
+  /** Three at a time. Empty until there's a starter deck. */
   list: { id: string; done: number }[];
-  /** They swapped one today. */
+  /** They swapped one of these three. */
   swapped: boolean;
-  /** The Monday (UTC) of the week `weekDone` counts. */
-  week: string;
-  weekDone: number;
+  /** Finished orders since the last free booster. */
+  toBooster: number;
   /** Finished orders in all. */
   total: number;
 }
-export const freshOrders = (): Orders => ({ day: "", list: [], swapped: false, week: "", weekDone: 0, total: 0 });
+export const freshOrders = (): Orders => ({ list: [], swapped: false, toBooster: 0, total: 0 });
 
 /** Milestones they claimed, and the one whose title they wear, "" for the automatic one. The rules are in `milestones.ts`. */
 export interface Milestones { claimed: string[]; title: string; }

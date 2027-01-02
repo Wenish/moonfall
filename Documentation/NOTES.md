@@ -62,7 +62,7 @@ Tips and pitfalls that the code doesn't tell you by itself. Add a line when some
 - `pingMaxRetries` in `app.config.ts` is high on purpose: slow computers freeze for seconds while the table is built.
 - A paid booster stays in `profile.unopened` until all its cards are turned, so a lost connection loses nothing. Only then does it count in `stats.boosters`, once. Those opened before 2026-12-31 weren't counted.
 - Trades aren't limited against second accounts yet, so their milestones only bring titles.
-- Today's orders come from the date: nothing is saved for them until they move on or are swapped. Progress is in the same save as a match's or a night fight's coins. In tests, give players with a starter deck their own `orders.list`, or results change with the day.
+- Orders (`src/shared/orders.ts`): the next three come from the cards someone owns and how many orders they've finished, and are saved in the profile. `cards` of an order says both what counts and what someone has to own (`own`), so an order can't be handed out that their cards can't do. Measure a new one with bots: 2 to 3 matches with a deck that suits it. Progress is in the same save as a match's or a night fight's coins. In tests, give players with a starter deck their own `orders.list`, or results change with their cards.
 - Milestone ids are saved in `profile.milestones`: never rename one.
 - `stats.highGrades` was added on 2027-01-02. Before, the graded cards someone had were counted, so `readProfile()` starts older profiles with those, or with what they already claimed.
 - `src/challenges.ts` holds asks for a match, `FloorRoom.seatBoth()` reserves both seats in the seating queue. `matchMaker.createRoom()` returns only a listing: `getLocalRoomById()` gives the room itself.

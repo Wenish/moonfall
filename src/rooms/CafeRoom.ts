@@ -5,14 +5,14 @@ import { loadProfile, publicName, updateProfile } from "../profiles.js";
 import { askFriend, blocksChanged, bondsOf, bondChanged, keepingApart, onBondChange, related } from "../friends.js";
 import { TABLE_TALK, isTableTalk, type TableTalk } from "../shared/emotes.js";
 import { pointingOf, readPointing, type SeenPointing } from "../shared/pointing.js";
-import { RecapRecorder, writeRecap } from "../shared/recap.js";
+import { RecapRecorder, writeRecap, type Recap } from "../shared/recap.js";
 import { REGULARS, isRegular, pickRegular, type RegularId } from "../shared/regulars.js";
 import { settled, whatFailed } from "../storage.js";
 import { CARDS, PLANET_IDS, type PlanetId } from "../shared/cards.js";
 import { MIN_ACTIONS, autoEnergy, deckLooks, deckToPlay, finishStep, payMatch, planetsOf, starterDeck, type Profile } from "../shared/collection.js";
 import { BOT_WAIT_SECONDS, CHOOSE_SECONDS, FINISHER_SECONDS, GAMBLE_SECONDS, MOONS, RECONNECT_SECONDS, SHOWDOWN_SECONDS, SPECTATORS, TURN_SECONDS } from "../shared/constants.js";
 import { CALLS, type Bet } from "../shared/gambles.js";
-import { fillOrders, tally, type Tally } from "../shared/orders.js";
+import { fillOrders, freshCount, matchTally, tally, type Count } from "../shared/orders.js";
 import { BOT_NAME, GUEST_NAMES, isNameOf, uniqueName } from "../shared/lobby.js";
 import {
   act, activeSeat, clash, createMatch, finishTurn, mayRespond, rushBet, startTurn, whyNot,
@@ -141,8 +141,10 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private looks: Record<string, string[]>[] = [{}, {}];
   /** Cards and moves made in this match, per seat. */
   private actions = [0, 0];
-  /** What each seat did in this match that counts for today's orders. */
-  private tallies: Tally[] = [{}, {}];
+  /** What each seat did in this match that counts for their orders, and then what the partner at seat 0 did. */
+  protected counts: Count[] = [];
+  /** How the match went, once it's over. */
+  protected result: Recap | null = null;
   /** This match began with a bot, so it pays less. */
   private againstBot = false;
   /** The bot's next action, or an automatic pass. */
@@ -473,7 +475,8 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** Puts a match on the table, and starts its first turn. */
   protected begin(match: Match) {
     this.actions = [0, 0];
-    this.tallies = [{}, {}];
+    this.counts = [freshCount(), freshCount(), freshCount()];
+    this.result = null;
     this.state.plays.clear();
     this.state.recap = "";
     this.recap = new RecapRecorder(match);
@@ -539,6 +542,9 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   /** The match goes on while this is saved. */
   protected save(saving: Promise<unknown>) { saving.catch((e) => console.error("match:", whatFailed(e))); }
 
+  /** Which of the `counts` something at this seat is for. Only two in The Long Night share one. */
+  protected countsFor(seat: number, _crew?: number): number[] { return [seat]; }
+
   /** Coins and a stamp for who stayed until the end and took part. */
   protected pay() {
     // two windows of the same player
@@ -548,13 +554,14 @@ export class CafeRoom extends Room<{ state: CafeState }> {
       const today = new Date().toISOString().slice(0, 10);
       // a rematch can change these before it's saved
       const won = this.match.winner === seat, { againstBot } = this, id = this.seats[seat];
-      const done: Tally = { ...this.tallies[seat], matches: 1, win: won ? 1 : 0 };
+      const { sides, comeback } = this.result ?? {};
+      const done = matchTally(this.counts[seat], won, sides?.[seat], comeback?.seat === seat ? comeback.by : 0);
       const regular = won && againstBot ? this.state.sides[1 - seat].regular : "";
       this.save((async () => {
         const { reward, orders } = await updateProfile(player, (profile) => {
           finishStep(profile, "match");
           if (isRegular(regular) && !profile.regulars.includes(regular)) { profile.regulars.push(regular); }
-          return { reward: payMatch(profile, won, againstBot, today), orders: fillOrders(profile, today, done) };
+          return { reward: payMatch(profile, won, againstBot, today), orders: fillOrders(profile, done) };
         });
         const profile = await loadProfile(player);
         this.clients.getById(id)?.send("reward", { reward, orders, profile });
@@ -583,7 +590,10 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   private end(events: GameEvent[]) {
     this.state.phase = "finisher";
     this.publish(events);
-    if (this.recap && !this.state.lesson) { this.state.recap = writeRecap(this.recap.result(this.match)); }
+    if (this.recap && !this.state.lesson) {
+      this.result = this.recap.result(this.match);
+      this.state.recap = writeRecap(this.result);
+    }
     const bot = this.state.sides.findIndex((side) => side.regular && side.bot);
     if (bot !== -1) { this.regularSays(bot, "gg"); }
     this.tellFriend();
@@ -705,7 +715,7 @@ export class CafeRoom extends Room<{ state: CafeState }> {
   protected publish(events: GameEvent[]) {
     const { match, state } = this;
     this.log(events);
-    tally(this.tallies, events);
+    tally(this.counts, events, (seat, crew) => this.countsFor(seat, crew));
     this.recap?.observe(match, events);
     if (state.phase !== "finisher") { this.react(events); }
     state.round = match.round;

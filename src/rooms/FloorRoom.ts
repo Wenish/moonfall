@@ -12,7 +12,6 @@ import type { BondRelation, FriendsView } from "../shared/friends.js";
 import { knownGuests, publicName, setNickname } from "../profiles.js";
 import { AccountError, loadLook, loadPlayerCard, loadProfile, login, logout, playerOf, register, signInWithDiscord, updateProfile } from "../profiles.js";
 import { DECK_MAX, MAX_DECKS, cleanDeckName, finishStep, fitEnergy, freeFor, isCard, putDeck, whyNotSave, type Profile, type Pull } from "../shared/collection.js";
-import { today } from "../nights.js";
 import { claimMilestone, wearTitle } from "../shared/milestones.js";
 import { swapOrder } from "../shared/orders.js";
 import { loadStock } from "../shop.js";
@@ -297,8 +296,8 @@ export abstract class FloorRoom<S extends FloorState = FloorState> extends Room<
         client.send("playerCard", { ...card, name: still.name, look: still.look });
       });
     },
-    /** Swaps one of today's orders for another, once a day. */
-    swapOrder: (client: Client, data: any) => this.change(client, (profile) => swapOrder(profile, today(), data?.id)),
+    /** Swaps one of their orders for another, once for each three. */
+    swapOrder: (client: Client, data: any) => this.change(client, (profile) => swapOrder(profile, data?.id)),
     /** Claims what a milestone brings. */
     claimMilestone: (client: Client, data: any) => this.change(client, (profile) => claimMilestone(profile, data?.id)),
     /** Wears the title of a claimed milestone, or with "" the automatic one. */

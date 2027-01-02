@@ -801,8 +801,6 @@ try {
     check("a finger opens it too", (await has(theirs)).count === 1);
   }
   if (wants("together")) {
-    const { ordersOf } = await server.ssrLoadModule("/src/shared/orders.ts");
-    const day = new Date().toISOString().slice(0, 10);
     const regular = (profile) => {
       profile.guide.hidden = true;
       profile.stats = { matches: 237, trades: 3, coffees: 7, nightPairs: 1, boosters: 128, highGrades: 34 };
@@ -810,9 +808,9 @@ try {
       profile.night = { level: 2, beaten: [0, 1], wins: 2, bonus: "" };
       // some with all rewards claimed, that go on counting
       profile.milestones = { claimed: ["matches", "regulars", "grades"].flatMap((id) => [1, 2, 3].map((step) => `${id}-${step}`)), title: "matches-1" };
-      profile.orders = { ...ordersOf(profile, day), list: [{ id: "captures", done: 3 }, { id: "win", done: 1 }, { id: "tricks", done: 1 }], weekDone: 4, total: 12 };
+      profile.orders = { list: [{ id: "captures", done: 3 }, { id: "century-9", done: 5 }, { id: "mosshara", done: 5 }], swapped: false, toBooster: 4, total: 13 };
     };
-    // today's orders, milestones, an invite into another café and a match asked for on a player card
+    // orders, milestones, an invite into another café and a match asked for on a player card
     const host = await open(21, ["vitrix", "cindra"], regular), { room } = floor(), me = room.clients[0];
     // what the server last told them
     let latest;
@@ -851,6 +849,9 @@ try {
     await shot(host, "together-orders-closed");
     await ordersNote();
     await both(host, "orders");
+    await host.mouse.move(WIDTH - 20 - 264 + 60, HEIGHT - 86 - 228 + 44 + 50 + 12);
+    await host.waitForTimeout(700);
+    await shot(host, "together-orders-hint");
     // to the first steps and back, then the orders again
     await click(host, WIDTH - 20 - 264 + 201, HEIGHT - 86 - 228 + 23);
     expect(!(await mine()).guide.hidden, "the first steps didn't open beside the orders");
@@ -911,7 +912,7 @@ try {
     match.pace = 0.1;
     const seat = match.players.indexOf(room.players.get(me.sessionId));
     match.actions[seat] = 3;
-    match.tallies[seat] = { tricks: 3 };
+    match.counts[seat].done = { mosshara: 3 };
     match.match.winner = seat;
     match.end([]);
     for (let i = 0; i < 100 && match.state.phase !== "over"; i++) { await host.waitForTimeout(100); }

@@ -3,6 +3,7 @@
 One line for each, newest first. The `orchestrator` skill keeps this list current, and `resume` starts from it.
 Format: `- [active|blocked|done] YYYY-MM-DD <slug>: <one-line goal>`
 
+- [done] 2027-01-02 orders: Orders without waiting, and many more that ask for other decks
 - [done] 2027-01-02 effect-reach: See whom effects hit, with lines, rings and signs
 - [done] 2027-01-02 night-crew: For two in The Long Night, see whose turn it is and what the other does
 - [done] 2027-01-01 gamble: A Gamble of its own on each card, with something to decide

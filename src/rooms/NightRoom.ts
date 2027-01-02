@@ -1,6 +1,6 @@
 import { CloseCode, type Client, type Delayed } from "colyseus";
 import { CafeRoom, allowedName } from "./CafeRoom.js";
-import type { OrdersNews } from "../shared/orders.js";
+import { addTally, fightTally, type OrdersNews, type Tally } from "../shared/orders.js";
 import { GoesOnElsewhere, openNight, saveNight, type Saver } from "../nights.js";
 import { loadProfile, publicName } from "../profiles.js";
 import { RECONNECT_SECONDS, SPECTATORS } from "../shared/constants.js";
@@ -20,7 +20,7 @@ export const nights = new Set<NightRoom>();
 
 /** A run that was just made for two, before anyone is here. */
 interface Pair { run: Run; savers: Saver[]; names: string[]; }
-interface Traveller extends Saver { /** Session id, "" until they come. */ id: string; name: string; connected: boolean; }
+interface Traveller extends Saver { /** Session id, "" until they come. */ id: string; name: string; connected: boolean; /** What they did in fights that aren't saved yet, for their orders. */ played: Tally; }
 
 /**
  * A run of The Long Night, for as long as its player is there: the map and what's to decide in the phase `travelling`, and one match
@@ -77,7 +77,7 @@ export class NightRoom extends CafeRoom {
 
   /** For a run of two, right after the room is there: both will come, or one goes on alone. */
   expect({ run, savers, names }: Pair) {
-    this.travellers = savers.map((saver, i) => ({ ...saver, id: "", name: names[i], connected: true }));
+    this.travellers = savers.map((saver, i) => ({ ...saver, id: "", name: names[i], connected: true, played: {} }));
     this.begins(run);
     this.clock.setTimeout(() => { for (const one of this.travellers.filter(({ id }) => !id)) { this.goes(one); } }, COME_SECONDS * 1000);
   }
@@ -96,7 +96,7 @@ export class NightRoom extends CafeRoom {
     const open = !this.run && typeof player === "string" && player && typeof day === "string" ? await openNight(player, day) : null;
     if (!open || this.run) { throw new Error("no run"); }
     const called = allowedName(name, await publicName(player));
-    this.travellers = [{ player, step: open.step, id: client.sessionId, name: called, connected: true }];
+    this.travellers = [{ player, step: open.step, id: client.sessionId, name: called, connected: true, played: {} }];
     this.begins(open.run);
   }
 
@@ -159,6 +159,7 @@ export class NightRoom extends CafeRoom {
     if (who === -1) { return; }
     if (this.travellers.length === 1) { this.disconnect(); return; }
     this.travellers.splice(who, 1);
+    if (who === 0) { this.counts.splice(0, 1, this.counts.pop()); }
     leaveRun(this.run, who);
     this.votes = [-1];
     this.voting?.clear();
@@ -236,8 +237,14 @@ export class NightRoom extends CafeRoom {
     super.publish(events);
   }
 
+  /** Each of two has their own cards. Moons and showdowns are for both. */
+  protected countsFor(seat: number, crew?: number) {
+    return seat !== 0 || !this.match.partner ? [seat] : crew === undefined ? [0, 2] : [crew ? 2 : 0];
+  }
+
   /** The run knows how the fight went right away, but it's shown once the end of the match has been. */
   protected pay() {
+    this.travellers.forEach(({ played }, who) => addTally(played, fightTally(this.counts[who ? 2 : 0], this.result?.sides[0])));
     const won = endFight(this.run, this.match.winner === 0, this.match.sides[1].score, this.match.round);
     if (won) { this.won.push(won); }
     this.store();
@@ -251,17 +258,20 @@ export class NightRoom extends CafeRoom {
   private store() {
     const run = structuredClone(this.run), travellers = [...this.travellers];
     this.saving = this.saving.then(async () => {
-      const { won } = this;
+      // only the end of a fight is paid: what's saved in between leaves it for then
+      const { won } = this, paying = won.length > 0 || !!run.over, played = travellers.map((one) => (paying ? one.played : {}));
       this.won = [];
+      if (paying) { for (const one of travellers) { one.played = {}; } }
       this.unsaved = false;
       try {
         const orders: OrdersNews[] = [];
-        const rewards = await saveNight(travellers, travellers[0].name, run, won, orders);
+        const rewards = await saveNight(travellers, travellers[0].name, run, won, orders, played);
         for (const [i, { player, id }] of travellers.entries()) {
           if (won.length || run.over) { this.clients.getById(id)?.send("paid", { rewards: rewards[i] ?? [], orders: orders[i], profile: await loadProfile(player) }); }
         }
       } catch (e) {
         this.won.unshift(...won);
+        travellers.forEach((one, i) => addTally(one.played, played[i]));
         if (e instanceof GoesOnElsewhere) {
           if (this.travellers.length > 1) { this.unsaved = true; }
           return this.sendAway(this.travellers.find(({ player }) => player === e.player));
