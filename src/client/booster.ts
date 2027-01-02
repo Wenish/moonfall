@@ -3,6 +3,7 @@ import { CARDS, PLANETS, PLANET_IDS, colorOf, type Rarity } from "../shared/card
 import type { BoosterKind, Pull } from "../shared/collection.js";
 import type { Copy } from "../shared/grading.js";
 import { CARD_HEIGHT, CARD_WIDTH, type CardArt, type CardView } from "./cardArt.js";
+import { BACKS, printedBack } from "./cardBack.js";
 import { split, through, type Dot } from "./cut.js";
 import { Leaf } from "./leaf.js";
 import { drawPlanet } from "./menu.js";
@@ -61,7 +62,9 @@ export function drawPack(g: Graphics, kind: BoosterKind, scale = 1) {
 }
 
 /** The back of every card, with an edge in one color. */
-export function cardBack(color: number) {
+export function cardBack(color: number, design = new URLSearchParams(location.search).get("back")) {
+  const print = BACKS.find((name) => name === design);
+  if (print) { return printedBack(print, color); }
   const g = new Graphics();
   g.roundRect(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 24).fill(night(COLORS.violet)).roundRect(-CARD_WIDTH / 2, -CARD_HEIGHT / 2, CARD_WIDTH, CARD_HEIGHT, 24).stroke({ width: 7, color, alignment: 1 });
   for (const [x, y, r] of [[-92, -140, 4], [84, -118, 6], [104, 62, 4], [-100, 88, 6], [-42, 146, 4], [66, 132, 5]]) { g.star(x, y, 4, r * 2, r * 0.6).fill({ color: COLORS.text, alpha: 0.7 }); }

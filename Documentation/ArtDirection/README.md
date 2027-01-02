@@ -43,6 +43,11 @@ into broad flat planes, and neon that is always a light source and never a decor
 | Interface colors, type and panels | `src/client/theme.ts`, `src/client/widgets.ts` |
 | Tools that make files in `public/assets/` | `scripts/art/` |
 
+## Card backs
+
+Compare the [three prints](images/card-backs.png) and [the same backs in a hand and a Gamble](images/card-backs-in-play.png).
+The gallery draws them with `view=backs`. Add `back=meridian`, `back=tide` or `back=vesper` to the query in the game or the gallery to see one in play.
+
 ## Commands
 
 ```sh

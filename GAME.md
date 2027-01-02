@@ -1176,6 +1176,8 @@ Also in: bot, rematch button (the other player starts) and a 3-second finisher. 
 
 **Style:** Neon Cosmic Fantasy: a painted world in deep space, with dark carved stone, wild creatures and neon that is always a light source. Creatures are cut into broad flat planes with crisp edges and look painted; the mesh itself never shows. `Documentation/ArtDirection/` says how all of it is made; start with its README before making or changing art.
 
+**Card backs** keep the crescent and its small moon in the middle. Only the trim changes with the player or booster. Three alternate prints can be tried for a whole session by opening the game with `?back=meridian` (brass compass), `?back=tide` (silver currents) or `?back=vesper` (copper sunset). The choice is local to that page. Without it the original violet print stays in use.
+
 **Palette:** two thirds dark: void `#11111F`, deep space `#211B35`, plum `#392444`; a quarter in between: nebula `#71365E` and the creatures; a tenth neon: pink `#FF4FAD`, cyan `#40E5D0`, violet `#A66BFF`, amber `#FFB45E`. Text `#F6EFFF`, in Alegreya Sans. Planets: `#FF5A3C`, `#4DA3FF`, `#5FD068`, `#9B6BFF`.
 
 **Shape and scale:** Table 4 × 2.6 units, moons 0.6 wide, cards 0.36 × 0.5. Monsters stand 0.3 to 0.6 tall by cost, each with one clear silhouette. They may be wild, funny, cute or cool science fiction, as long as they fit this world. No brows, lids or hoods added to look angry. Nothing floats around them: rings, bubbles and sparks there always mean something in the game. Power floats above them in large digits.

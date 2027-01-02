@@ -14,6 +14,7 @@
  *   ?view=shapes    everything the effects are made of (`src/client/spellShapes.ts`), `across` in a row
  *   ?view=cards     cards at the size `scale` (0.42 is the hand, 1.6 the largest). With `worn=<monster>` Gear is shown as on whoever wears it
  *   ?view=symbols   the signs of the centuries, large and as small as they get on cards
+ *   ?view=backs     all three card backs. Use back=meridian, tide or vesper in any other view to try one.
  *   ?view=showcase  creatures in rows, `across` in each, as if on a plinth. `turn` in degrees (one, or one for each), `up` how high the camera is
  *   ?view=sheet     everything about one creature: front, three quarters, side and back, then as the match's camera sees it, a close-up,
  *                   its silhouette and its bare form. `light=neutral` for white light, also in the showcase, and `bare=1` for all of them without paint
@@ -25,14 +26,15 @@
  */
 import { Container3D, FlatMaterial, Material3D, Vector3, View3D, type Mesh3D } from "@pixi/3d";
 import { BloomEffect } from "@pixi/3d/extras";
-import { Graphics } from "pixi.js";
+import { Graphics, Sprite } from "pixi.js";
 import { FURNITURE } from "../../../src/shared/furniture.js";
 import { createUnpacking } from "../../../src/client/unpacking.js";
 import { CARDS, CENTURIES } from "../../../src/shared/cards.js";
 import type { Match, Monster } from "../../../src/shared/rules.js";
-import { createBooster } from "../../../src/client/booster.js";
+import { cardBack, createBooster } from "../../../src/client/booster.js";
+import { BACKS } from "../../../src/client/cardBack.js";
 import type { BoosterKind } from "../../../src/shared/collection.js";
-import { createCardArt } from "../../../src/client/cardArt.js";
+import { CARD_HEIGHT, CARD_WIDTH, createCardArt } from "../../../src/client/cardArt.js";
 import { NEUTRAL, SHOWCASE, light } from "../../../src/client/lights.js";
 import { buildModel } from "../../../src/client/models.js";
 import { loadCreature } from "../../../src/client/creatures.js";
@@ -42,7 +44,7 @@ import { DEATH, FLIGHT, type EffectKind } from "../../../src/client/effectPlan.j
 import { castOf, lookOf } from "../../../src/client/spellLooks.js";
 import { SHAPES, TINTED, trianglesOf, type ShapeId } from "../../../src/client/spellShapes.js";
 import { createStage } from "../../../src/client/spellStage.js";
-import { COLORS, loadFont, sideColor } from "../../../src/client/theme.js";
+import { COLORS, label, loadFont, sideColor } from "../../../src/client/theme.js";
 
 const query = new URLSearchParams(location.search);
 /** The form itself without paint, every triangle flat: what was sculpted, and nothing else. */
@@ -86,6 +88,18 @@ if (view === "cards") {
     }
     card.position.set(x + (300 * scale) / 2, y + (416 * scale) / 2);
     app.stage.addChild(card);
+  });
+} else if (view === "backs") {
+  scene.view.visible = false;
+  const column = app.screen.width / BACKS.length, scale = Math.min(column / 338, app.screen.height / 500);
+  BACKS.forEach((back, i) => {
+    const x = column * (i + 0.5), y = app.screen.height / 2;
+    const card = new Sprite({ texture: art.photo(cardBack(0x574975, back), CARD_WIDTH, CARD_HEIGHT, 2), anchor: 0.5, scale });
+    card.position.set(x, y - 20 * scale);
+    const name = label(back[0].toUpperCase() + back.slice(1), 19 * scale, { fill: COLORS.text });
+    name.anchor.set(0.5);
+    name.position.set(x, y + 216 * scale);
+    app.stage.addChild(card, name);
   });
 } else if (view === "symbols") {
   scene.view.visible = false;
